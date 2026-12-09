@@ -1,4 +1,4 @@
-const CACHE = 'farmacia-v5';
+const CACHE = 'farmacia-v6';
 const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }

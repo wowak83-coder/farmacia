@@ -11,7 +11,7 @@
       "providers": ["google.com", "apple.com"]
     },
     "LocalNotifications": {
-      "iconColor": "#5B7B5E"
+      "iconColor": "#1F6F55"
     }
   },
   "experimental": {

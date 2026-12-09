@@ -4,30 +4,33 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Accedi — Farmacia di Casa</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#F5F6F4">
+<meta name="color-scheme" content="light">
 <style>
-  :root{--cream:#F7F3EE;--ink:#1A1612;--ink-muted:#8C7D70;--sage:#5B7B5E;}
+  :root{--bg:#F5F6F4;--card:#fff;--ink:#17201C;--muted:#5F6863;--accent:#1F6F55;--accent-soft:#E6F2EC;--border:#E6E8E5;}
   *{margin:0;padding:0;box-sizing:border-box;}
-  body{font-family:'DM Sans',sans-serif;background:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;padding:2rem;}
-  h2{font-family:'DM Serif Display',serif;font-size:2rem;color:var(--cream);}
-  p{color:var(--ink-muted);font-size:.9rem;text-align:center;max-width:300px;line-height:1.7;}
-  .btn-google{display:flex;align-items:center;gap:.8rem;padding:.9rem 2rem;background:var(--cream);color:var(--ink);border:none;border-radius:2px;font-family:'DM Sans',sans-serif;font-size:.95rem;font-weight:600;cursor:pointer;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;text-align:center;-webkit-font-smoothing:antialiased;}
+  .app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:4px;}
+  .app-mark svg{width:36px;height:36px;fill:#fff;}
+  h2{font-size:28px;font-weight:700;letter-spacing:-.02em;}
+  p{color:var(--muted);font-size:16px;max-width:300px;line-height:1.5;}
+  .btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:320px;height:50px;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:14px;font-family:inherit;font-size:17px;font-weight:600;cursor:pointer;}
   .btn-google:disabled{opacity:.5;}
   .btn-google svg{width:20px;height:20px;}
-  .btn-apple{background:#000;color:#fff;border:1px solid #444;}
-  #msg{font-size:.85rem;color:var(--ink-muted);min-height:1.2rem;text-align:center;}
-  .success{color:#8AAE8D;font-size:1rem;text-align:center;}
-  .steps{background:#1e1c18;border-radius:4px;padding:1.2rem 1.5rem;max-width:320px;width:100%;margin-top:.5rem;}
-  .steps h3{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:.8rem;}
-  .step{display:flex;gap:.8rem;align-items:flex-start;margin-bottom:.6rem;font-size:.85rem;color:#aaa;}
+  .btn-apple{background:#000;color:#fff;border-color:#000;}
+  #msg{font-size:15px;color:var(--muted);min-height:1.2rem;}
+  .success{color:var(--accent);font-size:17px;font-weight:600;}
+  .steps{background:var(--card);border-radius:16px;padding:16px 18px;max-width:320px;width:100%;margin-top:8px;text-align:left;}
+  .steps h3{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+  .step{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:15px;}
   .step:last-child{margin-bottom:0;}
-  .step-num{background:#333;color:var(--cream);width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:600;flex-shrink:0;margin-top:.1rem;}
+  .step-num{background:var(--accent-soft);color:var(--accent);width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;}
 </style>
 </head>
 <body>
-  <div style="font-size:3rem">⚕</div>
+  <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
   <h2>Farmacia di Casa</h2>
-  <p id="msg">Accedi una volta sola — poi potrai usare l'app installata sulla home screen.</p>
+  <p id="msg">Accedi una volta sola, poi potrai usare l'app installata sulla home screen.</p>
   <button class="btn-google" id="btnLogin" onclick="doLogin()">
     <svg viewBox="0 0 48 48">
       <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.8-6.8C35.8 2.5 30.2 0 24 0 14.8 0 6.9 5.4 3 13.3l7.9 6.1C12.7 13.2 17.9 9.5 24 9.5z"/>
@@ -42,13 +45,13 @@
     Accedi con Apple
   </button>
   <div id="postLogin" style="display:none;width:100%;max-width:320px;">
-    <p class="success">✓ Accesso effettuato!</p>
+    <p class="success">Accesso effettuato</p>
     <div class="steps" style="margin-top:1rem;">
       <h3>Ora installa l'app</h3>
-      <div class="step"><div class="step-num">1</div><span>Tocca il pulsante <strong>Condividi ↑</strong> in basso</span></div>
+      <div class="step"><div class="step-num">1</div><span>Tocca il pulsante <strong>Condividi</strong> in basso</span></div>
       <div class="step"><div class="step-num">2</div><span>Seleziona <strong>"Aggiungi a schermata Home"</strong></span></div>
       <div class="step"><div class="step-num">3</div><span>Tocca <strong>Aggiungi</strong></span></div>
-      <div class="step"><div class="step-num">4</div><span>Apri l'app dalla home — sarai già loggato ✓</span></div>
+      <div class="step"><div class="step-num">4</div><span>Apri l'app dalla Home: sarai già dentro</span></div>
     </div>
   </div>
 
