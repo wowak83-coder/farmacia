@@ -6,3 +6,7 @@ ios/App/App/capacitor.config.json
 ios/App/App/config.xml
 ios/DerivedData/
 xcuserdata/
+
+# Creato da "npx cap sync" (link a node_modules): non va nel repository,
+# altrimenti GitHub Pages fallisce per il link rotto.
+ios/App/CapApp-SPM/symlinks/
