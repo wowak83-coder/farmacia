@@ -64,6 +64,10 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>La fotocamera serve per leggere il codice sulla confezione del farmaco e compilare nome e scadenza.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Puoi scegliere una foto della confezione per leggerne il codice.</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
 </dict>

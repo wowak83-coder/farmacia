@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-www.mjs",
-    "ios": "node scripts/ios-setup.mjs && npm run build && npx cap sync ios && npx cap open ios"
+    "ios": "node scripts/ios-setup.mjs && npm run build && npx cap sync ios && npx cap open ios",
+    "catalogo": "node scripts/build-catalog.mjs",
+    "vendor": "node -e \"const f=require('fs');f.mkdirSync('lib/zxing',{recursive:true});f.copyFileSync('node_modules/zxing-wasm/dist/iife/reader/index.js','lib/zxing/zxing-reader.js');f.copyFileSync('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm','lib/zxing/zxing_reader.wasm')\"",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.6.0",
@@ -15,6 +18,7 @@
     "firebase": "^12.19.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3"
+    "@capacitor/cli": "^8.6.3",
+    "zxing-wasm": "^3.1.8"
   }
 }
