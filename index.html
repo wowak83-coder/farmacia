@@ -190,6 +190,37 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
+/* AGGIUNGI FARMACO: scansione + catalogo AIFA */
+.scan-cta{display:flex;align-items:center;gap:14px;width:100%;padding:16px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);text-align:left;cursor:pointer;}
+.scan-cta:active{background:var(--accent-dark);}
+.scan-cta .ico{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.scan-cta b{display:block;font-size:17px;font-weight:600;}
+.scan-cta small{display:block;font-size:13px;opacity:.85;margin-top:2px;line-height:1.35;}
+.search-box{position:relative;}
+.search-box svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);}
+.search-box input{padding-left:40px;}
+.or-sep{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--faint);}
+.or-sep::before,.or-sep::after{content:"";flex:1;height:1px;background:var(--border);}
+.aifa-note{font-size:12px;color:var(--faint);text-align:center;line-height:1.4;}
+.aifa-msg{font-size:15px;color:var(--muted);padding:14px 16px;}
+.row .tag{font-size:11px;font-weight:600;color:var(--muted);background:var(--fill);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px;}
+.row-title.wrap{white-space:normal;font-size:15px;font-weight:400;line-height:1.35;}
+.fonte-card{background:var(--card);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:6px;}
+.fonte-card .k{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);}
+.fonte-card .k.warn{color:var(--warn);}
+.fonte-card .t{font-size:15px;line-height:1.4;}
+.fonte-card .s{font-size:13px;color:var(--muted);line-height:1.4;}
+.fonte-card .acts{display:flex;gap:16px;flex-wrap:wrap;margin-top:2px;}
+.link-a{color:var(--accent);font-size:15px;font-weight:600;text-decoration:none;background:none;border:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}
+.scan-overlay{position:fixed;inset:0;z-index:1000;background:#000;color:#fff;}
+.scan-overlay video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.scan-frame{position:absolute;left:50%;top:45%;width:min(72vw,72vh);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:20px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);}
+.scan-frame span{position:absolute;inset:0;border:3px solid #fff;border-radius:20px;opacity:.9;}
+.scan-top{position:absolute;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;justify-content:flex-start;}
+.scan-bottom{position:absolute;bottom:0;left:0;right:0;padding:16px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;}
+.scan-hint{font-size:16px;line-height:1.4;max-width:340px;text-shadow:0 1px 3px rgba(0,0,0,.5);}
+.scan-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:999px;border:none;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:16px;font-weight:600;cursor:pointer;}
+
 /* NOT LOGGED */
 .not-logged{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:16px;padding:32px;text-align:center;}
 .app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;}
@@ -301,7 +332,22 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <div class="modal-overlay" id="modalMed" style="display:none" onclick="closeModalOutside(event,'modalMed')">
   <div class="modal">
     <div class="modal-head"><div class="modal-title">Aggiungi farmaco</div><button class="link-btn" onclick="closeModal('modalMed')">Annulla</button></div>
-    <div class="form-col">
+    <div class="form-col" id="addScelta">
+      <button class="scan-cta" onclick="avviaScansione()">
+        <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span>
+        <span><b>Scansiona la confezione</b><small>Inquadra il codice sulla scatola: nome e scadenza si compilano da soli</small></span>
+      </button>
+      <div class="or-sep">oppure</div>
+      <div class="search-box">
+        <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <input type="search" id="aifaQ" placeholder="Cerca per nome o principio attivo" autocomplete="off" autocorrect="off" spellcheck="false" oninput="cercaAifa()"/>
+      </div>
+      <div class="group" id="aifaRisultati" style="display:none"></div>
+      <button class="btn btn-plain btn-full" onclick="inserisciAMano()">Inserisci a mano</button>
+      <div class="aifa-note" id="aifaNota">Catalogo dei farmaci autorizzati: open data AIFA</div>
+    </div>
+    <div class="form-col" id="addModulo" style="display:none">
+      <div id="addFonte"></div>
       <div class="field"><label for="mNome">Nome</label><input type="text" id="mNome" placeholder="Es. Tachipirina 1000 mg"/></div>
       <div class="form-row">
         <div class="field"><label for="mCategoria">Categoria</label>
@@ -313,6 +359,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         </div>
         <div class="field"><label for="mScadenza">Scadenza</label><input type="month" id="mScadenza"/></div>
       </div>
+      <div class="field" id="mLottoWrap" style="display:none"><label for="mLotto">Lotto</label><input type="text" id="mLotto"/></div>
       <div class="form-row">
         <div class="field"><label for="mQuantita">Quantità</label><input type="number" id="mQuantita" placeholder="Es. 20" min="0" inputmode="decimal"/></div>
         <div class="field"><label for="mUnita">Unità</label>
@@ -325,9 +372,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="field"><label for="mSoglia">Avvisami quando restano scorte per (giorni)</label><input type="number" id="mSoglia" value="7" min="1" max="60" inputmode="numeric"/></div>
       <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" placeholder="Facoltative"/></div>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-primary btn-full" onclick="salvaMedicinale()">Salva nell'armadietto</button>
+      <div class="modal-actions" style="margin-top:6px">
+        <button class="btn btn-primary btn-full" onclick="salvaMedicinale()">Salva nell'armadietto</button>
+      </div>
     </div>
   </div>
 </div>
@@ -390,6 +437,8 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/f
 import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, writeBatch }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { auth, db, isNative, LocalNotifications } from './firebase-init.js';
+import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
+import { scansiona } from './scanner.js';
 
 // Nell'app iOS il login si fa nella pagina locale, non in Chrome.
 if (isNative) {
@@ -415,7 +464,9 @@ const ICONS = {
   plus:'<path d="M12 5v14M5 12h14"/>',
   pause:'<path d="M9 5v14M15 5v14"/>',
   play:'<path d="M7 5l12 7-12 7z"/>',
-  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  back:'<path d="M15 6l-6 6 6 6"/>',
+  doc:'<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>'
 };
 function ic(name, cls='') { return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||''}</svg>`; }
 
@@ -723,7 +774,7 @@ window.showPage = name => {
   document.getElementById('btnAggiungi').setAttribute('aria-label', name==='Terapie'?'Nuova terapia':'Aggiungi farmaco');
   window.scrollTo(0,0);
 };
-window.azionePrincipale = () => { if(paginaCorrente==='Terapie') apriNuovaTerapia(); else openModal('modalMed'); };
+window.azionePrincipale = () => { if(paginaCorrente==='Terapie') apriNuovaTerapia(); else apriAggiungi(); };
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
 window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
 window.closeModal = id => document.getElementById(id).style.display='none';
@@ -816,6 +867,8 @@ function renderDettaglio(){
   if(reali!==null) righe.push([consumo?'Rimaste':'Quantità', `<span class="row-value">${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}</span>`]);
   if(consumo) righe.push(['Consumo', `<span class="row-value">${fmtNum(consumo)} ${esc(unitaTxt(consumo,m.unita))} al giorno</span>`]);
   if(consumo&&reali!==null) righe.push(['Avvisami', `<span class="row-value">${sogliaMed(m)} giorni prima</span>`]);
+  if(m.principio) righe.push(['Principio attivo', `<span class="row-value" style="text-align:right">${esc(titoloCase(m.principio))}</span>`]);
+  if(m.lotto) righe.push(['Lotto', `<span class="row-value">${esc(m.lotto)}</span>`]);
   if(ter.length) righe.push(['Terapie', `<span class="row-value" style="text-align:right">${ter.map(t=>esc(t.nome)).join(', ')}</span>`]);
   let stock='';
   if(consumo&&reali!==null&&g!==null){
@@ -826,7 +879,8 @@ function renderDettaglio(){
   document.getElementById('detBody').innerHTML=
     `<div class="group">${righe.map(([k,v])=>`<div class="row" style="cursor:default"><span class="row-main">${k}</span>${v}</div>`).join('')}</div>`+
     stock+
-    (m.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted)">${esc(m.note)}</div>`:'');
+    (m.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted)">${esc(m.note)}</div>`:'')+
+    (m.foglietto&&/^https:\/\/api\.aifa\.gov\.it\//.test(m.foglietto)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(m.foglietto)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
   document.getElementById('detActions').innerHTML=
     (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">Aggiorna scorte</button>`:'')+
     `<button class="btn btn-danger-soft btn-full" onclick="eliminaMed(${jsArg(m.id)})">Elimina farmaco</button>`;
@@ -935,16 +989,129 @@ function renderTerapie(){
   }).join('');
 }
 
+// ---- AGGIUNGI FARMACO: scansione, catalogo AIFA, inserimento a mano ----
+// addStato.voce = confezione scelta dal catalogo AIFA; addStato.lettura = cosa ha letto la scansione.
+let addStato = { voce: null, lettura: null };
+let gruppoAperto = null, timerCerca = null;
+const CAMPI_MED = ['mNome','mScadenza','mQuantita','mNote','mLotto'];
+
+function titoloCase(s){ return String(s||'').toLowerCase().replace(/(^|[\s\-(/])([a-zà-ù])/g,(m,a,b)=>a+b.toUpperCase()); }
+function mostraPasso(p){
+  document.getElementById('addScelta').style.display=p==='scelta'?'flex':'none';
+  document.getElementById('addModulo').style.display=p==='modulo'?'flex':'none';
+  document.querySelector('#modalMed .modal').scrollTop=0;
+}
+
+window.apriAggiungi = () => {
+  addStato = { voce: null, lettura: null };
+  gruppoAperto = null;
+  CAMPI_MED.forEach(id=>document.getElementById(id).value='');
+  document.getElementById('mSoglia').value='7';
+  document.getElementById('mCategoria').value='Altro';
+  document.getElementById('mUnita').value='compresse';
+  document.getElementById('aifaQ').value='';
+  renderRisultatiAifa();
+  mostraPasso('scelta');
+  openModal('modalMed');
+  caricaCatalogo().then(()=>{ document.getElementById('aifaNota').textContent=`Catalogo dei farmaci autorizzati: open data AIFA, aggiornato al ${fmtDateFull(versioneCatalogo())}`; }).catch(()=>{});
+};
+
+window.cercaAifa = () => { clearTimeout(timerCerca); gruppoAperto=null; timerCerca=setTimeout(renderRisultatiAifa,150); };
+
+async function renderRisultatiAifa(){
+  const box=document.getElementById('aifaRisultati');
+  const q=document.getElementById('aifaQ').value.trim();
+  if(q.length<2&&gruppoAperto===null){ box.style.display='none'; box.innerHTML=''; return; }
+  box.style.display='block';
+  try{ await caricaCatalogo(); }
+  catch(e){ box.innerHTML='<div class="aifa-msg">Non riesco a caricare il catalogo. Controlla la connessione, oppure inserisci il farmaco a mano.</div>'; return; }
+  if(gruppoAperto!==null){
+    const lista=confezioni(gruppoAperto.id,q);
+    box.innerHTML=`<button class="row" onclick="chiudiGruppo()">${ic('back','sm')}<span class="row-main"><span class="row-title">${esc(titoloCase(gruppoAperto.nome))}</span><span class="row-sub" style="display:block">Scegli la confezione</span></span></button>`+
+      lista.map(v=>`<button class="row" onclick="scegliConfezione(${jsArg(v.aic)})"><span class="row-main"><span class="row-title wrap">${esc(descrizioneLeggibile(v))}</span></span><span class="chev">${ic('chev','sm')}</span></button>`).join('');
+    return;
+  }
+  const ris=cerca(q);
+  box.innerHTML=ris.length
+    ? ris.map(g=>`<button class="row" onclick="apriGruppo(${g.id})"><span class="row-main"><span class="row-title">${esc(titoloCase(g.nome))}${g.omeopatico?'<span class="tag">omeopatico</span>':''}</span>${g.pa?`<span class="row-sub" style="display:block">${esc(titoloCase(g.pa))}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></button>`).join('')
+    : `<div class="aifa-msg">Nessun farmaco trovato con “${esc(q)}”. Integratori, dispositivi medici e prodotti veterinari non sono nel catalogo AIFA: puoi inserirli a mano.</div>`;
+}
+window.apriGruppo = id => {
+  const g=cerca(document.getElementById('aifaQ').value).find(x=>x.id===id); if(!g) return;
+  gruppoAperto=g;
+  const lista=confezioni(id);
+  if(lista.length===1) return scegliConfezione(lista[0].aic);
+  renderRisultatiAifa();
+};
+window.chiudiGruppo = () => { gruppoAperto=null; renderRisultatiAifa(); };
+window.scegliConfezione = aic => { const v=trovaAic(aic); if(v) apriModulo(v, addStato.lettura); };
+window.inserisciAMano = () => apriModulo(null, addStato.lettura);
+window.tornaAllaRicerca = () => { mostraPasso('scelta'); renderRisultatiAifa(); };
+
+// Riempie il modulo con i dati del catalogo e/o della scansione.
+function apriModulo(voce, lettura){
+  addStato={ voce, lettura };
+  gruppoAperto=null;
+  const set=(id,v)=>{ if(v!==undefined&&v!==null&&v!=='') document.getElementById(id).value=v; };
+  // Se il codice letto corrisponde a un prodotto già salvato (es. un dispositivo medico), riusiamo il suo nome.
+  const giaVisto=!voce&&lettura?.gtin ? medicinali.find(m=>m.gtin===lettura.gtin) : null;
+  if(voce){
+    set('mNome',nomeBreve(voce));
+    const q=quantitaDa(voce); set('mQuantita',q.quantita); set('mUnita',q.unita);
+    set('mCategoria',categoriaDa(voce));
+  } else if(giaVisto){
+    set('mNome',giaVisto.nome); set('mCategoria',giaVisto.categoria); set('mUnita',giaVisto.unita);
+  }
+  if(lettura){ set('mScadenza',lettura.scadenza); set('mLotto',lettura.lotto); }
+  document.getElementById('mLottoWrap').style.display=document.getElementById('mLotto').value?'flex':'none';
+
+  const lettoTxt=lettura?[lettura.scadenza&&`scadenza ${fmtDate(lettura.scadenza)}`,lettura.lotto&&`lotto ${lettura.lotto}`].filter(Boolean).join(', '):'';
+  let card='';
+  if(voce){
+    card=`<div class="fonte-card"><span class="k">${lettura?'Riconosciuto dal codice':'Dal catalogo AIFA'}</span>
+      <span class="t">${esc(titoloCase(voce.nome))} – ${esc(descrizioneLeggibile(voce))}</span>
+      <span class="s">${voce.principio?esc(titoloCase(voce.principio))+' · ':''}AIC ${esc(voce.aic)}${lettoTxt?' · '+esc(lettoTxt):''}</span>
+      <span class="acts"><a class="link-a" href="${esc(voce.foglietto)}" target="_blank" rel="noopener">${ic('doc','xs')}Foglietto illustrativo</a><button class="link-a" onclick="tornaAllaRicerca()">Cambia</button></span></div>`;
+  } else if(lettura){
+    const s=giaVisto?'L\'hai già inserito in passato: ho ripreso il nome.'
+      : lettura.aic?`Il codice AIC ${esc(lettura.aic)} non è nel catalogo AIFA aggiornato. Scrivi il nome qui sotto.`
+      : 'Questo prodotto non è nel catalogo AIFA (succede con dispositivi medici, prodotti veterinari, integratori). Scrivi il nome: la prossima volta lo riconosco.';
+    card=`<div class="fonte-card"><span class="k${giaVisto?'':' warn'}">Codice letto</span>${lettoTxt?`<span class="t">${esc(lettoTxt.charAt(0).toUpperCase()+lettoTxt.slice(1))}</span>`:''}<span class="s">${s}</span>
+      <span class="acts"><button class="link-a" onclick="tornaAllaRicerca()">Cerca nel catalogo</button></span></div>`;
+  }
+  document.getElementById('addFonte').innerHTML=card;
+  mostraPasso('modulo');
+  if(!document.getElementById('mNome').value) setTimeout(()=>document.getElementById('mNome').focus(),300);
+}
+
+window.avviaScansione = async () => {
+  const l=await scansiona();
+  if(!l) return;
+  if(l.aic){
+    try{ await caricaCatalogo(); }catch(e){}
+    const v=trovaAic(l.aic);
+    if(v) return apriModulo(v,l);
+  }
+  apriModulo(null,l);
+};
+
 // ---- MEDICINALE ----
 window.salvaMedicinale = async () => {
   const nome=document.getElementById('mNome').value.trim();
   if(!nome||!uid||!currentProfiloId){shake(document.querySelector('#modalMed .modal'));return;}
   setStatus('syncing','Salvo...');
+  const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita:parseFloat(document.getElementById('mQuantita').value)||null,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia:parseInt(document.getElementById('mSoglia').value)||7,createdAt:Date.now()};
+  // Dati dal catalogo AIFA e dal codice letto (solo quelli presenti).
+  const {voce,lettura}=addStato;
+  const extra={
+    aic:voce?.aic||lettura?.aic, gtin:lettura?.gtin, lotto:document.getElementById('mLotto').value.trim(),
+    principio:voce?.principio, confezione:voce?descrizioneLeggibile(voce):'', foglietto:voce?.foglietto
+  };
+  Object.entries(extra).forEach(([k,v])=>{ if(v) dati[k]=String(v).slice(0,500); });
   try{
-    await addDoc(medCol(),{nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita:parseFloat(document.getElementById('mQuantita').value)||null,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia:parseInt(document.getElementById('mSoglia').value)||7,createdAt:Date.now()});
+    await addDoc(medCol(),dati);
     setStatus('connected','Sincronizzato');showToast('Farmaco aggiunto');closeModal('modalMed');
-    ['mNome','mScadenza','mQuantita','mNote'].forEach(id=>document.getElementById(id).value='');
-    document.getElementById('mSoglia').value='7';
+    addStato={voce:null,lettura:null};
   }catch(e){console.error(e);setStatus('','Errore');}
 };
 window.eliminaMed = async id => { if(!uid||!currentProfiloId)return;const m=medicinali.find(x=>x.id===id);if(!confirm(`Eliminare ${m?m.nome:'questo farmaco'} dall'armadietto?`))return;await deleteDoc(doc(db,profiloPath(),'medicinali',id));closeModal('modalDettaglio');showToast('Farmaco eliminato'); };

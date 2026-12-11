@@ -1,5 +1,6 @@
-const CACHE = 'farmacia-v6';
-const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js'];
+const CACHE = 'farmacia-v7';
+const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js',
+  '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
 let scheduledAlarms = {};
@@ -23,6 +24,20 @@ self.addEventListener('fetch', e => {
       e.request.url.includes('gstatic.com') ||
       e.request.url.includes('accounts.google.com') ||
       e.request.url.includes('firebaseapp.com')) return;
+  // Catalogo AIFA e lettore codici: restano in cache e funzionano anche offline.
+  if (/\/(catalogo\/aifa\.json|lib\/zxing\/)/.test(e.request.url)) {
+    // Risponde subito con la copia salvata e intanto scarica quella nuova per la volta successiva.
+    const aggiorna = caches.open(CACHE).then(async c => {
+      const res = await fetch(e.request);
+      if (res.ok) await c.put(e.request, res.clone());
+      return res;
+    });
+    e.respondWith(caches.match(e.request).then(hit => {
+      if (hit) { e.waitUntil(aggiorna.catch(() => {})); return hit; }
+      return aggiorna;
+    }));
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(cached => cached || fetch(e.request))
   );

@@ -1,0 +1,143 @@
+// Lettura dei codici stampati sulle confezioni.
+//
+// Riconosce:
+//  - GS1 Data Matrix (farmaci col nuovo codice, veterinari, dispositivi medici con UDI):
+//    (01) GTIN, (17) scadenza AAMMGG, (10) lotto, (21) seriale, (716) codice AIC italiano;
+//  - codice AIC del bollino o della scatola (Code 39, "A" + 9 cifre);
+//  - EAN-13 / UPC (parafarmaci, integratori).
+// Tutte le funzioni sono "pure": nessun accesso a rete o pagina, così si possono provare anche con Node.
+
+const GS = '\u001d';
+
+// Application Identifier GS1 che ci interessano. n = lunghezza fissa, max = lunghezza variabile.
+const AI = {
+  '00': { n: 18 }, '01': { n: 14 }, '02': { n: 14 },
+  '10': { max: 20 }, '11': { n: 6, data: true }, '12': { n: 6, data: true }, '13': { n: 6, data: true },
+  '15': { n: 6, data: true }, '16': { n: 6, data: true }, '17': { n: 6, data: true },
+  '20': { n: 2 }, '21': { max: 20 }, '22': { max: 20 }, '240': { max: 30 }, '241': { max: 30 },
+  '30': { max: 8 }, '37': { max: 8 }, '7003': { n: 10 },
+  '710': { max: 20 }, '711': { max: 20 }, '712': { max: 20 }, '713': { max: 20 },
+  '714': { max: 20 }, '715': { max: 20 }, '716': { max: 20 },
+  '90': { max: 30 }, '91': { max: 90 }, '92': { max: 90 }, '93': { max: 90 }, '94': { max: 90 },
+  '95': { max: 90 }, '96': { max: 90 }, '97': { max: 90 }, '98': { max: 90 }, '99': { max: 90 }
+};
+const DOPO_VARIABILE = ['01', '11', '17'];
+const AI_ORDINATI = Object.keys(AI).sort((a, b) => b.length - a.length);
+
+function dataValida(v) {
+  if (!/^\d{6}$/.test(v)) return false;
+  const m = +v.slice(2, 4), g = +v.slice(4, 6);
+  return m >= 1 && m <= 12 && g <= 31;
+}
+
+export function gtinValido(g) {
+  if (!/^\d{8}$|^\d{12,14}$/.test(g)) return false;
+  const d = g.split('').map(Number), chk = d.pop();
+  let s = 0;
+  d.reverse().forEach((x, i) => { s += x * (i % 2 === 0 ? 3 : 1); });
+  return (10 - (s % 10)) % 10 === chk;
+}
+
+function valoreValido(ai, v) {
+  const def = AI[ai];
+  if (def.data) return dataValida(v);
+  if (ai === '01' || ai === '02') return gtinValido(v);
+  if (ai === '00' || ai === '20' || ai === '30' || ai === '37' || ai === '7003') return /^\d+$/.test(v);
+  return v.length > 0 && !v.includes(GS);
+}
+
+// Separa "01...17...10..." in campi. Se mancano i separatori dopo un campo di lunghezza variabile
+// (succede su alcune confezioni) prova tutte le divisioni possibili e tiene la prima che fa tornare il resto.
+function separa(s, i = 0) {
+  if (i >= s.length) return [];
+  if (s[i] === GS) return separa(s, i + 1);
+  for (const ai of AI_ORDINATI) {
+    if (!s.startsWith(ai, i)) continue;
+    const def = AI[ai], start = i + ai.length;
+    if (def.n) {
+      const v = s.slice(start, start + def.n);
+      if (v.length !== def.n || !valoreValido(ai, v)) continue;
+      const resto = separa(s, start + def.n);
+      if (resto) return [[ai, v], ...resto];
+      continue;
+    }
+    const gs = s.indexOf(GS, start);
+    if (gs >= 0 && gs - start <= def.max) {
+      const v = s.slice(start, gs);
+      if (!valoreValido(ai, v)) continue;
+      const resto = separa(s, gs + 1);
+      if (resto) return [[ai, v], ...resto];
+      continue;
+    }
+    // Senza separatore: il campo finisce solo prima di un campo a lunghezza fissa (GTIN o data),
+    // altrimenti arriva fino in fondo. Es. "10DD1189" + "17310331" = lotto DD1189, scadenza 31/03/2031.
+    const lim = Math.min(def.max, s.length - start);
+    for (let len = 1; len <= lim; len++) {
+      const v = s.slice(start, start + len);
+      if (!valoreValido(ai, v)) break;
+      const dopo = start + len;
+      if (dopo < s.length && !DOPO_VARIABILE.some(a => s.startsWith(a, dopo))) continue;
+      const resto = separa(s, dopo);
+      if (resto) return [[ai, v], ...resto];
+    }
+  }
+  return null;
+}
+
+function campiGs1(testo) {
+  let s = testo.trim().replace(/^\]([dCQe][0-9])/, '');
+  // Formato leggibile "(01)0542...(17)271000(10)LE20"
+  if (s.startsWith('(')) {
+    const out = [];
+    const re = /\((\d{2,4})\)([^(]*)/g;
+    let m;
+    while ((m = re.exec(s))) out.push([m[1], m[2].trim()]);
+    return out.length ? out : null;
+  }
+  if (!/^\d{2}/.test(s)) return null;
+  return separa(s);
+}
+
+// "271000" -> "2027-10" (giorno 00 = fine mese). Restituisce il formato del campo <input type="month">.
+export function scadenzaDaGs1(v) {
+  if (!dataValida(v)) return '';
+  return `20${v.slice(0, 2)}-${v.slice(2, 4)}`;
+}
+
+function aicDa(v) {
+  const m = String(v || '').replace(/\s/g, '').match(/^A?(\d{9})$/i);
+  return m ? m[1] : '';
+}
+
+// Restituisce { tipo, aic, gtin, scadenza, lotto, seriale, grezzo }.
+// tipo: 'gs1' | 'aic' | 'ean' | 'sconosciuto'
+export function leggiCodice(testo) {
+  const grezzo = String(testo || '').trim();
+  const r = { tipo: 'sconosciuto', aic: '', gtin: '', scadenza: '', lotto: '', seriale: '', grezzo };
+  if (!grezzo) return r;
+
+  const aic = aicDa(grezzo);
+  if (aic && (/^A/i.test(grezzo) || grezzo.length === 9)) return { ...r, tipo: 'aic', aic };
+
+  if (/^\d{8}$|^\d{12,13}$/.test(grezzo) && gtinValido(grezzo)) return { ...r, tipo: 'ean', gtin: grezzo.padStart(14, '0') };
+
+  const campi = campiGs1(grezzo);
+  if (campi && campi.some(([ai]) => ai === '01' || ai === '716' || ai === '17')) {
+    const get = ai => (campi.find(c => c[0] === ai) || [])[1] || '';
+    return {
+      ...r, tipo: 'gs1',
+      gtin: get('01') || get('02'),
+      aic: aicDa(get('716')),
+      scadenza: scadenzaDaGs1(get('17')),
+      lotto: get('10'),
+      seriale: get('21')
+    };
+  }
+  return r;
+}
+
+// Tra più codici letti nella stessa inquadratura sceglie il più utile.
+export function migliore(letture) {
+  const punti = l => l.tipo === 'gs1' ? (l.aic ? 5 : 4) : l.tipo === 'aic' ? 3 : l.tipo === 'ean' ? 2 : 0;
+  return letture.slice().sort((a, b) => punti(b) - punti(a))[0] || null;
+}

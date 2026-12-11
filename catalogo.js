@@ -1,0 +1,155 @@
+// Catalogo dei farmaci autorizzati in Italia, dagli open data AIFA (CC BY 4.0).
+// Il file catalogo/aifa.json viene scaricato solo la prima volta che serve e poi resta in memoria.
+// Per aggiornarlo: npm run catalogo
+
+let catalogo = null, caricamento = null;
+let perAic = null;      // codice AIC -> [farmaco, codConfezione, descrizione]
+let gruppi = null;      // farmaci con lo stesso nome e principio attivo (es. importazioni parallele) uniti
+
+export function caricaCatalogo() {
+  if (catalogo) return Promise.resolve(catalogo);
+  if (!caricamento) {
+    caricamento = fetch(new URL('catalogo/aifa.json', document.baseURI))
+      .then(r => { if (!r.ok) throw new Error('Catalogo non disponibile'); return r.json(); })
+      .then(c => { catalogo = c; indicizza(); return c; })
+      .catch(e => { caricamento = null; throw e; });
+  }
+  return caricamento;
+}
+
+export function versioneCatalogo() { return catalogo?.v || ''; }
+
+function normalizza(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+}
+
+function indicizza() {
+  perAic = new Map();
+  const perChiave = new Map();
+  for (const f of catalogo.f) {
+    const [codF, nome, pa, , , tipo, , conf] = f;
+    for (let i = 0; i < conf.length; i += 2) {
+      const aic = String(codF).padStart(6, '0') + String(conf[i]).padStart(3, '0');
+      perAic.set(aic, [f, conf[i], catalogo.t[conf[i + 1]]]);
+    }
+    const chiave = nome + '|' + pa;
+    let g = perChiave.get(chiave);
+    if (!g) {
+      g = { nome, pa, farmaci: [], tipo, cerca: ' ' + normalizza(nome) + ' ', cercaPa: ' ' + normalizza(pa) + ' ' };
+      perChiave.set(chiave, g);
+    }
+    g.farmaci.push(f);
+    if (tipo !== 2) g.tipo = tipo;      // se esiste l'originale, vale quello
+  }
+  gruppi = [...perChiave.values()];
+}
+
+// Link ufficiale AIFA al foglietto illustrativo (PDF), uguale a quello degli open data.
+export function linkFoglietto(f) {
+  return `https://api.aifa.gov.it/aifa-bdf-eif-be/1.0.0/organizzazione/${f[3]}/farmaci/${f[0]}/stampati?ts=FI`;
+}
+
+function voce(f, codC, descr) {
+  const aic = String(f[0]).padStart(6, '0') + String(codC).padStart(3, '0');
+  return {
+    aic, nome: f[1], principio: f[2], forma: catalogo.t[f[4]] || '', descrizione: descr,
+    omeopatico: f[5] === 1, fornitura: f[6], foglietto: linkFoglietto(f)
+  };
+}
+
+export function trovaAic(aic) {
+  const x = perAic?.get(aic);
+  return x ? voce(...x) : null;
+}
+
+// Ricerca per nome commerciale o principio attivo. Restituisce gruppi { nome, pa, id }.
+export function cerca(testo, max = 40) {
+  if (!gruppi) return [];
+  // I numeri ("tachipirina 1000") riguardano la confezione, non il nome: servono dopo, in confezioni().
+  const parole = normalizza(testo).split(' ').filter(p => p && !/^\d+$/.test(p));
+  if (!parole.length) return [];
+  const risultati = [];
+  for (let i = 0; i < gruppi.length; i++) {
+    const g = gruppi[i];
+    let punti = 0, ok = true;
+    for (const p of parole) {
+      if (g.cerca.includes(' ' + p)) punti += 10;
+      else if (g.cerca.includes(p)) punti += 4;
+      else if (g.cercaPa.includes(' ' + p)) punti += 3;
+      else { ok = false; break; }
+    }
+    if (!ok) continue;
+    if (g.cerca.startsWith(' ' + parole[0])) punti += 20;
+    if (g.tipo === 1) punti -= 15;            // gli omeopatici dopo
+    if (g.tipo === 2) punti -= 5;             // le importazioni parallele dopo
+    risultati.push([punti - g.nome.length / 50, i]);
+  }
+  risultati.sort((a, b) => b[0] - a[0]);
+  return risultati.slice(0, max).map(([, i]) => ({ id: i, nome: gruppi[i].nome, pa: gruppi[i].pa, omeopatico: gruppi[i].tipo === 1 }));
+}
+
+// Le confezioni di un gruppo, senza doppioni (le importazioni parallele ripetono le stesse descrizioni).
+// Se la ricerca conteneva numeri (es. "1000") le confezioni che li contengono vengono prima.
+export function confezioni(idGruppo, testo = '') {
+  const g = gruppi?.[idGruppo];
+  if (!g) return [];
+  const viste = new Map();
+  const farmaci = g.farmaci.slice().sort((a, b) => (a[5] === 2) - (b[5] === 2));
+  for (const f of farmaci) {
+    const conf = f[7];
+    for (let i = 0; i < conf.length; i += 2) {
+      const d = catalogo.t[conf[i + 1]];
+      if (!viste.has(d)) viste.set(d, voce(f, conf[i], d));
+    }
+  }
+  const numeri = normalizza(testo).split(' ').filter(p => /^\d+$/.test(p));
+  const lista = [...viste.values()];
+  if (!numeri.length) return lista;
+  const ha = v => numeri.every(n => new RegExp('(^|[^\\d.,])' + n + '(?![\\d])').test(v.descrizione));
+  return lista.filter(ha).concat(lista.filter(v => !ha(v)));
+}
+
+// ---- Dalla scheda AIFA ai campi del modulo ----
+
+function titolo(s) {
+  return String(s || '').toLowerCase().replace(/(^|[\s\-(/*])([a-zà-ù])/g, (m, a, b) => a + b.toUpperCase());
+}
+
+// "TACHIPIRINA" + "500 MG COMPRESSE" -> "Tachipirina 500 mg"
+export function nomeBreve(v) {
+  const dose = (v.descrizione.match(/\d+(?:[.,]\d+)?\s*(?:MG|G|MCG|µG|UI|U\.I\.|ML|%)(?:\s*\/\s*\d*(?:[.,]\d+)?\s*(?:ML|G|DOSE|ORE|H))?/i) || [''])[0];
+  const n = titolo(v.nome.replace(/^[A-Z]+\*/, ''));
+  const d = dose.toLowerCase().replace('.', ',').replace(/\s*\/\s*/, '/').replace(/(\d)([a-zµ%])/, '$1 $2');
+  return (dose ? `${n} ${d}` : n).slice(0, 200);
+}
+
+const UNITA = [
+  [/COMPRESS|CPR\b/, 'compresse'], [/CAPSUL|CPS\b|PERLE/, 'capsule'], [/BUSTIN/, 'bustine'],
+  [/FIAL/, 'fiale'], [/CEROTT/, 'cerotti'], [/SUPPOST|OVUL|FLACONCIN|CONTENITOR|PASTIGL|CARAMELL/, 'pezzi']
+];
+
+// Quantità e unità dalla descrizione della confezione, es. "20 COMPRESSE" o "FLACONE DA 5 ML".
+export function quantitaDa(v) {
+  const d = v.descrizione.toUpperCase();
+  for (const [re, unita] of UNITA) {
+    const m = [...d.matchAll(new RegExp('(\\d+)\\s*(?:' + re.source + ')', 'g'))].pop();
+    if (m) return { quantita: parseInt(m[1], 10), unita };
+  }
+  const ml = [...d.matchAll(/(\d+(?:[.,]\d+)?)\s*ML\b/g)].pop();
+  if (ml && !/\/\s*ML/.test(d.slice(ml.index, ml.index + ml[0].length + 3))) return { quantita: parseFloat(ml[1].replace(',', '.')), unita: 'ml' };
+  return { quantita: null, unita: '' };
+}
+
+// "500 MG COMPRESSE-10 COMPRESSE" -> "500 mg compresse - 10 compresse"
+export function descrizioneLeggibile(v) {
+  const d = String(v.descrizione || '').replace(/^[^A-Za-z0-9]+/, '').replace(/\s+/g, ' ').replace(/\s*[->]+\s*/g, ' – ').replace(/[,\s]+$/, '');
+  const l = d.toLowerCase().replace(/(\d)\.(\d)/g, '$1,$2');
+  return l.charAt(0).toUpperCase() + l.slice(1);
+}
+
+export function categoriaDa(v) {
+  const t = (v.forma + ' ' + v.descrizione).toUpperCase();
+  if (/COLLIRIO|OFTALM|NASAL|AURICOLAR/.test(t)) return 'Collirio/Nasale';
+  if (/CEROTT/.test(t)) return 'Cerotti/Bende';
+  return '';
+}
