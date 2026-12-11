@@ -212,6 +212,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .search-box{position:relative;}
 .search-box svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);}
 .search-box input{padding-left:40px;}
+.arm-search input{background:var(--fill);border-color:transparent;height:40px;font-size:17px;}
+.arm-search input:focus{background:var(--card);border-color:var(--accent);}
 .or-sep{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--faint);}
 .or-sep::before,.or-sep::after{content:"";flex:1;height:1px;background:var(--border);}
 .aifa-note{font-size:12px;color:var(--faint);text-align:center;line-height:1.4;}
@@ -287,6 +289,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- ARMADIETTO -->
 <main class="page active" id="pageArmadietto">
   <h1 class="page-title">Armadietto</h1>
+  <div class="search-box arm-search" id="armCercaBox" style="display:none">
+    <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+    <input type="search" id="armCerca" placeholder="Cerca nell'armadietto" aria-label="Cerca nell'armadietto" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaArmadietto()" onkeydown="if(event.key==='Escape'){this.value='';cercaArmadietto();this.blur();}"/>
+  </div>
   <div class="chips" id="armFilters">
     <button class="chip active" onclick="setArmFilter('tutti',this)">Tutti<span class="n" id="cntTutti"></span></button>
     <button class="chip" onclick="setArmFilter('warn',this)">In scadenza<span class="n" id="cntWarn"></span></button>
@@ -565,6 +571,7 @@ let profili = [];
 let currentProfiloId = null;
 let medicinali = [], terapie = [];
 let armFilter = 'tutti';
+let armQuery = '';
 let terapiaForm = { selectedMeds: {} };
 let selectedColor = COLORS[0];
 let unsubMed = null, unsubTer = null, unsubProfili = null;
@@ -755,6 +762,7 @@ function switchProfilo(id) {
   if (id === currentProfiloId) { closeModal('modalProfili'); return; }
   stopListeners();
   currentProfiloId = id;
+  azzeraRicercaArmadietto();
   localStorage.setItem('farm_profilo_' + uid, id);
   updateProfileHeader();
   startListeners();
@@ -1020,6 +1028,21 @@ window.showPage = name => {
   window.scrollTo(0,0);
 };
 window.azionePrincipale = () => { if(paginaCorrente==='Terapie') apriNuovaTerapia(); else apriAggiungi(); };
+window.cercaArmadietto = () => { armQuery=document.getElementById('armCerca').value; renderArmadietto(); };
+function azzeraRicercaArmadietto(){ armQuery=''; const i=document.getElementById('armCerca'); if(i) i.value=''; }
+window.cercaNelCatalogo = () => {
+  const q=armQuery.trim();
+  apriAggiungi();
+  document.getElementById('aifaQ').value=q;
+  if(q) cercaAifa();
+};
+// Ricerca nell'armadietto: ogni parola digitata deve comparire in nome, principio attivo, categoria, confezione o note.
+// Senza accenti e senza distinzione tra maiuscole e minuscole ("ibuprofene" trova "Moment", "tachi" trova "Tachipirina").
+function normRicerca(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function corrispondeRicerca(m,parole){
+  const testo=' '+normRicerca([m.nome,m.principio,m.categoria,m.confezione,m.note].join(' '))+' ';
+  return parole.every(p=>testo.includes(p));
+}
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
 window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
 window.closeModal = id => document.getElementById(id).style.display='none';
@@ -1048,7 +1071,7 @@ function pillScadenza(m){
   if(s==='warn'){ const d=giorniAScadenza(m.scadenza); return `<span class="pill pill-warn">${d<=31?`Tra ${d} giorni`:esc(fmtDate(m.scadenza))}</span>`; }
   return '';
 }
-function rigaMedicinale(m){
+function rigaMedicinale(m,conPrincipio){
   const s=getScadStatus(m.scadenza);
   const g=giorniScorte(m);
   let destra=pillScadenza(m);
@@ -1057,7 +1080,7 @@ function rigaMedicinale(m){
   const reali=scorteReali(m);
   const qta=reali!==null?`${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}`:'';
   const inTerapia=terapieAttiveDi(m.id).length?'In terapia':'';
-  const sub=[inTerapia||esc(m.categoria||''),qta].filter(Boolean).join(' · ');
+  const sub=[conPrincipio&&m.principio?esc(titoloCase(m.principio)):(inTerapia||esc(m.categoria||'')),qta].filter(Boolean).join(' · ');
   return `<button class="row" onclick="apriDettaglio(${jsArg(m.id)})">
     <span class="row-main"><span class="row-title" style="display:block">${esc(m.nome)}</span><span class="row-sub" style="display:block">${sub}</span></span>
     ${destra}
@@ -1071,6 +1094,7 @@ function renderArmadietto() {
   const sb=medicinali.filter(m=>isScorteBassa(m)).length;
   const cnt=(id,n)=>document.getElementById(id).textContent=n?' '+n:'';
   cnt('cntTutti',medicinali.length);cnt('cntWarn',warn);cnt('cntExp',exp);cnt('cntScorte',sb);
+  document.getElementById('armCercaBox').style.display=medicinali.length?'':'none';
 
   let items=medicinali.filter(m=>{
     const s=getScadStatus(m.scadenza);
@@ -1078,6 +1102,17 @@ function renderArmadietto() {
     if(armFilter==='scorte')return isScorteBassa(m);
     return s===armFilter;
   });
+  const parole=medicinali.length?normRicerca(armQuery).split(' ').filter(Boolean):[];
+  if(parole.length){
+    items=items.filter(m=>corrispondeRicerca(m,parole));
+    if(!items.length){
+      const altrove=armFilter!=='tutti'&&medicinali.some(m=>corrispondeRicerca(m,parole));
+      lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('pill')}</div><p>Nessun farmaco trovato</p><small>${altrove?'Con questo filtro non c\'è, ma tra tutti i farmaci sì':'Non c\'è nell\'armadietto di '+esc(profiloAttivo()?.nome||'questo profilo')}</small>${altrove?'<button class="btn btn-plain" style="margin-top:14px" onclick="setArmFilter(\'tutti\',document.querySelector(\'#armFilters .chip\'))">Cerca in tutti</button>':'<button class="btn btn-plain" style="margin-top:14px" onclick="cercaNelCatalogo()">Cerca nel catalogo per aggiungerlo</button>'}</div>`;
+      return;
+    }
+    lista.innerHTML=`<div><div class="section-title" style="margin:0 0 8px">${items.length===1?'1 risultato':items.length+' risultati'}</div><div class="group">${items.map(m=>rigaMedicinale(m,true)).join('')}</div></div>`;
+    return;
+  }
   if(!items.length){
     const vuoto=armFilter==='tutti';
     lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic(vuoto?'pill':'check')}</div><p>${vuoto?'L\'armadietto è vuoto':'Niente da segnalare'}</p><small>${vuoto?'Tocca + in alto per aggiungere un farmaco':'Nessun farmaco in questa lista'}</small></div>`;
