@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Regole di sicurezza di Farmacia di Casa.
+// Regole di sicurezza di Cerottino.
 // Struttura dei dati:
 //   users/{uid}/profili/{profiloId}
 //   users/{uid}/profili/{profiloId}/medicinali/{medId}

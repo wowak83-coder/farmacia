@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Farmacia di Casa</title>
+<title>Cerottino</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#F5F6F4">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Farmacia">
+<meta name="apple-mobile-web-app-title" content="Cerottino">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{
@@ -255,7 +255,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- NOT LOGGED -->
 <div class="not-logged" id="notLogged" style="display:none">
   <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
-  <h2>Farmacia di Casa</h2>
+  <h2>Cerottino</h2>
   <p>Per usare l'app devi prima accedere con Google, <strong>una volta sola</strong>, da Chrome.</p>
   <a class="btn-chrome" href="https://wowak83-coder.github.io/farmacia/login.html" target="_blank">Apri l'accesso in Chrome</a>
   <div class="steps-box">
@@ -345,7 +345,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="row" href="privacy.html#avviso-medico"><span class="row-main row-title">Avvertenze d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
-    <p class="note-text">Farmacia di Casa ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
+    <p class="note-text">Cerottino ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
     <div class="group-label">Account</div>
     <div class="group">
       <button class="row" onclick="esci()"><span class="row-main row-title">Esci</span></button>
@@ -378,7 +378,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <div class="modal-overlay" id="modalConsenso" style="display:none">
   <div class="modal">
     <div class="modal-head"><div class="modal-title">Prima di iniziare</div></div>
-    <p class="note-text" style="margin-top:0">Farmacia di Casa conserva i farmaci e le terapie che inserisci per te e per i tuoi familiari. Sono <strong>dati relativi alla salute</strong>: per trattarli ci serve il tuo consenso esplicito.</p>
+    <p class="note-text" style="margin-top:0">Cerottino conserva i farmaci e le terapie che inserisci per te e per i tuoi familiari. Sono <strong>dati relativi alla salute</strong>: per trattarli ci serve il tuo consenso esplicito.</p>
     <ul class="note-text" style="padding-left:22px">
       <li>I dati sono salvati su server nell'Unione Europea e li vedi solo tu.</li>
       <li>Niente pubblicità, niente profilazione, nessuna vendita di dati.</li>
@@ -537,7 +537,7 @@ import { scansiona } from './scanner.js';
 if (isNative) {
   document.getElementById('notLogged').innerHTML = `
     <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
-    <h2>Farmacia di Casa</h2>
+    <h2>Cerottino</h2>
     <p>Accedi per ritrovare i tuoi medicinali e le tue terapie.</p>
     <a class="btn-chrome" href="login.html">Accedi</a>`;
 }

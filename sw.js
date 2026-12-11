@@ -1,4 +1,4 @@
-const CACHE = 'farmacia-v8';
+const CACHE = 'farmacia-v9';
 const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js',
   '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js'];
 

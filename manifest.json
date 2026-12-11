@@ -1,6 +1,6 @@
 {
-  "name": "Farmacia di Casa",
-  "short_name": "Farmacia",
+  "name": "Cerottino",
+  "short_name": "Cerottino",
   "description": "Gestione medicinali di casa con scadenze",
   "start_url": "/farmacia/",
   "scope": "/farmacia/",
