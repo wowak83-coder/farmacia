@@ -133,6 +133,13 @@ svg.i.xs{width:16px;height:16px;}
 .btn-plain{background:var(--fill);color:var(--ink);}
 .btn-danger-soft{background:var(--danger-soft);color:var(--danger);}
 .btn-full{width:100%;}
+.icon-btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--border);}
+.icon-btn.ghost:active{background:var(--fill);}
+.group-label{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:20px 4px 8px;}
+.row.danger .row-title{color:var(--danger);}
+a.row{color:inherit;text-decoration:none;}
+.note-text{font-size:14px;color:var(--muted);line-height:1.45;margin:8px 4px 0;}
+.note-text a{color:var(--accent);}
 .btn-sm{height:38px;font-size:15px;padding:0 14px;border-radius:10px;}
 .btn-x{background:none;border:none;color:var(--faint);width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;flex-shrink:0;}
 .btn-x:active{color:var(--danger);background:var(--danger-soft);}
@@ -262,6 +269,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </button>
   <div class="topbar-right">
     <div class="db-status" id="dbStatus"><div class="dot"></div><span id="dbStatusText">—</span></div>
+    <button class="icon-btn ghost" onclick="openModal('modalImpostazioni')" aria-label="Impostazioni e account">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg>
+    </button>
     <button class="icon-btn" id="btnAggiungi" onclick="azionePrincipale()" aria-label="Aggiungi farmaco">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
@@ -307,6 +317,67 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group" id="profileList"></div>
     <div class="modal-actions">
       <button class="btn btn-soft btn-full" onclick="openModal('modalNuovoProfilo');closeModal('modalProfili')">Nuovo profilo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMPOSTAZIONI E ACCOUNT -->
+<div class="modal-overlay" id="modalImpostazioni" style="display:none" onclick="closeModalOutside(event,'modalImpostazioni')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Account</div><button class="link-btn" onclick="closeModal('modalImpostazioni')">Fine</button></div>
+    <div class="group">
+      <div class="row" style="cursor:default"><span class="row-main"><div class="row-title" id="accountEmail">—</div><div class="row-sub" id="accountProvider"></div></span></div>
+    </div>
+    <div class="group-label">Informazioni</div>
+    <div class="group">
+      <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a class="row" href="privacy.html#avviso-medico"><span class="row-main row-title">Avvertenze d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    </div>
+    <p class="note-text">Farmacia di Casa ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
+    <div class="group-label">Account</div>
+    <div class="group">
+      <button class="row" onclick="esci()"><span class="row-main row-title">Esci</span></button>
+      <button class="row danger" onclick="openModal('modalEliminaAccount');closeModal('modalImpostazioni')"><span class="row-main row-title">Elimina account</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ELIMINA ACCOUNT -->
+<div class="modal-overlay" id="modalEliminaAccount" style="display:none" onclick="closeModalOutside(event,'modalEliminaAccount')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Elimina account</div><button class="link-btn" id="btnAnnullaElimina" onclick="closeModal('modalEliminaAccount')">Annulla</button></div>
+    <p class="note-text" style="margin-top:0">Verranno cancellati per sempre, da questo telefono e dai nostri server:</p>
+    <ul class="note-text" style="padding-left:22px">
+      <li>tutti i profili (anche quelli dei familiari);</li>
+      <li>tutti i farmaci dell'armadietto e le terapie;</li>
+      <li>i promemoria programmati;</li>
+      <li>il tuo account di accesso.</li>
+    </ul>
+    <p class="note-text">L'operazione non si può annullare. Per sicurezza ti chiederemo di confermare il tuo account.</p>
+    <label class="check-row" for="chkElimina" style="margin-top:16px"><input type="checkbox" id="chkElimina" onchange="document.getElementById('btnEliminaAccount').disabled=!this.checked"/>Ho capito, voglio eliminare tutto</label>
+    <div class="modal-actions">
+      <button class="btn btn-danger-soft btn-full" id="btnEliminaAccount" disabled onclick="eliminaAccount()">Elimina definitivamente</button>
+      <div class="note-text" id="eliminaStato" style="text-align:center;margin:0"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CONSENSO PRIVACY (bloccante, una volta per versione dell'informativa) -->
+<div class="modal-overlay" id="modalConsenso" style="display:none">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Prima di iniziare</div></div>
+    <p class="note-text" style="margin-top:0">Farmacia di Casa conserva i farmaci e le terapie che inserisci per te e per i tuoi familiari. Sono <strong>dati relativi alla salute</strong>: per trattarli ci serve il tuo consenso esplicito.</p>
+    <ul class="note-text" style="padding-left:22px">
+      <li>I dati sono salvati su server nell'Unione Europea e li vedi solo tu.</li>
+      <li>Niente pubblicità, niente profilazione, nessuna vendita di dati.</li>
+      <li>Puoi eliminare tutto in qualsiasi momento da Account → Elimina account.</li>
+      <li>L'app non sostituisce il parere del medico o del farmacista.</li>
+    </ul>
+    <p class="note-text"><a href="privacy.html">Leggi l'informativa completa</a></p>
+    <label class="check-row" for="chkConsenso" style="margin-top:16px;align-items:flex-start"><input type="checkbox" id="chkConsenso" style="margin-top:3px" onchange="document.getElementById('btnConsenso').disabled=!this.checked"/>Acconsento al trattamento dei dati sulla salute miei e dei familiari che inserisco, come descritto nell'informativa.</label>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="btnConsenso" disabled onclick="accettaConsenso()">Continua</button>
+      <button class="link-btn" onclick="esci()">Non accetto, esci</button>
     </div>
   </div>
 </div>
@@ -433,10 +504,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <script type="module">
-import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, writeBatch }
+import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { auth, db, isNative, LocalNotifications } from './firebase-init.js';
+import { auth, db, isNative, LocalNotifications, FirebaseAuthentication } from './firebase-init.js';
+const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
+  GoogleAuthProvider, OAuthProvider } = fbAuth;
 import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
 import { scansiona } from './scanner.js';
 
@@ -494,9 +567,9 @@ onAuthStateChanged(auth, user => {
   if (user) {
     uid = user.uid;
     document.getElementById('notLogged').style.display = 'none';
+    mostraAccount(user);
     setStatus('connected', 'Sincronizzato');
-    initProfili();
-    requestNotifPerm();
+    verificaConsenso().then(ok => { if (ok) avviaApp(); });
   } else {
     if (isNative) { window.location.replace('login.html'); return; }
     uid = null;
@@ -505,6 +578,128 @@ onAuthStateChanged(auth, user => {
     stopListeners();
   }
 });
+
+function avviaApp() {
+  if (unsubProfili) return;
+  initProfili();
+  requestNotifPerm();
+}
+
+// ---- CONSENSO PRIVACY ----
+// I farmaci sono dati sulla salute (art. 9 GDPR): serve un consenso esplicito.
+// Lo chiediamo una volta per versione dell'informativa e lo salviamo in users/{uid}.
+const CONSENSO_VERSIONE = '2026-12-11';
+async function verificaConsenso() {
+  const chiave = 'farm_consenso_' + uid;
+  if (localStorage.getItem(chiave) === CONSENSO_VERSIONE) return true;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (snap.exists() && snap.data().consenso?.versione === CONSENSO_VERSIONE) {
+      localStorage.setItem(chiave, CONSENSO_VERSIONE);
+      return true;
+    }
+  } catch (e) { console.error(e); }
+  document.getElementById('modalConsenso').style.display = 'flex';
+  return false;
+}
+window.accettaConsenso = async () => {
+  const btn = document.getElementById('btnConsenso');
+  btn.disabled = true;
+  try {
+    await setDoc(doc(db, 'users', uid), { consenso: { versione: CONSENSO_VERSIONE, data: Date.now() } }, { merge: true });
+    localStorage.setItem('farm_consenso_' + uid, CONSENSO_VERSIONE);
+    document.getElementById('modalConsenso').style.display = 'none';
+    avviaApp();
+  } catch (e) {
+    console.error(e); btn.disabled = false;
+    showToast('Salvataggio non riuscito, controlla la connessione');
+  }
+};
+
+// ---- ACCOUNT ----
+function providerDi(user) { return user?.providerData?.[0]?.providerId || ''; }
+function mostraAccount(user) {
+  document.getElementById('accountEmail').textContent = user.email || user.displayName || 'Account';
+  const p = providerDi(user);
+  document.getElementById('accountProvider').textContent =
+    p === 'google.com' ? 'Accesso con Google' : p === 'apple.com' ? 'Accesso con Apple' : '';
+}
+
+async function chiudiSessione() {
+  stopListeners();
+  if (unsubProfili) { unsubProfili(); unsubProfili = null; }
+  if (isNative) {
+    try {
+      const pending = await LocalNotifications.getPending();
+      if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+    } catch (e) { console.error(e); }
+    try { await FirebaseAuthentication.signOut(); } catch (e) { console.error(e); }
+  }
+}
+
+window.esci = async () => {
+  await chiudiSessione();
+  await signOut(auth);
+  if (isNative) window.location.replace('login.html');
+  else window.location.reload();
+};
+
+// Chiede di nuovo l'accesso (Firebase lo pretende prima di cancellare un account).
+// Per Apple restituisce anche il codice che serve a revocare l'accesso all'app.
+async function confermaIdentita(user) {
+  const p = providerDi(user);
+  if (p === 'apple.com') {
+    if (!isNative) { await reauthenticateWithPopup(user, new OAuthProvider('apple.com')); return null; }
+    const r = await FirebaseAuthentication.signInWithApple();
+    const cred = new OAuthProvider('apple.com').credential({ idToken: r.credential?.idToken, rawNonce: r.credential?.nonce });
+    await reauthenticateWithCredential(user, cred);
+    return r.credential?.authorizationCode || null;
+  }
+  if (isNative) {
+    const r = await FirebaseAuthentication.signInWithGoogle();
+    await reauthenticateWithCredential(user, GoogleAuthProvider.credential(r.credential?.idToken));
+  } else {
+    await reauthenticateWithPopup(user, new GoogleAuthProvider());
+  }
+  return null;
+}
+
+window.eliminaAccount = async () => {
+  const user = auth.currentUser;
+  if (!user) return;
+  const stato = t => document.getElementById('eliminaStato').textContent = t;
+  const btn = document.getElementById('btnEliminaAccount');
+  btn.disabled = true;
+  document.getElementById('btnAnnullaElimina').disabled = true;
+  try {
+    stato('Conferma il tuo account…');
+    const codiceApple = await confermaIdentita(user);
+    stato('Elimino i dati…');
+    // Fermiamo i listener: altrimenti, rimasti senza profili, ne ricreerebbe uno.
+    stopListeners();
+    if (unsubProfili) { unsubProfili(); unsubProfili = null; }
+    const profiliSnap = await getDocs(collection(db, 'users', uid, 'profili'));
+    for (const p of profiliSnap.docs) await eliminaProfiloCompleto(p.id);
+    await deleteDoc(doc(db, 'users', uid));
+    // Apple chiede di revocare anche il collegamento "Accedi con Apple".
+    if (codiceApple && fbAuth.revokeAccessToken) {
+      try { await fbAuth.revokeAccessToken(auth, codiceApple); } catch (e) { console.error('Revoca Apple:', e); }
+    }
+    stato('Elimino l\'account…');
+    await chiudiSessione();
+    await deleteUser(user);
+    Object.keys(localStorage).filter(k => k.startsWith('farm_')).forEach(k => localStorage.removeItem(k));
+    alert('Account eliminato. Tutti i tuoi dati sono stati cancellati.');
+    window.location.replace(isNative ? 'login.html' : 'index.html');
+  } catch (e) {
+    console.error(e);
+    const annullato = /cancel|closed|popup-closed|12501|1001/i.test(String(e?.code || e?.message || e));
+    stato(annullato ? 'Operazione annullata: non è stato cancellato nulla.' : 'Eliminazione non riuscita: ' + (e?.message || e) + '. Riprova.');
+    btn.disabled = false;
+    document.getElementById('btnAnnullaElimina').disabled = false;
+    if (!unsubProfili && auth.currentUser) avviaApp();
+  }
+};
 
 // ---- PROFILI ----
 async function initProfili() {
