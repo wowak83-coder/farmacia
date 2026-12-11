@@ -1,0 +1,75 @@
+// Prove dello storico dosi, dell'aderenza, del promemoria ricetta e del PDF.
+// Uso: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { storico, dosiDelGiorno, aggiornaPrese, giornoAvvisoRicetta, terapiaPrevistaIl, aggiungiGiorni, GIORNI_STORICO } from '../calcoli.js';
+import { creaRapportoPdf } from '../rapporto.js';
+import { aCapo } from '../pdf.js';
+
+const adesso = new Date(2026, 11, 11, 12, 0); // 11 dicembre 2026, ore 12
+const med = { id: 'm1', nome: 'Amoxicillina', unita: 'compresse', quantita: 20, soglia: 5, ricetta: true };
+const terapia = {
+  id: 't1', nome: 'Antibiotico', attiva: true, cronica: false, inizio: '2026-12-08', fine: '2026-12-20',
+  createdAt: new Date(2026, 11, 8, 9).getTime(),
+  medicinali: [{ medId: 'm1', nome: 'Amoxicillina', posDosi: 2, posQxDose: 1, alarms: ['08:00', '20:00'] }],
+  prese: { '2026-12-08': ['m1@08:00', 'm1@20:00'], '2026-12-09': ['m1@08:00'], '2026-12-11': ['m1@08:00'] }
+};
+
+test('storico: prese, saltate e dosi future di oggi', () => {
+  const s = storico([terapia], [med], '2026-12-05', '2026-12-11', adesso);
+  // 8: 2/2, 9: 1/2, 10: 0/2, 11: 1/1 (le 20:00 non è ancora passata)
+  assert.equal(s.previste, 7);
+  assert.equal(s.prese, 4);
+  assert.equal(s.percentuale, 57);
+  assert.equal(s.giorni.find(g => g.data === '2026-12-07').previste, 0);
+  assert.deepEqual(s.perFarmaco.map(f => [f.nome, f.prese, f.previste]), [['Amoxicillina', 4, 7]]);
+});
+
+test('le pause non contano come dosi saltate', () => {
+  const t = { ...terapia, pause: [{ dal: '2026-12-09', al: '2026-12-11' }] };
+  assert.equal(terapiaPrevistaIl(t, '2026-12-09'), false);
+  assert.equal(terapiaPrevistaIl(t, '2026-12-10'), false);
+  assert.equal(terapiaPrevistaIl(t, '2026-12-11'), true);
+  const inPausa = { ...terapia, attiva: false, pausaDal: '2026-12-10' };
+  assert.equal(terapiaPrevistaIl(inPausa, '2026-12-09'), true);
+  assert.equal(terapiaPrevistaIl(inPausa, '2026-12-10'), false);
+});
+
+test('una dose presa con un orario poi tolto resta nello storico', () => {
+  const t = { ...terapia, medicinali: [{ ...terapia.medicinali[0], alarms: ['09:00'] }] };
+  const d = dosiDelGiorno([t], [med], '2026-12-08');
+  assert.deepEqual(d.map(x => [x.ora, x.presa]), [['08:00', true], ['09:00', false], ['20:00', true]]);
+});
+
+test('aggiornaPrese: segna, toglie e scarta i giorni troppo vecchi', () => {
+  const vecchio = aggiungiGiorni('2026-12-11', -(GIORNI_STORICO + 1));
+  let p = aggiornaPrese({ [vecchio]: ['x@08:00'], '2026-12-10': ['m1@08:00'] }, '2026-12-10', 'm1@20:00', '2026-12-11');
+  assert.deepEqual(p, { '2026-12-10': ['m1@08:00', 'm1@20:00'] });
+  p = aggiornaPrese({ '2026-12-10': ['m1@08:00'] }, '2026-12-10', 'm1@08:00', '2026-12-11');
+  assert.deepEqual(p, {});
+});
+
+test('promemoria ricetta: giorno in cui le scorte scendono alla soglia', () => {
+  const t = { ...terapia, fine: '2027-01-30' };
+  // 20 compresse dall'8/12, 2 al giorno: all'11/12 ne restano ~14 → 7 giorni, soglia 5 → avviso il 13/12
+  assert.equal(giornoAvvisoRicetta(med, [t], adesso), '2026-12-13');
+  assert.equal(giornoAvvisoRicetta({ ...med, ricetta: false }, [t], adesso), null);
+  assert.equal(giornoAvvisoRicetta({ ...med, ricettaChiesta: '2026-12-10' }, [t], adesso), null);
+  // Dopo un nuovo acquisto (scorte aggiornate) la ricetta chiesta prima non vale più.
+  assert.equal(giornoAvvisoRicetta({ ...med, ricettaChiesta: '2026-12-01', dataAggiornaScorte: '2026-12-05' }, [t], adesso), '2026-12-13');
+});
+
+test('aCapo spezza le righe lunghe', () => {
+  const righe = aCapo('Prendere a stomaco pieno con un bicchiere d\'acqua, mattina e sera', 100, 10);
+  assert.ok(righe.length > 1);
+});
+
+test('il PDF per il medico è un PDF valido', () => {
+  const bytes = creaRapportoPdf({ profilo: { nome: 'Mamma' }, terapie: [terapia], medicinali: [med], giorni: 30, adesso });
+  const s = Buffer.from(bytes).toString('latin1');
+  assert.ok(s.startsWith('%PDF-1.4'));
+  assert.ok(s.trimEnd().endsWith('%%EOF'));
+  const xref = Number(s.match(/startxref\n(\d+)/)[1]);
+  assert.equal(s.slice(xref, xref + 4), 'xref');
+  assert.ok(s.includes('Riepilogo terapie'));
+});

@@ -1,6 +1,7 @@
-const CACHE = 'farmacia-v9';
+const CACHE = 'farmacia-v10';
 const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js',
-  '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js'];
+  '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js',
+  '/farmacia/calcoli.js', '/farmacia/pdf.js', '/farmacia/rapporto.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
 let scheduledAlarms = {};

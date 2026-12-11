@@ -138,6 +138,26 @@ svg.i.xs{width:16px;height:16px;}
 .group-label{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:20px 4px 8px;}
 .row.danger .row-title{color:var(--danger);}
 a.row{color:inherit;text-decoration:none;}
+
+/* ADERENZA E STORICO */
+.adh{display:block;width:100%;border:none;text-align:left;padding:14px 16px;cursor:pointer;font:inherit;color:inherit;}
+.adh:active{background:var(--accent-tint);}
+.adh-head{display:flex;align-items:center;gap:14px;}
+.adh-pct{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;min-width:76px;}
+.adh-pct.ok{color:var(--accent);} .adh-pct.warn{color:var(--warn);} .adh-pct.crit{color:var(--danger);}
+.adh-bars{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:14px;}
+.adh-bars span{flex:1;border-radius:3px;background:var(--fill);height:100%;position:relative;overflow:hidden;}
+.adh-bars span.vuoto{height:3px;}
+.adh-bars span i{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:3px;}
+.adh-bars span i.warn{background:#D08A1A;} .adh-bars span i.crit{background:var(--danger);}
+.adh-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:6px;}
+.day-label{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--muted);margin:20px 4px 8px;}
+.dose.missed .row-title{color:var(--danger);}
+input[type="checkbox"].switch{display:block;width:51px;height:31px;border-radius:999px;border:none;background:#D9DDD9;position:relative;cursor:pointer;flex-shrink:0;transition:background .2s;}
+input[type="checkbox"].switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border:none;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transform:none;transition:transform .2s;}
+input[type="checkbox"].switch:checked{background:var(--accent);}
+input[type="checkbox"].switch:checked::after{width:27px;height:27px;border:none;transform:translateX(20px);}
+.dose.nostrike .row-title{text-decoration:none;color:var(--ink);}
 .note-text{font-size:14px;color:var(--muted);line-height:1.45;margin:8px 4px 0;}
 .note-text a{color:var(--accent);}
 .btn-sm{height:38px;font-size:15px;padding:0 14px;border-radius:10px;}
@@ -310,6 +330,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="page-sub" id="oggiSub"></div>
   </div>
   <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
+  <div id="aderenzaWrap"></div>
   <div id="listaTerapie" style="display:flex;flex-direction:column;gap:10px"></div>
 </main>
 
@@ -462,6 +483,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         </div>
       </div>
       <div class="field"><label for="mSoglia">Avvisami quando restano scorte per (giorni)</label><input type="number" id="mSoglia" value="7" min="1" max="60" inputmode="numeric"/></div>
+      <label class="check-row" for="mRicetta" style="justify-content:space-between"><span><span style="display:block">Serve la ricetta</span><small style="display:block;font-size:13px;color:var(--muted)">Quando sta per finire ti ricordo di chiederla al medico</small></span><input type="checkbox" class="switch" id="mRicetta"/></label>
       <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" placeholder="Facoltative"/></div>
       <div class="modal-actions" style="margin-top:6px">
         <button class="btn btn-primary btn-full" onclick="salvaMedicinale()">Salva nell'armadietto</button>
@@ -498,6 +520,23 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: STORICO DOSI -->
+<div class="modal-overlay" id="modalStorico" style="display:none" onclick="closeModalOutside(event,'modalStorico')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Storico dosi</div><button class="link-btn" onclick="closeModal('modalStorico')">Chiudi</button></div>
+    <div class="seg" role="group" aria-label="Periodo" id="storicoPeriodo">
+      <button data-g="7" onclick="setPeriodoStorico(7)">7 giorni</button>
+      <button data-g="30" class="on" onclick="setPeriodoStorico(30)">30 giorni</button>
+      <button data-g="90" onclick="setPeriodoStorico(90)">90 giorni</button>
+    </div>
+    <div id="storicoBody" style="margin-top:16px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="btnPdf" onclick="esportaPdf()"></button>
+      <p class="note-text" style="text-align:center;margin-top:0">Terapie, dosi prese e saltate e farmaci di questo profilo, nel periodo scelto.</p>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: TERAPIA -->
 <div class="modal-overlay" id="modalTerapia" style="display:none" onclick="closeModalOutside(event,'modalTerapia')">
   <div class="modal">
@@ -527,11 +566,13 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { auth, db, isNative, LocalNotifications, FirebaseAuthentication } from './firebase-init.js';
+import { auth, db, isNative, LocalNotifications, FirebaseAuthentication, Filesystem, Share } from './firebase-init.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider } = fbAuth;
 import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
 import { scansiona } from './scanner.js';
+import * as calc from './calcoli.js';
+import { creaRapportoPdf } from './rapporto.js';
 
 // Nell'app iOS il login si fa nella pagina locale, non in Chrome.
 if (isNative) {
@@ -561,7 +602,10 @@ const ICONS = {
   back:'<path d="M15 6l-6 6 6 6"/>',
   doc:'<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>',
   paw:'<ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/>',
-  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  rx:'<path d="M7 3h7l4 4v14H7zM14 3v4h4"/><path d="M10 11h2.5a1.75 1.75 0 0 1 0 3.5H10V11zM10 14.5V18M12.5 14.5L15 18"/>',
+  chart:'<path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/>',
+  share:'<path d="M12 15V4M8 8l4-4 4 4M6 12v7h12v-7"/>'
 };
 const SPECIE = ['Cane', 'Gatto', 'Coniglio', 'Uccello', 'Roditore', 'Cavallo', 'Altro'];
 function ic(name, cls='') { return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||''}</svg>`; }
@@ -874,7 +918,7 @@ function startListeners() {
   stopListeners();
   if (!currentProfiloId) return;
   unsubMed = onSnapshot(query(medCol(), orderBy('nome','asc')),
-    snap => { medicinali = snap.docs.map(d=>({id:d.id,...d.data()})); renderArmadietto(); aggiornaDettaglioAperto(); });
+    snap => { medicinali = snap.docs.map(d=>({id:d.id,...d.data()})); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); });
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
     snap => { terapie = snap.docs.map(d=>({id:d.id,...d.data()})); renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); });
 }
@@ -915,8 +959,29 @@ function riprogrammaNotificheNative() {
     try {
       const oggi = new Date().toISOString().split('T')[0];
       const notifiche = [];
+      const ricette = [];
+      const adesso = new Date();
       for (const p of profili) {
         const snap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'terapie'));
+        // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
+        const terP = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (terP.some(t => t.attiva)) {
+          const medSnap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'medicinali'));
+          medSnap.forEach(d => {
+            const med = { id: d.id, ...d.data() };
+            const giorno = calc.giornoAvvisoRicetta(med, terP, adesso);
+            if (!giorno) return;
+            const [y, mo, g] = giorno.split('-').map(Number);
+            let quando = new Date(y, mo - 1, g, 9, 0);
+            if (quando <= adesso) quando = new Date(adesso.getTime() + 60 * 60 * 1000); // già in soglia: tra un'ora
+            const gg = calc.giorniScorte(med, terP, adesso);
+            ricette.push({
+              title: `Chiedi la ricetta per ${med.nome}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
+              body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.',
+              schedule: { at: quando, allowWhileIdle: true }
+            });
+          });
+        }
         snap.forEach(d => {
           const t = d.data();
           if (!t.attiva) return;
@@ -937,7 +1002,10 @@ function riprogrammaNotificheNative() {
       if (pending.notifications.length) {
         await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
       }
-      if (notifiche.length) await LocalNotifications.schedule({ notifications: notifiche.slice(0, 64) });
+      // iOS tiene al massimo 64 notifiche: fino a 8 posti per le ricette, il resto alle dosi.
+      const ric = ricette.slice(0, 8).map((n, i) => ({ ...n, id: 1000 + i }));
+      const tutte = [...notifiche.slice(0, 64 - ric.length), ...ric];
+      if (tutte.length) await LocalNotifications.schedule({ notifications: tutte });
     } catch (e) { console.error('Notifiche native:', e); }
   }, 800);
 }
@@ -956,44 +1024,13 @@ function fmtDate(s){ if(!s)return '—';const[y,m]=s.split('-');return['Gen','Fe
 function fmtDateFull(s){ if(!s)return '—';const[y,m,d]=s.split('-');return`${d}/${m}/${y}`; }
 function iniziale(n){ return (String(n||'?').trim()[0]||'?').toUpperCase(); }
 function shake(el){ el.style.animation='none';el.offsetHeight;el.style.animation='shake .3s ease';el.addEventListener('animationend',()=>el.style.animation='',{once:true}); }
-function consumoGiornaliero(medId){ const oggi=new Date().toISOString().split('T')[0];let tot=0;terapie.forEach(t=>{if(!t.attiva)return;if(!t.cronica&&t.fine&&t.fine<oggi)return;(t.medicinali||[]).forEach(m=>{if(m.medId===medId)tot+=(parseFloat(m.posDosi)||0)*(parseFloat(m.posQxDose)||0);});});return tot; }
-
-// Calcola le unità già consumate dalla data di inizio terapia (o ultimo aggiornamento scorte) ad oggi
-function unitaConsumateFinora(medId){
-  const oggi=new Date();
-  const oggiStr=oggi.toISOString().split('T')[0];
-  const med=medicinali.find(m=>m.id===medId);
-  let tot=0;
-  terapie.forEach(t=>{
-    if(!t.attiva) return;
-    if(!t.cronica&&t.fine&&t.fine<oggiStr) return;
-    if(!t.inizio) return;
-    // Usa dataAggiornaScorte se presente e più recente dell'inizio terapia
-    const dataRef = med?.dataAggiornaScorte && med.dataAggiornaScorte>t.inizio
-      ? new Date(med.dataAggiornaScorte)
-      : new Date(t.inizio);
-    if(dataRef>oggi) return;
-    const giorniTrascorsi=Math.floor((oggi-dataRef)/86400000);
-    (t.medicinali||[]).forEach(m=>{
-      if(m.medId===medId){
-        const consumoGiorno=(parseFloat(m.posDosi)||0)*(parseFloat(m.posQxDose)||0);
-        tot+=consumoGiorno*giorniTrascorsi;
-      }
-    });
-  });
-  return tot;
-}
-
-// Scorta reale = scorta inserita - unità consumate dalla data inizio terapia
-function scorteReali(med){
-  if(!med.quantita) return null;
-  const consumate=unitaConsumateFinora(med.id);
-  return Math.max(0, parseFloat(med.quantita)-consumate);
-}
-
-function giorniScorte(med){ const c=consumoGiornaliero(med.id);const s=scorteReali(med);if(!c||s===null)return null;return Math.floor(s/c); }
-function sogliaMed(med){ return med.soglia||7; }
-function isScorteBassa(med){ const g=giorniScorte(med);return g!==null&&g<=sogliaMed(med); }
+// Calcoli delle scorte: la logica è in calcoli.js, qui li applichiamo al profilo aperto.
+function consumoGiornaliero(medId){ return calc.consumoGiornaliero(medId,terapie); }
+function scorteReali(med){ return calc.scorteReali(med,terapie); }
+function giorniScorte(med){ return calc.giorniScorte(med,terapie); }
+function sogliaMed(med){ return calc.sogliaMed(med); }
+function isScorteBassa(med){ return calc.isScorteBassa(med,terapie); }
+function ricettaChiesta(med){ return calc.ricettaGiaChiesta(med,oggiLocale()); }
 
 function testoGiorniScorte(g){ return g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
 const SINGOLARE={compresse:'compressa',capsule:'capsula',bustine:'bustina',fiale:'fiala',cerotti:'cerotto',pezzi:'pezzo'};
@@ -1008,6 +1045,15 @@ function renderScorteBanner(){
   const inEsaurimento=medicinali.filter(m=>isScorteBassa(m)).sort((a,b)=>giorniScorte(a)-giorniScorte(b));
   wrap.innerHTML=inEsaurimento.map(m=>{
     const g=giorniScorte(m);
+    // Farmaci con ricetta: il primo passo è chiederla al medico, quindi l'avviso lo dice e apre la scheda.
+    if(m.ricetta){
+      const chiesta=ricettaChiesta(m);
+      return `<button class="notice" onclick="apriDettaglio(${jsArg(m.id)})">
+      <span class="notice-icon ${g<=2&&!chiesta?'crit':''}">${ic(chiesta?'check':'rx','sm')}</span>
+      <span class="row-main"><span class="notice-title" style="display:block">${chiesta?esc(m.nome)+' '+testoGiorniScorte(g):'Chiedi la ricetta per '+esc(m.nome)}</span><span class="notice-sub" style="display:block">${chiesta?'Ricetta chiesta il '+esc(fmtDateFull(m.ricettaChiesta))+' · aggiorna le scorte quando lo compri':testoGiorniScorte(g).replace(/^f/,'F')+' · calcolato dalle terapie'}</span></span>
+      <span class="chev">${ic('chev','sm')}</span>
+    </button>`;
+    }
     return `<button class="notice" onclick="apriAggiornaScorte(${jsArg(m.id)})">
       <span class="notice-icon ${g<=2?'crit':''}">${ic('box','sm')}</span>
       <span class="row-main"><span class="notice-title" style="display:block">${esc(m.nome)} ${testoGiorniScorte(g)}</span><span class="notice-sub" style="display:block">Calcolato dalle terapie · tocca per aggiornare</span></span>
@@ -1150,6 +1196,7 @@ function renderDettaglio(){
   if(m.specie) righe.push(['Per', `<span class="row-value">${esc(m.specie)}</span>`]);
   if(m.principio) righe.push(['Principio attivo', `<span class="row-value" style="text-align:right">${esc(titoloCase(m.principio))}</span>`]);
   if(m.lotto) righe.push(['Lotto', `<span class="row-value">${esc(m.lotto)}</span>`]);
+  righe.push([`<label for="detRicetta" style="font-size:17px;font-weight:400;color:var(--ink);cursor:pointer">Serve la ricetta</label>`, `<input type="checkbox" class="switch" id="detRicetta" ${m.ricetta?'checked':''} onchange="impostaRicetta(${jsArg(m.id)},this.checked)"/>`]);
   if(ter.length) righe.push(['Terapie', `<span class="row-value" style="text-align:right">${ter.map(t=>esc(t.nome)).join(', ')}</span>`]);
   let stock='';
   if(consumo&&reali!==null&&g!==null){
@@ -1162,33 +1209,36 @@ function renderDettaglio(){
     stock+
     (m.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted)">${esc(m.note)}</div>`:'')+
     (m.foglietto&&/^https:\/\/api\.aifa\.gov\.it\//.test(m.foglietto)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(m.foglietto)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
+  const chiedere=m.ricetta&&isScorteBassa(m);
   document.getElementById('detActions').innerHTML=
+    (chiedere&&!ricettaChiesta(m)?`<button class="btn btn-primary btn-full" onclick="segnaRicettaChiesta(${jsArg(m.id)})">${ic('check','sm')}Ho chiesto la ricetta</button>`:'')+
+    (chiedere&&ricettaChiesta(m)?`<p class="note-text" style="text-align:center;margin:0">Ricetta chiesta il ${esc(fmtDateFull(m.ricettaChiesta))}. Quando compri il farmaco, aggiorna le scorte.</p>`:'')+
     (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">Aggiorna scorte</button>`:'')+
     `<button class="btn btn-danger-soft btn-full" onclick="eliminaMed(${jsArg(m.id)})">Elimina farmaco</button>`;
 }
 
+window.impostaRicetta = async (id,val) => {
+  if(!uid||!currentProfiloId) return;
+  try{ await updateDoc(doc(db,profiloPath(),'medicinali',id),{ricetta:!!val}); }
+  catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+};
+window.segnaRicettaChiesta = async id => {
+  if(!uid||!currentProfiloId) return;
+  try{ await updateDoc(doc(db,profiloPath(),'medicinali',id),{ricettaChiesta:oggiLocale()}); showToast('Ok, non te lo ricordo più'); }
+  catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+};
+
 // ---- RENDER TERAPIE ----
 // Le dosi di oggi: un elenco per orario, ricavato dalle sveglie delle terapie attive.
 // Le dosi prese si salvano nella terapia, nel campo prese: { "AAAA-MM-GG": ["medId@08:00", ...] }.
+// La logica (pause, orari cambiati, dosi segnate) è in calcoli.js: dosiDelGiorno().
+function dettaglioDose(d){
+  const info=medicinali.find(x=>x.id===d.medId);
+  if(!d.m) return d.terapia||'';
+  return `${fmtNum(d.m.posQxDose)} ${unitaTxt(d.m.posQxDose,info?.unita)}${d.m.posIstr?', '+d.m.posIstr:''}`;
+}
 function dosiDiOggi(){
-  const oggi=oggiLocale();
-  const dosi=[];
-  terapie.forEach(t=>{
-    if(!t.attiva) return;
-    if(!t.cronica&&t.fine&&t.fine<oggi) return;
-    if(t.inizio&&t.inizio>oggi) return;
-    const prese=(t.prese&&t.prese[oggi])||[];
-    (t.medicinali||[]).forEach(m=>{
-      const info=medicinali.find(x=>x.id===m.medId);
-      (m.alarms||[]).forEach(ora=>{
-        const chiave=`${m.medId}@${ora}`;
-        dosi.push({ora,terapiaId:t.id,chiave,presa:prese.includes(chiave),
-          nome:info?info.nome:(m.nome||'Farmaco'),
-          dettaglio:`${fmtNum(m.posQxDose)} ${unitaTxt(m.posQxDose,info?.unita)}${m.posIstr?', '+m.posIstr:''}`});
-      });
-    });
-  });
-  return dosi.sort((a,b)=>a.ora.localeCompare(b.ora));
+  return calc.dosiDelGiorno(terapie,medicinali,oggiLocale()).map(d=>({...d,dettaglio:dettaglioDose(d)}));
 }
 function renderOggi(){
   const wrap=document.getElementById('oggiWrap');
@@ -1213,25 +1263,117 @@ function renderOggi(){
     </div>`;
   }).join('')}</div>`;
 }
-window.segnaDose = async (terapiaId, chiave) => {
+// Segna o toglie una dose presa (oggi o, dallo storico, in un giorno passato).
+// Lo storico resta nella terapia per GIORNI_STORICO giorni.
+window.segnaDose = async (terapiaId, chiave, giorno) => {
   const t=terapie.find(x=>x.id===terapiaId);
   if(!t||!uid||!currentProfiloId) return;
   const oggi=oggiLocale();
-  const limite=new Date(); limite.setDate(limite.getDate()-7);
-  const limiteStr=`${limite.getFullYear()}-${String(limite.getMonth()+1).padStart(2,'0')}-${String(limite.getDate()).padStart(2,'0')}`;
-  // Teniamo solo l'ultima settimana, così il documento non cresce all'infinito.
-  const prese={};
-  Object.entries(t.prese||{}).forEach(([g,v])=>{ if(g>=limiteStr) prese[g]=v; });
-  const lista=new Set(prese[oggi]||[]);
-  lista.has(chiave)?lista.delete(chiave):lista.add(chiave);
-  prese[oggi]=[...lista];
+  const prese=calc.aggiornaPrese(t.prese,giorno||oggi,chiave,oggi);
   try{ await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{prese}); }
   catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+};
+
+// ---- ADERENZA E STORICO ----
+const NOMI_GIORNI=['dom','lun','mar','mer','gio','ven','sab'];
+function giornoBreve(iso){ const [y,m,d]=iso.split('-').map(Number); return `${NOMI_GIORNI[new Date(y,m-1,d).getDay()]} ${d}/${m}`; }
+function classePct(p){ return p>=80?'ok':p>=50?'warn':'crit'; }
+function haOrari(){ return terapie.some(t=>(t.medicinali||[]).some(m=>(m.alarms||[]).length)||Object.keys(t.prese||{}).length); }
+function barreGiorni(giorni){
+  return giorni.map(g=>{
+    if(!g.previste) return `<span class="vuoto" title="${esc(giornoBreve(g.data))}"></span>`;
+    const p=Math.round(g.prese/g.previste*100);
+    return `<span title="${esc(giornoBreve(g.data))}: ${g.prese} su ${g.previste}"><i class="${classePct(p)==='ok'?'':classePct(p)}" style="height:${Math.max(6,p)}%"></i></span>`;
+  }).join('');
+}
+function renderAderenza(){
+  const wrap=document.getElementById('aderenzaWrap');
+  if(!haOrari()){ wrap.innerHTML=''; return; }
+  const oggi=oggiLocale();
+  const st=calc.storico(terapie,medicinali,calc.aggiungiGiorni(oggi,-29),oggi);
+  const ultimi=st.giorni.slice(-14);
+  const pct=st.percentuale;
+  wrap.innerHTML=`<div class="section-title" style="margin:0 0 8px">Ultimi 30 giorni</div>
+  <button class="group adh" onclick="apriStorico()">
+    <span class="adh-head">
+      <span class="adh-pct ${pct===null?'':classePct(pct)}">${pct===null?'—':pct+'%'}</span>
+      <span class="row-main"><span class="row-title" style="display:block">Dosi prese</span><span class="row-sub" style="display:block">${st.previste?`${st.prese} su ${st.previste} · storico e PDF`:'Segna le dosi per vedere l\'andamento'}</span></span>
+      <span class="chev">${ic('chev','sm')}</span>
+    </span>
+    <span class="adh-bars" aria-hidden="true">${barreGiorni(ultimi)}</span>
+    <span class="adh-axis"><span>${esc(giornoBreve(ultimi[0].data))}</span><span>Oggi</span></span>
+  </button>`;
+}
+
+let storicoGiorni=30;
+window.apriStorico = () => { renderStorico(); openModal('modalStorico'); };
+window.setPeriodoStorico = g => { storicoGiorni=g; renderStorico(); };
+function renderStorico(){
+  document.querySelectorAll('#storicoPeriodo button').forEach(b=>b.classList.toggle('on',+b.dataset.g===storicoGiorni));
+  const animale=isAnimale(profiloAttivo());
+  document.getElementById('btnPdf').innerHTML=`${ic('share','sm')}Esporta PDF per il ${animale?'veterinario':'medico'}`;
+  const oggi=oggiLocale();
+  const st=calc.storico(terapie,medicinali,calc.aggiungiGiorni(oggi,-(storicoGiorni-1)),oggi);
+  const body=document.getElementById('storicoBody');
+  if(!st.previste){ body.innerHTML=`<div class="empty-state" style="padding:32px 16px"><div class="empty-icon">${ic('chart')}</div><p>Ancora niente da mostrare</p><small>Le dosi segnate come prese compaiono qui</small></div>`; return; }
+  const perFarmaco=st.perFarmaco.map(f=>{
+    const p=Math.round(f.prese/f.previste*100);
+    return `<div class="row" style="cursor:default"><span class="row-main"><span class="row-title" style="display:block">${esc(f.nome)}</span><span class="row-sub" style="display:block">${f.prese} su ${f.previste}</span></span><span class="pill pill-${classePct(p)==='crit'?'exp':classePct(p)}">${p}%</span></div>`;
+  }).join('');
+  // Grafico: un giorno per barra (per 90 giorni le barre si fanno sottili ma restano leggibili).
+  const riepilogo=`<div class="group adh" style="cursor:default">
+    <span class="adh-head"><span class="adh-pct ${classePct(st.percentuale)}">${st.percentuale}%</span>
+    <span class="row-main"><span class="row-title" style="display:block">Dosi prese</span><span class="row-sub" style="display:block">${st.prese} su ${st.previste} · ${st.previste-st.prese} non segnate</span></span></span>
+    <span class="adh-bars" style="gap:${storicoGiorni>30?1:storicoGiorni>7?3:6}px">${barreGiorni(st.giorni)}</span>
+    <span class="adh-axis"><span>${esc(giornoBreve(st.giorni[0].data))}</span><span>Oggi</span></span>
+  </div>
+  <div class="group-label">Per farmaco</div><div class="group">${perFarmaco}</div>`;
+  const giorni=st.giorni.filter(g=>g.previste).reverse().map(g=>{
+    const lungo=new Date(g.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+    const titolo=g.data===oggi?'Oggi':g.data===calc.aggiungiGiorni(oggi,-1)?'Ieri':lungo.charAt(0).toUpperCase()+lungo.slice(1);
+    return `<div class="day-label"><span>${esc(titolo)}</span><span>${g.prese} su ${g.previste}</span></div>
+    <div class="group">${g.dosi.map(d=>`<div class="dose ${d.presa?'taken nostrike':'missed'}">
+      <span class="dose-time">${esc(d.ora)}</span>
+      <span class="row-main"><span class="row-title" style="display:block">${esc(d.nome)}</span><span class="row-sub" style="display:block">${d.presa?'Presa':'Non segnata'}</span></span>
+      <button class="dose-check" aria-label="${d.presa?'Segna come non presa':'Segna come presa'}" onclick="segnaDose(${jsArg(d.terapiaId)},${jsArg(d.chiave)},${jsArg(g.data)})"><span>${d.presa?ic('check','xs'):''}</span></button>
+    </div>`).join('')}</div>`;
+  }).join('');
+  body.innerHTML=riepilogo+`<div class="group-label">Giorno per giorno</div><p class="note-text" style="margin-top:-4px">Hai dimenticato di segnare una dose? Toccala per correggere.</p>`+giorni;
+}
+
+// ---- EXPORT PDF ----
+function base64Da(bytes){ let s=''; for(let i=0;i<bytes.length;i+=0x8000) s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)); return btoa(s); }
+window.esportaPdf = async () => {
+  const p=profiloAttivo();
+  const btn=document.getElementById('btnPdf'); btn.disabled=true;
+  try{
+    const bytes=creaRapportoPdf({ profilo:p, terapie, medicinali, giorni:storicoGiorni });
+    const nomeFile=`Cerottino-${normRicerca(p?.nome||'profilo').replace(/ /g,'-')||'profilo'}-${oggiLocale()}.pdf`;
+    const titolo=`Riepilogo terapie di ${p?.nome||''}`;
+    if(isNative&&Filesystem&&Share){
+      // Nell'app iOS: salviamo il file nella cache e apriamo il menu Condividi (Mail, WhatsApp, Stampa, File...).
+      const { uri } = await Filesystem.writeFile({ path:nomeFile, data:base64Da(bytes), directory:'CACHE' });
+      await Share.share({ title:titolo, url:uri, dialogTitle:titolo });
+      return;
+    }
+    const file=new File([bytes],nomeFile,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({ files:[file], title:titolo });
+      return;
+    }
+    const url=URL.createObjectURL(file);
+    const a=document.createElement('a'); a.href=url; a.download=nomeFile; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+  }catch(e){
+    if(e?.name!=='AbortError'&&!/cancel/i.test(e?.message||'')){ console.error(e); showToast('PDF non creato, riprova'); }
+  }finally{ btn.disabled=false; }
 };
 
 const terapieAperte=new Set();
 function renderTerapie(){
   renderOggi();
+  renderAderenza();
+  if(document.getElementById('modalStorico').style.display==='flex') renderStorico();
   const lista=document.getElementById('listaTerapie');
   if(!terapie.length){lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('clock')}</div><p>Nessuna terapia</p><small>Tocca + in alto per crearne una</small></div>`;return;}
   const oggi=new Date().toISOString().split('T')[0];
@@ -1287,6 +1429,7 @@ window.apriAggiungi = () => {
   addStato = { voce: null, lettura: null };
   gruppoAperto = null;
   CAMPI_MED.forEach(id=>document.getElementById(id).value='');
+  document.getElementById('mRicetta').checked=false;
   document.getElementById('mSoglia').value='7';
   document.getElementById('mCategoria').value='Altro';
   document.getElementById('mUnita').value='compresse';
@@ -1347,6 +1490,8 @@ function apriModulo(voce, lettura){
     set('mNome',giaVisto.nome); set('mCategoria',giaVisto.categoria); set('mUnita',giaVisto.unita);
   }
   if(lettura){ set('mScadenza',lettura.scadenza); set('mLotto',lettura.lotto); }
+  // Fornitura AIFA: R = con ricetta, H = ospedaliero/limitativa (serve comunque la ricetta).
+  document.getElementById('mRicetta').checked = voce ? /^[RH]/i.test(voce.fornitura||'') : !!giaVisto?.ricetta;
   document.getElementById('mLottoWrap').style.display=document.getElementById('mLotto').value?'flex':'none';
 
   const lettoTxt=lettura?[lettura.scadenza&&`scadenza ${fmtDate(lettura.scadenza)}`,lettura.lotto&&`lotto ${lettura.lotto}`].filter(Boolean).join(', '):'';
@@ -1396,7 +1541,7 @@ window.salvaMedicinale = async () => {
   const nome=document.getElementById('mNome').value.trim();
   if(!nome||!uid||!currentProfiloId){shake(document.querySelector('#modalMed .modal'));return;}
   setStatus('syncing','Salvo...');
-  const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita:parseFloat(document.getElementById('mQuantita').value)||null,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia:parseInt(document.getElementById('mSoglia').value)||7,createdAt:Date.now()};
+  const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita:parseFloat(document.getElementById('mQuantita').value)||null,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia:parseInt(document.getElementById('mSoglia').value)||7,ricetta:document.getElementById('mRicetta').checked,createdAt:Date.now()};
   // Dati dal catalogo AIFA e dal codice letto (solo quelli presenti).
   const {voce,lettura}=addStato;
   const extra={
@@ -1446,7 +1591,8 @@ window.salvaAggiornaScorte = async () => {
     // così il calcolo dinamico riparte da oggi con la nuova scorta
     await updateDoc(doc(db,profiloPath(),'medicinali',aggiornaScorteMedId),{
       quantita: nuovaQta,
-      dataAggiornaScorte: new Date().toISOString().split('T')[0]
+      dataAggiornaScorte: new Date().toISOString().split('T')[0],
+      ricettaChiesta: null
     });
     setStatus('connected','Sincronizzato');
     showToast('Scorte aggiornate');
@@ -1520,7 +1666,19 @@ window.salvaTerapia = async () => {
 };
 
 window.eliminaTerapia=async id=>{if(!uid||!currentProfiloId)return;const t=terapie.find(x=>x.id===id);if(!confirm(`Eliminare la terapia ${t?t.nome:''}?`))return;await deleteDoc(doc(db,profiloPath(),'terapie',id));showToast('Terapia eliminata');};
-window.toggleAttiva=async(id,attiva)=>{if(!uid||!currentProfiloId)return;await updateDoc(doc(db,profiloPath(),'terapie',id),{attiva:!attiva});};
+// Le pause si registrano (pausaDal, pause[]) così i giorni in pausa non risultano dosi saltate.
+window.toggleAttiva=async(id,attiva)=>{
+  if(!uid||!currentProfiloId)return;
+  const t=terapie.find(x=>x.id===id); const oggi=oggiLocale();
+  const dati={attiva:!attiva};
+  if(attiva) dati.pausaDal=oggi;
+  else{
+    const pause=[...(t?.pause||[])];
+    if(t?.pausaDal) pause.push({dal:t.pausaDal,al:oggi});
+    dati.pause=pause.slice(-50); dati.pausaDal=null;
+  }
+  await updateDoc(doc(db,profiloPath(),'terapie',id),dati);
+};
 window.toggleTerapia=id=>{terapieAperte.has(id)?terapieAperte.delete(id):terapieAperte.add(id);document.getElementById('tc-'+id)?.classList.toggle('open');};
 window.removeMedFromTerapia=async(terapiaId,medId)=>{const t=terapie.find(x=>x.id===terapiaId);if(!t||!uid||!currentProfiloId)return;await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{medicinali:(t.medicinali||[]).filter(m=>m.medId!==medId)});showToast('Farmaco tolto dalla terapia');};
 window.removeAlarm=async(terapiaId,medId,alarmTime)=>{const t=terapie.find(x=>x.id===terapiaId);if(!t||!uid||!currentProfiloId)return;const meds=(t.medicinali||[]).map(m=>m.medId!==medId?m:{...m,alarms:(m.alarms||[]).filter(a=>a!==alarmTime)});await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{medicinali:meds});};
