@@ -1,0 +1,73 @@
+// Prove delle funzioni dei documenti (ricette, referti...). Uso: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as D from '../documenti.js';
+
+test('riconosce foto e PDF, rifiuta il resto', () => {
+  assert.equal(D.tipoAllegato({ type: 'image/jpeg', name: 'a.jpg' }), 'img');
+  assert.equal(D.tipoAllegato({ type: 'image/heic', name: 'IMG_1.HEIC' }), 'img');
+  assert.equal(D.tipoAllegato({ type: 'application/pdf', name: 'referto.pdf' }), 'pdf');
+  assert.equal(D.tipoAllegato({ type: '', name: 'Referto.PDF' }), 'pdf');
+  assert.equal(D.tipoAllegato({ type: 'application/zip', name: 'x.zip' }), null);
+  assert.equal(D.tipoAllegato({ type: 'text/html', name: 'x.html' }), null);
+});
+
+test('il percorso in Storage non contiene il nome del file e rifiuta caratteri strani', () => {
+  const id = D.idCasuale();
+  assert.match(id, /^[0-9a-f]{20}$/);
+  assert.notEqual(id, D.idCasuale());
+  assert.equal(D.percorsoAllegato('u1', 'p1', 'd1', id, 'pdf'), `users/u1/profili/p1/documenti/d1/${id}.pdf`);
+  assert.equal(D.percorsoAllegato('u1', 'p1', 'd1', id, 'img'), `users/u1/profili/p1/documenti/d1/${id}.jpg`);
+  assert.throws(() => D.percorsoAllegato('u1', '../p', 'd1', id, 'img'));
+  assert.throws(() => D.percorsoAllegato('u1', 'p1', 'd/1', id, 'img'));
+});
+
+test('validità: ok, in scadenza entro 7 giorni, scaduto', () => {
+  assert.equal(D.statoValidita('', '2026-12-11'), null);
+  assert.equal(D.statoValidita('2027-01-30', '2026-12-11'), 'ok');
+  assert.equal(D.statoValidita('2026-12-18', '2026-12-11'), 'warn');
+  assert.equal(D.statoValidita('2026-12-11', '2026-12-11'), 'warn');
+  assert.equal(D.statoValidita('2026-12-10', '2026-12-11'), 'exp');
+  assert.equal(D.giorniA('2027-01-01', '2026-12-31'), 1);
+  assert.equal(D.giorniA('2026-03-30', '2026-03-28'), 2); // cambio dell'ora legale
+});
+
+test('ordina dal più recente e raggruppa per anno', () => {
+  const lista = [
+    { id: 'a', data: '2025-05-01', createdAt: 1 },
+    { id: 'b', data: '2026-12-01', createdAt: 1 },
+    { id: 'c', data: '2026-12-01', createdAt: 5 },
+    { id: 'd', data: '', createdAt: 9 },
+  ];
+  assert.deepEqual(D.ordinaDocumenti(lista).map(d => d.id), ['c', 'b', 'a', 'd']);
+  const g = D.raggruppaPerAnno(lista);
+  assert.deepEqual(g.map(([anno, v]) => [anno, v.map(d => d.id)]), [['2026', ['c', 'b']], ['2025', ['a']], ['Senza data', ['d']]]);
+});
+
+test('la ricerca guarda titolo, tipo, medico, note e farmaci collegati, senza accenti', () => {
+  const d = { titolo: 'Esami del sangue', tipo: 'referto', medico: 'Dott.ssa Rossi', note: 'tiroide, TSH alto', medicinaliIds: ['m1'] };
+  const nomi = { m1: 'Eutirox 50 mcg' };
+  assert.ok(D.corrispondeDocumento(d, '', nomi));
+  assert.ok(D.corrispondeDocumento(d, 'sangue rossi', nomi));
+  assert.ok(D.corrispondeDocumento(d, 'eutirox', nomi));
+  assert.ok(D.corrispondeDocumento(d, 'referto', nomi));
+  assert.ok(D.corrispondeDocumento({ titolo: 'Visita cardiologica' }, 'cardiologìca'));
+  assert.ok(!D.corrispondeDocumento(d, 'ricetta', nomi));
+});
+
+test('controlli prima del salvataggio', () => {
+  const base = { tipo: 'ricetta', titolo: 'Ricetta Eutirox', data: '2026-12-01', allegati: [] };
+  assert.equal(D.validaDocumento(base), null);
+  assert.match(D.validaDocumento({ ...base, tipo: 'boh' }), /tipo/);
+  assert.match(D.validaDocumento({ ...base, titolo: '  ' }), /titolo/);
+  assert.match(D.validaDocumento({ ...base, data: '' }), /data/);
+  assert.match(D.validaDocumento({ ...base, allegati: new Array(11).fill({}) }), /10 file/);
+});
+
+test('le foto si riducono a 2000 px sul lato lungo e non si ingrandiscono', () => {
+  assert.deepEqual(D.dimensioniRidotte(4032, 3024), { w: 2000, h: 1500 });
+  assert.deepEqual(D.dimensioniRidotte(3024, 4032), { w: 1500, h: 2000 });
+  assert.deepEqual(D.dimensioniRidotte(800, 600), { w: 800, h: 600 });
+  assert.equal(D.fmtDimensione(300 * 1024), '300 KB');
+  assert.equal(D.fmtDimensione(2.5 * 1024 * 1024), '2,5 MB');
+});

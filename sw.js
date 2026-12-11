@@ -1,6 +1,6 @@
-const CACHE = 'farmacia-v9';
+const CACHE = 'farmacia-v10';
 const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js',
-  '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js'];
+  '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js', '/farmacia/documenti.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
 let scheduledAlarms = {};
@@ -23,7 +23,8 @@ self.addEventListener('fetch', e => {
   if (e.request.url.includes('googleapis.com') ||
       e.request.url.includes('gstatic.com') ||
       e.request.url.includes('accounts.google.com') ||
-      e.request.url.includes('firebaseapp.com')) return;
+      e.request.url.includes('firebaseapp.com') ||
+      e.request.url.startsWith('blob:')) return;
   // Catalogo AIFA e lettore codici: restano in cache e funzionano anche offline.
   if (/\/(catalogo\/(aifa|vet)\.json|lib\/zxing\/)/.test(e.request.url)) {
     // Risponde subito con la copia salvata e intanto scarica quella nuova per la volta successiva.

@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Regole di sicurezza di Cloud Storage per Cerottino (allegati dei documenti sanitari).
+// Struttura dei file:
+//   users/{uid}/profili/{profiloId}/documenti/{docId}/{idCasuale}.jpg|.pdf
+// Ogni utente legge, carica e cancella SOLO i propri file.
+// Solo immagini e PDF, al massimo 15 MB ciascuno. I file non si sovrascrivono.
+// Tutto il resto del bucket è chiuso.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/profili/{profiloId}/documenti/{docId}/{fileId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && fileId.matches('^[0-9a-f]{20}[.](jpg|pdf)$')
+        && request.resource.size > 0
+        && request.resource.size <= 15 * 1024 * 1024
+        && (request.resource.contentType == 'image/jpeg'
+            || request.resource.contentType == 'application/pdf');
+      allow update: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

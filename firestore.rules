@@ -5,6 +5,7 @@ rules_version = '2';
 //   users/{uid}/profili/{profiloId}
 //   users/{uid}/profili/{profiloId}/medicinali/{medId}
 //   users/{uid}/profili/{profiloId}/terapie/{terapiaId}
+//   users/{uid}/profili/{profiloId}/documenti/{docId}
 // Ogni utente autenticato può leggere e scrivere SOLO sotto users/{suo uid}.
 // Tutto il resto del database è chiuso.
 service cloud.firestore {
@@ -50,6 +51,26 @@ service cloud.firestore {
                 || request.resource.data.note.size() <= 2000)
             && (!('medicinali' in request.resource.data)
                 || request.resource.data.medicinali.size() <= 50);
+        }
+
+        // Ricette, referti e altri documenti. I file allegati stanno in Cloud Storage
+        // (vedi storage.rules); qui solo i dati e i percorsi dei file.
+        match /documenti/{docId} {
+          allow read, delete: if isOwner(userId);
+          allow create, update: if isOwner(userId) && sizeOk()
+            && request.resource.data.tipo in ['ricetta', 'referto', 'piano', 'certificato', 'altro']
+            && request.resource.data.titolo is string
+            && request.resource.data.titolo.size() > 0
+            && request.resource.data.titolo.size() <= 200
+            && request.resource.data.data is string
+            && (!('note' in request.resource.data)
+                || request.resource.data.note.size() <= 4000)
+            && (!('allegati' in request.resource.data)
+                || request.resource.data.allegati.size() <= 10)
+            && (!('medicinaliIds' in request.resource.data)
+                || request.resource.data.medicinaliIds.size() <= 50)
+            && (!('terapieIds' in request.resource.data)
+                || request.resource.data.terapieIds.size() <= 50);
         }
       }
     }
