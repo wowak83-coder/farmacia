@@ -1,23 +1,44 @@
-// Catalogo dei farmaci autorizzati in Italia, dagli open data AIFA (CC BY 4.0).
-// Il file catalogo/aifa.json viene scaricato solo la prima volta che serve e poi resta in memoria.
-// Per aggiornarlo: npm run catalogo
+// Catalogo dei farmaci autorizzati in Italia:
+//  - uso umano: open data AIFA (CC BY 4.0), file catalogo/aifa.json  -> npm run catalogo
+//  - uso veterinario: open data del Ministero della Salute (IODL 2.0), file catalogo/vet.json -> npm run catalogo:vet
+// I file vengono scaricati solo la prima volta che servono e poi restano in memoria.
 
 let catalogo = null, caricamento = null;
 let perAic = null;      // codice AIC -> [farmaco, codConfezione, descrizione]
 let gruppi = null;      // farmaci con lo stesso nome e principio attivo (es. importazioni parallele) uniti
+let perGtin = null;     // GTIN (14 cifre) -> codice AIC, solo veterinari (i farmaci umani non lo pubblicano)
+let versioneVet = '';
+
+const scarica = nome => fetch(new URL('catalogo/' + nome, document.baseURI))
+  .then(r => { if (!r.ok) throw new Error('Catalogo non disponibile'); return r.json(); });
+
+// Aggiunge i veterinari al catalogo umano: i loro testi vanno in coda alla tabella t, quindi gli indici si spostano.
+function unisciVet(c, vet) {
+  const off = c.t.length;
+  c.t = c.t.concat(vet.t);
+  for (const f of vet.f) {
+    f[4] += off; f[8] += off;
+    for (let i = 1; i < f[7].length; i += 2) f[7][i] += off;
+    c.f.push(f);
+  }
+  perGtin = new Map();
+  for (let i = 0; i < (vet.g || []).length; i += 2) perGtin.set(vet.g[i], vet.g[i + 1]);
+  versioneVet = vet.v;
+}
 
 export function caricaCatalogo() {
   if (catalogo) return Promise.resolve(catalogo);
   if (!caricamento) {
-    caricamento = fetch(new URL('catalogo/aifa.json', document.baseURI))
-      .then(r => { if (!r.ok) throw new Error('Catalogo non disponibile'); return r.json(); })
-      .then(c => { catalogo = c; indicizza(); return c; })
+    // Se manca il file dei veterinari il catalogo umano funziona lo stesso.
+    caricamento = Promise.all([scarica('aifa.json'), scarica('vet.json').catch(() => null)])
+      .then(([c, vet]) => { if (vet) unisciVet(c, vet); catalogo = c; indicizza(); return c; })
       .catch(e => { caricamento = null; throw e; });
   }
   return caricamento;
 }
 
 export function versioneCatalogo() { return catalogo?.v || ''; }
+export function versioneCatalogoVet() { return versioneVet; }
 
 function normalizza(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -32,10 +53,10 @@ function indicizza() {
       const aic = String(codF).padStart(6, '0') + String(conf[i]).padStart(3, '0');
       perAic.set(aic, [f, conf[i], catalogo.t[conf[i + 1]]]);
     }
-    const chiave = nome + '|' + pa;
+    const chiave = nome + '|' + pa + (tipo === 3 ? '|vet' : '');
     let g = perChiave.get(chiave);
     if (!g) {
-      g = { nome, pa, farmaci: [], tipo, cerca: ' ' + normalizza(nome) + ' ', cercaPa: ' ' + normalizza(pa) + ' ' };
+      g = { nome, pa, farmaci: [], tipo, specie: tipo === 3 ? catalogo.t[f[8]] : '', cerca: ' ' + normalizza(nome) + ' ', cercaPa: ' ' + normalizza(pa) + ' ' };
       perChiave.set(chiave, g);
     }
     g.farmaci.push(f);
@@ -45,7 +66,9 @@ function indicizza() {
 }
 
 // Link ufficiale AIFA al foglietto illustrativo (PDF), uguale a quello degli open data.
+// Per i veterinari il Ministero non pubblica un link diretto al foglietto.
 export function linkFoglietto(f) {
+  if (f[5] === 3) return '';
   return `https://api.aifa.gov.it/aifa-bdf-eif-be/1.0.0/organizzazione/${f[3]}/farmaci/${f[0]}/stampati?ts=FI`;
 }
 
@@ -53,7 +76,8 @@ function voce(f, codC, descr) {
   const aic = String(f[0]).padStart(6, '0') + String(codC).padStart(3, '0');
   return {
     aic, nome: f[1], principio: f[2], forma: catalogo.t[f[4]] || '', descrizione: descr,
-    omeopatico: f[5] === 1, fornitura: f[6], foglietto: linkFoglietto(f)
+    omeopatico: f[5] === 1, fornitura: f[6], foglietto: linkFoglietto(f),
+    veterinario: f[5] === 3, specie: f[5] === 3 ? catalogo.t[f[8]] : '', atc: f[5] === 3 ? f[9] : ''
   };
 }
 
@@ -62,8 +86,15 @@ export function trovaAic(aic) {
   return x ? voce(...x) : null;
 }
 
-// Ricerca per nome commerciale o principio attivo. Restituisce gruppi { nome, pa, id }.
-export function cerca(testo, max = 40) {
+// Confezione veterinaria dal GTIN del Data Matrix (quando il Ministero lo riporta).
+export function trovaGtin(gtin) {
+  const aic = perGtin?.get(String(gtin || '').padStart(14, '0'));
+  return aic ? trovaAic(aic) : null;
+}
+
+// Ricerca per nome commerciale o principio attivo. Restituisce gruppi { nome, pa, id, veterinario, specie }.
+// animale = true quando il profilo attivo è un animale: i veterinari vengono prima, altrimenti dopo.
+export function cerca(testo, max = 40, animale = false) {
   if (!gruppi) return [];
   // I numeri ("tachipirina 1000") riguardano la confezione, non il nome: servono dopo, in confezioni().
   const parole = normalizza(testo).split(' ').filter(p => p && !/^\d+$/.test(p));
@@ -82,10 +113,13 @@ export function cerca(testo, max = 40) {
     if (g.cerca.startsWith(' ' + parole[0])) punti += 20;
     if (g.tipo === 1) punti -= 15;            // gli omeopatici dopo
     if (g.tipo === 2) punti -= 5;             // le importazioni parallele dopo
+    if (g.tipo === 3) punti += animale ? 30 : -8;
+    else if (animale) punti -= 30;
     risultati.push([punti - g.nome.length / 50, i]);
   }
   risultati.sort((a, b) => b[0] - a[0]);
-  return risultati.slice(0, max).map(([, i]) => ({ id: i, nome: gruppi[i].nome, pa: gruppi[i].pa, omeopatico: gruppi[i].tipo === 1 }));
+  return risultati.slice(0, max).map(([, i]) => ({ id: i, nome: gruppi[i].nome, pa: gruppi[i].pa, omeopatico: gruppi[i].tipo === 1,
+    veterinario: gruppi[i].tipo === 3, specie: gruppi[i].specie }));
 }
 
 // Le confezioni di un gruppo, senza doppioni (le importazioni parallele ripetono le stesse descrizioni).
@@ -147,7 +181,12 @@ export function descrizioneLeggibile(v) {
   return l.charAt(0).toUpperCase() + l.slice(1);
 }
 
+// Categoria dal codice ATC veterinario (es. QP54AB01 = antiparassitario).
+const ATC_VET = [[/^QP5/, 'Antiparassitario'], [/^QI/, 'Vaccino'], [/^QJ01/, 'Antibiotico'], [/^QM01/, 'Antinfiammatorio'],
+  [/^QN02/, 'Analgesico'], [/^QR06/, 'Antiistaminico'], [/^QA/, 'Gastrointestinale']];
+
 export function categoriaDa(v) {
+  if (v.atc) { const c = ATC_VET.find(([re]) => re.test(v.atc)); if (c) return c[1]; }
   const t = (v.forma + ' ' + v.descrizione).toUpperCase();
   if (/COLLIRIO|OFTALM|NASAL|AURICOLAR/.test(t)) return 'Collirio/Nasale';
   if (/CEROTT/.test(t)) return 'Cerotti/Bende';

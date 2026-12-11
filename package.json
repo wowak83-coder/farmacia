@@ -8,7 +8,8 @@
     "ios": "node scripts/ios-setup.mjs && npm run build && npx cap sync ios && npx cap open ios",
     "catalogo": "node scripts/build-catalog.mjs",
     "vendor": "node -e \"const f=require('fs');f.mkdirSync('lib/zxing',{recursive:true});f.copyFileSync('node_modules/zxing-wasm/dist/iife/reader/index.js','lib/zxing/zxing-reader.js');f.copyFileSync('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm','lib/zxing/zxing_reader.wasm')\"",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "catalogo:vet": "node scripts/build-catalog-vet.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.6.0",
