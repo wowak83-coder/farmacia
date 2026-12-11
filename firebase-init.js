@@ -24,10 +24,13 @@ export const db = getFirestore(app);
 export const storage = getStorage(app);
 
 // Plugin nativi (solo nell'app iOS). Sul web restano null.
-let FirebaseAuthentication = null, LocalNotifications = null;
+// Filesystem e Share servono per salvare e condividere il PDF per il medico.
+let FirebaseAuthentication = null, LocalNotifications = null, Filesystem = null, Share = null;
 if (isNative) {
   const { registerPlugin } = await import('./vendor/capacitor-core.js');
   FirebaseAuthentication = registerPlugin('FirebaseAuthentication');
   LocalNotifications = registerPlugin('LocalNotifications');
+  Filesystem = registerPlugin('Filesystem');
+  Share = registerPlugin('Share');
 }
-export { FirebaseAuthentication, LocalNotifications };
+export { FirebaseAuthentication, LocalNotifications, Filesystem, Share };
