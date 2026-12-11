@@ -1,0 +1,187 @@
+// Calcoli di Cerottino che non dipendono dalla pagina: scorte, dosi previste,
+// storico delle dosi prese e saltate, aderenza. Sono funzioni "pure" (ricevono
+// terapie e farmaci come argomenti), così si possono provare con `npm test`
+// e usare anche per i profili che non sono quello aperto.
+//
+// Dati usati (dentro ogni terapia):
+//   prese:  { "AAAA-MM-GG": ["medId@08:00", ...] }   dosi segnate come prese
+//   pause:  [ { dal:"AAAA-MM-GG", al:"AAAA-MM-GG" } ]  pause concluse
+//   pausaDal: "AAAA-MM-GG"                             pausa in corso (con attiva=false)
+
+// Quanti giorni di storico teniamo nel documento della terapia (circa 13 mesi).
+export const GIORNI_STORICO = 400;
+
+// ---- DATE (sempre in ora locale, formato AAAA-MM-GG) ----
+export function isoLocale(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+export function aggiungiGiorni(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return isoLocale(new Date(y, m - 1, d + n));
+}
+// Elenco dei giorni da `dal` ad `al` compresi.
+export function giorniTra(dal, al) {
+  const out = [];
+  for (let g = dal; g <= al; g = aggiungiGiorni(g, 1)) out.push(g);
+  return out;
+}
+
+// ---- SCORTE ----
+// Stessa logica di prima (date UTC come nel calcolo originale), ma con i dati passati come argomenti.
+function isoUtc(d) { return d.toISOString().split('T')[0]; }
+function terapiaInCorso(t, oggiStr) {
+  if (!t.attiva) return false;
+  if (!t.cronica && t.fine && t.fine < oggiStr) return false;
+  return true;
+}
+export function consumoGiornaliero(medId, terapie, adesso = new Date()) {
+  const oggi = isoUtc(adesso);
+  let tot = 0;
+  terapie.forEach(t => {
+    if (!terapiaInCorso(t, oggi)) return;
+    (t.medicinali || []).forEach(m => {
+      if (m.medId === medId) tot += (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0);
+    });
+  });
+  return tot;
+}
+// Unità consumate dall'inizio della terapia (o dall'ultimo aggiornamento delle scorte) a oggi.
+export function unitaConsumateFinora(med, terapie, adesso = new Date()) {
+  const oggiStr = isoUtc(adesso);
+  let tot = 0;
+  terapie.forEach(t => {
+    if (!terapiaInCorso(t, oggiStr)) return;
+    if (!t.inizio) return;
+    const dataRef = med?.dataAggiornaScorte && med.dataAggiornaScorte > t.inizio
+      ? new Date(med.dataAggiornaScorte) : new Date(t.inizio);
+    if (dataRef > adesso) return;
+    const giorniTrascorsi = Math.floor((adesso - dataRef) / 86400000);
+    (t.medicinali || []).forEach(m => {
+      if (m.medId === med.id) tot += (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0) * giorniTrascorsi;
+    });
+  });
+  return tot;
+}
+export function scorteReali(med, terapie, adesso = new Date()) {
+  if (!med.quantita) return null;
+  return Math.max(0, parseFloat(med.quantita) - unitaConsumateFinora(med, terapie, adesso));
+}
+export function giorniScorte(med, terapie, adesso = new Date()) {
+  const c = consumoGiornaliero(med.id, terapie, adesso);
+  const s = scorteReali(med, terapie, adesso);
+  if (!c || s === null) return null;
+  return Math.floor(s / c);
+}
+export function sogliaMed(med) { return med.soglia || 7; }
+export function isScorteBassa(med, terapie, adesso = new Date()) {
+  const g = giorniScorte(med, terapie, adesso);
+  return g !== null && g <= sogliaMed(med);
+}
+
+// ---- RICETTA ----
+// Una ricetta chiesta vale finché non si aggiornano le scorte (e al massimo 30 giorni).
+export function ricettaGiaChiesta(med, oggi) {
+  const c = med.ricettaChiesta;
+  if (!c) return false;
+  if (med.dataAggiornaScorte && med.dataAggiornaScorte > c) return false;
+  return c >= aggiungiGiorni(oggi, -30);
+}
+// Il giorno in cui avvisare di chiedere la ricetta: quando i giorni di scorta scendono alla soglia.
+// null se il farmaco non ha bisogno di ricetta, se la ricetta è già stata chiesta o se non si può calcolare.
+export function giornoAvvisoRicetta(med, terapie, adesso = new Date()) {
+  if (!med.ricetta) return null;
+  const oggi = isoLocale(adesso);
+  if (ricettaGiaChiesta(med, oggi)) return null;
+  const g = giorniScorte(med, terapie, adesso);
+  if (g === null) return null;
+  return aggiungiGiorni(oggi, Math.max(0, g - sogliaMed(med)));
+}
+
+// ---- DOSI PREVISTE E STORICO ----
+// La terapia era prevista in quel giorno? Considera inizio, fine, data di creazione e pause.
+export function terapiaPrevistaIl(t, giorno) {
+  if (t.inizio && giorno < t.inizio) return false;
+  if (t.createdAt) {
+    const creata = isoLocale(new Date(t.createdAt));
+    if (giorno < creata) return false;
+  }
+  if (!t.cronica && t.fine && giorno > t.fine) return false;
+  for (const p of t.pause || []) if (p?.dal && giorno >= p.dal && (!p.al || giorno < p.al)) return false;
+  if (!t.attiva) {
+    // Pausa in corso: se sappiamo da quando, i giorni prima restano validi.
+    if (!t.pausaDal || giorno >= t.pausaDal) return false;
+  }
+  return true;
+}
+
+// Dosi di un giorno: quelle previste dagli orari attuali, più quelle segnate come prese
+// con un orario che nel frattempo è stato tolto (restano nello storico come prese).
+export function dosiDelGiorno(terapie, medicinali, giorno) {
+  const dosi = [];
+  terapie.forEach(t => {
+    const prese = (t.prese && t.prese[giorno]) || [];
+    const viste = new Set();
+    const nomeDi = medId => {
+      const info = medicinali.find(x => x.id === medId);
+      const inTer = (t.medicinali || []).find(x => x.medId === medId);
+      return info ? info.nome : (inTer?.nome || 'Farmaco');
+    };
+    if (terapiaPrevistaIl(t, giorno)) {
+      (t.medicinali || []).forEach(m => {
+        (m.alarms || []).forEach(ora => {
+          const chiave = `${m.medId}@${ora}`;
+          if (viste.has(chiave)) return;
+          viste.add(chiave);
+          dosi.push({ giorno, ora, terapiaId: t.id, terapia: t.nome, medId: m.medId, chiave,
+            presa: prese.includes(chiave), nome: nomeDi(m.medId), m });
+        });
+      });
+    }
+    prese.forEach(chiave => {
+      if (viste.has(chiave)) return;
+      viste.add(chiave);
+      const at = chiave.lastIndexOf('@');
+      const medId = chiave.slice(0, at), ora = chiave.slice(at + 1);
+      dosi.push({ giorno, ora, terapiaId: t.id, terapia: t.nome, medId, chiave, presa: true,
+        nome: nomeDi(medId), m: (t.medicinali || []).find(x => x.medId === medId) || null });
+    });
+  });
+  return dosi.sort((a, b) => a.ora.localeCompare(b.ora) || a.nome.localeCompare(b.nome));
+}
+
+// Storico e aderenza tra due giorni (compresi). Per oggi contano solo le dosi già passate
+// (o già prese): una dose delle 20:00 non è "saltata" alle 10 del mattino.
+export function storico(terapie, medicinali, dal, al, adesso = new Date()) {
+  const oggi = isoLocale(adesso);
+  const ora = `${String(adesso.getHours()).padStart(2, '0')}:${String(adesso.getMinutes()).padStart(2, '0')}`;
+  const giorni = [];
+  const perFarmaco = {};
+  let previste = 0, prese = 0;
+  for (const g of giorniTra(dal, al > oggi ? oggi : al)) {
+    let dosi = dosiDelGiorno(terapie, medicinali, g);
+    if (g === oggi) dosi = dosi.filter(d => d.presa || d.ora <= ora);
+    const nPrese = dosi.filter(d => d.presa).length;
+    giorni.push({ data: g, dosi, previste: dosi.length, prese: nPrese });
+    previste += dosi.length; prese += nPrese;
+    dosi.forEach(d => {
+      const f = perFarmaco[d.medId] || (perFarmaco[d.medId] = { medId: d.medId, nome: d.nome, previste: 0, prese: 0 });
+      f.previste++; if (d.presa) f.prese++;
+    });
+  }
+  return {
+    dal, al, giorni, previste, prese,
+    percentuale: previste ? Math.round(prese / previste * 100) : null,
+    perFarmaco: Object.values(perFarmaco).sort((a, b) => a.nome.localeCompare(b.nome))
+  };
+}
+
+// Aggiunge o toglie una dose presa e scarta i giorni più vecchi di GIORNI_STORICO.
+export function aggiornaPrese(preseAttuali, giorno, chiave, oggi) {
+  const limite = aggiungiGiorni(oggi, -GIORNI_STORICO);
+  const prese = {};
+  Object.entries(preseAttuali || {}).forEach(([g, v]) => { if (g >= limite) prese[g] = v; });
+  const lista = new Set(prese[giorno] || []);
+  lista.has(chiave) ? lista.delete(chiave) : lista.add(chiave);
+  if (lista.size) prese[giorno] = [...lista]; else delete prese[giorno];
+  return prese;
+}
