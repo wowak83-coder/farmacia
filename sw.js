@@ -1,4 +1,4 @@
-const CACHE = 'farmacia-v7';
+const CACHE = 'farmacia-v8';
 const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js',
   '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js'];
 
@@ -25,7 +25,7 @@ self.addEventListener('fetch', e => {
       e.request.url.includes('accounts.google.com') ||
       e.request.url.includes('firebaseapp.com')) return;
   // Catalogo AIFA e lettore codici: restano in cache e funzionano anche offline.
-  if (/\/(catalogo\/aifa\.json|lib\/zxing\/)/.test(e.request.url)) {
+  if (/\/(catalogo\/(aifa|vet)\.json|lib\/zxing\/)/.test(e.request.url)) {
     // Risponde subito con la copia salvata e intanto scarica quella nuova per la volta successiva.
     const aggiorna = caches.open(CACHE).then(async c => {
       const res = await fetch(e.request);

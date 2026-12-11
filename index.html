@@ -175,6 +175,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .profile-row-check{color:var(--accent);}
 .profile-row-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#fff;flex-shrink:0;}
 .color-grid{display:flex;gap:12px;flex-wrap:wrap;}
+.seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;}
+.seg button{flex:1;height:34px;border:none;background:none;border-radius:8px;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;}
+.seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.specie-grid{display:flex;gap:8px;flex-wrap:wrap;}
+.specie-grid .chip.active{background:var(--accent);border-color:var(--accent);}
+.profile-pill .profile-avatar .i,.profile-row-avatar .i{width:62%;height:62%;color:#fff;fill:currentColor;stroke:none;}
 .color-opt{width:36px;height:36px;border-radius:50%;cursor:pointer;border:none;box-shadow:inset 0 0 0 0 #fff;}
 .color-opt.selected{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink);}
 
@@ -316,7 +322,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title">Profili</div><button class="link-btn" onclick="closeModal('modalProfili')">Fine</button></div>
     <div class="group" id="profileList"></div>
     <div class="modal-actions">
-      <button class="btn btn-soft btn-full" onclick="openModal('modalNuovoProfilo');closeModal('modalProfili')">Nuovo profilo</button>
+      <button class="btn btn-soft btn-full" onclick="apriProfilo(null);closeModal('modalProfili')">Nuovo profilo</button>
     </div>
   </div>
 </div>
@@ -385,16 +391,24 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: NUOVO PROFILO -->
 <div class="modal-overlay" id="modalNuovoProfilo" style="display:none" onclick="closeModalOutside(event,'modalNuovoProfilo')">
   <div class="modal">
-    <div class="modal-head"><div class="modal-title">Nuovo profilo</div><button class="link-btn" onclick="closeModal('modalNuovoProfilo')">Annulla</button></div>
+    <div class="modal-head"><div class="modal-title" id="pTitolo">Nuovo profilo</div><button class="link-btn" onclick="closeModal('modalNuovoProfilo')">Annulla</button></div>
     <div class="form-col">
+      <div class="seg" role="group" aria-label="Tipo di profilo">
+        <button id="pTipoPersona" class="on" onclick="setTipoProfilo('persona')">Persona</button>
+        <button id="pTipoAnimale" onclick="setTipoProfilo('animale')">Animale</button>
+      </div>
       <div class="field"><label for="pNome">Nome</label><input type="text" id="pNome" placeholder="Es. Mamma, Papà, Marco"/></div>
+      <div class="field" id="pSpecieWrap" style="display:none">
+        <span class="label">Specie</span>
+        <div class="specie-grid" id="pSpecie"></div>
+      </div>
       <div class="field">
         <span class="label">Colore</span>
         <div class="color-grid" id="colorGrid"></div>
       </div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary btn-full" onclick="salvaProfiloNuovo()">Crea profilo</button>
+      <button class="btn btn-primary btn-full" id="pSalva" onclick="salvaProfiloNuovo()">Crea profilo</button>
     </div>
   </div>
 </div>
@@ -415,7 +429,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="group" id="aifaRisultati" style="display:none"></div>
       <button class="btn btn-plain btn-full" onclick="inserisciAMano()">Inserisci a mano</button>
-      <div class="aifa-note" id="aifaNota">Catalogo dei farmaci autorizzati: open data AIFA</div>
+      <div class="aifa-note" id="aifaNota">Catalogo dei farmaci autorizzati: open data AIFA e Ministero della Salute</div>
     </div>
     <div class="form-col" id="addModulo" style="display:none">
       <div id="addFonte"></div>
@@ -425,7 +439,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
           <select id="mCategoria">
             <option>Analgesico</option><option>Antibiotico</option><option>Antinfiammatorio</option>
             <option>Antiistaminico</option><option>Gastrointestinale</option><option>Vitamina/Integratore</option>
-            <option>Collirio/Nasale</option><option>Cerotti/Bende</option><option>Altro</option>
+            <option>Collirio/Nasale</option><option>Cerotti/Bende</option><option>Antiparassitario</option><option>Vaccino</option><option>Altro</option>
           </select>
         </div>
         <div class="field"><label for="mScadenza">Scadenza</label><input type="month" id="mScadenza"/></div>
@@ -510,7 +524,7 @@ import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, order
 import { auth, db, isNative, LocalNotifications, FirebaseAuthentication } from './firebase-init.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider } = fbAuth;
-import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
+import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
 import { scansiona } from './scanner.js';
 
 // Nell'app iOS il login si fa nella pagina locale, non in Chrome.
@@ -539,8 +553,11 @@ const ICONS = {
   play:'<path d="M7 5l12 7-12 7z"/>',
   trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   back:'<path d="M15 6l-6 6 6 6"/>',
-  doc:'<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>'
+  doc:'<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>',
+  paw:'<ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'
 };
+const SPECIE = ['Cane', 'Gatto', 'Coniglio', 'Uccello', 'Roditore', 'Cavallo', 'Altro'];
 function ic(name, cls='') { return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||''}</svg>`; }
 
 let uid = null;
@@ -749,7 +766,7 @@ function updateProfileHeader() {
   const p = profili.find(x => x.id === currentProfiloId);
   if (!p) return;
   const avatar = document.getElementById('headerAvatar');
-  avatar.textContent = iniziale(p.nome);
+  avatar.innerHTML = avatarDi(p);
   avatar.style.background = safeColor(p.colore);
   document.getElementById('headerProfileName').textContent = p.nome;
 }
@@ -758,20 +775,53 @@ function renderProfileList() {
   const list = document.getElementById('profileList');
   list.innerHTML = profili.map(p => `
     <div class="row profile-row ${p.id === currentProfiloId ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)})">
-      <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${esc(iniziale(p.nome))}</div>
-      <span class="row-main row-title">${esc(p.nome)}</span>
+      <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
+      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${isAnimale(p) && p.specie ? `<span class="row-sub" style="display:block">${esc(p.specie)}</span>` : ''}</span>
       ${p.id === currentProfiloId ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
+      <button class="btn-x" aria-label="Modifica profilo" onclick="event.stopPropagation();apriProfilo(${jsArg(p.id)})">${ic('edit','sm')}</button>
       ${profili.length > 1 && p.id !== currentProfiloId ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
     </div>`).join('');
 }
 
+// Un profilo può essere una persona (default, anche per i profili creati prima) o un animale domestico.
+function isAnimale(p) { return p?.tipo === 'animale'; }
+function profiloAttivo() { return profili.find(x => x.id === currentProfiloId); }
+function avatarDi(p) { return isAnimale(p) ? ic('paw') : esc(iniziale(p.nome)); }
+
+let profiloForm = { id: null, tipo: 'persona', specie: '' };
+window.apriProfilo = id => {
+  const p = id ? profili.find(x => x.id === id) : null;
+  profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) ? 'animale' : 'persona', specie: p?.specie || '' };
+  document.getElementById('pNome').value = p ? p.nome : '';
+  selectedColor = p ? safeColor(p.colore) : COLORS[0];
+  document.getElementById('pTitolo').textContent = p ? 'Modifica profilo' : 'Nuovo profilo';
+  document.getElementById('pSalva').textContent = p ? 'Salva' : 'Crea profilo';
+  renderColorPicker();
+  renderTipoProfilo();
+  openModal('modalNuovoProfilo');
+};
+function renderTipoProfilo() {
+  const animale = profiloForm.tipo === 'animale';
+  document.getElementById('pTipoPersona').classList.toggle('on', !animale);
+  document.getElementById('pTipoAnimale').classList.toggle('on', animale);
+  document.getElementById('pSpecieWrap').style.display = animale ? 'flex' : 'none';
+  document.getElementById('pNome').placeholder = animale ? 'Es. Fido, Micia' : 'Es. Mamma, Papà, Marco';
+  document.getElementById('pSpecie').innerHTML = SPECIE.map(sp =>
+    `<button class="chip ${sp === profiloForm.specie ? 'active' : ''}" onclick="setSpecie(${jsArg(sp)})">${esc(sp)}</button>`).join('');
+}
+window.setTipoProfilo = t => { profiloForm.tipo = t; renderTipoProfilo(); };
+window.setSpecie = sp => { profiloForm.specie = profiloForm.specie === sp ? '' : sp; renderTipoProfilo(); };
+
 window.salvaProfiloNuovo = async () => {
   const nome = document.getElementById('pNome').value.trim();
   if (!nome || !uid) { shake(document.querySelector('#modalNuovoProfilo .modal')); return; }
-  await addDoc(collection(db, 'users', uid, 'profili'), {
-    nome, colore: selectedColor, createdAt: Date.now()
-  });
-  showToast('Profilo creato');
+  const animale = profiloForm.tipo === 'animale';
+  const dati = { nome, colore: selectedColor, tipo: profiloForm.tipo, specie: animale ? profiloForm.specie : '' };
+  try {
+    if (profiloForm.id) await updateDoc(doc(db, 'users', uid, 'profili', profiloForm.id), dati);
+    else await addDoc(collection(db, 'users', uid, 'profili'), { ...dati, createdAt: Date.now() });
+  } catch (e) { console.error(e); showToast('Salvataggio non riuscito, riprova'); return; }
+  showToast(profiloForm.id ? 'Profilo aggiornato' : 'Profilo creato');
   closeModal('modalNuovoProfilo');
   document.getElementById('pNome').value = '';
 };
@@ -1062,6 +1112,7 @@ function renderDettaglio(){
   if(reali!==null) righe.push([consumo?'Rimaste':'Quantità', `<span class="row-value">${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}</span>`]);
   if(consumo) righe.push(['Consumo', `<span class="row-value">${fmtNum(consumo)} ${esc(unitaTxt(consumo,m.unita))} al giorno</span>`]);
   if(consumo&&reali!==null) righe.push(['Avvisami', `<span class="row-value">${sogliaMed(m)} giorni prima</span>`]);
+  if(m.specie) righe.push(['Per', `<span class="row-value">${esc(m.specie)}</span>`]);
   if(m.principio) righe.push(['Principio attivo', `<span class="row-value" style="text-align:right">${esc(titoloCase(m.principio))}</span>`]);
   if(m.lotto) righe.push(['Lotto', `<span class="row-value">${esc(m.lotto)}</span>`]);
   if(ter.length) righe.push(['Terapie', `<span class="row-value" style="text-align:right">${ter.map(t=>esc(t.nome)).join(', ')}</span>`]);
@@ -1208,7 +1259,7 @@ window.apriAggiungi = () => {
   renderRisultatiAifa();
   mostraPasso('scelta');
   openModal('modalMed');
-  caricaCatalogo().then(()=>{ document.getElementById('aifaNota').textContent=`Catalogo dei farmaci autorizzati: open data AIFA, aggiornato al ${fmtDateFull(versioneCatalogo())}`; }).catch(()=>{});
+  caricaCatalogo().then(()=>{ document.getElementById('aifaNota').textContent=`Catalogo dei farmaci autorizzati: open data AIFA${versioneCatalogoVet()?' e Ministero della Salute (veterinari)':''}, aggiornato al ${fmtDateFull(versioneCatalogo())}`; }).catch(()=>{});
 };
 
 window.cercaAifa = () => { clearTimeout(timerCerca); gruppoAperto=null; timerCerca=setTimeout(renderRisultatiAifa,150); };
@@ -1226,13 +1277,16 @@ async function renderRisultatiAifa(){
       lista.map(v=>`<button class="row" onclick="scegliConfezione(${jsArg(v.aic)})"><span class="row-main"><span class="row-title wrap">${esc(descrizioneLeggibile(v))}</span></span><span class="chev">${ic('chev','sm')}</span></button>`).join('');
     return;
   }
-  const ris=cerca(q);
+  const ris=cerca(q,40,isAnimale(profiloAttivo()));
   box.innerHTML=ris.length
-    ? ris.map(g=>`<button class="row" onclick="apriGruppo(${g.id})"><span class="row-main"><span class="row-title">${esc(titoloCase(g.nome))}${g.omeopatico?'<span class="tag">omeopatico</span>':''}</span>${g.pa?`<span class="row-sub" style="display:block">${esc(titoloCase(g.pa))}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></button>`).join('')
-    : `<div class="aifa-msg">Nessun farmaco trovato con “${esc(q)}”. Integratori, dispositivi medici e prodotti veterinari non sono nel catalogo AIFA: puoi inserirli a mano.</div>`;
+    ? ris.map(g=>{
+        const sub=[g.pa&&titoloCase(g.pa), g.veterinario&&g.specie&&('per '+g.specie.toLowerCase())].filter(Boolean).join(' · ');
+        return `<button class="row" onclick="apriGruppo(${g.id})"><span class="row-main"><span class="row-title">${esc(titoloCase(g.nome))}${g.omeopatico?'<span class="tag">omeopatico</span>':''}${g.veterinario?'<span class="tag">veterinario</span>':''}</span>${sub?`<span class="row-sub" style="display:block">${esc(sub)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></button>`;
+      }).join('')
+    : `<div class="aifa-msg">Nessun farmaco trovato con “${esc(q)}”. Integratori e dispositivi medici non sono nel catalogo: puoi inserirli a mano.</div>`;
 }
 window.apriGruppo = id => {
-  const g=cerca(document.getElementById('aifaQ').value).find(x=>x.id===id); if(!g) return;
+  const g=cerca(document.getElementById('aifaQ').value,40,isAnimale(profiloAttivo())).find(x=>x.id===id); if(!g) return;
   gruppoAperto=g;
   const lista=confezioni(id);
   if(lista.length===1) return scegliConfezione(lista[0].aic);
@@ -1263,14 +1317,18 @@ function apriModulo(voce, lettura){
   const lettoTxt=lettura?[lettura.scadenza&&`scadenza ${fmtDate(lettura.scadenza)}`,lettura.lotto&&`lotto ${lettura.lotto}`].filter(Boolean).join(', '):'';
   let card='';
   if(voce){
-    card=`<div class="fonte-card"><span class="k">${lettura?'Riconosciuto dal codice':'Dal catalogo AIFA'}</span>
+    const fonte=lettura?'Riconosciuto dal codice':voce.veterinario?'Farmaco veterinario':'Dal catalogo AIFA';
+    const avviso=voce.veterinario&&!isAnimale(profiloAttivo())?'<span class="s" style="color:var(--warn)">È un farmaco veterinario: per un animale crea un profilo Animale e aggiungilo lì.</span>'
+      :!voce.veterinario&&isAnimale(profiloAttivo())?'<span class="s" style="color:var(--warn)">È un farmaco per uso umano: dallo a un animale solo se lo ha prescritto il veterinario.</span>':'';
+    card=`<div class="fonte-card"><span class="k">${fonte}</span>
       <span class="t">${esc(titoloCase(voce.nome))} – ${esc(descrizioneLeggibile(voce))}</span>
-      <span class="s">${voce.principio?esc(titoloCase(voce.principio))+' · ':''}AIC ${esc(voce.aic)}${lettoTxt?' · '+esc(lettoTxt):''}</span>
-      <span class="acts"><a class="link-a" href="${esc(voce.foglietto)}" target="_blank" rel="noopener">${ic('doc','xs')}Foglietto illustrativo</a><button class="link-a" onclick="tornaAllaRicerca()">Cambia</button></span></div>`;
+      <span class="s">${voce.principio?esc(titoloCase(voce.principio))+' · ':''}${voce.specie?'Per '+esc(voce.specie.toLowerCase())+' · ':''}AIC ${esc(voce.aic)}${lettoTxt?' · '+esc(lettoTxt):''}</span>
+      ${avviso}
+      <span class="acts">${voce.foglietto?`<a class="link-a" href="${esc(voce.foglietto)}" target="_blank" rel="noopener">${ic('doc','xs')}Foglietto illustrativo</a>`:''}<button class="link-a" onclick="tornaAllaRicerca()">Cambia</button></span></div>`;
   } else if(lettura){
     const s=giaVisto?'L\'hai già inserito in passato: ho ripreso il nome.'
-      : lettura.aic?`Il codice AIC ${esc(lettura.aic)} non è nel catalogo AIFA aggiornato. Scrivi il nome qui sotto.`
-      : 'Questo prodotto non è nel catalogo AIFA (succede con dispositivi medici, prodotti veterinari, integratori). Scrivi il nome: la prossima volta lo riconosco.';
+      : lettura.aic?`Il codice AIC ${esc(lettura.aic)} non è nel catalogo aggiornato. Scrivi il nome qui sotto.`
+      : 'Il codice della scatola non basta a riconoscerlo (succede con molti veterinari, dispositivi medici e integratori). Cercalo per nome nel catalogo o scrivilo qui sotto: la prossima volta lo riconosco.';
     card=`<div class="fonte-card"><span class="k${giaVisto?'':' warn'}">Codice letto</span>${lettoTxt?`<span class="t">${esc(lettoTxt.charAt(0).toUpperCase()+lettoTxt.slice(1))}</span>`:''}<span class="s">${s}</span>
       <span class="acts"><button class="link-a" onclick="tornaAllaRicerca()">Cerca nel catalogo</button></span></div>`;
   }
@@ -1287,6 +1345,14 @@ window.avviaScansione = async () => {
     const v=trovaAic(l.aic);
     if(v) return apriModulo(v,l);
   }
+  // Molti veterinari hanno solo il GTIN nel Data Matrix: lo cerchiamo nei codici pubblicati dal Ministero.
+  if(l.gtin){
+    try{ await caricaCatalogo(); }catch(e){}
+    // Se la stessa scatola è già stata abbinata a un farmaco del catalogo, la riconosciamo da lì.
+    const prima=medicinali.find(m=>m.gtin===l.gtin&&m.aic);
+    const v=trovaGtin(l.gtin)||(prima&&trovaAic(prima.aic));
+    if(v) return apriModulo(v,l);
+  }
   apriModulo(null,l);
 };
 
@@ -1300,7 +1366,8 @@ window.salvaMedicinale = async () => {
   const {voce,lettura}=addStato;
   const extra={
     aic:voce?.aic||lettura?.aic, gtin:lettura?.gtin, lotto:document.getElementById('mLotto').value.trim(),
-    principio:voce?.principio, confezione:voce?descrizioneLeggibile(voce):'', foglietto:voce?.foglietto
+    principio:voce?.principio, confezione:voce?descrizioneLeggibile(voce):'', foglietto:voce?.foglietto,
+    specie:voce?.specie, veterinario:voce?.veterinario?'si':''
   };
   Object.entries(extra).forEach(([k,v])=>{ if(v) dati[k]=String(v).slice(0,500); });
   try{
