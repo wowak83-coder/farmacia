@@ -26,12 +26,12 @@
 <div class="wrap">
   <a class="back" href="index.html">‹ Torna all'app</a>
   <h1>Informativa sulla privacy</h1>
-  <div class="updated">Cerottino · versione dell'11 dicembre 2026</div>
+  <div class="updated">Cerottino · versione dell'11 dicembre 2026, aggiornata con i documenti sanitari</div>
 
   <section>
     <h2>In breve</h2>
     <ul>
-      <li>Salviamo solo quello che inserisci tu: profili, farmaci dell'armadietto e terapie.</li>
+      <li>Salviamo solo quello che inserisci tu: profili, farmaci dell'armadietto, terapie e documenti sanitari (ricette, referti) con le foto e i PDF che alleghi.</li>
       <li>Sono dati sulla salute: li trattiamo solo con il tuo consenso esplicito e solo per far funzionare l'app.</li>
       <li>I dati stanno su server nell'Unione Europea e sono accessibili solo dal tuo account.</li>
       <li>Niente pubblicità, niente tracciamento, niente analisi del comportamento, nessuna vendita o cessione di dati.</li>
@@ -50,17 +50,18 @@
     <h2>Quali dati trattiamo</h2>
     <ul>
       <li><strong>Dati dell'account</strong>: indirizzo email, nome e identificativo forniti da Google o Apple quando accedi.</li>
-      <li><strong>Dati che inserisci</strong>: nomi dei profili (per esempio "Mamma"), farmaci con quantità, scadenze, lotto, codici della confezione e note; terapie con dosi, orari, date e farmaci assunti (lo storico delle dosi segnate come prese, per gli ultimi 13 mesi circa); se lo indichi, quali farmaci richiedono la ricetta e quando l'hai chiesta. Sono <strong>dati relativi alla salute</strong> ai sensi dell'art. 9 del GDPR.</li>
+      <li><strong>Dati che inserisci</strong>: nomi dei profili (per esempio "Mamma"), farmaci con quantità, scadenze, lotto, codici della confezione e note; terapie con dosi, orari, date e farmaci assunti (lo storico delle dosi segnate come prese, per gli ultimi 13 mesi circa); se lo indichi, quali farmaci richiedono la ricetta e quando l'hai chiesta; documenti sanitari (ricette, referti, piani terapeutici, certificati) con tipo, titolo, data, medico o struttura, note e i farmaci o le terapie collegati. Sono <strong>dati relativi alla salute</strong> ai sensi dell'art. 9 del GDPR.</li>
+      <li><strong>Foto e PDF allegati ai documenti</strong>: le immagini o i file che scegli di allegare. Possono contenere dati molto delicati (codice fiscale, diagnosi, esiti di esami): alleghi solo ciò che vuoi conservare. Prima dell'invio le foto vengono ridotte sul telefono e ripulite dai metadati, compresa la posizione GPS.</li>
       <li><strong>Consenso</strong>: data e versione dell'informativa che hai accettato.</li>
     </ul>
     <p>Non raccogliamo posizione, contatti, identificativi pubblicitari o dati di utilizzo.</p>
-    <p><strong>Fotocamera</strong>: la usi per leggere il codice sulla confezione. L'immagine viene elaborata solo sul telefono e non viene né salvata né inviata. <strong>Promemoria</strong>: sono notifiche locali, programmate sul telefono.</p>
+    <p><strong>Fotocamera e foto</strong>: per leggere il codice sulla confezione l'immagine viene elaborata solo sul telefono e non viene né salvata né inviata. Se invece fotografi o scegli una ricetta o un referto da allegare a un documento, quella foto viene salvata nel tuo archivio (vedi sotto). <strong>Promemoria</strong>: sono notifiche locali, programmate sul telefono.</p>
   </section>
 
   <section>
     <h2>Perché e su quale base</h2>
     <ul>
-      <li>Per fornirti il servizio (armadietto, terapie, promemoria, sincronizzazione tra dispositivi): esecuzione del servizio che richiedi (art. 6.1.b GDPR).</li>
+      <li>Per fornirti il servizio (armadietto, terapie, promemoria, archivio dei documenti, sincronizzazione tra dispositivi): esecuzione del servizio che richiedi (art. 6.1.b GDPR).</li>
       <li>Per i dati sulla salute: il tuo <strong>consenso esplicito</strong> (art. 9.2.a GDPR), che dai al primo accesso e puoi revocare in ogni momento eliminando l'account.</li>
     </ul>
   </section>
@@ -75,9 +76,10 @@
     <p>Usiamo <strong>Google Firebase</strong> (Google Ireland Ltd.) come fornitore, nominato responsabile del trattamento:</p>
     <ul>
       <li>il database (Cloud Firestore) si trova in una regione dell'Unione Europea;</li>
+      <li>le foto e i PDF allegati ai documenti (Cloud Storage for Firebase) sono conservati nella stessa regione dell'Unione Europea, con nomi di file casuali;</li>
       <li>l'accesso (Firebase Authentication) può comportare trasferimenti verso gli Stati Uniti, coperti dall'EU-US Data Privacy Framework e dalle clausole contrattuali standard.</li>
     </ul>
-    <p>I dati viaggiano cifrati (HTTPS) e le regole del database consentono a ciascun account di leggere e scrivere solo i propri dati. Nessun altro, nemmeno altri utenti dell'app, può vederli.</p>
+    <p>I dati viaggiano cifrati (HTTPS) e le regole del database e dell'archivio dei file consentono a ciascun account di leggere e scrivere solo i propri dati. I file si aprono solo dall'app con il tuo account: non esistono link pubblici per scaricarli. Nessun altro, nemmeno altri utenti dell'app, può vederli.</p>
     <p>Se effettui l'accesso con Google o Apple, si applicano anche le loro informative per la parte di accesso.</p>
   </section>
 
@@ -88,7 +90,7 @@
 
   <section>
     <h2>Per quanto tempo</h2>
-    <p>Conserviamo i dati finché hai un account. Quando elimini un farmaco, una terapia o un profilo, i dati vengono cancellati subito. Lo storico delle dosi di ogni terapia si cancella da solo dopo circa 13 mesi. Il PDF di riepilogo per il medico viene creato sul tuo telefono: non lo riceviamo né lo conserviamo, e decidi tu a chi mandarlo. Quando elimini l'account, cancelliamo tutti i profili, farmaci, terapie e l'account di accesso; le copie di sicurezza del fornitore vengono sovrascritte entro i tempi tecnici previsti da Google (di norma entro qualche settimana).</p>
+    <p>Conserviamo i dati finché hai un account. Quando elimini un farmaco, una terapia, un documento o un profilo, i dati vengono cancellati subito, compresi i file allegati. Lo storico delle dosi di ogni terapia si cancella da solo dopo circa 13 mesi. Il PDF di riepilogo per il medico viene creato sul tuo telefono: non lo riceviamo né lo conserviamo, e decidi tu a chi mandarlo. Quando elimini l'account, cancelliamo tutti i profili, farmaci, terapie, documenti con i relativi file e l'account di accesso; le copie di sicurezza del fornitore vengono sovrascritte entro i tempi tecnici previsti da Google (di norma entro qualche settimana).</p>
   </section>
 
   <section>

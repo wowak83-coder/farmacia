@@ -4,6 +4,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, initializeAuth, indexedDBLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getStorage } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 import { firebaseConfig } from './firebase-config.js';
 
 // Dentro l'app iOS il "ponte" di Capacitor definisce window.Capacitor prima della pagina.
@@ -18,6 +19,9 @@ export const auth = isNative
   : getAuth(app);
 
 export const db = getFirestore(app);
+
+// Allegati dei documenti (foto e PDF): Cloud Storage nella stessa regione UE del database.
+export const storage = getStorage(app);
 
 // Plugin nativi (solo nell'app iOS). Sul web restano null.
 // Filesystem e Share servono per salvare e condividere il PDF per il medico.

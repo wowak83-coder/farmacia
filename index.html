@@ -256,6 +256,25 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .scan-hint{font-size:16px;line-height:1.4;max-width:340px;text-shadow:0 1px 3px rgba(0,0,0,.5);}
 .scan-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:999px;border:none;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:16px;font-weight:600;cursor:pointer;}
 
+/* DOCUMENTI */
+.doc-ico{width:36px;height:36px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;}
+.thumb{position:relative;aspect-ratio:3/4;border-radius:12px;background:var(--card);border:1px solid var(--border);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:0;color:var(--muted);font-size:12px;text-align:center;}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.thumb .nome{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
+.thumb .rm{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:none;background:rgba(23,32,28,.6);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1;}
+.thumb.add{border-style:dashed;color:var(--accent);font-weight:600;font-size:13px;}
+.link-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;}
+.link-chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:none;cursor:pointer;}
+.visore{position:fixed;inset:0;z-index:1000;background:#000;display:flex;flex-direction:column;}
+.visore-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;color:#fff;}
+.visore-top .t{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.visore-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;-webkit-overflow-scrolling:touch;}
+.visore-body img{max-width:100%;max-height:100%;object-fit:contain;}
+.visore-body iframe{width:100%;height:100%;border:none;background:#fff;}
+.visore-msg{color:#fff;font-size:15px;padding:24px;text-align:center;line-height:1.45;}
+.upload-stato{font-size:14px;color:var(--muted);text-align:center;}
+
 /* NOT LOGGED */
 .not-logged{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:16px;padding:32px;text-align:center;}
 .app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;}
@@ -334,12 +353,26 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div id="listaTerapie" style="display:flex;flex-direction:column;gap:10px"></div>
 </main>
 
+<!-- DOCUMENTI -->
+<main class="page" id="pageDocumenti">
+  <h1 class="page-title">Documenti</h1>
+  <div class="search-box arm-search" id="docCercaBox" style="display:none">
+    <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+    <input type="search" id="docCerca" placeholder="Cerca tra i documenti" aria-label="Cerca tra i documenti" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaDocumenti()"/>
+  </div>
+  <div class="chips" id="docFiltri" style="display:none"></div>
+  <div id="listaDocumenti" style="display:flex;flex-direction:column;gap:16px"></div>
+</main>
+
 <nav class="bottom-nav">
   <button class="nav-btn active" id="navArmadietto" onclick="showPage('Armadietto')">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Armadietto
   </button>
   <button class="nav-btn" id="navTerapie" onclick="showPage('Terapie')">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Terapie
+  </button>
+  <button class="nav-btn" id="navDocumenti" onclick="showPage('Documenti')">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>Documenti
   </button>
 </nav>
 
@@ -383,6 +416,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <ul class="note-text" style="padding-left:22px">
       <li>tutti i profili (anche quelli dei familiari);</li>
       <li>tutti i farmaci dell'armadietto e le terapie;</li>
+      <li>tutti i documenti, con le foto e i PDF allegati;</li>
       <li>i promemoria programmati;</li>
       <li>il tuo account di accesso.</li>
     </ul>
@@ -399,7 +433,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <div class="modal-overlay" id="modalConsenso" style="display:none">
   <div class="modal">
     <div class="modal-head"><div class="modal-title">Prima di iniziare</div></div>
-    <p class="note-text" style="margin-top:0">Cerottino conserva i farmaci e le terapie che inserisci per te e per i tuoi familiari. Sono <strong>dati relativi alla salute</strong>: per trattarli ci serve il tuo consenso esplicito.</p>
+    <p class="note-text" style="margin-top:0">Cerottino conserva i farmaci, le terapie e i documenti sanitari (ricette, referti, con le loro foto e PDF) che inserisci per te e per i tuoi familiari. Sono <strong>dati relativi alla salute</strong>: per trattarli ci serve il tuo consenso esplicito.</p>
     <ul class="note-text" style="padding-left:22px">
       <li>I dati sono salvati su server nell'Unione Europea e li vedi solo tu.</li>
       <li>Niente pubblicità, niente profilazione, nessuna vendita di dati.</li>
@@ -520,6 +554,38 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: DOCUMENTO (nuovo / modifica) -->
+<div class="modal-overlay" id="modalDoc" style="display:none" onclick="closeModalOutside(event,'modalDoc')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="docFormTitolo">Nuovo documento</div><button class="link-btn" id="docAnnulla" onclick="closeModal('modalDoc')">Annulla</button></div>
+    <div class="form-col">
+      <div class="field">
+        <span class="label">Foto o PDF</span>
+        <div class="thumbs" id="docAllegatiForm"></div>
+        <input type="file" id="docFileCamera" accept="image/*" capture="environment" style="display:none" onchange="aggiungiFileDoc(this)"/>
+        <input type="file" id="docFileScegli" accept="image/*,application/pdf" multiple style="display:none" onchange="aggiungiFileDoc(this)"/>
+        <div class="form-row">
+          <button class="btn btn-soft btn-sm" onclick="document.getElementById('docFileCamera').click()">Scatta foto</button>
+          <button class="btn btn-plain btn-sm" onclick="document.getElementById('docFileScegli').click()">Scegli foto o PDF</button>
+        </div>
+      </div>
+      <div class="field"><label for="docTipo">Tipo</label><select id="docTipo"></select></div>
+      <div class="field"><label for="docTitolo">Titolo</label><input type="text" id="docTitolo" maxlength="200" placeholder="Es. Esami del sangue, Ricetta Eutirox"/></div>
+      <div class="form-row">
+        <div class="field"><label for="docData">Data</label><input type="date" id="docData"/></div>
+        <div class="field"><label for="docValido">Valido fino al</label><input type="date" id="docValido"/></div>
+      </div>
+      <div class="field"><label for="docMedico">Medico o struttura</label><input type="text" id="docMedico" maxlength="200" placeholder="Facoltativo"/></div>
+      <div class="field"><label for="docNote">Note</label><textarea id="docNote" rows="2" maxlength="4000" placeholder="Facoltative, es. numero di ricetta elettronica"></textarea></div>
+      <div id="docCollegamenti"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="docSalva" onclick="salvaDocumento()">Salva documento</button>
+      <div class="upload-stato" id="docStato"></div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: STORICO DOSI -->
 <div class="modal-overlay" id="modalStorico" style="display:none" onclick="closeModalOutside(event,'modalStorico')">
   <div class="modal">
@@ -535,6 +601,22 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <p class="note-text" style="text-align:center;margin-top:0">Terapie, dosi prese e saltate e farmaci di questo profilo, nel periodo scelto.</p>
     </div>
   </div>
+</div>
+
+<!-- MODAL: DETTAGLIO DOCUMENTO -->
+<div class="modal-overlay" id="modalDocDettaglio" style="display:none" onclick="closeModalOutside(event,'modalDocDettaglio')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="docDetTitolo"></div><button class="link-btn" onclick="closeModal('modalDocDettaglio')">Chiudi</button></div>
+    <div class="modal-sub" id="docDetSub"></div>
+    <div id="docDetBody" style="display:flex;flex-direction:column;gap:16px"></div>
+    <div class="modal-actions" id="docDetActions"></div>
+  </div>
+</div>
+
+<!-- VISORE ALLEGATI -->
+<div class="visore" id="visore" style="display:none">
+  <div class="visore-top"><span class="t" id="visoreNome"></span><button class="scan-btn" onclick="chiudiVisore()">Chiudi</button></div>
+  <div class="visore-body" id="visoreBody"></div>
 </div>
 
 <!-- MODAL: TERAPIA -->
@@ -566,7 +648,11 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { auth, db, isNative, LocalNotifications, FirebaseAuthentication, Filesystem, Share } from './firebase-init.js';
+import { ref as sRef, uploadBytes, getBlob, deleteObject }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
+import { auth, db, storage, isNative, LocalNotifications, FirebaseAuthentication, Filesystem, Share } from './firebase-init.js';
+import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
+  ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider } = fbAuth;
 import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
@@ -618,7 +704,9 @@ let armFilter = 'tutti';
 let armQuery = '';
 let terapiaForm = { selectedMeds: {} };
 let selectedColor = COLORS[0];
-let unsubMed = null, unsubTer = null, unsubProfili = null;
+let unsubMed = null, unsubTer = null, unsubProfili = null, unsubDoc = null;
+let documenti = [];
+let docFiltro = 'tutti', docQuery = '';
 
 // ---- PATH HELPER ----
 // Tutti i dati del profilo corrente vivono sotto:
@@ -629,6 +717,7 @@ function profiloPath() {
 }
 function medCol() { return collection(db, profiloPath(), 'medicinali'); }
 function terCol() { return collection(db, profiloPath(), 'terapie'); }
+function docCol() { return collection(db, profiloPath(), 'documenti'); }
 
 // ---- AUTH ----
 onAuthStateChanged(auth, user => {
@@ -656,7 +745,7 @@ function avviaApp() {
 // ---- CONSENSO PRIVACY ----
 // I farmaci sono dati sulla salute (art. 9 GDPR): serve un consenso esplicito.
 // Lo chiediamo una volta per versione dell'informativa e lo salviamo in users/{uid}.
-const CONSENSO_VERSIONE = '2026-12-11';
+const CONSENSO_VERSIONE = '2026-12-11-documenti';
 async function verificaConsenso() {
   const chiave = 'farm_consenso_' + uid;
   if (localStorage.getItem(chiave) === CONSENSO_VERSIONE) return true;
@@ -807,6 +896,7 @@ function switchProfilo(id) {
   stopListeners();
   currentProfiloId = id;
   azzeraRicercaArmadietto();
+  azzeraRicercaDocumenti();
   localStorage.setItem('farm_profilo_' + uid, id);
   updateProfileHeader();
   startListeners();
@@ -894,12 +984,14 @@ window.eliminaProfilo = async id => {
 };
 
 // Firestore non cancella da solo le sottocollezioni: eliminiamo prima
-// medicinali e terapie del profilo, poi il profilo stesso.
+// i file dei documenti (in Storage), poi medicinali, terapie e documenti del profilo, poi il profilo stesso.
 // I batch hanno un limite di 500 operazioni, quindi lavoriamo a blocchi.
 async function eliminaProfiloCompleto(id) {
   const base = ['users', uid, 'profili', id];
+  const docSnap = await getDocs(collection(db, ...base, 'documenti'));
+  for (const d of docSnap.docs) await eliminaFileAllegati(d.data().allegati);
   const refs = [];
-  for (const sub of ['medicinali', 'terapie']) {
+  for (const sub of ['medicinali', 'terapie', 'documenti']) {
     const snap = await getDocs(collection(db, ...base, sub));
     snap.forEach(d => refs.push(d.ref));
   }
@@ -921,10 +1013,15 @@ function startListeners() {
     snap => { medicinali = snap.docs.map(d=>({id:d.id,...d.data()})); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); });
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
     snap => { terapie = snap.docs.map(d=>({id:d.id,...d.data()})); renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); });
+  unsubDoc = onSnapshot(docCol(),
+    snap => { documenti = snap.docs.map(d=>({id:d.id,...d.data()})); renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); },
+    e => console.error('Documenti:', e));
 }
 function stopListeners() {
   if (unsubMed) { unsubMed(); unsubMed = null; }
   if (unsubTer) { unsubTer(); unsubTer = null; }
+  if (unsubDoc) { unsubDoc(); unsubDoc = null; }
+  documenti = [];
 }
 
 // ---- NOTIFICATIONS ----
@@ -1070,10 +1167,10 @@ window.showPage = name => {
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('page'+name).classList.add('active');
   document.getElementById('nav'+name).classList.add('active');
-  document.getElementById('btnAggiungi').setAttribute('aria-label', name==='Terapie'?'Nuova terapia':'Aggiungi farmaco');
+  document.getElementById('btnAggiungi').setAttribute('aria-label', name==='Terapie'?'Nuova terapia':name==='Documenti'?'Nuovo documento':'Aggiungi farmaco');
   window.scrollTo(0,0);
 };
-window.azionePrincipale = () => { if(paginaCorrente==='Terapie') apriNuovaTerapia(); else apriAggiungi(); };
+window.azionePrincipale = () => { if(paginaCorrente==='Terapie') apriNuovaTerapia(); else if(paginaCorrente==='Documenti') apriNuovoDocumento(); else apriAggiungi(); };
 window.cercaArmadietto = () => { armQuery=document.getElementById('armCerca').value; renderArmadietto(); };
 function azzeraRicercaArmadietto(){ armQuery=''; const i=document.getElementById('armCerca'); if(i) i.value=''; }
 window.cercaNelCatalogo = () => {
@@ -1209,6 +1306,10 @@ function renderDettaglio(){
     stock+
     (m.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted)">${esc(m.note)}</div>`:'')+
     (m.foglietto&&/^https:\/\/api\.aifa\.gov\.it\//.test(m.foglietto)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(m.foglietto)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
+  const docs=ordinaDocumenti(documenti.filter(d=>(d.medicinaliIds||[]).includes(m.id)));
+  document.getElementById('detBody').insertAdjacentHTML('beforeend',
+    `<div><div class="section-title" style="margin:0 0 8px">Documenti</div><div class="group">${docs.map(rigaDocumento).join('')}
+      <button class="row" onclick="closeModal('modalDettaglio');apriNuovoDocumento(${jsArg(m.id)})"><span style="color:var(--accent)">${ic('plus','sm')}</span><span class="row-main row-title" style="color:var(--accent)">${docs.length?'Aggiungi un documento':'Collega una ricetta o un referto'}</span></button></div></div>`);
   const chiedere=m.ricetta&&isScorteBassa(m);
   document.getElementById('detActions').innerHTML=
     (chiedere&&!ricettaChiesta(m)?`<button class="btn btn-primary btn-full" onclick="segnaRicettaChiesta(${jsArg(m.id)})">${ic('check','sm')}Ho chiesto la ricetta</button>`:'')+
@@ -1216,6 +1317,287 @@ function renderDettaglio(){
     (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">Aggiorna scorte</button>`:'')+
     `<button class="btn btn-danger-soft btn-full" onclick="eliminaMed(${jsArg(m.id)})">Elimina farmaco</button>`;
 }
+
+// ---- DOCUMENTI (ricette, referti...) ----
+// Dati in Firestore (users/{uid}/profili/{profiloId}/documenti), file in Cloud Storage nella regione UE.
+// I file si scaricano solo con l'utente collegato (getBlob): niente link pubblici con token.
+const ICONE_TIPO = { ricetta:'doc', referto:'doc', piano:'clock', certificato:'check', altro:'doc' };
+const urlAllegati = new Map();   // path -> object URL, finché l'app è aperta
+function azzeraRicercaDocumenti(){ docQuery=''; docFiltro='tutti'; const i=document.getElementById('docCerca'); if(i) i.value=''; }
+window.cercaDocumenti = () => { docQuery=document.getElementById('docCerca').value; renderDocumenti(); };
+window.setDocFiltro = f => { docFiltro=f; renderDocumenti(); };
+function nomiMedicinali(){ const o={}; medicinali.forEach(m=>o[m.id]=m.nome); return o; }
+function fmtGiorno(s){ if(!s)return '';const[y,m,d]=s.split('-');return `${+d} ${['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'][+m-1]} ${y}`; }
+function pillValidita(d){
+  const st=statoValidita(d.validoFino, oggiLocale());
+  if(st==='exp') return '<span class="pill pill-exp">Scaduto</span>';
+  if(st==='warn'){ const g=giorniA(d.validoFino, oggiLocale()); return `<span class="pill pill-warn">${g===0?'Scade oggi':g===1?'Scade domani':'Tra '+g+' giorni'}</span>`; }
+  return '';
+}
+function rigaDocumento(d){
+  const sub=[esc(nomeBreveTipo(d.tipo)), fmtGiorno(d.data), d.medico?esc(d.medico):''].filter(Boolean).join(' · ');
+  return `<button class="row" onclick="apriDocumento(${jsArg(d.id)})">
+    <span class="doc-ico">${ic(ICONE_TIPO[d.tipo]||'doc','sm')}</span>
+    <span class="row-main"><span class="row-title" style="display:block">${esc(d.titolo)}</span><span class="row-sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></span>
+    ${pillValidita(d)}
+  </button>`;
+}
+function renderDocumenti(){
+  const lista=document.getElementById('listaDocumenti');
+  if(!lista) return;
+  const nomeProfilo=esc(profiloAttivo()?.nome||'questo profilo');
+  document.getElementById('docCercaBox').style.display=documenti.length?'':'none';
+  const filtri=document.getElementById('docFiltri');
+  const presenti=TIPI_DOC.filter(t=>documenti.some(d=>d.tipo===t.id));
+  if(docFiltro!=='tutti'&&!presenti.some(t=>t.id===docFiltro)) docFiltro='tutti';
+  filtri.style.display=presenti.length>1?'':'none';
+  filtri.innerHTML=`<button class="chip ${docFiltro==='tutti'?'active':''}" onclick="setDocFiltro('tutti')">Tutti<span class="n"> ${documenti.length}</span></button>`+
+    presenti.map(t=>`<button class="chip ${docFiltro===t.id?'active':''}" onclick="setDocFiltro(${jsArg(t.id)})">${esc(t.plurale)}<span class="n"> ${documenti.filter(d=>d.tipo===t.id).length}</span></button>`).join('');
+  if(!documenti.length){
+    lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('doc')}</div><p>Nessun documento</p><small>Tocca + per salvare una ricetta, un referto o un certificato di ${nomeProfilo}</small></div>`;
+    return;
+  }
+  const nomi=nomiMedicinali();
+  const items=documenti.filter(d=>(docFiltro==='tutti'||d.tipo===docFiltro)&&corrispondeDocumento(d,docQuery,nomi));
+  if(!items.length){
+    lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('doc')}</div><p>Nessun documento trovato</p><small>Prova con un'altra parola o togli il filtro</small></div>`;
+    return;
+  }
+  // In evidenza (solo senza ricerca) le ricette e i piani che scadono a breve; il resto per anno.
+  const inScadenza=docQuery.trim()?[]:ordinaDocumenti(items.filter(d=>statoValidita(d.validoFino,oggiLocale())==='warn'));
+  let html=inScadenza.length?`<div><div class="section-title" style="margin:0 0 8px">In scadenza</div><div class="group">${inScadenza.map(rigaDocumento).join('')}</div></div>`:'';
+  html+=raggruppaPerAnno(items.filter(d=>!inScadenza.includes(d))).map(([anno,v])=>`<div><div class="section-title" style="margin:0 0 8px">${esc(anno)}</div><div class="group">${v.map(rigaDocumento).join('')}</div></div>`).join('');
+  lista.innerHTML=html;
+}
+
+// Scarica un allegato (solo per il proprietario, con le regole di Storage) e lo tiene in memoria.
+async function urlAllegato(a){
+  if(urlAllegati.has(a.path)) return urlAllegati.get(a.path);
+  const blob=await getBlob(sRef(storage,a.path));
+  const tipo=a.tipo==='pdf'?'application/pdf':'image/jpeg';
+  const url=URL.createObjectURL(blob.type?blob:new Blob([blob],{type:tipo}));
+  urlAllegati.set(a.path,url);
+  return url;
+}
+function tesseraAllegato(a, i, conRimuovi){
+  const rm=conRimuovi?`<span class="rm" role="button" aria-label="Rimuovi allegato" onclick="event.stopPropagation();rimuoviAllegatoForm(${i})">${ic('x','xs')}</span>`:'';
+  const azione=conRimuovi?`apriAllegatoForm(${i})`:`apriAllegato(${jsArg(dettaglioDocId)},${i})`;
+  if(a.tipo==='pdf') return `<button class="thumb" onclick="${azione}">${rm}${ic('doc')}<span class="nome">${esc(a.nome||'PDF')}</span><span>${a.dimensione?fmtDimensione(a.dimensione):'PDF'}</span></button>`;
+  return `<button class="thumb" onclick="${azione}">${rm}<img alt="" data-path="${esc(a.path||'')}" data-idx="${i}" ${a.anteprima?`src="${esc(a.anteprima)}"`:''}/></button>`;
+}
+// Le miniature delle foto già salvate si caricano dopo, una alla volta.
+function caricaMiniature(contenitore, allegati){
+  contenitore.querySelectorAll('img[data-path]').forEach(async img=>{
+    if(img.getAttribute('src')) return;
+    const a=allegati[+img.dataset.idx];
+    if(!a||!a.path) return;
+    try{ img.src=await urlAllegato(a); }
+    catch(e){ console.error(e); img.replaceWith(Object.assign(document.createElement('span'),{textContent:'Non disponibile'})); }
+  });
+}
+
+// --- Visore ---
+async function mostraNelVisore(nome, tipo, caricaUrl){
+  const body=document.getElementById('visoreBody');
+  document.getElementById('visoreNome').textContent=nome||'';
+  body.innerHTML='<div class="visore-msg">Caricamento…</div>';
+  document.getElementById('visore').style.display='flex';
+  try{
+    const url=await caricaUrl();
+    body.innerHTML=tipo==='pdf'
+      ? `<iframe src="${esc(url)}" title="${esc(nome||'PDF')}"></iframe>`
+      : `<img src="${esc(url)}" alt="${esc(nome||'')}"/>`;
+  }catch(e){
+    console.error(e);
+    body.innerHTML='<div class="visore-msg">Non riesco ad aprire il file. Controlla la connessione e riprova.</div>';
+  }
+}
+window.chiudiVisore=()=>{ document.getElementById('visore').style.display='none'; document.getElementById('visoreBody').innerHTML=''; };
+window.apriAllegato=(docId,i)=>{
+  const d=documenti.find(x=>x.id===docId); const a=d?.allegati?.[i]; if(!a) return;
+  mostraNelVisore(a.tipo==='pdf'?(a.nome||'PDF'):d.titolo, a.tipo, ()=>urlAllegato(a));
+};
+
+// --- Dettaglio ---
+let dettaglioDocId=null;
+function aggiornaDocDettaglioAperto(){ if(document.getElementById('modalDocDettaglio').style.display==='flex') renderDocDettaglio(); }
+window.apriDocumento=id=>{ closeModal('modalDettaglio'); dettaglioDocId=id; renderDocDettaglio(); openModal('modalDocDettaglio'); };
+window.apriMedDaDocumento=id=>{ closeModal('modalDocDettaglio'); apriDettaglio(id); };
+function renderDocDettaglio(){
+  const d=documenti.find(x=>x.id===dettaglioDocId);
+  if(!d){ closeModal('modalDocDettaglio'); return; }
+  document.getElementById('docDetTitolo').textContent=d.titolo;
+  document.getElementById('docDetSub').textContent=nomeTipo(d.tipo);
+  const meds=(d.medicinaliIds||[]).map(id=>medicinali.find(m=>m.id===id)).filter(Boolean);
+  const ters=(d.terapieIds||[]).map(id=>terapie.find(t=>t.id===id)).filter(Boolean);
+  const righe=[['Data',`<span class="row-value">${esc(fmtGiorno(d.data)||'—')}</span>`]];
+  if(d.medico) righe.push(['Medico',`<span class="row-value" style="text-align:right">${esc(d.medico)}</span>`]);
+  if(d.validoFino) righe.push(['Valido fino al',`${pillValidita(d)} <span class="row-value">${esc(fmtGiorno(d.validoFino))}</span>`]);
+  if(meds.length) righe.push(['Farmaci',`<span class="link-chips">${meds.map(m=>`<button class="link-chip" onclick="apriMedDaDocumento(${jsArg(m.id)})">${esc(m.nome)}</button>`).join('')}</span>`]);
+  if(ters.length) righe.push(['Terapie',`<span class="row-value" style="text-align:right">${ters.map(t=>esc(t.nome)).join(', ')}</span>`]);
+  const allegati=d.allegati||[];
+  const body=document.getElementById('docDetBody');
+  body.innerHTML=
+    (allegati.length?`<div class="thumbs">${allegati.map((a,i)=>tesseraAllegato(a,i,false)).join('')}</div>`:'')+
+    `<div class="group">${righe.map(([k,v])=>`<div class="row" style="cursor:default"><span class="row-main">${k}</span>${v}</div>`).join('')}</div>`+
+    (d.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(d.note)}</div>`:'');
+  caricaMiniature(body, allegati);
+  document.getElementById('docDetActions').innerHTML=
+    `<button class="btn btn-soft btn-full" onclick="apriModificaDocumento(${jsArg(d.id)})">Modifica</button>`+
+    `<button class="btn btn-danger-soft btn-full" onclick="eliminaDocumento(${jsArg(d.id)})">Elimina documento</button>`;
+}
+
+// --- Modulo (nuovo / modifica) ---
+// docForm.allegati: [{ id, tipo, nome, dimensione, path (se già salvato) | blob + anteprima (se nuovo) }]
+let docForm={ id:null, allegati:[], rimossi:[], medicinaliIds:new Set(), terapieIds:new Set(), salvataggio:false };
+function liberaAnteprime(){ docForm.allegati.forEach(a=>{ if(a.anteprima) URL.revokeObjectURL(a.anteprima); }); }
+function compilaModuloDoc(d){
+  liberaAnteprime();
+  docForm={ id:d?.id||null, allegati:(d?.allegati||[]).map(a=>({...a})), rimossi:[],
+    medicinaliIds:new Set(d?.medicinaliIds||[]), terapieIds:new Set(d?.terapieIds||[]), salvataggio:false };
+  document.getElementById('docFormTitolo').textContent=d?.id?'Modifica documento':'Nuovo documento';
+  document.getElementById('docTipo').innerHTML=TIPI_DOC.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join('');
+  document.getElementById('docTipo').value=d?.tipo||'ricetta';
+  document.getElementById('docTitolo').value=d?.titolo||'';
+  document.getElementById('docData').value=d?.data||oggiLocale();
+  document.getElementById('docValido').value=d?.validoFino||'';
+  document.getElementById('docMedico').value=d?.medico||'';
+  document.getElementById('docNote').value=d?.note||'';
+  document.getElementById('docStato').textContent='';
+  document.getElementById('docSalva').disabled=false;
+  document.getElementById('docAnnulla').disabled=false;
+  renderAllegatiForm(); renderCollegamentiDoc();
+}
+window.apriNuovoDocumento=medId=>{
+  compilaModuloDoc(null);
+  if(medId){ docForm.medicinaliIds.add(medId); renderCollegamentiDoc(); }
+  openModal('modalDoc');
+};
+window.apriModificaDocumento=id=>{
+  const d=documenti.find(x=>x.id===id); if(!d) return;
+  closeModal('modalDocDettaglio'); compilaModuloDoc(d); openModal('modalDoc');
+};
+function renderAllegatiForm(){
+  const el=document.getElementById('docAllegatiForm');
+  el.innerHTML=docForm.allegati.map((a,i)=>tesseraAllegato(a,i,true)).join('')+
+    (docForm.allegati.length?'':`<button class="thumb add" onclick="document.getElementById('docFileScegli').click()">${ic('plus')}Aggiungi</button>`);
+  caricaMiniature(el, docForm.allegati);
+}
+window.apriAllegatoForm=i=>{
+  const a=docForm.allegati[i]; if(!a) return;
+  mostraNelVisore(a.nome||'', a.tipo, async()=>a.blob?(a.anteprima||(a.anteprima=URL.createObjectURL(a.blob))):urlAllegato(a));
+};
+window.rimuoviAllegatoForm=i=>{
+  const [a]=docForm.allegati.splice(i,1);
+  if(a?.path) docForm.rimossi.push(a);
+  if(a?.anteprima) URL.revokeObjectURL(a.anteprima);
+  renderAllegatiForm();
+};
+window.aggiungiFileDoc=async input=>{
+  const files=[...input.files]; input.value='';
+  const stato=document.getElementById('docStato');
+  for(const f of files){
+    if(docForm.allegati.length>=MAX_ALLEGATI){ showToast(`Al massimo ${MAX_ALLEGATI} file per documento`); break; }
+    const tipo=tipoAllegato(f);
+    if(!tipo){ showToast('Si possono allegare solo foto e PDF'); continue; }
+    try{
+      let blob=f;
+      if(tipo==='img'){ stato.textContent='Preparo la foto…'; blob=await preparaFoto(f); }
+      if(blob.size>MAX_BYTES){ showToast(`${f.name||'Il file'} supera i 15 MB`); continue; }
+      docForm.allegati.push({ id:idCasuale(), tipo, nome:tipo==='pdf'?(f.name||'Documento.pdf').slice(0,120):'', dimensione:blob.size,
+        blob, anteprima:tipo==='img'?URL.createObjectURL(blob):null });
+    }catch(e){ console.error(e); showToast('Non riesco a leggere questo file'); }
+  }
+  stato.textContent='';
+  renderAllegatiForm();
+};
+function renderCollegamentiDoc(){
+  const el=document.getElementById('docCollegamenti');
+  const riga=(gruppo,id,nome)=>`<label class="med-sel-row"><input type="checkbox" ${docForm[gruppo].has(id)?'checked':''} onchange="toggleCollegamentoDoc('${gruppo}',${jsArg(id)},this.checked)"/>${esc(nome)}</label>`;
+  let html='';
+  if(medicinali.length) html+=`<div class="section-title" style="margin:6px 0 8px">Farmaci collegati</div><div class="group med-selector">${medicinali.map(m=>riga('medicinaliIds',m.id,m.nome)).join('')}</div>`;
+  if(terapie.length) html+=`<div class="section-title" style="margin:14px 0 8px">Terapie collegate</div><div class="group med-selector">${terapie.map(t=>riga('terapieIds',t.id,t.nome)).join('')}</div>`;
+  el.innerHTML=html;
+}
+window.toggleCollegamentoDoc=(gruppo,id,on)=>{ if(on) docForm[gruppo].add(id); else docForm[gruppo].delete(id); };
+
+async function eliminaFileAllegati(allegati){
+  for(const a of allegati||[]){
+    if(!a?.path) continue;
+    try{ await deleteObject(sRef(storage,a.path)); }
+    catch(e){ if(e?.code!=='storage/object-not-found') throw e; }
+    const u=urlAllegati.get(a.path); if(u){ URL.revokeObjectURL(u); urlAllegati.delete(a.path); }
+  }
+}
+
+window.salvaDocumento=async()=>{
+  if(!uid||!currentProfiloId||docForm.salvataggio) return;
+  const dati={
+    tipo:document.getElementById('docTipo').value,
+    titolo:document.getElementById('docTitolo').value.trim(),
+    data:document.getElementById('docData').value,
+    validoFino:document.getElementById('docValido').value||'',
+    medico:document.getElementById('docMedico').value.trim(),
+    note:document.getElementById('docNote').value.trim(),
+    allegati:docForm.allegati,
+  };
+  const errore=validaDocumento(dati);
+  if(errore){ showToast(errore); if(!dati.titolo) shake(document.getElementById('docTitolo')); return; }
+  const stato=document.getElementById('docStato');
+  const btn=document.getElementById('docSalva');
+  docForm.salvataggio=true; btn.disabled=true; document.getElementById('docAnnulla').disabled=true;
+  const docRef=docForm.id?doc(docCol(),docForm.id):doc(docCol());
+  const caricati=[];
+  try{
+    const nuovi=docForm.allegati.filter(a=>a.blob);
+    for(const [n,a] of nuovi.entries()){
+      stato.textContent=`Carico ${nuovi.length>1?`${n+1} di ${nuovi.length}`:'il file'}…`;
+      a.path=percorsoAllegato(uid,currentProfiloId,docRef.id,a.id,a.tipo);
+      await uploadBytes(sRef(storage,a.path),a.blob,{contentType:a.tipo==='pdf'?'application/pdf':'image/jpeg'});
+      caricati.push(a);
+    }
+    stato.textContent='Salvo…';
+    const allegati=docForm.allegati.map(({id,path,tipo,nome,dimensione})=>({id,path,tipo,nome:nome||'',dimensione:dimensione||0}));
+    // Si tengono solo i collegamenti a farmaci e terapie che esistono ancora.
+    const medicinaliIds=[...docForm.medicinaliIds].filter(id=>medicinali.some(m=>m.id===id));
+    const terapieIds=[...docForm.terapieIds].filter(id=>terapie.some(t=>t.id===id));
+    const {allegati:_, ...campi}=dati;
+    if(docForm.id) await updateDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,updatedAt:Date.now()});
+    else await setDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,createdAt:Date.now(),updatedAt:Date.now()});
+    // I file tolti si cancellano solo dopo che il documento è stato salvato.
+    try{ await eliminaFileAllegati(docForm.rimossi); }catch(e){ console.error('File non cancellati:',e); }
+    caricati.forEach(a=>{ if(a.anteprima){ urlAllegati.set(a.path,a.anteprima); a.anteprima=null; } delete a.blob; });
+    liberaAnteprime();
+    docForm.allegati=[];
+    closeModal('modalDoc');
+    showToast(docForm.id?'Documento aggiornato':'Documento salvato');
+  }catch(e){
+    console.error(e);
+    // Se il documento non è stato salvato, non lasciamo file orfani in Storage.
+    try{ await eliminaFileAllegati(caricati.map(a=>({path:a.path}))); }catch(_){}
+    docForm.allegati.forEach(a=>{ if(a.blob) delete a.path; });
+    const nonPronto=/storage\/(unknown|bucket-not-found|project-not-found|unauthorized)|404/.test(String(e?.code||e?.message||''));
+    stato.textContent=nonPronto
+      ? 'Non riesco a salvare i file: l\'archivio online non è ancora attivo o non è raggiungibile.'
+      : 'Salvataggio non riuscito. Controlla la connessione e riprova.';
+    btn.disabled=false; document.getElementById('docAnnulla').disabled=false;
+  }finally{
+    docForm.salvataggio=false;
+  }
+};
+
+window.eliminaDocumento=async id=>{
+  if(!uid||!currentProfiloId) return;
+  const d=documenti.find(x=>x.id===id);
+  const n=(d?.allegati||[]).length;
+  if(!confirm(`Eliminare ${d?'"'+d.titolo+'"':'questo documento'}${n?(n===1?' e il file allegato':` e i ${n} file allegati`):''}?`)) return;
+  try{
+    await eliminaFileAllegati(d?.allegati);
+    await deleteDoc(doc(docCol(),id));
+    closeModal('modalDocDettaglio');
+    showToast('Documento eliminato');
+  }catch(e){ console.error(e); showToast('Eliminazione non riuscita, riprova'); }
+};
 
 window.impostaRicetta = async (id,val) => {
   if(!uid||!currentProfiloId) return;
