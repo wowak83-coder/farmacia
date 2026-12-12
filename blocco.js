@@ -1,4 +1,4 @@
-// Blocco dell'app con Face ID / Touch ID (o codice del telefono): funzioni senza plugin,
+// Blocco dell'app con Face ID / Touch ID / impronta (o codice del telefono): funzioni senza plugin,
 // così si possono provare con "npm test". La parte nativa è in index.html.
 //
 // Impostazioni (solo su questo dispositivo, in localStorage):
@@ -28,10 +28,15 @@ export function deveBloccare({ attivo, nascostaDa, adesso, attesaS }) {
 }
 
 // Nome da mostrare per il tipo di sblocco offerto dal telefono.
-// biometryType del plugin: 1 Touch ID, 2 Face ID, 7 solo codice del dispositivo.
+// biometryType del plugin: 1 Touch ID, 2 Face ID (iPhone); 3 impronta, 4 volto, 5 iride,
+// 6 più di uno (Android); 7 solo codice / PIN / sequenza del dispositivo.
 export function nomeSblocco(biometryType) {
   if (biometryType === 2) return 'Face ID';
   if (biometryType === 1) return 'Touch ID';
+  if (biometryType === 3) return 'impronta';
+  if (biometryType === 4) return 'riconoscimento del volto';
+  if (biometryType === 5) return 'riconoscimento dell\'iride';
+  if (biometryType === 6) return 'impronta o volto';
   return 'codice del telefono';
 }
 

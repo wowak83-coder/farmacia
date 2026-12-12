@@ -11,3 +11,10 @@ xcuserdata/
 # altrimenti GitHub Pages fallisce per il link rotto.
 ios/App/CapApp-SPM/symlinks/
 *-debug.log
+
+# Android: file di configurazione Firebase (lo scarichi tu dalla Console) e chiavi di firma.
+# La chiave di caricamento del Play Store NON va mai nel repository: tienila al sicuro (e un backup).
+android/app/google-services.json
+android/keystore.properties
+*.jks
+*.keystore

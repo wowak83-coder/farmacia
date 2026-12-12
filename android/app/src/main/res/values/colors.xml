@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colori di Cerottino (gli stessi dell'app web e di iOS). -->
+<resources>
+    <color name="colorPrimary">#1F6F55</color>
+    <color name="colorPrimaryDark">#17201C</color>
+    <color name="colorAccent">#1F6F55</color>
+    <color name="cerottino_sfondo">#F5F6F4</color>
+</resources>
