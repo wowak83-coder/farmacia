@@ -17,6 +17,8 @@ export const app = initializeApp(firebaseConfig);
 export const auth = isNative
   ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
   : getAuth(app);
+// Email di Firebase (conferma indirizzo, nuova password, cambio email) in italiano.
+auth.languageCode = 'it';
 
 export const db = getFirestore(app);
 

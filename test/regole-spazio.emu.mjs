@@ -109,6 +109,17 @@ for (const n of [50, 51, 52, 53, 54, 55, 56, 8]) await rilascia(db, uid, id(n));
 assert.deepEqual({ ...(await usoDi(db, uid)), ultimo: undefined }, { byte: 0, file: 0, ultimo: undefined });
 await ok('cancellare il contatore vuoto', deleteDoc(uso));
 
+// Accesso con email e password: senza email confermata non si legge né si scrive nulla.
+const pwNo = env.authenticatedContext('utente3', { email: 'a@b.it', email_verified: false, firebase: { sign_in_provider: 'password' } });
+const pwSi = env.authenticatedContext('utente4', { email: 'c@d.it', email_verified: true, firebase: { sign_in_provider: 'password' } });
+const gNo = env.authenticatedContext('utente5', { email: 'e@f.it', email_verified: false, firebase: { sign_in_provider: 'google.com' } });
+await no('email non confermata: creare un profilo', setDoc(doc(pwNo.firestore(), 'users', 'utente3', 'profili', 'p1'), { nome: 'Io', colore: '#1F6F55', createdAt: 1 }));
+await no('email non confermata: leggere il proprio contatore', getDoc(doc(pwNo.firestore(), 'users', 'utente3', 'spazio', 'uso')));
+await no('email non confermata: caricare un file', uploadBytes(ref(pwNo.storage(), path('utente3', id(300))), new Uint8Array(10), { contentType: 'image/jpeg' }));
+await ok('email confermata: creare il contatore', setDoc(doc(pwSi.firestore(), 'users', 'utente4', 'spazio', 'uso'), { byte: 0, file: 0 }));
+await ok('email confermata: leggere il proprio contatore', getDoc(doc(pwSi.firestore(), 'users', 'utente4', 'spazio', 'uso')));
+await ok('Google (email già garantita da Google): leggere', getDoc(doc(gNo.firestore(), 'users', 'utente5', 'spazio', 'uso')));
+
 await env.cleanup();
 console.log('\nTutte le prove sulle regole di spazio sono passate.');
 process.exit(0);
