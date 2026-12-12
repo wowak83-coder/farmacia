@@ -22,12 +22,17 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read, delete: if isOwner(userId);
-      // Il documento dell'utente contiene solo il consenso privacy/termini.
+      // Il documento dell'utente contiene solo il consenso privacy/termini
+      // e il segno "guida iniziale già vista".
       allow create, update: if isOwner(userId)
-        && request.resource.data.keys().hasOnly(['consenso'])
+        && request.resource.data.keys().hasOnly(['consenso', 'guida'])
         && request.resource.data.consenso is map
         && request.resource.data.consenso.versione is string
-        && request.resource.data.consenso.versione.size() <= 60;
+        && request.resource.data.consenso.versione.size() <= 60
+        && (!('guida' in request.resource.data)
+            || (request.resource.data.guida is map
+                && request.resource.data.guida.keys().hasOnly(['versione', 'data'])
+                && request.resource.data.guida.versione is int));
 
       match /profili/{profiloId} {
         allow read, delete: if isOwner(userId);
