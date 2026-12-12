@@ -1,0 +1,120 @@
+// Farmacie vicine: logica pura sui file di farmacie/ (generati da scripts/build-farmacie.mjs dagli open data
+// del Ministero della Salute, licenza IODL 2.0). Testata in test/farmacie.test.mjs.
+// La posizione dell'utente si usa solo sul telefono per calcolare le distanze: non si salva e non si invia.
+
+// Riga di una provincia: [id, nome, indirizzo, cap, comune, frazione, lat, lon, tipo]
+export const TIPI = ['Farmacia', 'Dispensario farmaceutico', 'Dispensario stagionale', 'Farmacia succursale'];
+
+export function daRiga(r, sigla = '') {
+  return { codice: r[0], nomeRaw: r[1], indirizzo: r[2], cap: r[3], comune: r[4], frazione: r[5],
+    lat: r[6] || 0, lon: r[7] || 0, tipo: r[8] || 0, sigla };
+}
+
+// Distanza in km tra due punti (formula dell'emisenoverso).
+export function distanzaKm(lat1, lon1, lat2, lon2) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+export function testoDistanza(km) {
+  if (km == null || !Number.isFinite(km)) return '';
+  if (km < 1) return `${Math.max(10, Math.round(km * 100) * 10)} m`;
+  return `${String(Math.round(km * 10) / 10).replace('.', ',')} km`;
+}
+
+// Province da caricare per una posizione: quelle il cui riquadro, allargato di `margineKm`, contiene il punto.
+// indice.p: [[sigla, nome, regione, minLat, minLon, maxLat, maxLon, n]]
+export function provinceVicine(indice, lat, lon, margineKm = 15) {
+  const dLat = margineKm / 111, dLon = margineKm / (111 * Math.cos(lat * Math.PI / 180));
+  return (indice?.p || []).filter(p => p[3] && lat >= p[3] - dLat && lat <= p[5] + dLat && lon >= p[4] - dLon && lon <= p[6] + dLon).map(p => p[0]);
+}
+
+// Le più vicine, con la distanza, entro maxKm. Le farmacie senza posizione restano fuori.
+export function piuVicine(farmacie, lat, lon, quante = 20, maxKm = 30) {
+  return farmacie.filter(f => f.lat && f.lon)
+    .map(f => ({ ...f, km: distanzaKm(lat, lon, f.lat, f.lon) }))
+    .filter(f => f.km <= maxKm)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, quante);
+}
+
+export function normalizza(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// "SAN GIOVANNI IN PERSICETO" -> "San Giovanni in Persiceto"
+const MINUSCOLE = new Set(['di', 'del', 'della', 'dei', 'delle', 'degli', 'dello', 'da', 'in', 'e', 'al', 'alla', 'sul', 'sulla', 'a', 'de', 'la', 'le', 'lo', 'il', 'con', 'per', 'snc', 'sas', 'srl', 'spa', 'dott', 'dr', 'dott.ssa', 'dr.ssa']);
+const MAIUSCOLE = new Set(['snc', 'sas', 'srl', 'spa', 'srls', 'sncf', 'ss']);
+export function titolo(s) {
+  return String(s || '').toLowerCase().replace(/[\p{L}\p{N}.']+/gu, (w, i) => {
+    const pulita = w.replace(/\./g, '');
+    if (MAIUSCOLE.has(pulita)) return w.toUpperCase();
+    if (i > 0 && MINUSCOLE.has(w)) return w;
+    return w.replace(/^(\p{L})|(['’])(\p{L})/gu, (m, a, ap, b) => a ? a.toUpperCase() : ap + b.toUpperCase());
+  });
+}
+// Nome da mostrare: il Ministero a volte riporta la ragione sociale ("FARMACIA X S.N.C. DEI DOTT.RI ...")
+// o solo il nome del titolare ("ROSSI MARIO"). Togliamo la forma societaria e aggiungiamo "Farmacia" se manca.
+export function nomeFarmacia(f) {
+  let n = String(f?.nomeRaw ?? f?.nome ?? '').trim();
+  n = n.replace(/\s*(,|-)?\s*\b(s\.?\s?n\.?\s?c\.?|s\.?\s?a\.?\s?s\.?|s\.?\s?r\.?\s?l\.?\s?s?\.?|s\.?\s?p\.?\s?a\.?)([\s&,].*)?$/i, '').trim();
+  n = n.replace(/\s*&\s*c\.?$/i, '');
+  n = n.replace(/[\s,.-]+$/, '').replace(/(\s+(e|&|di|del|dei|della))+$/i, '');
+  if (!n) n = String(f?.nomeRaw || '').trim();
+  const t = titolo(n);
+  if (/farmac|dispensari|parafarm/i.test(t)) return t;
+  return `${f?.tipo === 1 || f?.tipo === 2 ? 'Dispensario' : 'Farmacia'} ${t}`;
+}
+export function indirizzoCompleto(f) {
+  const luogo = [f.cap, titolo(f.comune)].filter(Boolean).join(' ') + (f.sigla ? ` (${f.sigla})` : '');
+  const fraz = f.frazione && normalizza(f.frazione) !== normalizza(f.comune) ? `, ${titolo(f.frazione)}` : '';
+  return [String(f.indirizzo || '').trim() + fraz, luogo.trim()].filter(Boolean).join(', ');
+}
+
+// Ricerca nel nome del comune o nel CAP. indice.c: [[comune, sigla]], indice.k: { cap: [sigle] }
+// Restituisce i comuni che corrispondono: [{ comune, sigla }], prima quelli che iniziano con il testo.
+export function cercaComuni(indice, testo, quanti = 8) {
+  const q = normalizza(testo);
+  if (q.length < 2) return [];
+  if (/^\d{5}$/.test(q)) return (indice?.k?.[q] || []).map(sigla => ({ cap: q, sigla }));
+  const inizio = [], dentro = [];
+  for (const [comune, sigla] of indice?.c || []) {
+    const n = normalizza(comune);
+    if (n.startsWith(q)) inizio.push({ comune, sigla });
+    else if (n.includes(' ' + q)) dentro.push({ comune, sigla });
+    if (inizio.length >= quanti) break;
+  }
+  return [...inizio, ...dentro].slice(0, quanti);
+}
+// Farmacie di un comune (o di un CAP) dentro i dati di una provincia.
+export function nelComune(farmacie, scelta) {
+  if (scelta?.cap) return farmacie.filter(f => f.cap === scelta.cap);
+  const c = normalizza(scelta?.comune);
+  return farmacie.filter(f => normalizza(f.comune) === c);
+}
+// Filtra per nome o indirizzo dentro un elenco già caricato.
+export function filtra(farmacie, testo) {
+  const parole = normalizza(testo).split(' ').filter(Boolean);
+  if (!parole.length) return farmacie;
+  return farmacie.filter(f => { const h = normalizza(`${f.nomeRaw} ${f.indirizzo} ${f.frazione}`); return parole.every(p => h.includes(p)); });
+}
+
+// Link per le indicazioni stradali: Apple Mappe su iPhone, Google Maps altrove.
+export function linkIndicazioni(f, ios = false) {
+  const dove = f.lat && f.lon ? `${f.lat},${f.lon}` : indirizzoCompleto(f);
+  if (ios) return `https://maps.apple.com/?daddr=${encodeURIComponent(dove)}&q=${encodeURIComponent(nomeFarmacia(f))}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dove)}`;
+}
+// Il Ministero non pubblica i numeri: una ricerca web con nome e indirizzo li trova quasi sempre.
+export function linkCercaTelefono(f) {
+  return `https://www.google.com/search?q=${encodeURIComponent(`${nomeFarmacia(f)} ${f.indirizzo} ${titolo(f.comune)} telefono`)}`;
+}
+// Farmacie di turno: i turni li decidono le ASL e gli Ordini provinciali, non esiste un elenco nazionale aperto.
+export const LINK_TURNI = 'https://www.federfarma.it/farmaci-e-farmacie/cerca-una-farmacia.aspx';
+export function linkCercaTurno(comune) {
+  return `https://www.google.com/search?q=${encodeURIComponent(`farmacie di turno ${titolo(comune || '')}`.trim())}`;
+}
+// Per "La mia farmacia": i campi da salvare nel profilo.
+export function comeContatto(f) {
+  return { nome: nomeFarmacia(f), indirizzo: indirizzoCompleto(f), codice: f.codice || undefined, lat: f.lat || undefined, lon: f.lon || undefined };
+}

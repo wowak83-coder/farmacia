@@ -1,7 +1,7 @@
-const CACHE = 'farmacia-v19';
+const CACHE = 'farmacia-v20';
 const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js',
   './codici.js', './catalogo.js', './scanner.js', './documenti.js',
-  './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js'];
+  './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js', './contatti.js', './farmacie.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
 let scheduledAlarms = {};
@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
       e.request.url.includes('firebaseapp.com') ||
       e.request.url.startsWith('blob:')) return;
   // Catalogo AIFA e lettore codici: restano in cache e funzionano anche offline.
-  if (/\/(catalogo\/(aifa|vet)\.json|lib\/zxing\/)/.test(e.request.url)) {
+  if (/\/(catalogo\/(aifa|vet)\.json|lib\/zxing\/|farmacie\/[A-Za-z]+\.json)/.test(e.request.url)) {
     // Risponde subito con la copia salvata e intanto scarica quella nuova per la volta successiva.
     const aggiorna = caches.open(CACHE).then(async c => {
       const res = await fetch(e.request);
