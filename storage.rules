@@ -5,6 +5,9 @@ rules_version = '2';
 //   users/{uid}/profili/{profiloId}/documenti/{docId}/{idCasuale}.jpg|.pdf
 // Ogni utente legge, carica e cancella SOLO i propri file.
 // Solo immagini e PDF, al massimo 15 MB ciascuno. I file non si sovrascrivono.
+// Ogni file deve essere "prenotato" prima in Firestore (users/{uid}/allegati/{id}): è così che
+// vale il limite di spazio del piano gratuito / Plus. Serve il permesso "Firestore da Storage"
+// che la console chiede la prima volta che pubblichi queste regole.
 // Tutto il resto del bucket è chiuso.
 service firebase.storage {
   match /b/{bucket}/o {
@@ -13,14 +16,25 @@ service firebase.storage {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    // Prenotazione dello spazio in Firestore: users/{uid}/allegati/{id senza estensione}.
+    // Un file si carica solo se è stato prenotato prima con la stessa dimensione esatta,
+    // così il limite del piano (gratuito / Plus) vale anche per chi modifica l'app.
+    function prenotazione(userId, fileId) {
+      return /databases/(default)/documents/users/$(userId)/allegati/$(fileId.split('[.]')[0]);
+    }
+
     match /users/{userId}/profili/{profiloId}/documenti/{docId}/{fileId} {
-      allow read, delete: if isOwner(userId);
+      allow delete: if isOwner(userId);
+      // Si legge solo un file ancora "prenotato": liberare lo spazio senza cancellare il file non serve a nulla.
+      allow read: if isOwner(userId) && firestore.exists(prenotazione(userId, fileId));
       allow create: if isOwner(userId)
         && fileId.matches('^[0-9a-f]{20}[.](jpg|pdf)$')
         && request.resource.size > 0
         && request.resource.size <= 15 * 1024 * 1024
         && (request.resource.contentType == 'image/jpeg'
-            || request.resource.contentType == 'application/pdf');
+            || request.resource.contentType == 'application/pdf')
+        && firestore.get(prenotazione(userId, fileId)).data.byte == request.resource.size
+        && firestore.get(prenotazione(userId, fileId)).data.path == request.resource.name;
       allow update: if false;
     }
 

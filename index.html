@@ -97,7 +97,16 @@ svg.i.xs{width:16px;height:16px;}
 
 /* OGGI (terapie) */
 .progress{height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
-.progress div{height:100%;background:var(--accent);border-radius:3px;transition:width .3s;}
+.progress div,.progress span{height:100%;background:var(--accent);border-radius:3px;transition:width .3s;}
+.progress.warn div,.progress.warn span{background:var(--warn);}
+.progress.full div,.progress.full span{background:var(--danger);}
+.spazio-avviso{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--warn-soft);color:var(--ink);font-size:14px;line-height:1.4;margin-bottom:14px;}
+.spazio-avviso .btn{flex-shrink:0;}
+.piani{display:flex;flex-direction:column;gap:10px;margin-top:14px;}
+.piano-opz{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 16px;border-radius:14px;border:1.5px solid var(--border);background:var(--card);font:inherit;color:inherit;text-align:left;cursor:pointer;}
+.piano-opz.sel{border-color:var(--accent);background:var(--accent-soft);}
+.piano-opz b{font-size:16px;}
+.vantaggi{margin:14px 4px 0;padding-left:20px;font-size:15px;line-height:1.6;}
 .dose{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);}
 .dose:last-child{border-bottom:none;}
 .dose-time{width:48px;font-size:15px;font-weight:600;color:var(--muted);flex-shrink:0;font-variant-numeric:tabular-nums;}
@@ -411,6 +420,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- DOCUMENTI -->
 <main class="page" id="pageDocumenti">
   <h1 class="page-title">Documenti</h1>
+  <div id="spazioAvviso" style="display:none"></div>
   <div class="search-box arm-search" id="docCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
     <input type="search" id="docCerca" placeholder="Cerca tra i documenti" aria-label="Cerca tra i documenti" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaDocumenti()" onkeydown="if(event.key==='Escape'){this.value='';cercaDocumenti();this.blur();}"/>
@@ -449,6 +459,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group">
       <div class="row" style="cursor:default"><span class="row-main"><div class="row-title" id="accountEmail">—</div><div class="row-sub" id="accountProvider"></div></span></div>
     </div>
+    <div class="group-label">Spazio per i documenti</div>
+    <div class="group">
+      <button class="row" onclick="closeModal('modalImpostazioni');apriSpazio()"><span class="row-main"><span class="row-title" style="display:block" id="accountPiano">Piano gratuito</span><span class="row-sub" style="display:block" id="accountSpazio">—</span><span class="progress" style="display:block;margin-top:8px"><span id="accountSpazioBarra" style="display:block;width:0"></span></span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
     <div class="group-label">Sicurezza e privacy</div>
     <div class="group">
       <label class="row" id="rigaBlocco" for="swBlocco"><span class="row-main"><span class="row-title" style="display:block;white-space:normal" id="titoloBlocco">Blocca con Face ID</span><span class="row-sub" style="display:block" id="subBlocco">Chiede di sbloccare l'app quando la apri</span></span><input type="checkbox" class="switch" id="swBlocco" onchange="cambiaBlocco(this)"/></label>
@@ -471,6 +485,20 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: SPAZIO E CEROTTINO PLUS -->
+<div class="modal-overlay" id="modalPlus" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalPlus')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Spazio e Plus</div><button class="link-btn" id="plusChiudi" onclick="closeModal('modalPlus')">Fine</button></div>
+    <div class="group" style="padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="row-title" id="plusPiano">Piano gratuito</span><span class="row-sub" id="plusUso">—</span></div>
+      <div class="progress" style="margin-top:10px"><div id="plusBarra" style="width:0"></div></div>
+      <div class="row-sub" id="plusNota" style="margin-top:8px;white-space:normal"></div>
+    </div>
+    <div id="plusCorpo"></div>
+    <div class="note-text" id="plusStato" style="text-align:center"></div>
+  </div>
+</div>
+
 <!-- MODAL: ELIMINA ACCOUNT -->
 <div class="modal-overlay" id="modalEliminaAccount" style="display:none" onclick="closeModalOutside(event,'modalEliminaAccount')">
   <div class="modal">
@@ -484,6 +512,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <li>il tuo account di accesso.</li>
     </ul>
     <p class="note-text">L'operazione non si può annullare. Per sicurezza ti chiederemo di confermare il tuo account.</p>
+    <p class="note-text" id="eliminaNotaPlus" style="display:none"><b>Hai Cerottino Plus:</b> eliminare l'account non annulla l'abbonamento con Apple. Annullalo da Impostazioni → il tuo nome → Abbonamenti, altrimenti continua a rinnovarsi.</p>
     <label class="check-row" for="chkElimina" style="margin-top:16px"><input type="checkbox" id="chkElimina" onchange="document.getElementById('btnEliminaAccount').disabled=!this.checked"/>Ho capito, voglio eliminare tutto</label>
     <div class="modal-actions">
       <button class="btn btn-danger-soft btn-full" id="btnEliminaAccount" disabled onclick="eliminaAccount()">Elimina definitivamente</button>
@@ -746,7 +775,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch }
+import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch, runTransaction, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
@@ -761,6 +790,8 @@ import { scansiona } from './scanner.js';
 import * as calc from './calcoli.js';
 import * as A from './archivio.js';
 import { creaRapportoPdf } from './rapporto.js';
+import { PIANI, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
+import { CONFIG_ABBONAMENTI, acquistiDisponibili, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
 // Nell'app iOS il login si fa nella pagina locale, non in Chrome.
 if (isNative) {
@@ -948,6 +979,7 @@ function avviaApp() {
   if (unsubProfili) return;
   initProfili();
   requestNotifPerm();
+  avviaSpazio();
   mostraGuidaSeServe();
 }
 
@@ -1074,6 +1106,8 @@ function mostraAccount(user) {
 
 async function chiudiSessione() {
   stopListeners();
+  fermaSpazio();
+  await chiudiAcquisti();
   if (unsubProfili) { unsubProfili(); unsubProfili = null; }
   if (isNative) {
     try {
@@ -1124,12 +1158,15 @@ window.eliminaAccount = async () => {
     stato('Elimino i dati…');
     // Fermiamo i listener: altrimenti, rimasti senza profili, ne ricreerebbe uno.
     stopListeners();
+    fermaSpazio();
     if (unsubProfili) { unsubProfili(); unsubProfili = null; }
     const profiliSnap = await getDocs(collection(db, 'users', uid, 'profili'));
     for (const p of profiliSnap.docs) await eliminaProfiloCompleto(p.id);
     // Rete di sicurezza: cancella ogni file rimasto nella cartella dell'utente in Storage,
     // anche quelli non più collegati a un documento (caricamenti interrotti).
     await eliminaCartellaStorage(sRef(storage, `users/${uid}`));
+    // Poi le prenotazioni di spazio rimaste e il contatore (si può cancellare solo quando è a zero).
+    await azzeraSpazio();
     await deleteDoc(doc(db, 'users', uid));
     // Apple chiede di revocare anche il collegamento "Accedi con Apple".
     if (codiceApple && fbAuth.revokeAccessToken) {
@@ -1505,7 +1542,7 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') preparaImpostazioniSicurezza(); if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
+window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') document.getElementById('eliminaNotaPlus').style.display=piano.id==='plus'?'':'none'; if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -1863,6 +1900,8 @@ window.aggiungiFileDoc=async input=>{
       let blob=f;
       if(tipo==='img'){ stato.textContent='Preparo la foto…'; blob=await preparaFoto(f); }
       if(blob.size>MAX_BYTES){ showToast(`${f.name||'Il file'} supera i 15 MB`); continue; }
+      const giaInAttesa=docForm.allegati.filter(a=>a.blob).map(a=>a.dimensione);
+      if(!ciStanno(uso,piano,[...giaInAttesa,blob.size])){ stato.textContent=''; apriSpazio('pieno'); break; }
       docForm.allegati.push({ id:idCasuale(), tipo, nome:tipo==='pdf'?(f.name||'Documento.pdf').slice(0,120):'', dimensione:blob.size,
         blob, anteprima:tipo==='img'?URL.createObjectURL(blob):null });
     }catch(e){ console.error(e); showToast('Non riesco a leggere questo file'); }
@@ -1894,6 +1933,8 @@ async function eliminaFileAllegati(allegati){
     try{ await deleteObject(sRef(storage,a.path)); }
     catch(e){ if(e?.code!=='storage/object-not-found') throw e; }
     const u=urlAllegati.get(a.path); if(u){ URL.revokeObjectURL(u); urlAllegati.delete(a.path); }
+    // Lo spazio si libera dopo aver cancellato il file. Se non riesce, ci pensa riallineaSpazio().
+    try{ await rilasciaSpazio(idDaPercorso(a.path)); }catch(e){ console.error('Spazio non liberato:',e); }
   }
 }
 
@@ -1917,11 +1958,15 @@ window.salvaDocumento=async()=>{
   const caricati=[];
   try{
     const nuovi=docForm.allegati.filter(a=>a.blob);
+    if(nuovi.length&&!ciStanno(uso,piano,nuovi.map(a=>a.blob.size))) throw Object.assign(new Error('Spazio esaurito'),{code:'spazio-esaurito'});
     for(const [n,a] of nuovi.entries()){
       stato.textContent=`Carico ${nuovi.length>1?`${n+1} di ${nuovi.length}`:'il file'}…`;
       a.path=percorsoAllegato(uid,currentProfiloId,docRef.id,a.id,a.tipo);
-      await uploadBytes(sRef(storage,a.path),a.blob,{contentType:a.tipo==='pdf'?'application/pdf':'image/jpeg'});
+      a.dimensione=a.blob.size;
+      // Prima si prenota lo spazio (le regole controllano il limite del piano), poi si carica.
+      await prenotaSpazio(a.id,a.path,a.dimensione);
       caricati.push(a);
+      await uploadBytes(sRef(storage,a.path),a.blob,{contentType:a.tipo==='pdf'?'application/pdf':'image/jpeg'});
     }
     stato.textContent='Salvo…';
     const allegati=docForm.allegati.map(({id,path,tipo,nome,dimensione})=>({id,path,tipo,nome:nome||'',dimensione:dimensione||0}));
@@ -1943,6 +1988,12 @@ window.salvaDocumento=async()=>{
     // Se il documento non è stato salvato, non lasciamo file orfani in Storage.
     try{ await eliminaFileAllegati(caricati.map(a=>({path:a.path}))); }catch(_){}
     docForm.allegati.forEach(a=>{ if(a.blob) delete a.path; });
+    if(e?.code==='spazio-esaurito'||(e?.code==='permission-denied'&&!ciStanno(uso,piano,docForm.allegati.filter(a=>a.blob).map(a=>a.blob.size)))){
+      stato.textContent='Lo spazio per i documenti è finito.';
+      btn.disabled=false; document.getElementById('docAnnulla').disabled=false;
+      apriSpazio('pieno');
+      return;
+    }
     const nonPronto=/storage\/(unknown|bucket-not-found|project-not-found|unauthorized)|404/.test(String(e?.code||e?.message||''));
     stato.textContent=nonPronto
       ? 'Non riesco a salvare i file: l\'archivio online non è ancora attivo o non è raggiungibile.'
@@ -1974,6 +2025,209 @@ window.eliminaDocumento=async id=>{
     showToast('Documento eliminato');
   }catch(e){ console.error(e); showToast('Eliminazione non riuscita, riprova'); }
 };
+
+// ---- SPAZIO PER I DOCUMENTI E CEROTTINO PLUS ----
+// Piano gratuito: 100 MB per foto e PDF di tutto l'account; Plus: 5 GB (vedi spazio.js).
+// Il contatore users/{uid}/spazio/uso e le prenotazioni users/{uid}/allegati/{id} sono controllati
+// dalle regole: l'app li usa per mostrare lo spazio e avvisare prima, ma il limite vero è sul server.
+let uso={byte:0,file:0}, piano=PIANI.gratuito, unsubUso=null, livelloPrecedente=null, regaloPlus=null;
+let riallineato=false, listaOfferte=null, opzionePlus=null, motivoPlus=null;
+const usoRef=()=>doc(db,'users',uid,'spazio','uso');
+const prenRef=id=>doc(db,'users',uid,'allegati',id);
+
+async function aggiornaPiano(forzaToken=false){
+  if(!auth.currentUser) return;
+  try{
+    const t=await fbAuth.getIdTokenResult(auth.currentUser, forzaToken);
+    piano=pianoAttivo(t.claims, regaloPlus);
+  }catch(e){ console.error('Piano:',e); }
+  renderSpazio();
+}
+function avviaSpazio(){
+  fermaSpazio();
+  if(!uid) return;
+  unsubUso=onSnapshot(usoRef(), snap=>{
+    if(snap.exists()) uso=snap.data();
+    else{
+      uso={byte:0,file:0};
+      // Primo accesso: il contatore nasce a zero (le regole non permettono altro).
+      if(!snap.metadata.fromCache) setDoc(usoRef(),{byte:0,file:0}).catch(e=>console.error('Spazio:',e));
+    }
+    renderSpazio();
+  }, e=>console.error('Spazio:',e));
+  getDoc(doc(db,'abbonamenti',uid))
+    .then(s=>{ regaloPlus=s.exists()?s.data():null; })
+    .catch(()=>{})
+    .finally(()=>aggiornaPiano());
+  avviaAcquisti(isNative, uid).catch(e=>console.error('Acquisti:',e));
+}
+function fermaSpazio(){ if(unsubUso){ unsubUso(); unsubUso=null; } }
+
+// Prenota lo spazio per un file: contatore e prenotazione nella stessa transazione.
+// Se si supera il limite del piano le regole rifiutano (permission-denied).
+async function prenotaSpazio(id,path,byte){
+  const c=await getDoc(usoRef());
+  if(!c.exists()) await setDoc(usoRef(),{byte:0,file:0});
+  await runTransaction(db, async tx=>{
+    const s=await tx.get(usoRef());
+    tx.set(usoRef(), contatoreDopo(s.data(), id, byte, +1));
+    tx.set(prenRef(id), { byte, path, creato: serverTimestamp() });
+  });
+}
+// Libera lo spazio di un file già cancellato da Storage (o mai caricato).
+async function rilasciaSpazio(id){
+  if(!id) return;
+  await runTransaction(db, async tx=>{
+    const s=await tx.get(usoRef());
+    const p=await tx.get(prenRef(id));
+    if(!s.exists()||!p.exists()) return;
+    tx.set(usoRef(), contatoreDopo(s.data(), id, p.data().byte, -1));
+    tx.delete(prenRef(id));
+  });
+}
+// Solo per "Elimina account": libera tutte le prenotazioni rimaste, poi cancella il contatore.
+async function azzeraSpazio(){
+  const pren=await getDocs(collection(db,'users',uid,'allegati'));
+  for(const p of pren.docs) await rilasciaSpazio(p.id);
+  const c=await getDoc(usoRef());
+  if(c.exists()) await deleteDoc(usoRef());
+}
+// Rete di sicurezza: se un caricamento si è interrotto a metà (app chiusa, rete persa),
+// resta una prenotazione senza documento che occupa spazio. Qui la troviamo e la liberiamo.
+async function riallineaSpazio(){
+  if(riallineato||!uid||docForm.salvataggio) return;
+  riallineato=true;
+  try{
+    const pren=await getDocs(collection(db,'users',uid,'allegati'));
+    if(pren.empty) return;
+    const usati=new Set();
+    const prof=await getDocs(collection(db,'users',uid,'profili'));
+    for(const p of prof.docs){
+      const ds=await getDocs(collection(db,'users',uid,'profili',p.id,'documenti'));
+      ds.forEach(d=>(d.data().allegati||[]).forEach(a=>{ if(a?.path) usati.add(a.path); }));
+    }
+    const orfane=prenotazioniOrfane(pren.docs.map(d=>({ id:d.id, path:d.data().path, creatoMs:d.data().creato?.toMillis?.() })), usati);
+    for(const o of orfane){
+      try{ await deleteObject(sRef(storage,o.path)); }
+      catch(e){ if(e?.code!=='storage/object-not-found'){ console.error(e); continue; } }
+      try{ await rilasciaSpazio(o.id); }catch(e){ console.error(e); }
+    }
+  }catch(e){ console.error('Riallineamento spazio:',e); riallineato=false; }
+}
+
+function renderSpazio(){
+  const st=statoSpazio(uso,piano);
+  const perc=percentuale(st);
+  const cls='progress'+(st.livello==='pieno'?' full':st.livello==='avviso'?' warn':'');
+  const testo=(id,t)=>{ const el=document.getElementById(id); if(el) el.textContent=t; };
+  testo('accountPiano', piano.nome);
+  testo('accountSpazio', `${testoUso(st)} usati per foto e PDF`);
+  const barra=document.getElementById('accountSpazioBarra');
+  if(barra){ barra.style.width=perc+'%'; barra.parentElement.className=cls; }
+  const av=document.getElementById('spazioAvviso');
+  if(av){
+    if(st.livello==='ok'){ av.style.display='none'; av.innerHTML=''; }
+    else{
+      const plus=piano.id==='plus';
+      av.style.display='';
+      av.innerHTML=`<div class="spazio-avviso"><span style="flex:1">${st.livello==='pieno'
+        ?`<b>Spazio finito</b> (${testoUso(st)}). I documenti salvati restano tutti; per aggiungere foto o PDF ${plus?'elimina qualche file che non ti serve più':'passa a Plus o elimina qualche file'}.`
+        :`<b>Spazio quasi pieno:</b> hai usato ${testoUso(st)}.`}</span>${plus?'':`<button class="btn btn-soft btn-sm" onclick="apriSpazio()">Scopri Plus</button>`}</div>`;
+    }
+  }
+  // Avviso una volta sola, quando si supera la soglia mentre si usa l'app.
+  if(livelloPrecedente==='ok'&&st.livello!=='ok') showToast(st.livello==='pieno'?'Spazio per i documenti finito':`Spazio usato: ${perc}%`);
+  livelloPrecedente=st.livello;
+  if(document.getElementById('modalPlus').style.display==='flex') renderPlus();
+}
+
+const fmtData=ms=>new Date(ms).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
+function renderPlus(){
+  const st=statoSpazio(uso,piano);
+  const plus=piano.id==='plus';
+  document.getElementById('plusPiano').textContent=piano.nome;
+  document.getElementById('plusUso').textContent=testoUso(st);
+  const barra=document.getElementById('plusBarra');
+  barra.style.width=percentuale(st)+'%';
+  barra.parentElement.className='progress'+(st.livello==='pieno'?' full':st.livello==='avviso'?' warn':'');
+  document.getElementById('plusNota').textContent=motivoPlus==='pieno'&&!plus
+    ? 'Questi file non ci stanno nello spazio gratuito. Puoi passare a Plus oppure eliminare documenti che non ti servono più.'
+    : plus ? `Hai ${fmtSpazio(PIANI.plus.byte)} per foto e PDF, per tutti i profili del tuo account.`
+    : `Il piano gratuito comprende ${fmtSpazio(PIANI.gratuito.byte)} per foto e PDF (circa 250 pagine fotografate), per tutti i profili del tuo account. Tutto il resto di Cerottino è gratis.`;
+  const corpo=document.getElementById('plusCorpo');
+  if(plus){
+    const fino=regaloPlus?.fino?.toMillis?.();
+    corpo.innerHTML=`<p class="note-text">Grazie per sostenere Cerottino!${fino&&!acquistiDisponibili(isNative)?` Plus è attivo fino al ${esc(fmtData(fino))}.`:''}</p>`+
+      (acquistiDisponibili(isNative)?`<div class="modal-actions"><button class="btn btn-soft btn-full" onclick="gestisciPlus()">Gestisci abbonamento</button></div>`:'');
+    return;
+  }
+  let html=`<div class="group-label">Cerottino Plus</div>
+    <ul class="vantaggi">
+      <li><b>${fmtSpazio(PIANI.plus.byte)}</b> per foto e PDF di ricette, referti e certificati</li>
+      <li>Vale per tutti i profili: familiari e animali</li>
+      <li>Sostieni un'app senza pubblicità e che non vende i tuoi dati</li>
+    </ul>`;
+  if(acquistiDisponibili(isNative)){
+    html+=listaOfferte?.length
+      ? `<div class="piani">${listaOfferte.map(o=>`<button class="piano-opz ${o.id===opzionePlus?'sel':''}" onclick="scegliPlus(${jsArg(o.id)})"><b>${esc(o.titolo)}</b><span>${esc(o.prezzo)}</span></button>`).join('')}</div>
+         <div class="modal-actions"><button class="btn btn-primary btn-full" id="btnAbbonati" onclick="abbonatiPlus()">Abbonati</button>
+         <button class="btn btn-plain btn-full" onclick="ripristinaPlus()">Ripristina acquisti</button></div>`
+      : `<p class="note-text" style="text-align:center">${listaOfferte?'Abbonamenti non disponibili in questo momento.':'Carico i prezzi…'}</p>
+         <div class="modal-actions"><button class="btn btn-plain btn-full" onclick="ripristinaPlus()">Ripristina acquisti</button></div>`;
+    html+=`<p class="note-text" style="font-size:12px">Pagamento con il tuo ID Apple. L'abbonamento si rinnova automaticamente allo stesso prezzo finché non lo annulli; puoi annullarlo quando vuoi da Impostazioni → il tuo nome → Abbonamenti, almeno 24 ore prima del rinnovo. Se lo annulli o scade, i documenti salvati restano tutti: semplicemente non potrai aggiungerne finché non torni sotto i ${fmtSpazio(PIANI.gratuito.byte)}. <a href="termini.html">Termini d'uso</a> · <a href="privacy.html">Privacy</a></p>`;
+  }else if(isNative){
+    html+=`<p class="note-text">Plus arriverà a breve (indicativamente ${esc(CONFIG_ABBONAMENTI.prezziIndicativi.mensile)} oppure ${esc(CONFIG_ABBONAMENTI.prezziIndicativi.annuale)}). Intanto puoi liberare spazio eliminando i documenti che non ti servono più.</p>`;
+  }else{
+    html+=`<p class="note-text">Plus si attiva dall'app Cerottino per iPhone e vale anche qui sul web, con lo stesso account.</p>`;
+  }
+  corpo.innerHTML=html;
+}
+window.apriSpazio=motivo=>{
+  motivoPlus=motivo||null;
+  document.getElementById('plusStato').textContent='';
+  renderPlus();
+  openModal('modalPlus');
+  riallineaSpazio();
+  if(acquistiDisponibili(isNative)&&!listaOfferte){
+    offerte().then(l=>{ listaOfferte=l; opzionePlus=(l.find(o=>o.id==='annuale')||l[0])?.id||null; })
+      .catch(e=>{ console.error('Offerte:',e); listaOfferte=[]; })
+      .finally(()=>renderPlus());
+  }
+};
+window.scegliPlus=id=>{ opzionePlus=id; renderPlus(); };
+const pausa=ms=>new Promise(r=>setTimeout(r,ms));
+// Dopo l'acquisto Apple avvisa RevenueCat, che mette il segno "plus" sull'account Firebase:
+// rileggiamo il token per qualche secondo finché non arriva.
+async function attendiPlus(){
+  const stato=document.getElementById('plusStato');
+  stato.textContent='Attivo Plus…';
+  for(const s of [1,2,3,5,8,13]){
+    await pausa(s*1000);
+    await aggiornaPiano(true);
+    if(piano.id==='plus'){ stato.textContent=''; showToast('Cerottino Plus è attivo'); return; }
+  }
+  stato.textContent='Pagamento ricevuto: Plus si attiverà entro pochi minuti. Se non succede, tocca "Ripristina acquisti".';
+}
+window.abbonatiPlus=async()=>{
+  const o=listaOfferte?.find(x=>x.id===opzionePlus); if(!o) return;
+  const btn=document.getElementById('btnAbbonati'); if(btn) btn.disabled=true;
+  const stato=document.getElementById('plusStato');
+  stato.textContent='Apro l\'App Store…';
+  try{
+    if(await compra(o.pacchetto)) await attendiPlus();
+    else stato.textContent='';
+  }catch(e){ console.error(e); stato.textContent='Acquisto non riuscito. Riprova tra poco.'; }
+  finally{ const b=document.getElementById('btnAbbonati'); if(b) b.disabled=false; }
+};
+window.ripristinaPlus=async()=>{
+  const stato=document.getElementById('plusStato');
+  stato.textContent='Controllo i tuoi acquisti…';
+  try{
+    if(await ripristina()) await attendiPlus();
+    else stato.textContent='Nessun abbonamento attivo trovato per questo ID Apple.';
+  }catch(e){ console.error(e); stato.textContent='Non riesco a controllare gli acquisti. Riprova tra poco.'; }
+};
+window.gestisciPlus=async()=>{ window.open(await urlGestione(),'_blank'); };
 
 window.impostaRicetta = async (id,val) => {
   if(!uid||!currentProfiloId) return;
