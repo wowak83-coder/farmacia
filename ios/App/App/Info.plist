@@ -64,6 +64,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID serve per bloccare Cerottino e proteggere i tuoi dati sanitari se qualcun altro usa il telefono.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>La fotocamera serve per leggere il codice sulla confezione del farmaco e per fotografare ricette e referti da conservare nell'app.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

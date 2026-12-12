@@ -24,6 +24,12 @@ service firebase.storage {
       allow update: if false;
     }
 
+    // Elenco dei propri file: serve solo a "Elimina account" per trovare e cancellare
+    // anche eventuali file rimasti orfani (es. caricamento interrotto a metà).
+    match /users/{userId}/{allPaths=**} {
+      allow list: if isOwner(userId);
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
