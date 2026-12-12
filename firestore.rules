@@ -38,8 +38,9 @@ service cloud.firestore {
         && request.resource.data.consenso.versione.size() <= 60
         && (!('guida' in request.resource.data)
             || (request.resource.data.guida is map
-                && request.resource.data.guida.keys().hasOnly(['versione', 'data'])
-                && request.resource.data.guida.versione is int));
+                && request.resource.data.guida.keys().hasOnly(['versione', 'web', 'data'])
+                && (!('versione' in request.resource.data.guida) || request.resource.data.guida.versione is int)
+                && (!('web' in request.resource.data.guida) || request.resource.data.guida.web is int)));
 
       match /profili/{profiloId} {
         allow read, delete: if isOwner(userId);

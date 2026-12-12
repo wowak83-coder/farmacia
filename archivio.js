@@ -114,3 +114,6 @@ export const VERSIONE_GUIDA = 1;
 export function guidaDaMostrare(...versioniViste) {
   return !versioniViste.some(v => Number(v) >= VERSIONE_GUIDA);
 }
+// L'app iOS e il sito sono diversi (fotocamera, promemoria, installazione): la guida si mostra
+// una volta nell'app (guida.versione) e una volta nel browser (guida.web).
+export function campoGuida(nativa) { return nativa ? 'versione' : 'web'; }

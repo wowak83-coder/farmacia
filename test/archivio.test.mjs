@@ -120,4 +120,7 @@ test('guida iniziale: si mostra finché non è stata vista', () => {
   assert.equal(A.guidaDaMostrare('1'), false);
   assert.equal(A.guidaDaMostrare(null, A.VERSIONE_GUIDA), false);
   assert.equal(A.guidaDaMostrare(A.VERSIONE_GUIDA - 1), true);
+  // Nell'app e nel browser il segno è separato.
+  assert.equal(A.campoGuida(true), 'versione');
+  assert.equal(A.campoGuida(false), 'web');
 });
