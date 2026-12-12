@@ -9,13 +9,44 @@
 // e Storage rifiuta un file che non è stato prenotato con la sua dimensione esatta.
 // Quando un file si cancella, nello stesso modo si toglie la prenotazione e il contatore scende.
 //
-// I LIMITI DEVONO ESSERE UGUALI A QUELLI IN firestore.rules (limiteByte, limiteFile).
+// Profili: stesso schema con users/{uid}/spazio/profili { n, ultimo } e il segno contato: true sul profilo.
+//
+// I LIMITI DEVONO ESSERE UGUALI A QUELLI IN firestore.rules (limiteByte, limiteFile, limiteProfili).
 
 const MB = 1024 * 1024;
 export const PIANI = {
-  gratuito: { id: 'gratuito', nome: 'Gratuito', byte: 100 * MB, file: 2000 },
-  plus: { id: 'plus', nome: 'Cerottino Plus', byte: 5 * 1024 * MB, file: 50000 },
+  gratuito: { id: 'gratuito', nome: 'Gratuito', byte: 100 * MB, file: 2000, profili: 3 },
+  plus: { id: 'plus', nome: 'Cerottino Plus', byte: 5 * 1024 * MB, file: 50000, profili: 100 },
 };
+
+// Cosa resta gratis per sempre e cosa dà Plus (testi della schermata Plus e dei termini).
+export const GRATIS_PER_SEMPRE = [
+  'Armadietto, scadenze e scorte',
+  'Terapie e promemoria',
+  'Scansione della confezione e foglietto AIFA',
+  'Storico delle dosi e PDF per il medico (fino a 90 giorni)',
+  'Esportazione completa dei tuoi dati',
+];
+export const FUNZIONI_PLUS = [
+  { titolo: '5 GB per i documenti', testo: 'Foto e PDF di ricette, referti e certificati' },
+  { titolo: 'Profili illimitati', testo: 'Tutta la famiglia e gli animali, non solo 3 profili' },
+  { titolo: 'Report avanzati per il medico', testo: '6 o 12 mesi, grafici di aderenza, più profili in un solo PDF' },
+];
+export const FUNZIONI_IN_ARRIVO = [
+  'Condivisione in famiglia: un familiare vede armadietto e terapie e riceve un avviso se salti una dose',
+  'Widget e Apple Watch per segnare la dose al volo',
+  'Temi e icone dell\'app con la mascotte',
+];
+// Periodi del PDF per il medico: i primi tre sono per tutti, gli altri con Plus.
+export const PERIODI_REPORT = [
+  { giorni: 7, plus: false }, { giorni: 30, plus: false }, { giorni: 90, plus: false },
+  { giorni: 182, plus: true, nome: '6 mesi' }, { giorni: 365, plus: true, nome: '12 mesi' },
+];
+
+// Si può creare un altro profilo? nProfili conta TUTTI i profili, anche quelli di prima del limite.
+export function puoCreareProfilo(nProfili, piano) {
+  return (Number(nProfili) || 0) < piano.profili;
+}
 export const SOGLIA_AVVISO = 0.8;     // da qui in poi avvisiamo che lo spazio sta finendo
 export const ENTITLEMENT = 'plus';    // nome del "diritto" in RevenueCat
 export const PRENOTAZIONE_ORFANA_MS = 60 * 60 * 1000;   // dopo un'ora una prenotazione senza documento si libera

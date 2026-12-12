@@ -1,5 +1,7 @@
 // Riepilogo PDF per il medico (o il veterinario): terapie, aderenza, storico delle dosi
-// e farmaci dell'armadietto di UN profilo, per il periodo scelto.
+// e farmaci dell'armadietto di un profilo, per il periodo scelto.
+// Con Plus: periodi lunghi (6-12 mesi, grafico per settimana e tabella per mese)
+// e un solo PDF con più profili (creaRapportoFamigliaPdf).
 import { DocumentoPdf, larghezzaTesto, aCapo } from './pdf.js';
 import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero } from './calcoli.js';
 
@@ -17,12 +19,78 @@ const dataNum = iso => iso ? iso.split('-').reverse().join('/') : '—';
 const meseAnno = s => { if (!s) return '—'; const [y, m] = s.split('-'); return `${m}/${y}`; };
 const titolo = s => String(s || '').toLowerCase().replace(/(^|[\s\-(/])([a-zà-ù])/g, (m, a, b) => a + b.toUpperCase());
 
+const coloreAderenza = p => p >= 80 ? ACCENTO : p >= 50 ? AMBRA : ROSSO;
+const coloreBarra = p => p >= 0.8 ? ACCENTO : p >= 0.5 ? '#D08A1A' : ROSSO;
+const LUNGO = 90;   // oltre questi giorni: grafico per settimana, tabella per mese, storico solo dei giorni con dosi saltate
+
+// Raggruppa i giorni dello storico in blocchi di 7 (l'ultimo può essere più corto).
+export function perSettimana(giorni) {
+  const out = [];
+  for (let i = 0; i < giorni.length; i += 7) {
+    const blocco = giorni.slice(i, i + 7);
+    out.push({ dal: blocco[0].data, al: blocco[blocco.length - 1].data,
+      previste: blocco.reduce((s, g) => s + g.previste, 0), prese: blocco.reduce((s, g) => s + g.prese, 0) });
+  }
+  return out;
+}
+// Aderenza per mese di calendario: [{ mese: 'AAAA-MM', previste, prese }]
+export function perMese(giorni) {
+  const m = new Map();
+  for (const g of giorni) {
+    const k = g.data.slice(0, 7);
+    const v = m.get(k) || { mese: k, previste: 0, prese: 0 };
+    v.previste += g.previste; v.prese += g.prese;
+    m.set(k, v);
+  }
+  return [...m.values()];
+}
+
 export function creaRapportoPdf({ profilo, terapie, medicinali, giorni = 30, adesso = new Date() }) {
+  const doc = new DocumentoPdf();
+  scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso });
+  return doc.salva({ piede: `Cerottino · ${profilo?.nome || ''} · generato il ${dataNum(isoLocale(adesso))}` });
+}
+
+// Un solo PDF per più profili: prima pagina con il riassunto, poi una sezione per profilo.
+// profili: [{ profilo, terapie, medicinali }]
+export function creaRapportoFamigliaPdf({ profili, giorni = 30, adesso = new Date() }) {
+  const oggi = isoLocale(adesso);
+  const dal = aggiungiGiorni(oggi, -(giorni - 1));
+  const doc = new DocumentoPdf();
+  const W = doc.larghezzaUtile, X = doc.m;
+  doc.rettangolo(X, doc.y, 4, 34, ACCENTO);
+  doc.testo(X + 14, doc.y + 15, 'Riepilogo terapie · più profili', { size: 18, bold: true });
+  doc.testo(X + 14, doc.y + 31, `Periodo: ${dataLunga(dal)} – ${dataLunga(oggi)} (${giorni} giorni)`, { size: 10, colore: GRIGIO });
+  doc.y += 58;
+  doc.testo(X, doc.y, 'PROFILO', { size: 9, bold: true, colore: GRIGIO });
+  doc.testo(X + W * 0.45, doc.y, 'TERAPIE', { size: 9, bold: true, colore: GRIGIO });
+  doc.testo(X + W * 0.62, doc.y, 'ADERENZA', { size: 9, bold: true, colore: GRIGIO });
+  doc.y += 6;
+  doc.linea(X, doc.y, X + W, doc.y, { colore: LINEA });
+  doc.y += 4;
+  profili.forEach(({ profilo, terapie, medicinali }) => {
+    doc.spazio(22);
+    const st = storico(terapie, medicinali, dal, oggi, adesso);
+    const inCorso = terapie.filter(t => t.attiva && (t.cronica || !t.fine || t.fine >= oggi)).length;
+    doc.testo(X, doc.y + 14, profilo?.nome || 'Profilo', { size: 11, bold: true });
+    doc.testo(X + W * 0.45, doc.y + 14, `${inCorso} in corso`, { size: 10, colore: GRIGIO });
+    if (st.previste) {
+      const t = `${st.percentuale}% (${st.prese}/${st.previste})`;
+      doc.testo(X + W * 0.62, doc.y + 14, t, { size: 10, bold: true, colore: coloreAderenza(st.percentuale) });
+    } else doc.testo(X + W * 0.62, doc.y + 14, 'nessuna dose prevista', { size: 10, colore: CHIARO });
+    doc.y += 22;
+    doc.linea(X, doc.y, X + W, doc.y, { colore: '#EEF0ED', spessore: 0.5 });
+  });
+  profili.forEach(p => { doc.nuovaPagina(); scriviProfilo(doc, { ...p, giorni, adesso }); });
+  return doc.salva({ piede: `Cerottino · più profili · generato il ${dataNum(oggi)}` });
+}
+
+function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
   const oggi = isoLocale(adesso);
   const dal = aggiungiGiorni(oggi, -(giorni - 1));
   const st = storico(terapie, medicinali, dal, oggi, adesso);
   const animale = profilo?.tipo === 'animale';
-  const doc = new DocumentoPdf();
+  const lungo = giorni > LUNGO;
   const W = doc.larghezzaUtile, X = doc.m;
 
   const sezione = t => {
@@ -76,21 +144,37 @@ export function creaRapportoPdf({ profilo, terapie, medicinali, giorni = 30, ade
     doc.testo(X + 80, doc.y + 13, `${st.prese} dosi prese su ${st.previste} previste`, { size: 11, bold: true });
     doc.testo(X + 80, doc.y + 28, `${st.previste - st.prese} ${st.previste - st.prese === 1 ? 'dose saltata o non segnata' : 'dosi saltate o non segnate'}`, { size: 10, colore: GRIGIO });
     doc.y += 42;
-    // Grafico: una barra per giorno (percentuale di dosi prese).
-    const giorniConDosi = st.giorni;
-    const hMax = 44, passo = W / giorniConDosi.length, bw = Math.max(1.5, Math.min(14, passo * 0.7));
+    // Grafico: una barra per giorno (per settimana nei periodi lunghi) con la percentuale di dosi prese.
+    const giorniConDosi = lungo ? perSettimana(st.giorni) : st.giorni;
+    const hMax = lungo ? 60 : 44, passo = W / giorniConDosi.length, bw = Math.max(1.5, Math.min(14, passo * 0.7));
     doc.spazio(hMax + 24);
+    if (lungo) doc.testo(X, doc.y - 2, 'Una barra per settimana', { size: 8, colore: CHIARO });
+    if (lungo) doc.y += 6;
     giorniConDosi.forEach((g, i) => {
       const x = X + i * passo + (passo - bw) / 2;
       if (!g.previste) { doc.rettangolo(x, doc.y + hMax - 1.5, bw, 1.5, LINEA); return; }
       const p = g.prese / g.previste, h = Math.max(1.5, hMax * p);
       doc.rettangolo(x, doc.y, bw, hMax - h, '#EEF0ED');
-      doc.rettangolo(x, doc.y + hMax - h, bw, h, p >= 0.8 ? ACCENTO : p >= 0.5 ? '#D08A1A' : ROSSO);
+      doc.rettangolo(x, doc.y + hMax - h, bw, h, coloreBarra(p));
     });
     doc.testo(X, doc.y + hMax + 12, dataBreve(dal), { size: 8, colore: CHIARO });
     const fine = dataBreve(oggi);
     doc.testo(X + W - larghezzaTesto(fine, 8), doc.y + hMax + 12, fine, { size: 8, colore: CHIARO });
     doc.y += hMax + 22;
+    // Periodi lunghi: tabella per mese.
+    if (lungo) {
+      const mesi = perMese(st.giorni).filter(m => m.previste);
+      const col = W / 4;
+      mesi.forEach((m, i) => {
+        if (i % 4 === 0) { if (i) doc.y += 30; doc.spazio(30); }
+        const p = Math.round(m.prese / m.previste * 100);
+        const [y, mm] = m.mese.split('-');
+        const xx = X + (i % 4) * col;
+        doc.testo(xx, doc.y + 10, `${MESI[+mm - 1]} ${y}`, { size: 8.5, colore: GRIGIO });
+        doc.testo(xx, doc.y + 24, `${p}%`, { size: 12, bold: true, colore: coloreAderenza(p) });
+      });
+      if (mesi.length) doc.y += 34;
+    }
     // Per farmaco
     st.perFarmaco.forEach(f => {
       doc.spazio(16);
@@ -105,9 +189,10 @@ export function creaRapportoPdf({ profilo, terapie, medicinali, giorni = 30, ade
   }
 
   // Storico
-  sezione('Storico delle dosi');
-  const conDosi = st.giorni.filter(g => g.previste).reverse();
-  if (!conDosi.length) doc.paragrafo('Nessuna dose nel periodo.', { colore: GRIGIO });
+  sezione(lungo ? 'Giorni con dosi non prese' : 'Storico delle dosi');
+  // Nei periodi lunghi l'elenco di ogni giorno sarebbe troppo lungo: solo i giorni con dosi saltate.
+  const conDosi = st.giorni.filter(g => g.previste && (!lungo || g.prese < g.previste)).reverse();
+  if (!conDosi.length) doc.paragrafo(lungo ? 'Nessuna dose saltata nel periodo.' : 'Nessuna dose nel periodo.', { colore: GRIGIO });
   const colData = 62, colConto = 40;
   conDosi.forEach(g => {
     const saltate = g.dosi.filter(d => !d.presa);
@@ -143,6 +228,4 @@ export function creaRapportoPdf({ profilo, terapie, medicinali, giorni = 30, ade
   doc.y += 10;
   doc.paragrafo('Dati inseriti dall\'utente nell\'app Cerottino: le dosi "non prese" possono anche essere dosi prese ma non segnate. ' +
     'Questo riepilogo non sostituisce la documentazione clinica.', { size: 8, colore: CHIARO });
-
-  return doc.salva({ piede: `Cerottino · ${profilo?.nome || ''} · generato il ${dataNum(oggi)}` });
 }
