@@ -322,7 +322,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .k-row .k{flex-shrink:0;}
 .k-row .v{flex:1;min-width:0;font-size:15px;color:var(--muted);text-align:right;display:flex;align-items:center;gap:4px 8px;justify-content:flex-end;flex-wrap:wrap;}
 /* GUIDA INIZIALE */
-.guida-overlay{align-items:center;padding:16px;}
+.guida-overlay{align-items:center;padding:16px;z-index:1001;}
 .guida{border-radius:20px;max-width:440px;padding:16px 20px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:min(560px,88vh);}
 .guida::before{display:none;}
 .guida-top{display:flex;justify-content:space-between;align-items:center;min-height:36px;}
@@ -374,6 +374,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="step"><div class="step-num">3</div><span>Torna qui e ricarica</span></div>
   </div>
   <button class="link-btn" onclick="window.location.reload()">Ricarica</button>
+  <button class="link-btn" onclick="apriGuida()">Scopri come funziona Cerottino</button>
 </div>
 
 <div class="sync-toast" id="syncToast"></div>
@@ -1090,11 +1091,22 @@ const PASSI_GUIDA=[
   { ill:()=>`<div class="guida-ill">${ic('user')}</div>`, titolo:'Un profilo per ogni persona',
     testo:'In alto c\'è il profilo attivo: toccalo per passare a un familiare o al tuo animale, o per crearne uno nuovo. Ognuno ha il suo armadietto, le sue terapie e i suoi documenti.' },
   { ill:()=>`<div class="guida-ill">${ic('pill')}</div>`, titolo:'Armadietto',
-    testo:'Tocca + per aggiungere un farmaco: inquadri il codice sulla scatola, lo cerchi nel catalogo AIFA o lo scrivi a mano. Ti avvisiamo quando sta per scadere o sta finendo.' },
+    testo:()=>isNative
+      ?'Tocca + per aggiungere un farmaco: inquadri il codice sulla scatola, lo cerchi nel catalogo AIFA o lo scrivi a mano. Ti avvisiamo quando sta per scadere o sta finendo.'
+      :'Con + aggiungi un farmaco: lo cerchi nel catalogo AIFA, lo scrivi a mano o inquadri il codice sulla scatola con la fotocamera. Ti avvisiamo quando sta per scadere o sta finendo.' },
   { ill:()=>`<div class="guida-ill">${ic('bell')}</div>`, titolo:'Terapie e promemoria',
-    testo:'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria e segni la dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico.' },
+    testo:()=>isNative
+      ?'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria e segni la dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico.'
+      :'Crea una terapia con i farmaci, le dosi e gli orari e segna ogni dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico. Dal browser i promemoria arrivano solo con la pagina aperta: per averli sempre usa l\'app su iPhone.' },
   { ill:()=>`<div class="guida-ill">${ic('doc')}</div>`, titolo:'Documenti e archivio',
     testo:'Fotografa ricette, referti e certificati, o allega un PDF. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
+  { soloWeb:true, ill:()=>`<div class="guida-ill">${ic('share')}</div>`, titolo:'Sempre a portata di mano',
+    testo:()=>`<p>Cerottino funziona dal browser su www.cerottino.it, con gli stessi dati dell'app: entra con lo stesso account.</p>
+    <div class="guida-steps">
+      <div class="step"><span class="step-num">1</span><span><b>iPhone o iPad</b>: in Safari tocca Condividi, poi "Aggiungi alla schermata Home"</span></div>
+      <div class="step"><span class="step-num">2</span><span><b>Android</b>: nel menu di Chrome scegli "Installa app"</span></div>
+      <div class="step"><span class="step-num">3</span><span><b>Computer</b>: salvalo tra i preferiti</span></div>
+    </div>`, html:true },
   { ill:()=>`<div class="guida-ill">${ic('check')}</div>`, titolo:'Per iniziare',
     testo:()=>`<div class="guida-steps">
       <div class="step"><span class="step-num">1</span><span>Aggiungi un farmaco con <b>+</b> nell'Armadietto</span></div>
@@ -1103,33 +1115,37 @@ const PASSI_GUIDA=[
     </div><p style="font-size:14px">Puoi rivedere questa guida da Account, in alto a destra.</p>`, html:true },
 ];
 let passoGuida=0;
-const chiaveGuida=()=>'farm_guida_'+uid;
+const passiGuida=()=>PASSI_GUIDA.filter(p=>!p.soloWeb||!isNative);
+const campoGuida=A.campoGuida(isNative);
+const chiaveGuida=()=>'farm_guida_'+(isNative?'':'web_')+uid;
 async function mostraGuidaSeServe(){
   if(!uid||!A.guidaDaMostrare(localStorage.getItem(chiaveGuida()))) return;
   try{
     const snap=await getDoc(doc(db,'users',uid));
-    const vista=snap.exists()?snap.data().guida?.versione:null;
+    const vista=snap.exists()?snap.data().guida?.[campoGuida]:null;
     if(!A.guidaDaMostrare(vista)){ localStorage.setItem(chiaveGuida(),String(vista)); return; }
   }catch(e){ console.error('Guida:',e); }
   apriGuida();
 }
 window.apriGuida=()=>{ passoGuida=0; renderGuida(); document.getElementById('modalGuida').style.display='flex'; };
 function renderGuida(){
-  const p=PASSI_GUIDA[passoGuida], ultimo=passoGuida===PASSI_GUIDA.length-1;
+  const PASSI=passiGuida(), p=PASSI[passoGuida], ultimo=passoGuida===PASSI.length-1;
+  const ospite=!uid;   // dal sito, prima di accedere
   const val=v=>typeof v==='function'?v():v;
   document.getElementById('guidaBody').innerHTML=`${val(p.ill)}<h2>${esc(p.titolo)}</h2>${p.html?val(p.testo):`<p>${esc(p.testo)}</p>`}`;
-  document.getElementById('guidaConta').textContent=`${passoGuida+1} di ${PASSI_GUIDA.length}`;
-  document.getElementById('guidaDots').innerHTML=PASSI_GUIDA.map((_,i)=>`<span class="${i===passoGuida?'on':''}"></span>`).join('');
-  document.getElementById('guidaAvanti').textContent=ultimo?(medicinali.length?'Inizia':'Aggiungi il primo farmaco'):'Avanti';
+  document.getElementById('guidaConta').textContent=`${passoGuida+1} di ${PASSI.length}`;
+  document.getElementById('guidaDots').innerHTML=PASSI.map((_,i)=>`<span class="${i===passoGuida?'on':''}"></span>`).join('');
+  document.getElementById('guidaAvanti').textContent=ultimo?(ospite?'Chiudi':medicinali.length?'Inizia':'Aggiungi il primo farmaco'):'Avanti';
   document.getElementById('guidaSalta').style.visibility=ultimo?'hidden':'visible';
   const indietro=document.getElementById('guidaIndietro');
   indietro.style.visibility=passoGuida===0?'hidden':'visible';
-  indietro.textContent=ultimo&&!medicinali.length?'Lo faccio dopo':'Indietro';
-  indietro.onclick=ultimo&&!medicinali.length?()=>chiudiGuida():()=>guidaIndietro();
+  const dopo=ultimo&&!ospite&&!medicinali.length;
+  indietro.textContent=dopo?'Lo faccio dopo':'Indietro';
+  indietro.onclick=dopo?()=>chiudiGuida():()=>guidaIndietro();
 }
 window.guidaAvanti=()=>{
-  if(passoGuida<PASSI_GUIDA.length-1){ passoGuida++; renderGuida(); return; }
-  const aggiungi=!medicinali.length;
+  if(passoGuida<passiGuida().length-1){ passoGuida++; renderGuida(); return; }
+  const aggiungi=!!uid&&!medicinali.length;
   chiudiGuida();
   if(aggiungi){ showPage('Armadietto'); apriAggiungi(); }
 };
@@ -1139,9 +1155,14 @@ window.chiudiGuida=async()=>{
   if(!uid) return;
   localStorage.setItem(chiaveGuida(),String(A.VERSIONE_GUIDA));
   // Se le regole di Firestore non sono ancora aggiornate la scrittura fallisce: resta il segno sul telefono.
-  try{ await setDoc(doc(db,'users',uid),{guida:{versione:A.VERSIONE_GUIDA,data:Date.now()}},{merge:true}); }
+  try{ await setDoc(doc(db,'users',uid),{guida:{[campoGuida]:A.VERSIONE_GUIDA,data:Date.now()}},{merge:true}); }
   catch(e){ console.error('Guida non salvata:',e); }
 };
+// Sul computer: frecce per avanzare e tornare indietro, Esc per chiudere.
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('modalGuida').style.display!=='flex') return;
+  if(e.key==='ArrowRight') guidaAvanti(); else if(e.key==='ArrowLeft') guidaIndietro(); else if(e.key==='Escape') chiudiGuida();
+});
 // Scorrimento con il dito tra le schermate.
 (()=>{
   let x0=null;
@@ -1150,7 +1171,7 @@ window.chiudiGuida=async()=>{
   el.addEventListener('touchend',e=>{
     if(x0===null) return;
     const dx=e.changedTouches[0].clientX-x0; x0=null;
-    if(dx<-50&&passoGuida<PASSI_GUIDA.length-1){ passoGuida++; renderGuida(); }
+    if(dx<-50&&passoGuida<passiGuida().length-1){ passoGuida++; renderGuida(); }
     else if(dx>50) guidaIndietro();
   },{passive:true});
 })();
