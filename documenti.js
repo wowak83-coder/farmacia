@@ -84,12 +84,20 @@ export function normRicerca(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-// Ogni parola cercata deve comparire in titolo, tipo, medico, note o nei nomi dei farmaci collegati.
+// Una data "AAAA-MM-GG" anche come "12/03/2025", "12/3/2025" e "marzo 2025", per la ricerca.
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+export function dataPerRicerca(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y} ${+d}/${+m}/${y} ${MESI[+m - 1]} ${y}`;
+}
+
+// Ogni parola cercata deve comparire in titolo, tipo, medico, note, data o nei nomi dei farmaci collegati.
 export function corrispondeDocumento(d, query, nomiMedicinali = {}) {
   const parole = normRicerca(query).split(' ').filter(Boolean);
   if (!parole.length) return true;
   const farmaci = (d.medicinaliIds || []).map(id => nomiMedicinali[id] || '');
-  const testo = ' ' + normRicerca([d.titolo, nomeTipo(d.tipo), d.medico, d.note, ...farmaci].join(' ')) + ' ';
+  const testo = ' ' + normRicerca([d.titolo, nomeTipo(d.tipo), d.medico, d.note, dataPerRicerca(d.data), ...farmaci].join(' ')) + ' ';
   return parole.every(p => testo.includes(p));
 }
 

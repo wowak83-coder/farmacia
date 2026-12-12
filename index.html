@@ -303,6 +303,35 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .blocco p{color:var(--muted);font-size:15px;max-width:280px;margin:0;}
 .blocco .msg{min-height:20px;font-size:14px;color:var(--danger);}
 .attese{display:flex;gap:8px;flex-wrap:wrap;padding:4px 16px 12px;}
+/* ARCHIVIO */
+.arch-entry{border-radius:var(--radius);background:var(--card);border-bottom:none;}
+.arch-ico{width:36px;height:36px;border-radius:10px;background:var(--fill);color:var(--muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.t-actions{flex-wrap:wrap;}
+.k-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:48px;font-size:17px;}
+.k-row:last-child{border-bottom:none;}
+.k-row .k{flex-shrink:0;}
+.k-row .v{flex:1;min-width:0;font-size:15px;color:var(--muted);text-align:right;display:flex;align-items:center;gap:4px 8px;justify-content:flex-end;flex-wrap:wrap;}
+/* GUIDA INIZIALE */
+.guida-overlay{align-items:center;padding:16px;}
+.guida{border-radius:20px;max-width:440px;padding:16px 20px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:min(560px,88vh);}
+.guida::before{display:none;}
+.guida-top{display:flex;justify-content:space-between;align-items:center;min-height:36px;}
+.guida-count{font-size:13px;font-weight:600;color:var(--faint);letter-spacing:.04em;}
+.guida-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:12px 4px;touch-action:pan-y;}
+.guida-ill{width:96px;height:96px;border-radius:28px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:6px;}
+.guida-ill svg.i{width:44px;height:44px;stroke-width:1.5;}
+.guida-ill.mark{background:var(--accent);color:#fff;}
+.guida-ill.mark svg{width:44px;height:44px;fill:#fff;}
+.guida-body h2{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2;}
+.guida-body p{font-size:17px;color:var(--muted);line-height:1.5;max-width:340px;}
+.guida-demo{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:2px;}
+.guida-demo .chip{cursor:default;}
+.guida-steps{display:flex;flex-direction:column;gap:12px;text-align:left;width:100%;max-width:340px;background:var(--card);border-radius:var(--radius);padding:16px;}
+.guida-steps .step{margin:0;font-size:16px;line-height:1.4;align-items:flex-start;}
+.guida-dots{display:flex;gap:6px;justify-content:center;margin:8px 0 4px;}
+.guida-dots span{width:7px;height:7px;border-radius:50%;background:#D3D7D3;transition:width .2s,background .2s;}
+.guida-dots span.on{width:20px;border-radius:4px;background:var(--accent);}
+.guida .modal-actions{margin-top:12px;gap:4px;}
 </style>
 </head>
 <body>
@@ -379,6 +408,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <h1 class="page-title">Terapie</h1>
     <div class="page-sub" id="oggiSub"></div>
   </div>
+  <div class="search-box arm-search" id="terCercaBox" style="display:none">
+    <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+    <input type="search" id="terCerca" placeholder="Cerca nelle terapie" aria-label="Cerca nelle terapie" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaTerapie()" onkeydown="if(event.key==='Escape'){this.value='';cercaTerapie();this.blur();}"/>
+  </div>
   <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
   <div id="aderenzaWrap"></div>
   <div id="listaTerapie" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -390,7 +423,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div id="spazioAvviso" style="display:none"></div>
   <div class="search-box arm-search" id="docCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-    <input type="search" id="docCerca" placeholder="Cerca tra i documenti" aria-label="Cerca tra i documenti" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaDocumenti()"/>
+    <input type="search" id="docCerca" placeholder="Cerca tra i documenti" aria-label="Cerca tra i documenti" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaDocumenti()" onkeydown="if(event.key==='Escape'){this.value='';cercaDocumenti();this.blur();}"/>
   </div>
   <div class="chips" id="docFiltri" style="display:none"></div>
   <div id="listaDocumenti" style="display:flex;flex-direction:column;gap:16px"></div>
@@ -439,6 +472,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <p class="note-text" id="nota2fa">Verifica in due passaggi: l'accesso avviene con il tuo account Apple o Google. Attiva la verifica in due passaggi lì (per Apple è già obbligatoria) e proteggi anche Cerottino.</p>
     <div class="group-label">Informazioni</div>
     <div class="group">
+      <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
@@ -646,6 +680,29 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <!-- MODAL: STORICO DOSI -->
+<!-- MODAL: ARCHIVIO (terapie concluse, documenti passati) -->
+<div class="modal-overlay" id="modalArchivio" style="display:none" onclick="closeModalOutside(event,'modalArchivio')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Archivio</div><button class="link-btn" onclick="closeModal('modalArchivio')">Chiudi</button></div>
+    <div class="modal-sub" id="archSub"></div>
+    <div class="seg" role="group" aria-label="Sezione" id="archSeg">
+      <button data-t="terapie" onclick="setArchTab('terapie')">Terapie</button>
+      <button data-t="documenti" onclick="setArchTab('documenti')">Documenti</button>
+    </div>
+    <div id="archBody" style="display:flex;flex-direction:column;gap:16px;margin-top:16px"></div>
+  </div>
+</div>
+
+<!-- MODAL: TERAPIA NELL'ARCHIVIO -->
+<div class="modal-overlay" id="modalTerArchivio" style="display:none" onclick="closeModalOutside(event,'modalTerArchivio')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="terArchTitolo"></div><button class="link-btn" onclick="closeModal('modalTerArchivio')">Chiudi</button></div>
+    <div class="modal-sub" id="terArchSub"></div>
+    <div id="terArchBody" style="display:flex;flex-direction:column;gap:16px"></div>
+    <div class="modal-actions" id="terArchActions"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalStorico" style="display:none" onclick="closeModalOutside(event,'modalStorico')">
   <div class="modal">
     <div class="modal-head"><div class="modal-title">Storico dosi</div><button class="link-btn" onclick="closeModal('modalStorico')">Chiudi</button></div>
@@ -703,6 +760,19 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- GUIDA INIZIALE: si apre la prima volta e da Account > Come funziona Cerottino -->
+<div class="modal-overlay guida-overlay" id="modalGuida" style="display:none">
+  <div class="modal guida" role="dialog" aria-modal="true" aria-label="Come funziona Cerottino">
+    <div class="guida-top"><span class="guida-count" id="guidaConta"></span><button class="link-btn" id="guidaSalta" onclick="chiudiGuida()">Salta</button></div>
+    <div class="guida-body" id="guidaBody" aria-live="polite"></div>
+    <div class="guida-dots" id="guidaDots" aria-hidden="true"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="guidaAvanti" onclick="guidaAvanti()">Avanti</button>
+      <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" id="guidaIndietro" onclick="guidaIndietro()">Indietro</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch, runTransaction, serverTimestamp }
@@ -718,6 +788,7 @@ const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, r
 import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
 import { scansiona } from './scanner.js';
 import * as calc from './calcoli.js';
+import * as A from './archivio.js';
 import { creaRapportoPdf } from './rapporto.js';
 import { PIANI, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
 import { CONFIG_ABBONAMENTI, acquistiDisponibili, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
@@ -854,7 +925,11 @@ const ICONS = {
   edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   rx:'<path d="M7 3h7l4 4v14H7zM14 3v4h4"/><path d="M10 11h2.5a1.75 1.75 0 0 1 0 3.5H10V11zM10 14.5V18M12.5 14.5L15 18"/>',
   chart:'<path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/>',
-  share:'<path d="M12 15V4M8 8l4-4 4 4M6 12v7h12v-7"/>'
+  share:'<path d="M12 15V4M8 8l4-4 4 4M6 12v7h12v-7"/>',
+  archive:'<path d="M3.5 4.5h17v4h-17zM5 8.5V19.5h14V8.5M10 12.5h4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'
 };
 const SPECIE = ['Cane', 'Gatto', 'Coniglio', 'Uccello', 'Roditore', 'Cavallo', 'Altro'];
 function ic(name, cls='') { return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||''}</svg>`; }
@@ -870,6 +945,7 @@ let selectedColor = COLORS[0];
 let unsubMed = null, unsubTer = null, unsubProfili = null, unsubDoc = null;
 let documenti = [];
 let docFiltro = 'tutti', docQuery = '';
+let terQuery = '';
 
 // ---- PATH HELPER ----
 // Tutti i dati del profilo corrente vivono sotto:
@@ -904,6 +980,7 @@ function avviaApp() {
   initProfili();
   requestNotifPerm();
   avviaSpazio();
+  mostraGuidaSeServe();
 }
 
 // ---- CONSENSO PRIVACY ----
@@ -941,6 +1018,82 @@ window.accettaConsenso = async () => {
     showToast('Salvataggio non riuscito, controlla la connessione');
   }
 };
+
+// ---- GUIDA INIZIALE ----
+// Poche schermate che spiegano com'è fatta l'app. Si apre da sola una volta per utente
+// (segno salvato sul telefono e in users/{uid}.guida, così non riappare su un altro dispositivo)
+// e si può riaprire da Account > Come funziona Cerottino.
+const CROCE_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg>';
+const PASSI_GUIDA=[
+  { ill:`<div class="guida-ill mark">${CROCE_SVG}</div>`, titolo:'Benvenuto in Cerottino',
+    testo:'I farmaci di casa, le terapie con i promemoria e i documenti sanitari di tutta la famiglia, in un posto solo. Ti mostro come funziona in un minuto.' },
+  { ill:()=>`<div class="guida-ill">${ic('user')}</div>`, titolo:'Un profilo per ogni persona',
+    testo:'In alto c\'è il profilo attivo: toccalo per passare a un familiare o al tuo animale, o per crearne uno nuovo. Ognuno ha il suo armadietto, le sue terapie e i suoi documenti.' },
+  { ill:()=>`<div class="guida-ill">${ic('pill')}</div>`, titolo:'Armadietto',
+    testo:'Tocca + per aggiungere un farmaco: inquadri il codice sulla scatola, lo cerchi nel catalogo AIFA o lo scrivi a mano. Ti avvisiamo quando sta per scadere o sta finendo.' },
+  { ill:()=>`<div class="guida-ill">${ic('bell')}</div>`, titolo:'Terapie e promemoria',
+    testo:'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria e segni la dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico.' },
+  { ill:()=>`<div class="guida-ill">${ic('doc')}</div>`, titolo:'Documenti e archivio',
+    testo:'Fotografa ricette, referti e certificati, o allega un PDF. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
+  { ill:()=>`<div class="guida-ill">${ic('check')}</div>`, titolo:'Per iniziare',
+    testo:()=>`<div class="guida-steps">
+      <div class="step"><span class="step-num">1</span><span>Aggiungi un farmaco con <b>+</b> nell'Armadietto</span></div>
+      <div class="step"><span class="step-num">2</span><span>Se lo prendi con regolarità, crea una terapia con gli orari</span></div>
+      <div class="step"><span class="step-num">3</span><span>Salva ricette e referti in Documenti</span></div>
+    </div><p style="font-size:14px">Puoi rivedere questa guida da Account, in alto a destra.</p>`, html:true },
+];
+let passoGuida=0;
+const chiaveGuida=()=>'farm_guida_'+uid;
+async function mostraGuidaSeServe(){
+  if(!uid||!A.guidaDaMostrare(localStorage.getItem(chiaveGuida()))) return;
+  try{
+    const snap=await getDoc(doc(db,'users',uid));
+    const vista=snap.exists()?snap.data().guida?.versione:null;
+    if(!A.guidaDaMostrare(vista)){ localStorage.setItem(chiaveGuida(),String(vista)); return; }
+  }catch(e){ console.error('Guida:',e); }
+  apriGuida();
+}
+window.apriGuida=()=>{ passoGuida=0; renderGuida(); document.getElementById('modalGuida').style.display='flex'; };
+function renderGuida(){
+  const p=PASSI_GUIDA[passoGuida], ultimo=passoGuida===PASSI_GUIDA.length-1;
+  const val=v=>typeof v==='function'?v():v;
+  document.getElementById('guidaBody').innerHTML=`${val(p.ill)}<h2>${esc(p.titolo)}</h2>${p.html?val(p.testo):`<p>${esc(p.testo)}</p>`}`;
+  document.getElementById('guidaConta').textContent=`${passoGuida+1} di ${PASSI_GUIDA.length}`;
+  document.getElementById('guidaDots').innerHTML=PASSI_GUIDA.map((_,i)=>`<span class="${i===passoGuida?'on':''}"></span>`).join('');
+  document.getElementById('guidaAvanti').textContent=ultimo?(medicinali.length?'Inizia':'Aggiungi il primo farmaco'):'Avanti';
+  document.getElementById('guidaSalta').style.visibility=ultimo?'hidden':'visible';
+  const indietro=document.getElementById('guidaIndietro');
+  indietro.style.visibility=passoGuida===0?'hidden':'visible';
+  indietro.textContent=ultimo&&!medicinali.length?'Lo faccio dopo':'Indietro';
+  indietro.onclick=ultimo&&!medicinali.length?()=>chiudiGuida():()=>guidaIndietro();
+}
+window.guidaAvanti=()=>{
+  if(passoGuida<PASSI_GUIDA.length-1){ passoGuida++; renderGuida(); return; }
+  const aggiungi=!medicinali.length;
+  chiudiGuida();
+  if(aggiungi){ showPage('Armadietto'); apriAggiungi(); }
+};
+window.guidaIndietro=()=>{ if(passoGuida>0){ passoGuida--; renderGuida(); } };
+window.chiudiGuida=async()=>{
+  document.getElementById('modalGuida').style.display='none';
+  if(!uid) return;
+  localStorage.setItem(chiaveGuida(),String(A.VERSIONE_GUIDA));
+  // Se le regole di Firestore non sono ancora aggiornate la scrittura fallisce: resta il segno sul telefono.
+  try{ await setDoc(doc(db,'users',uid),{guida:{versione:A.VERSIONE_GUIDA,data:Date.now()}},{merge:true}); }
+  catch(e){ console.error('Guida non salvata:',e); }
+};
+// Scorrimento con il dito tra le schermate.
+(()=>{
+  let x0=null;
+  const el=document.getElementById('guidaBody');
+  el.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; },{passive:true});
+  el.addEventListener('touchend',e=>{
+    if(x0===null) return;
+    const dx=e.changedTouches[0].clientX-x0; x0=null;
+    if(dx<-50&&passoGuida<PASSI_GUIDA.length-1){ passoGuida++; renderGuida(); }
+    else if(dx>50) guidaIndietro();
+  },{passive:true});
+})();
 
 // ---- ACCOUNT ----
 function providerDi(user) { return user?.providerData?.[0]?.providerId || ''; }
@@ -1074,6 +1227,8 @@ function switchProfilo(id) {
   currentProfiloId = id;
   azzeraRicercaArmadietto();
   azzeraRicercaDocumenti();
+  azzeraRicercaTerapie();
+  ['modalArchivio','modalTerArchivio'].forEach(closeModal);
   localStorage.setItem('farm_profilo_' + uid, id);
   updateProfileHeader();
   startListeners();
@@ -1542,32 +1697,68 @@ function rigaDocumento(d){
     ${pillValidita(d)}
   </button>`;
 }
+// Riga che apre l'archivio, in fondo a Terapie e Documenti.
+function rigaArchivio(tab, testo){
+  return `<button class="row arch-entry" onclick="apriArchivio(${jsArg(tab)})">
+    <span class="arch-ico">${ic('archive','sm')}</span>
+    <span class="row-main"><span class="row-title" style="display:block">Archivio</span><span class="row-sub" style="display:block">${esc(testo)}</span></span>
+    <span class="chev">${ic('chev','sm')}</span>
+  </button>`;
+}
+function testoArchivioDoc(n){ return n===1?'1 documento passato':`${n} documenti passati`; }
+function gruppiDocumenti(lista){
+  return raggruppaPerAnno(lista).map(([anno,v])=>`<div><div class="section-title" style="margin:0 0 8px">${esc(anno)}</div><div class="group">${v.map(rigaDocumento).join('')}</div></div>`).join('');
+}
+// In Documenti restano quelli in corso; gli scaduti e gli archiviati vanno nell'Archivio.
+// La ricerca guarda anche nell'archivio e mostra quei risultati in una sezione a parte.
 function renderDocumenti(){
   const lista=document.getElementById('listaDocumenti');
   if(!lista) return;
+  if(document.getElementById('modalArchivio').style.display==='flex') renderArchivio();
   const nomeProfilo=esc(profiloAttivo()?.nome||'questo profilo');
+  const oggi=oggiLocale();
+  const { correnti, archivio }=A.dividiDocumenti(documenti, oggi);
+  const cercando=!!docQuery.trim();
   document.getElementById('docCercaBox').style.display=documenti.length?'':'none';
   const filtri=document.getElementById('docFiltri');
-  const presenti=TIPI_DOC.filter(t=>documenti.some(d=>d.tipo===t.id));
+  const base=cercando?documenti:correnti;
+  const presenti=TIPI_DOC.filter(t=>base.some(d=>d.tipo===t.id));
   if(docFiltro!=='tutti'&&!presenti.some(t=>t.id===docFiltro)) docFiltro='tutti';
   filtri.style.display=presenti.length>1?'':'none';
-  filtri.innerHTML=`<button class="chip ${docFiltro==='tutti'?'active':''}" onclick="setDocFiltro('tutti')">Tutti<span class="n"> ${documenti.length}</span></button>`+
-    presenti.map(t=>`<button class="chip ${docFiltro===t.id?'active':''}" onclick="setDocFiltro(${jsArg(t.id)})">${esc(t.plurale)}<span class="n"> ${documenti.filter(d=>d.tipo===t.id).length}</span></button>`).join('');
+  filtri.innerHTML=`<button class="chip ${docFiltro==='tutti'?'active':''}" onclick="setDocFiltro('tutti')">Tutti<span class="n"> ${base.length}</span></button>`+
+    presenti.map(t=>`<button class="chip ${docFiltro===t.id?'active':''}" onclick="setDocFiltro(${jsArg(t.id)})">${esc(t.plurale)}<span class="n"> ${base.filter(d=>d.tipo===t.id).length}</span></button>`).join('');
   if(!documenti.length){
     lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('doc')}</div><p>Nessun documento</p><small>Tocca + per salvare una ricetta, un referto o un certificato di ${nomeProfilo}</small></div>`;
     return;
   }
   const nomi=nomiMedicinali();
-  const items=documenti.filter(d=>(docFiltro==='tutti'||d.tipo===docFiltro)&&corrispondeDocumento(d,docQuery,nomi));
-  if(!items.length){
-    lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('doc')}</div><p>Nessun documento trovato</p><small>Prova con un'altra parola o togli il filtro</small></div>`;
+  const filtra=v=>v.filter(d=>(docFiltro==='tutti'||d.tipo===docFiltro)&&corrispondeDocumento(d,docQuery,nomi));
+  if(cercando){
+    const c=filtra(correnti), a=filtra(archivio);
+    if(!c.length&&!a.length){
+      lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('doc')}</div><p>Nessun documento trovato</p><small>Prova con un'altra parola, una data o togli il filtro</small></div>`;
+      return;
+    }
+    const n=c.length+a.length;
+    let html=`<div class="section-title" style="margin:0 0 -8px">${n===1?'1 risultato':n+' risultati'}</div>`;
+    if(c.length) html+=gruppiDocumenti(c);
+    if(a.length) html+=`<div><div class="section-title" style="margin:0 0 8px;display:flex;align-items:center;gap:6px">${ic('archive','xs')}Nell'archivio</div><div class="group">${ordinaDocumenti(a).map(rigaDocumento).join('')}</div></div>`;
+    lista.innerHTML=html;
     return;
   }
-  // In evidenza (solo senza ricerca) le ricette e i piani che scadono a breve; il resto per anno.
-  const inScadenza=docQuery.trim()?[]:ordinaDocumenti(items.filter(d=>statoValidita(d.validoFino,oggiLocale())==='warn'));
+  const items=filtra(correnti);
+  const fondo=archivio.length?rigaArchivio('documenti',testoArchivioDoc(archivio.length)):'';
+  if(!items.length){
+    lista.innerHTML=(correnti.length
+      ?`<div class="empty-state"><div class="empty-icon">${ic('doc')}</div><p>Nessun documento</p><small>Nessun documento di questo tipo</small></div>`
+      :`<div class="empty-state" style="padding-bottom:24px"><div class="empty-icon">${ic('doc')}</div><p>Nessun documento in corso</p><small>Quelli scaduti o archiviati sono nell'archivio. Tocca + per aggiungerne uno.</small></div>`)+fondo;
+    return;
+  }
+  // In evidenza le ricette e i piani che scadono a breve; il resto per anno.
+  const inScadenza=ordinaDocumenti(items.filter(d=>statoValidita(d.validoFino,oggi)==='warn'));
   let html=inScadenza.length?`<div><div class="section-title" style="margin:0 0 8px">In scadenza</div><div class="group">${inScadenza.map(rigaDocumento).join('')}</div></div>`:'';
-  html+=raggruppaPerAnno(items.filter(d=>!inScadenza.includes(d))).map(([anno,v])=>`<div><div class="section-title" style="margin:0 0 8px">${esc(anno)}</div><div class="group">${v.map(rigaDocumento).join('')}</div></div>`).join('');
-  lista.innerHTML=html;
+  html+=gruppiDocumenti(items.filter(d=>!inScadenza.includes(d)));
+  lista.innerHTML=html+fondo;
 }
 
 // Scarica un allegato (solo per il proprietario, con le regole di Storage) e lo tiene in memoria.
@@ -1627,7 +1818,8 @@ function renderDocDettaglio(){
   const d=documenti.find(x=>x.id===dettaglioDocId);
   if(!d){ closeModal('modalDocDettaglio'); return; }
   document.getElementById('docDetTitolo').textContent=d.titolo;
-  document.getElementById('docDetSub').textContent=nomeTipo(d.tipo);
+  const oggiD=oggiLocale(), scaduto=A.documentoScaduto(d,oggiD);
+  document.getElementById('docDetSub').textContent=nomeTipo(d.tipo)+(A.documentoInArchivio(d,oggiD)?' · nell\'archivio':'');
   const meds=(d.medicinaliIds||[]).map(id=>medicinali.find(m=>m.id===id)).filter(Boolean);
   const ters=(d.terapieIds||[]).map(id=>terapie.find(t=>t.id===id)).filter(Boolean);
   const righe=[['Data',`<span class="row-value">${esc(fmtGiorno(d.data)||'—')}</span>`]];
@@ -1644,6 +1836,10 @@ function renderDocDettaglio(){
   caricaMiniature(body, allegati);
   document.getElementById('docDetActions').innerHTML=
     `<button class="btn btn-soft btn-full" onclick="apriModificaDocumento(${jsArg(d.id)})">Modifica</button>`+
+    (d.archiviato===true
+      ?`<button class="btn btn-plain btn-full" onclick="archiviaDocumento(${jsArg(d.id)},false)">${scaduto?'Togli dall\'archivio':'Riporta tra i documenti'}</button>`
+      :scaduto?'':`<button class="btn btn-plain btn-full" onclick="archiviaDocumento(${jsArg(d.id)},true)">${ic('archive','sm')}Sposta nell'archivio</button>`)+
+    (scaduto&&d.archiviato!==true?`<p class="note-text" style="text-align:center;margin-top:0">È scaduto, quindi lo trovi nell'archivio.</p>`:'')+
     `<button class="btn btn-danger-soft btn-full" onclick="eliminaDocumento(${jsArg(d.id)})">Elimina documento</button>`;
 }
 
@@ -1806,6 +2002,15 @@ window.salvaDocumento=async()=>{
   }finally{
     docForm.salvataggio=false;
   }
+};
+
+// Archiviare non cancella nulla: il documento resta con i suoi file, solo esce dalla lista principale.
+window.archiviaDocumento=async(id,archivia)=>{
+  if(!uid||!currentProfiloId) return;
+  try{
+    await updateDoc(doc(docCol(),id),{archiviato:!!archivia,archiviatoIl:archivia?oggiLocale():null,updatedAt:Date.now()});
+    showToast(archivia?'Spostato nell\'archivio':'Riportato tra i documenti');
+  }catch(e){ console.error(e); showToast('Non salvato, riprova'); }
 };
 
 window.eliminaDocumento=async id=>{
@@ -2177,46 +2382,164 @@ window.esportaPdf = async () => {
 };
 
 const terapieAperte=new Set();
-function renderTerapie(){
-  renderOggi();
-  renderAderenza();
-  if(document.getElementById('modalStorico').style.display==='flex') renderStorico();
-  const lista=document.getElementById('listaTerapie');
-  if(!terapie.length){lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('clock')}</div><p>Nessuna terapia</p><small>Tocca + in alto per crearne una</small></div>`;return;}
-  const oggi=new Date().toISOString().split('T')[0];
-  lista.innerHTML=`<div class="section-title">Le tue terapie</div>`+terapie.map(t=>{
-    const scaduta=!t.cronica&&t.fine&&t.fine<oggi;
-    const statusBadge=scaduta?'<span class="pill pill-gray">Terminata</span>':t.attiva?'':'<span class="pill pill-gray">In pausa</span>';
-    const durata=t.cronica?`Continuativa, dal ${esc(fmtDateFull(t.inizio))}`:`Dal ${esc(fmtDateFull(t.inizio))} al ${esc(fmtDateFull(t.fine))}`;
-    const meds=(t.medicinali||[]).map(m=>{
-      const medInfo=medicinali.find(x=>x.id===m.medId);
-      const nome=medInfo?medInfo.nome:m.nome||'?';
-      const alarmsHtml=(m.alarms||[]).map(a=>`<span class="alarm-chip">${ic('bell','xs')}${esc(a)}<button aria-label="Togli orario" onclick="removeAlarm(${jsArg(t.id)},${jsArg(m.medId)},${jsArg(a)})">${ic('x','xs')}</button></span>`).join('');
-      return `<div class="t-med-row">
-        <div class="row-main">
-          <div style="font-size:17px;font-weight:500">${esc(nome)}</div>
-          <div class="row-sub">${esc(m.posDosi)} ${parseFloat(m.posDosi)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}</div>
-          <div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>
-        </div>
-        <button class="btn-x" aria-label="Togli dalla terapia" onclick="removeMedFromTerapia(${jsArg(t.id)},${jsArg(m.medId)})">${ic('x','sm')}</button>
-      </div>`;
-    }).join('');
-    return `<div class="therapy-card ${terapieAperte.has(t.id)?'open':''}" id="tc-${esc(t.id)}">
-      <button class="therapy-header" onclick="toggleTerapia(${jsArg(t.id)})">
-        <span class="row-main"><span class="row-title" style="display:block">${esc(t.nome)}</span><span class="row-sub" style="display:block">${durata}</span></span>
-        ${statusBadge}
-        <span class="chev">${ic('chev','sm')}</span>
-      </button>
-      <div class="therapy-body">
-        ${t.note?`<p class="t-note">${esc(t.note)}</p>`:''}
-        ${meds||'<p class="t-note">Nessun farmaco.</p>'}
-        <div class="t-actions">
-          <button class="btn btn-plain btn-sm" onclick="toggleAttiva(${jsArg(t.id)},${t.attiva?'true':'false'})">${ic(t.attiva?'pause':'play','xs')}${t.attiva?'Metti in pausa':'Riprendi'}</button>
-          <button class="btn btn-danger-soft btn-sm" onclick="eliminaTerapia(${jsArg(t.id)})">${ic('trash','xs')}Elimina</button>
-        </div>
+window.cercaTerapie=()=>{ terQuery=document.getElementById('terCerca').value; renderTerapie(); };
+function azzeraRicercaTerapie(){ terQuery=''; const i=document.getElementById('terCerca'); if(i) i.value=''; }
+function testoDosaggio(m, medInfo){
+  return `${esc(m.posDosi)} ${parseFloat(m.posDosi)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}`;
+}
+function cardTerapia(t){
+  const statusBadge=t.attiva?'':'<span class="pill pill-gray">In pausa</span>';
+  const durata=t.cronica?`Continuativa, dal ${esc(fmtDateFull(t.inizio))}`:`Dal ${esc(fmtDateFull(t.inizio))} al ${esc(fmtDateFull(t.fine))}`;
+  const meds=(t.medicinali||[]).map(m=>{
+    const medInfo=medicinali.find(x=>x.id===m.medId);
+    const nome=medInfo?medInfo.nome:m.nome||'?';
+    const alarmsHtml=(m.alarms||[]).map(a=>`<span class="alarm-chip">${ic('bell','xs')}${esc(a)}<button aria-label="Togli orario" onclick="removeAlarm(${jsArg(t.id)},${jsArg(m.medId)},${jsArg(a)})">${ic('x','xs')}</button></span>`).join('');
+    return `<div class="t-med-row">
+      <div class="row-main">
+        <div style="font-size:17px;font-weight:500">${esc(nome)}</div>
+        <div class="row-sub">${testoDosaggio(m,medInfo)}</div>
+        <div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>
       </div>
+      <button class="btn-x" aria-label="Togli dalla terapia" onclick="removeMedFromTerapia(${jsArg(t.id)},${jsArg(m.medId)})">${ic('x','sm')}</button>
     </div>`;
   }).join('');
+  return `<div class="therapy-card ${terapieAperte.has(t.id)?'open':''}" id="tc-${esc(t.id)}">
+    <button class="therapy-header" onclick="toggleTerapia(${jsArg(t.id)})">
+      <span class="row-main"><span class="row-title" style="display:block">${esc(t.nome)}</span><span class="row-sub" style="display:block">${durata}</span></span>
+      ${statusBadge}
+      <span class="chev">${ic('chev','sm')}</span>
+    </button>
+    <div class="therapy-body">
+      ${t.note?`<p class="t-note">${esc(t.note)}</p>`:''}
+      ${meds||'<p class="t-note">Nessun farmaco.</p>'}
+      <div class="t-actions">
+        <button class="btn btn-plain btn-sm" onclick="toggleAttiva(${jsArg(t.id)},${t.attiva?'true':'false'})">${ic(t.attiva?'pause':'play','xs')}${t.attiva?'Metti in pausa':'Riprendi'}</button>
+        <button class="btn btn-plain btn-sm" onclick="archiviaTerapia(${jsArg(t.id)})">${ic('archive','xs')}Archivia</button>
+        <button class="btn btn-danger-soft btn-sm" onclick="eliminaTerapia(${jsArg(t.id)})">${ic('trash','xs')}Elimina</button>
+      </div>
+    </div>
+  </div>`;
+}
+function periodoTerapia(t){
+  const dal=A.inizioTerapia(t), al=A.fineEffettiva(t);
+  if(dal&&al){
+    if(dal===al) return fmtGiorno(dal);
+    // Stesso anno: "22 nov – 28 nov 2026".
+    return `${dal.slice(0,4)===al.slice(0,4)?fmtGiorno(dal).replace(/ \d{4}$/,''):fmtGiorno(dal)} – ${fmtGiorno(al)}`;
+  }
+  return dal?`Dal ${fmtGiorno(dal)}`:'';
+}
+function rigaTerapiaArchivio(t){
+  const r=A.riepilogoTerapia(t,medicinali);
+  const meds=(t.medicinali||[]).map(m=>medicinali.find(x=>x.id===m.medId)?.nome||m.nome||'').filter(Boolean);
+  const sub=[periodoTerapia(t), meds.length===1?meds[0]:meds.length?`${meds.length} farmaci`:''].filter(Boolean).map(esc).join(' · ');
+  return `<button class="row" onclick="apriTerapiaArchivio(${jsArg(t.id)})">
+    <span class="arch-ico">${ic('clock','sm')}</span>
+    <span class="row-main"><span class="row-title" style="display:block">${esc(t.nome)}</span><span class="row-sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></span>
+    ${r.percentuale!==null?`<span class="row-value">${r.percentuale}%</span>`:''}
+    <span class="chev">${ic('chev','sm')}</span>
+  </button>`;
+}
+function testoArchivioTer(n){ return n===1?'1 terapia conclusa':`${n} terapie concluse`; }
+// In Terapie restano quelle in corso o in pausa; le finite e le archiviate vanno nell'Archivio.
+// Con la ricerca: risultati tra le terapie in corso e, in una sezione a parte, nell'archivio.
+function renderTerapie(){
+  const lista=document.getElementById('listaTerapie');
+  ['modalStorico','modalArchivio','modalTerArchivio'].forEach(id=>{
+    if(document.getElementById(id).style.display!=='flex') return;
+    if(id==='modalStorico') renderStorico(); else if(id==='modalArchivio') renderArchivio(); else renderTerArchivio();
+  });
+  const oggi=oggiLocale();
+  const { correnti, archivio }=A.dividiTerapie(terapie, oggi);
+  document.getElementById('terCercaBox').style.display=terapie.length?'':'none';
+  const cercando=!!terQuery.trim()&&terapie.length;
+  document.getElementById('oggiWrap').style.display=cercando?'none':'flex';
+  document.getElementById('aderenzaWrap').style.display=cercando?'none':'';
+  renderOggi();
+  renderAderenza();
+  if(!terapie.length){lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('clock')}</div><p>Nessuna terapia</p><small>Tocca + in alto per crearne una</small></div>`;return;}
+  if(cercando){
+    const c=correnti.filter(t=>A.corrispondeTerapia(t,terQuery,medicinali));
+    const a=archivio.filter(t=>A.corrispondeTerapia(t,terQuery,medicinali));
+    if(!c.length&&!a.length){
+      lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('clock')}</div><p>Nessuna terapia trovata</p><small>Prova con il nome di un farmaco, una parola delle indicazioni o una data</small></div>`;
+      return;
+    }
+    const n=c.length+a.length;
+    lista.innerHTML=`<div class="section-title" style="margin:0">${n===1?'1 risultato':n+' risultati'}</div>`+
+      c.map(cardTerapia).join('')+
+      (a.length?`<div class="section-title" style="margin:8px 0 0;display:flex;align-items:center;gap:6px">${ic('archive','xs')}Nell'archivio</div><div class="group">${a.map(rigaTerapiaArchivio).join('')}</div>`:'');
+    return;
+  }
+  const fondo=archivio.length?`<div style="margin-top:6px">${rigaArchivio('terapie',testoArchivioTer(archivio.length))}</div>`:'';
+  if(!correnti.length){
+    lista.innerHTML=`<div class="empty-state" style="padding-bottom:24px"><div class="empty-icon">${ic('clock')}</div><p>Nessuna terapia in corso</p><small>Quelle concluse sono nell'archivio. Tocca + per crearne una nuova.</small></div>`+fondo;
+    return;
+  }
+  lista.innerHTML=`<div class="section-title">Le tue terapie</div>`+correnti.map(cardTerapia).join('')+fondo;
+}
+
+// ---- ARCHIVIO ----
+let archTab='terapie', terArchId=null;
+window.apriArchivio=tab=>{ if(tab) archTab=tab; renderArchivio(); openModal('modalArchivio'); };
+window.setArchTab=t=>{ archTab=t; renderArchivio(); };
+function renderArchivio(){
+  const oggi=oggiLocale();
+  const ta=A.dividiTerapie(terapie,oggi).archivio;
+  const da=A.dividiDocumenti(documenti,oggi).archivio;
+  document.getElementById('archSub').textContent=`Terapie concluse e documenti passati di ${profiloAttivo()?.nome||'questo profilo'}`;
+  document.querySelectorAll('#archSeg button').forEach(b=>{
+    b.classList.toggle('on',b.dataset.t===archTab);
+    const n=b.dataset.t==='terapie'?ta.length:da.length;
+    b.textContent=(b.dataset.t==='terapie'?'Terapie':'Documenti')+(n?` (${n})`:'');
+  });
+  const body=document.getElementById('archBody');
+  if(archTab==='terapie'){
+    body.innerHTML=ta.length
+      ?A.terapiePerAnno(ta).map(([anno,v])=>`<div><div class="section-title" style="margin:0 0 8px">${esc(anno)}</div><div class="group">${v.map(rigaTerapiaArchivio).join('')}</div></div>`).join('')
+      :`<div class="empty-state" style="padding:32px 16px"><div class="empty-icon">${ic('archive')}</div><p>Nessuna terapia conclusa</p><small>Quando una terapia finisce, o la archivi, la ritrovi qui con date, farmaci e dosi prese</small></div>`;
+  }else{
+    body.innerHTML=da.length?gruppiDocumenti(da)
+      :`<div class="empty-state" style="padding:32px 16px"><div class="empty-icon">${ic('archive')}</div><p>Nessun documento in archivio</p><small>Qui finiscono le ricette scadute e i referti che sposti nell'archivio</small></div>`;
+  }
+}
+window.apriTerapiaArchivio=id=>{ terArchId=id; renderTerArchivio(); openModal('modalTerArchivio'); };
+function renderTerArchivio(){
+  const t=terapie.find(x=>x.id===terArchId);
+  const oggi=oggiLocale();
+  const motivo=t&&A.motivoArchivio(t,oggi);
+  if(!motivo){ closeModal('modalTerArchivio'); return; }
+  document.getElementById('terArchTitolo').textContent=t.nome;
+  document.getElementById('terArchSub').textContent=motivo==='terminata'
+    ?`Terminata il ${fmtGiorno(A.fineEffettiva(t))}`:`Archiviata il ${fmtGiorno(t.archiviata)}`;
+  const r=A.riepilogoTerapia(t,medicinali);
+  const durata=A.durataGiorni(A.inizioTerapia(t),A.fineEffettiva(t));
+  const righe=[
+    ['Periodo',esc(periodoTerapia(t))+(durata?` <span style="color:var(--faint)">(${durata===1?'1 giorno':durata+' giorni'})</span>`:'')],
+    ['Tipo',t.cronica?'Continuativa':'Con data di fine'],
+    ['Dosi prese',r.previste?`<span class="pill pill-${classePct(r.percentuale)==='crit'?'exp':classePct(r.percentuale)}">${r.percentuale}%</span> ${r.prese} su ${r.previste}`:'Nessun orario segnato'],
+  ];
+  const meds=(t.medicinali||[]).map(m=>{
+    const info=medicinali.find(x=>x.id===m.medId);
+    const orari=(m.alarms||[]).length?`Alle ${(m.alarms||[]).map(esc).join(', ')}`:'';
+    return `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main">
+      <span class="row-title" style="display:block;white-space:normal">${esc(info?.nome||m.nome||'Farmaco')}</span>
+      <span class="row-sub" style="display:block">${testoDosaggio(m,info)}</span>
+      ${orari?`<span class="row-sub" style="display:block">${orari}</span>`:''}
+      ${info?'':'<span class="row-sub" style="display:block;color:var(--faint)">Non è più nell\'armadietto</span>'}
+    </span></div>`;
+  }).join('');
+  const docs=ordinaDocumenti(documenti.filter(d=>(d.terapieIds||[]).includes(t.id)));
+  document.getElementById('terArchBody').innerHTML=
+    `<div class="group">${righe.map(([k,v])=>`<div class="k-row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}</div>`+
+    (r.parziale?`<p class="note-text" style="margin-top:-8px">Le dosi si contano sugli ultimi 13 mesi, quelli che Cerottino conserva.</p>`:'')+
+    (meds?`<div><div class="group-label" style="margin-top:0">Farmaci</div><div class="group">${meds}</div></div>`:'')+
+    (t.note?`<div><div class="group-label" style="margin-top:0">Indicazioni del medico</div><div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(t.note)}</div></div>`:'')+
+    (docs.length?`<div><div class="group-label" style="margin-top:0">Documenti collegati</div><div class="group">${docs.map(rigaDocumento).join('')}</div></div>`:'');
+  const riprendibile=motivo==='archiviata';
+  document.getElementById('terArchActions').innerHTML=
+    (riprendibile?`<button class="btn btn-soft btn-full" onclick="ripristinaTerapia(${jsArg(t.id)})">${ic('undo','sm')}Riprendi la terapia</button>`:'')+
+    `<button class="btn btn-danger-soft btn-full" onclick="eliminaTerapia(${jsArg(t.id)})">Elimina definitivamente</button>`;
 }
 
 // ---- AGGIUNGI FARMACO: scansione, catalogo AIFA, inserimento a mano ----
@@ -2472,7 +2795,40 @@ window.salvaTerapia = async () => {
   }catch(e){console.error(e);setStatus('','Errore: '+e.message);}
 };
 
-window.eliminaTerapia=async id=>{if(!uid||!currentProfiloId)return;const t=terapie.find(x=>x.id===id);if(!confirm(`Eliminare la terapia ${t?t.nome:''}?`))return;await deleteDoc(doc(db,profiloPath(),'terapie',id));showToast('Terapia eliminata');};
+window.eliminaTerapia=async id=>{
+  if(!uid||!currentProfiloId)return;
+  const t=terapie.find(x=>x.id===id);
+  const inArchivio=t&&A.terapiaInArchivio(t,oggiLocale());
+  if(!confirm(`Eliminare la terapia ${t?'"'+t.nome+'"':''}?\n\nSi cancellano anche le dosi segnate.`+(inArchivio?'':' Per conservarla senza promemoria usa Archivia.')))return;
+  try{ await deleteDoc(doc(db,profiloPath(),'terapie',id)); closeModal('modalTerArchivio'); showToast('Terapia eliminata'); }
+  catch(e){ console.error(e); showToast('Eliminazione non riuscita, riprova'); }
+};
+// Archiviare: la terapia esce dalla lista, i promemoria si fermano, dati e dosi prese restano.
+// Da quel giorno non è più prevista (calcoli.js: campo archiviata).
+window.archiviaTerapia=async id=>{
+  const t=terapie.find(x=>x.id===id);
+  if(!t||!uid||!currentProfiloId) return;
+  if(!confirm(`Spostare "${t.nome}" nell'archivio?\n\nI promemoria si fermano. Farmaci, date e dosi prese restano consultabili nell'archivio.`)) return;
+  const oggi=oggiLocale();
+  const dati={archiviata:oggi,attiva:false};
+  if(t.attiva) dati.pausaDal=oggi;
+  try{ await updateDoc(doc(db,profiloPath(),'terapie',id),dati); terapieAperte.delete(id); showToast('Terapia spostata nell\'archivio'); }
+  catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+};
+// Riprendere: i giorni passati nell'archivio contano come pausa (non come dosi saltate).
+window.ripristinaTerapia=async id=>{
+  const t=terapie.find(x=>x.id===id);
+  if(!t||!uid||!currentProfiloId) return;
+  const oggi=oggiLocale();
+  const pause=[...(t.pause||[])];
+  const dal=t.pausaDal||t.archiviata;
+  if(dal&&dal<oggi) pause.push({dal,al:oggi});
+  try{
+    await updateDoc(doc(db,profiloPath(),'terapie',id),{archiviata:null,attiva:true,pausaDal:null,pause:pause.slice(-50)});
+    closeModal('modalTerArchivio');
+    showToast('Terapia ripresa: la trovi in Terapie');
+  }catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+};
 // Le pause si registrano (pausaDal, pause[]) così i giorni in pausa non risultano dosi saltate.
 window.toggleAttiva=async(id,attiva)=>{
   if(!uid||!currentProfiloId)return;
