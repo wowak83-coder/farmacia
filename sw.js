@@ -1,7 +1,7 @@
-const CACHE = 'farmacia-v11';
+const CACHE = 'farmacia-v12';
 const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js',
   '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js', '/farmacia/documenti.js',
-  '/farmacia/calcoli.js', '/farmacia/pdf.js', '/farmacia/rapporto.js'];
+  '/farmacia/calcoli.js', '/farmacia/pdf.js', '/farmacia/rapporto.js', '/farmacia/blocco.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
 let scheduledAlarms = {};
@@ -75,8 +75,9 @@ function scheduleDaily(nome, time, dettaglio) {
 }
 
 function fireNotification(nome, dettaglio) {
-  self.registration.showNotification(`💊 ${nome}`, {
-    body: dettaglio || 'È ora di prendere il medicinale',
+  // Il titolo arriva già anonimo ("Cerottino") se l'utente non ha scelto di vedere i dettagli.
+  self.registration.showNotification(nome, {
+    body: dettaglio || 'È ora della tua terapia',
     icon: '/farmacia/icon-192.png',
     badge: '/farmacia/icon-192.png',
     tag: nome,

@@ -22,7 +22,12 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read, delete: if isOwner(userId);
-      allow create, update: if isOwner(userId) && sizeOk();
+      // Il documento dell'utente contiene solo il consenso privacy/termini.
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['consenso'])
+        && request.resource.data.consenso is map
+        && request.resource.data.consenso.versione is string
+        && request.resource.data.consenso.versione.size() <= 60;
 
       match /profili/{profiloId} {
         allow read, delete: if isOwner(userId);
