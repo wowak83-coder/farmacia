@@ -10,3 +10,4 @@ xcuserdata/
 # Creato da "npx cap sync" (link a node_modules): non va nel repository,
 # altrimenti GitHub Pages fallisce per il link rotto.
 ios/App/CapApp-SPM/symlinks/
+*-debug.log

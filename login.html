@@ -25,6 +25,33 @@
   .legal a{color:var(--accent);}
   #msg{font-size:15px;color:var(--muted);min-height:1.2rem;}
   .success{color:var(--accent);font-size:17px;font-weight:600;}
+  .divider{display:flex;align-items:center;gap:12px;width:100%;max-width:320px;color:var(--muted);font-size:14px;}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border);}
+  .email-box{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;text-align:left;}
+  .tabs{display:flex;background:#E9ECE8;border-radius:12px;padding:3px;}
+  .tabs button{flex:1;height:36px;border:0;border-radius:10px;background:none;font-family:inherit;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer;}
+  .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08);}
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field label{font-size:13px;font-weight:600;color:var(--muted);}
+  .field-wrap{position:relative;}
+  .field input{width:100%;height:48px;border:1px solid var(--border);border-radius:12px;padding:0 14px;font-family:inherit;font-size:17px;background:var(--card);color:var(--ink);}
+  .field input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;}
+  .field-wrap input{padding-right:64px;}
+  .show-pw{position:absolute;right:6px;top:6px;height:36px;padding:0 10px;border:0;background:none;color:var(--accent);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;}
+  .meter{display:flex;gap:4px;margin-top:2px;}
+  .meter span{flex:1;height:4px;border-radius:2px;background:var(--border);}
+  .meter.l1 span:nth-child(-n+1){background:#C0533A;}
+  .meter.l2 span:nth-child(-n+2){background:#C9952B;}
+  .meter.l3 span:nth-child(-n+3),.meter.l4 span{background:var(--accent);}
+  .rules{font-size:13px;color:var(--muted);line-height:1.5;}
+  .rules .ok{color:var(--accent);}
+  .btn-primary{height:50px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-family:inherit;font-size:17px;font-weight:600;cursor:pointer;width:100%;}
+  .btn-primary:disabled{opacity:.5;}
+  .link{background:none;border:0;color:var(--accent);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;padding:6px;}
+  .err{color:#B3261E;font-size:14px;min-height:1.1rem;}
+  .card{background:var(--card);border-radius:16px;padding:18px;max-width:320px;width:100%;text-align:left;font-size:15px;line-height:1.5;color:var(--ink);}
+  .card b{overflow-wrap:anywhere;color:var(--ink);}
+  .card p{max-width:none;}
   .steps{background:var(--card);border-radius:16px;padding:16px 18px;max-width:320px;width:100%;margin-top:8px;text-align:left;}
   .steps h3{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
   .step{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:15px;}
@@ -49,7 +76,43 @@
     <svg viewBox="0 0 24 24"><path fill="currentColor" d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-2.99-.79-1.54.02-2.96.9-3.75 2.27-1.6 2.78-.41 6.88 1.15 9.13.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.4-3.65zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.67-1.09 1.76-.96 2.79 1.02.08 2.05-.52 2.68-1.27z"/></svg>
     Accedi con Apple
   </button>
-  <p class="legal">Accedendo accetti l'<a href="privacy.html">informativa sulla privacy</a>. L'app non sostituisce il parere del medico o del farmacista.</p>
+  <div class="divider" id="oppure">oppure</div>
+  <button class="btn-google" id="btnEmail" onclick="mostraEmail()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+    Continua con email
+  </button>
+
+  <form class="email-box" id="emailBox" style="display:none" onsubmit="event.preventDefault();inviaEmail()" novalidate>
+    <div class="tabs" role="tablist">
+      <button type="button" id="tabAccedi" class="on" onclick="modalita('accedi')">Accedi</button>
+      <button type="button" id="tabCrea" onclick="modalita('crea')">Crea account</button>
+    </div>
+    <div class="field"><label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required></div>
+    <div class="field" id="campoPassword"><label for="password">Password</label>
+      <div class="field-wrap"><input id="password" type="password" autocomplete="current-password" required oninput="aggiornaRegole()">
+      <button type="button" class="show-pw" onclick="mostraPw()" id="btnMostraPw">Mostra</button></div>
+      <div id="regole" style="display:none"><div class="meter" id="meter"><span></span><span></span><span></span><span></span></div>
+      <div class="rules" id="regoleTesto"></div></div>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn-primary" id="btnInvia" type="submit">Accedi</button>
+    <button type="button" class="link" id="btnDimenticata" onclick="modalita('reset')">Password dimenticata?</button>
+  </form>
+
+  <div class="card" id="verifica" style="display:none">
+    <p style="margin-bottom:10px;font-weight:600;font-size:18px;color:var(--ink)">Conferma la tua email</p>
+    <p>Ti abbiamo mandato un link a <b id="verificaEmail"></b>. Aprilo per confermare l'indirizzo, poi torna qui.</p>
+    <p class="rules" style="margin-top:8px">Non la trovi? Guarda nella posta indesiderata.</p>
+    <div class="err" id="verificaErr" style="margin-top:8px"></div>
+    <button class="btn-primary" style="margin-top:6px" onclick="hoConfermato()">Ho confermato, continua</button>
+    <div style="display:flex;justify-content:space-between;margin-top:6px">
+      <button class="link" id="btnReinvia" onclick="reinviaVerifica()">Invia di nuovo</button>
+      <button class="link" onclick="cambiaAccount()">Usa un'altra email</button>
+    </div>
+  </div>
+
+  <p class="legal" id="legal">Accedendo accetti l'<a href="privacy.html">informativa sulla privacy</a> e i <a href="termini.html">termini d'uso</a>. L'app non sostituisce il parere del medico o del farmacista.</p>
   <div id="postLogin" style="display:none;width:100%;max-width:320px;">
     <p class="success">Accesso effettuato</p>
     <div class="steps" style="margin-top:1rem;">
@@ -64,9 +127,12 @@
 
 <script type="module">
 import { GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential,
-  getRedirectResult, onAuthStateChanged }
+  getRedirectResult, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  sendEmailVerification, sendPasswordResetEmail, signOut }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { auth, isNative, FirebaseAuthentication } from './firebase-init.js';
+import { normalizzaEmail, emailValida, problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore,
+  serveVerifica, impostazioniLink } from './credenziali.js';
 
 // Le istruzioni "aggiungi a Home" servono solo su iPhone/iPad in Safari; altrove (computer, Android,
 // app già installata) dopo l'accesso si entra direttamente nell'app.
@@ -75,18 +141,144 @@ const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 const msg = t => { const el = document.getElementById('msg'); el.style.display = 'block'; el.textContent = t; };
-const btns = () => document.querySelectorAll('.btn-google');
+const btns = () => document.querySelectorAll('.btn-google, .btn-primary');
 const busy = on => btns().forEach(b => b.disabled = on);
 
 if (isNative) {
   // App iOS: niente istruzioni "aggiungi a Home", accesso nativo, poi si va all'app.
   document.getElementById('btnApple').style.display = 'flex';
   msg('Accedi per ritrovare i tuoi medicinali su tutti i dispositivi.');
-  onAuthStateChanged(auth, user => { if (user) window.location.replace('index.html'); });
+  onAuthStateChanged(auth, user => { if (user) dopoAccesso(user); });
 } else {
-  onAuthStateChanged(auth, user => { if (user) showSuccess(); });
-  getRedirectResult(auth).then(r => { if (r?.user) showSuccess(); }).catch(console.error);
+  onAuthStateChanged(auth, user => { if (user) dopoAccesso(user); });
+  getRedirectResult(auth).then(r => { if (r?.user) dopoAccesso(r.user); }).catch(console.error);
 }
+
+// Chi si registra con email entra solo dopo aver confermato l'indirizzo.
+function dopoAccesso(user) {
+  if (serveVerifica(user)) { mostraVerifica(user); return; }
+  showSuccess();
+}
+
+// ---- ACCESSO CON EMAIL E PASSWORD ----
+const $ = id => document.getElementById(id);
+let modo = 'accedi';
+const errore = t => { $('err').textContent = t || ''; };
+
+window.mostraEmail = () => {
+  $('btnEmail').style.display = 'none';
+  $('emailBox').style.display = 'flex';
+  modalita('accedi');
+  setTimeout(() => $('email').focus(), 50);
+};
+
+window.modalita = m => {
+  modo = m;
+  errore('');
+  $('tabAccedi').classList.toggle('on', m === 'accedi');
+  $('tabCrea').classList.toggle('on', m === 'crea');
+  $('campoPassword').style.display = m === 'reset' ? 'none' : 'flex';
+  $('regole').style.display = m === 'crea' ? 'block' : 'none';
+  $('password').autocomplete = m === 'crea' ? 'new-password' : 'current-password';
+  $('btnInvia').textContent = { accedi: 'Accedi', crea: 'Crea account', reset: 'Invia il link per la nuova password' }[m];
+  $('btnDimenticata').textContent = m === 'reset' ? 'Torna all\'accesso' : 'Password dimenticata?';
+  $('btnDimenticata').onclick = () => modalita(m === 'reset' ? 'accedi' : 'reset');
+  $('btnDimenticata').style.display = m === 'crea' ? 'none' : '';
+  if (m === 'reset') msg('Scrivi la tua email: ti mandiamo un link per scegliere una nuova password.');
+  else if (m === 'crea') msg('Crea un account con la tua email. Ti chiederemo di confermarla.');
+  else msg('Accedi con la tua email e la password.');
+  aggiornaRegole();
+};
+
+window.mostraPw = () => {
+  const p = $('password'), vis = p.type === 'password';
+  p.type = vis ? 'text' : 'password';
+  $('btnMostraPw').textContent = vis ? 'Nascondi' : 'Mostra';
+};
+
+window.aggiornaRegole = () => {
+  if (modo !== 'crea') return;
+  if ($('password').value) errore('');
+  const pw = $('password').value, em = $('email').value;
+  const f = forzaPassword(pw, em);
+  $('meter').className = 'meter l' + f;
+  const problemi = problemiPassword(pw, em);
+  $('regoleTesto').innerHTML = !pw
+    ? 'Almeno 8 caratteri, con lettere e almeno un numero o un simbolo.'
+    : problemi.length ? problemi.map(p => '• ' + p).join('<br>')
+    : `<span class="ok">${NOMI_FORZA[f]}</span>${f < 3 ? ' · più lunga è, meglio è' : ''}`;
+};
+
+window.inviaEmail = async () => {
+  const email = normalizzaEmail($('email').value);
+  const pw = $('password').value;
+  errore('');
+  if (!emailValida(email)) { errore('Controlla l\'indirizzo email.'); $('email').focus(); return; }
+  if (modo === 'reset') {
+    busy(true);
+    try {
+      await sendPasswordResetEmail(auth, email, impostazioniLink());
+      modalita('accedi');
+      msg(`Se esiste un account con ${email}, ti abbiamo mandato un link per la nuova password. Guarda anche nella posta indesiderata.`);
+    } catch (e) { console.error(e); errore(messaggioErrore(e)); }
+    busy(false);
+    return;
+  }
+  if (!pw) { errore('Scrivi la password.'); $('password').focus(); return; }
+  if (modo === 'crea') {
+    const problemi = problemiPassword(pw, email);
+    if (problemi.length) { errore('La password non va bene: ' + problemi[0].toLowerCase() + '.'); $('password').focus(); return; }
+  }
+  busy(true);
+  try {
+    if (modo === 'crea') {
+      const r = await createUserWithEmailAndPassword(auth, email, pw);
+      try { await sendEmailVerification(r.user, impostazioniLink()); } catch (e) { console.error(e); }
+      mostraVerifica(r.user);
+    } else {
+      await signInWithEmailAndPassword(auth, email, pw);
+    }
+  } catch (e) {
+    console.error(e);
+    errore(messaggioErrore(e));
+  }
+  busy(false);
+};
+
+function mostraVerifica(user) {
+  ['btnLogin', 'btnApple', 'btnEmail', 'oppure', 'emailBox', 'legal', 'msg'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
+  $('verificaEmail').textContent = user.email || '';
+  $('verifica').style.display = 'block';
+}
+
+window.hoConfermato = async () => {
+  const user = auth.currentUser;
+  if (!user) return;
+  $('verificaErr').textContent = '';
+  try {
+    await user.reload();
+    if (!auth.currentUser.emailVerified) { $('verificaErr').textContent = 'Non risulta ancora confermata. Apri il link nell\'email e riprova.'; return; }
+    await auth.currentUser.getIdToken(true);   // il nuovo "pass" dice al server che l'email è confermata
+    $('verifica').style.display = 'none';
+    showSuccess();
+  } catch (e) { console.error(e); $('verificaErr').textContent = messaggioErrore(e); }
+};
+
+let attesaReinvio = 0;
+window.reinviaVerifica = async () => {
+  const user = auth.currentUser;
+  if (!user || Date.now() < attesaReinvio) { $('verificaErr').textContent = 'Aspetta un minuto prima di chiederne un\'altra.'; return; }
+  try {
+    await sendEmailVerification(user, impostazioniLink());
+    attesaReinvio = Date.now() + 60000;
+    $('verificaErr').textContent = 'Email inviata di nuovo.';
+  } catch (e) { console.error(e); $('verificaErr').textContent = messaggioErrore(e); }
+};
+
+window.cambiaAccount = async () => {
+  await signOut(auth);
+  window.location.reload();
+};
 
 window.doLogin = async () => {
   busy(true); msg('Accesso in corso...');
@@ -125,8 +317,9 @@ window.doLoginApple = async () => {
 };
 
 function showSuccess(){
-  if (!iosBrowser || standalone) { window.location.replace('index.html'); return; }
-document.getElementById('btnLogin').style.display='none';document.getElementById('msg').style.display='none';document.getElementById('postLogin').style.display='block';
+  if (isNative || !iosBrowser || standalone) { window.location.replace('index.html'); return; }
+  ['btnLogin', 'btnEmail', 'oppure', 'emailBox', 'legal', 'msg', 'verifica'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  document.getElementById('postLogin').style.display = 'block';
 }
 </script>
 </body>

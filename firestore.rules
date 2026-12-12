@@ -11,8 +11,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Chi entra con email e password deve aver confermato l'indirizzo (link nell'email):
+    // così nessuno può usare l'app con l'email di un altro. Google e Apple la confermano già.
+    function emailOk() {
+      return request.auth.token.firebase.sign_in_provider != 'password'
+        || request.auth.token.email_verified == true;
+    }
+
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId && emailOk();
     }
 
     // Limite di dimensione per i documenti scritti (difesa da abusi).

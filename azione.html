@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cerottino</title>
+<meta name="theme-color" content="#F5F6F4">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!--
+  Pagina dei link nelle email di Cerottino (conferma email, nuova password, cambio email).
+  Per usarla: Firebase Console → Authentication → Modelli → (matita su un modello) →
+  "Personalizza URL azione" → https://www.cerottino.it/azione.html
+  Finché non la imposti, i link aprono la pagina standard di Firebase, che funziona lo stesso.
+-->
+<style>
+  :root{--bg:#F5F6F4;--card:#fff;--ink:#17201C;--muted:#5F6863;--accent:#1F6F55;--border:#E6E8E5;--danger:#B3261E;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;text-align:center;-webkit-font-smoothing:antialiased;}
+  .app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:4px;overflow:hidden;}
+  .app-mark svg{width:100%;height:100%;display:block;}
+  h2{font-size:24px;font-weight:700;letter-spacing:-.02em;}
+  p{color:var(--muted);font-size:16px;max-width:320px;line-height:1.5;}
+  form{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;text-align:left;}
+  label{font-size:13px;font-weight:600;color:var(--muted);}
+  input{width:100%;height:48px;border:1px solid var(--border);border-radius:12px;padding:0 14px;font-family:inherit;font-size:17px;background:var(--card);color:var(--ink);}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;}
+  .meter{display:flex;gap:4px;}
+  .meter span{flex:1;height:4px;border-radius:2px;background:var(--border);}
+  .meter.l1 span:nth-child(-n+1){background:#C0533A;}
+  .meter.l2 span:nth-child(-n+2){background:#C9952B;}
+  .meter.l3 span:nth-child(-n+3),.meter.l4 span{background:var(--accent);}
+  .rules{font-size:13px;color:var(--muted);line-height:1.5;}
+  .err{color:var(--danger);font-size:14px;min-height:1.1rem;}
+  .btn{display:flex;align-items:center;justify-content:center;height:50px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-family:inherit;font-size:17px;font-weight:600;cursor:pointer;width:100%;max-width:320px;text-decoration:none;}
+  .btn:disabled{opacity:.5;}
+</style>
+</head>
+<body>
+  <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
+  <h2 id="titolo">Un attimo…</h2>
+  <p id="testo"></p>
+  <form id="form" style="display:none" onsubmit="event.preventDefault();salva()" novalidate>
+    <input type="email" id="utente" autocomplete="username" style="display:none" aria-hidden="true" tabindex="-1">
+    <label for="pw">Nuova password</label>
+    <input type="password" id="pw" autocomplete="new-password" oninput="regole()">
+    <div class="meter" id="meter"><span></span><span></span><span></span><span></span></div>
+    <div class="rules" id="regole"></div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn" id="btnSalva" type="submit">Salva la nuova password</button>
+  </form>
+  <a class="btn" id="btnTorna" style="display:none" href="login.html">Vai all'accesso</a>
+
+<script type="module">
+import { verifyPasswordResetCode, confirmPasswordReset, applyActionCode, checkActionCode }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { auth } from './firebase-init.js';
+import { leggiAzione, problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore } from './credenziali.js';
+
+const $ = id => document.getElementById(id);
+const mostra = (titolo, testo, torna = true) => {
+  $('titolo').textContent = titolo;
+  $('testo').textContent = testo;
+  $('btnTorna').style.display = torna ? 'flex' : 'none';
+};
+const azione = leggiAzione(location.search);
+let email = '';
+if (azione) $('btnTorna').href = azione.continua;
+
+window.regole = () => {
+  const pw = $('pw').value, f = forzaPassword(pw, email), pr = problemiPassword(pw, email);
+  $('meter').className = 'meter l' + f;
+  $('regole').innerHTML = !pw ? 'Almeno 8 caratteri, con lettere e almeno un numero o un simbolo.'
+    : pr.length ? pr.map(p => '• ' + p).join('<br>') : NOMI_FORZA[f];
+};
+
+window.salva = async () => {
+  const pw = $('pw').value, pr = problemiPassword(pw, email);
+  if (pr.length) { $('err').textContent = 'La password non va bene: ' + pr[0].toLowerCase() + '.'; return; }
+  $('btnSalva').disabled = true; $('err').textContent = '';
+  try {
+    await confirmPasswordReset(auth, azione.oobCode, pw);
+    $('form').style.display = 'none';
+    mostra('Password cambiata', 'Ora puoi accedere a Cerottino con la nuova password.');
+  } catch (e) { console.error(e); $('err').textContent = messaggioErrore(e); $('btnSalva').disabled = false; }
+};
+
+async function avvia() {
+  if (!azione) { mostra('Link non valido', 'Questo link non è completo. Aprilo di nuovo dall\'email o chiedine uno nuovo dall\'app.'); return; }
+  try {
+    if (azione.mode === 'resetPassword') {
+      email = await verifyPasswordResetCode(auth, azione.oobCode);
+      mostra('Nuova password', 'Scegli una nuova password per ' + email + '.', false);
+      $('utente').value = email;
+      $('form').style.display = 'flex';
+      regole();
+      $('pw').focus();
+    } else if (azione.mode === 'verifyEmail') {
+      await applyActionCode(auth, azione.oobCode);
+      mostra('Email confermata', 'Grazie! Torna su Cerottino e tocca "Ho confermato, continua".');
+    } else if (azione.mode === 'verifyAndChangeEmail') {
+      const info = await checkActionCode(auth, azione.oobCode);
+      await applyActionCode(auth, azione.oobCode);
+      mostra('Email cambiata', 'Da ora accedi a Cerottino con ' + (info.data.email || 'il nuovo indirizzo') + '.');
+    } else if (azione.mode === 'recoverEmail') {
+      const info = await checkActionCode(auth, azione.oobCode);
+      await applyActionCode(auth, azione.oobCode);
+      mostra('Email ripristinata', 'L\'indirizzo del tuo account è tornato ' + (info.data.email || 'quello di prima') +
+        '. Se non sei stato tu a cambiarlo, scegli subito una nuova password con "Password dimenticata?" nella pagina di accesso.');
+    }
+  } catch (e) {
+    console.error(e);
+    mostra('Link non valido', messaggioErrore(e));
+  }
+}
+avvia();
+</script>
+</body>
+</html>

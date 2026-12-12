@@ -104,6 +104,14 @@ svg.i.xs{width:16px;height:16px;}
 .progress.full div,.progress.full span{background:var(--danger);}
 .spazio-avviso{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--warn-soft);color:var(--ink);font-size:14px;line-height:1.4;margin-bottom:14px;}
 .spazio-avviso .btn{flex-shrink:0;}
+.pw-meter{display:flex;gap:4px;margin-top:2px;}
+.pw-meter span{flex:1;height:4px;border-radius:2px;background:var(--border);}
+.pw-meter.l1 span:nth-child(-n+1){background:var(--danger);}
+.pw-meter.l2 span:nth-child(-n+2){background:var(--warn);}
+.pw-meter.l3 span:nth-child(-n+3),.pw-meter.l4 span{background:var(--accent);}
+.form-err{font-size:14px;color:var(--danger);min-height:1.1rem;line-height:1.4;}
+.account-head{display:flex;align-items:center;gap:14px;padding:14px 16px;}
+.account-avatar{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex-shrink:0;}
 .piani{display:flex;flex-direction:column;gap:10px;margin-top:14px;}
 .piano-opz{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 16px;border-radius:14px;border:1.5px solid var(--border);background:var(--card);font:inherit;color:inherit;text-align:left;cursor:pointer;}
 .piano-opz.sel{border-color:var(--accent);background:var(--accent-soft);}
@@ -357,12 +365,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <div class="not-logged" id="notLogged" style="display:none">
   <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
   <h2>Cerottino</h2>
-  <p>Per usare l'app devi prima accedere con Google, <strong>una volta sola</strong>, da Chrome.</p>
+  <p>Per usare l'app devi prima accedere con Google o con la tua email, <strong>una volta sola</strong>, da Chrome.</p>
   <a class="btn-chrome" href="https://www.cerottino.it/login.html" target="_blank">Apri l'accesso in Chrome</a>
   <div class="steps-box">
     <h3>Come fare</h3>
     <div class="step"><div class="step-num">1</div><span>Tocca il pulsante qui sopra</span></div>
-    <div class="step"><div class="step-num">2</div><span>Accedi con il tuo account Google</span></div>
+    <div class="step"><div class="step-num">2</div><span>Accedi con Google o con la tua email</span></div>
     <div class="step"><div class="step-num">3</div><span>Torna qui e ricarica</span></div>
   </div>
   <button class="link-btn" onclick="window.location.reload()">Ricarica</button>
@@ -459,11 +467,14 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div class="modal">
     <div class="modal-head"><div class="modal-title">Account</div><button class="link-btn" onclick="closeModal('modalImpostazioni')">Fine</button></div>
     <div class="group">
-      <div class="row" style="cursor:default"><span class="row-main"><div class="row-title" id="accountEmail">—</div><div class="row-sub" id="accountProvider"></div></span></div>
+      <div class="account-head"><div class="account-avatar" id="accountIniziale" aria-hidden="true">·</div><span class="row-main"><div class="row-title" id="accountEmail">—</div><div class="row-sub" id="accountProvider"></div></span></div>
     </div>
+    <div class="group-label">Accesso</div>
+    <div class="group" id="accountAccesso"></div>
+    <p class="note-text" id="accountCreato"></p>
     <div class="group-label">Spazio per i documenti</div>
     <div class="group">
-      <button class="row" onclick="closeModal('modalImpostazioni');apriSpazio()"><span class="row-main"><span class="row-title" style="display:block" id="accountPiano">Piano gratuito</span><span class="row-sub" style="display:block" id="accountSpazio">—</span><span class="progress" style="display:block;margin-top:8px"><span id="accountSpazioBarra" style="display:block;width:0"></span></span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="closeModal('modalImpostazioni');apriSpazio()"><span class="row-main"><span class="row-title" style="display:block" id="accountPiano">Piano gratuito</span><span class="row-sub" style="display:block" id="accountSpazio">—</span><span class="progress" style="display:block;margin-top:8px"><span id="accountSpazioBarra" style="display:block;width:0"></span></span><span class="row-sub" style="display:block;white-space:normal;margin-top:8px" id="accountLimite"></span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <div class="group-label">Sicurezza e privacy</div>
     <div class="group">
@@ -471,7 +482,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
     </div>
-    <p class="note-text" id="nota2fa">Verifica in due passaggi: l'accesso avviene con il tuo account Apple o Google. Attiva la verifica in due passaggi lì (per Apple è già obbligatoria) e proteggi anche Cerottino.</p>
+    <p class="note-text" id="nota2fa"></p>
     <div class="group-label">Informazioni</div>
     <div class="group">
       <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -498,6 +509,49 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     </div>
     <div id="plusCorpo"></div>
     <div class="note-text" id="plusStato" style="text-align:center"></div>
+  </div>
+</div>
+
+<!-- MODAL: CAMBIA PASSWORD (solo account con email e password) -->
+<div class="modal-overlay" id="modalCambiaPassword" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalCambiaPassword')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Cambia password</div><button class="link-btn" onclick="closeModal('modalCambiaPassword')">Annulla</button></div>
+    <form class="form-col" onsubmit="event.preventDefault();salvaPassword()" novalidate>
+      <input type="email" autocomplete="username" id="cpUtente" style="display:none" aria-hidden="true" tabindex="-1"/>
+      <div class="field"><label for="cpAttuale">Password attuale</label><input type="password" id="cpAttuale" autocomplete="current-password"/></div>
+      <div class="field"><label for="cpNuova">Nuova password</label><input type="password" id="cpNuova" autocomplete="new-password" oninput="aggiornaForza('cpNuova','cpMeter','cpRegole')"/>
+        <div class="pw-meter" id="cpMeter"><span></span><span></span><span></span><span></span></div>
+        <div class="row-sub" id="cpRegole" style="white-space:normal"></div></div>
+      <div class="form-err" id="cpErr" role="alert"></div>
+      <button class="btn btn-primary btn-full" id="cpSalva" type="submit">Salva la nuova password</button>
+      <button class="link-btn" type="button" onclick="inviaLinkPassword()">Non ricordi la password attuale?</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: CAMBIA EMAIL (solo account con email e password) -->
+<div class="modal-overlay" id="modalCambiaEmail" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalCambiaEmail')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Cambia email</div><button class="link-btn" onclick="closeModal('modalCambiaEmail')">Annulla</button></div>
+    <form class="form-col" onsubmit="event.preventDefault();salvaEmail()" novalidate>
+      <p class="note-text" style="margin:0">Ti mandiamo un link al nuovo indirizzo: l'email cambia solo quando lo apri. Poi dovrai accedere di nuovo con la nuova email.</p>
+      <div class="field"><label for="ceNuova">Nuova email</label><input type="email" id="ceNuova" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"/></div>
+      <div class="field"><label for="cePassword">Password attuale</label><input type="password" id="cePassword" autocomplete="current-password"/></div>
+      <div class="form-err" id="ceErr" role="alert"></div>
+      <button class="btn btn-primary btn-full" id="ceSalva" type="submit">Manda il link di conferma</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: CONFERMA CON LA PASSWORD (prima di eliminare l'account) -->
+<div class="modal-overlay" id="modalChiediPassword" style="display:none;z-index:220">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Conferma che sei tu</div><button class="link-btn" onclick="rispostaPassword(null)">Annulla</button></div>
+    <form class="form-col" onsubmit="event.preventDefault();rispostaPassword(document.getElementById('cpwValore').value)" novalidate>
+      <p class="note-text" style="margin:0" id="cpwTesto">Scrivi la password del tuo account.</p>
+      <div class="field"><label for="cpwValore">Password</label><input type="password" id="cpwValore" autocomplete="current-password"/></div>
+      <button class="btn btn-primary btn-full" type="submit">Conferma</button>
+    </form>
   </div>
 </div>
 
@@ -786,12 +840,14 @@ import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './bl
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
-  GoogleAuthProvider, OAuthProvider } = fbAuth;
+  GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail } = fbAuth;
 import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
 import { scansiona } from './scanner.js';
 import * as calc from './calcoli.js';
 import * as A from './archivio.js';
 import { creaRapportoPdf } from './rapporto.js';
+import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
+  metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
 import { PIANI, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
 import { CONFIG_ABBONAMENTI, acquistiDisponibili, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
@@ -963,6 +1019,8 @@ function docCol() { return collection(db, profiloPath(), 'documenti'); }
 // ---- AUTH ----
 onAuthStateChanged(auth, user => {
   if (user) {
+    // Registrato con email ma non ancora confermata: si torna alla pagina di accesso.
+    if (serveVerifica(user)) { window.location.replace('login.html'); return; }
     uid = user.uid;
     document.getElementById('notLogged').style.display = 'none';
     mostraAccount(user);
@@ -1098,13 +1156,120 @@ window.chiudiGuida=async()=>{
 })();
 
 // ---- ACCOUNT ----
-function providerDi(user) { return user?.providerData?.[0]?.providerId || ''; }
+const CHEVRON='<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+let metodoIngresso=null;   // con cosa si è entrati in questa sessione (dal token)
+function metodiDi(user){ return metodiAccesso(user?.providerData); }
+function haPassword(user){ return metodiDi(user).includes('password'); }
 function mostraAccount(user) {
-  document.getElementById('accountEmail').textContent = user.email || user.displayName || 'Account';
-  const p = providerDi(user);
-  document.getElementById('accountProvider').textContent =
-    p === 'google.com' ? 'Accesso con Google' : p === 'apple.com' ? 'Accesso con Apple' : '';
+  const email = user.email || user.providerData?.find(p=>p.email)?.email || '';
+  document.getElementById('accountEmail').textContent = email || user.displayName || 'Account';
+  document.getElementById('accountIniziale').textContent = (email || user.displayName || '·').trim().charAt(0).toUpperCase();
+  const metodi = metodiDi(user);
+  document.getElementById('accountProvider').textContent = metodi.length ? 'Accesso con ' + metodi.map(m => m === 'password' ? 'email e password' : nomeMetodo(m)).join(' e ') : '';
+  const creato = Date.parse(user.metadata?.creationTime || '');
+  document.getElementById('accountCreato').textContent = Number.isFinite(creato)
+    ? 'Account creato il ' + new Date(creato).toLocaleDateString('it-IT', { day:'numeric', month:'long', year:'numeric' }) + '.' : '';
+  const righe = [];
+  for (const m of metodi) {
+    if (m === 'password') {
+      righe.push(`<button class="row" onclick="apriCambiaPassword()"><span class="row-main row-title">Cambia password</span>${CHEVRON}</button>`);
+      righe.push(`<button class="row" onclick="apriCambiaEmail()"><span class="row-main"><span class="row-title" style="display:block">Cambia email</span><span class="row-sub" style="display:block">${esc(email)}</span></span>${CHEVRON}</button>`);
+    } else {
+      righe.push(`<div class="row" style="cursor:default"><span class="row-main"><span class="row-title" style="display:block">${esc(nomeMetodo(m))}</span><span class="row-sub" style="display:block;white-space:normal">Email e password si gestiscono dal tuo account ${esc(nomeMetodo(m))}</span></span></div>`);
+    }
+  }
+  document.getElementById('accountAccesso').innerHTML = righe.join('');
+  document.getElementById('nota2fa').textContent = haPassword(user) && metodi.length === 1
+    ? 'Usa una password che non usi altrove e attiva il blocco con Face ID: i tuoi dati sanitari restano protetti anche se qualcuno prende il telefono.'
+    : 'Verifica in due passaggi: l\'accesso avviene con il tuo account ' + metodi.filter(m => m !== 'password').map(nomeMetodo).join(' o ') + '. Attiva lì la verifica in due passaggi (per Apple è già obbligatoria) e proteggi anche Cerottino.';
+  fbAuth.getIdTokenResult(user).then(t => { metodoIngresso = t.signInProvider; }).catch(() => {});
 }
+
+// Barra di robustezza e regole sotto un campo "nuova password".
+window.aggiornaForza = (idCampo, idMeter, idRegole) => {
+  const pw = document.getElementById(idCampo).value, email = auth.currentUser?.email || '';
+  const f = forzaPassword(pw, email), problemi = problemiPassword(pw, email);
+  document.getElementById(idMeter).className = 'pw-meter l' + f;
+  document.getElementById(idRegole).innerHTML = !pw ? 'Almeno 8 caratteri, con lettere e almeno un numero o un simbolo.'
+    : problemi.length ? problemi.map(p => '• ' + esc(p)).join('<br>') : `<span style="color:var(--accent)">${NOMI_FORZA[f]}</span>`;
+};
+
+window.apriCambiaPassword = () => {
+  ['cpAttuale','cpNuova'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('cpUtente').value = auth.currentUser?.email || '';
+  document.getElementById('cpErr').textContent = '';
+  aggiornaForza('cpNuova','cpMeter','cpRegole');
+  openModal('modalCambiaPassword');
+};
+window.salvaPassword = async () => {
+  const user = auth.currentUser; if (!user) return;
+  const err = t => document.getElementById('cpErr').textContent = t;
+  const attuale = document.getElementById('cpAttuale').value, nuova = document.getElementById('cpNuova').value;
+  if (!attuale) { err('Scrivi la password attuale.'); return; }
+  const problemi = problemiPassword(nuova, user.email);
+  if (problemi.length) { err('La nuova password non va bene: ' + problemi[0].toLowerCase() + '.'); return; }
+  if (nuova === attuale) { err('La nuova password è uguale a quella attuale.'); return; }
+  const btn = document.getElementById('cpSalva'); btn.disabled = true; err('');
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, attuale));
+    await updatePassword(user, nuova);
+    closeModal('modalCambiaPassword');
+    showToast('Password cambiata');
+  } catch (e) {
+    console.error(e);
+    err(e?.code === 'auth/invalid-credential' || e?.code === 'auth/wrong-password' ? 'La password attuale non è corretta.' : messaggioErrore(e));
+  }
+  btn.disabled = false;
+};
+window.inviaLinkPassword = async () => {
+  const email = auth.currentUser?.email; if (!email) return;
+  try {
+    await sendPasswordResetEmail(auth, email, impostazioniLink());
+    document.getElementById('cpErr').textContent = '';
+    closeModal('modalCambiaPassword');
+    showToast('Ti abbiamo mandato un link per la nuova password');
+  } catch (e) { console.error(e); document.getElementById('cpErr').textContent = messaggioErrore(e); }
+};
+
+window.apriCambiaEmail = () => {
+  ['ceNuova','cePassword'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('ceErr').textContent = '';
+  openModal('modalCambiaEmail');
+};
+window.salvaEmail = async () => {
+  const user = auth.currentUser; if (!user) return;
+  const err = t => document.getElementById('ceErr').textContent = t;
+  const nuova = normalizzaEmail(document.getElementById('ceNuova').value), pw = document.getElementById('cePassword').value;
+  if (!emailValida(nuova)) { err('Controlla il nuovo indirizzo email.'); return; }
+  if (nuova === normalizzaEmail(user.email)) { err('È già la tua email.'); return; }
+  if (!pw) { err('Scrivi la password attuale.'); return; }
+  const btn = document.getElementById('ceSalva'); btn.disabled = true; err('');
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pw));
+    await verifyBeforeUpdateEmail(user, nuova, impostazioniLink());
+    closeModal('modalCambiaEmail');
+    alert(`Ti abbiamo mandato un link a ${nuova}. L'email cambia quando lo apri; poi accedi di nuovo con il nuovo indirizzo.`);
+  } catch (e) {
+    console.error(e);
+    err(e?.code === 'auth/invalid-credential' || e?.code === 'auth/wrong-password' ? 'La password non è corretta.' : messaggioErrore(e));
+  }
+  btn.disabled = false;
+};
+
+// Chiede la password in una finestra dell'app (per confermare l'identità). null = annullato.
+let attesaPassword = null;
+function chiediPassword(testo) {
+  document.getElementById('cpwTesto').textContent = testo;
+  document.getElementById('cpwValore').value = '';
+  document.getElementById('modalChiediPassword').style.display = 'flex';
+  setTimeout(() => document.getElementById('cpwValore').focus(), 50);
+  return new Promise(res => { attesaPassword = res; });
+}
+window.rispostaPassword = v => {
+  document.getElementById('modalChiediPassword').style.display = 'none';
+  const r = attesaPassword; attesaPassword = null;
+  if (r) r(v || null);
+};
 
 async function chiudiSessione() {
   stopListeners();
@@ -1130,7 +1295,14 @@ window.esci = async () => {
 // Chiede di nuovo l'accesso (Firebase lo pretende prima di cancellare un account).
 // Per Apple restituisce anche il codice che serve a revocare l'accesso all'app.
 async function confermaIdentita(user) {
-  const p = providerDi(user);
+  const p = metodoPerConferma(user.providerData, metodoIngresso);
+  if (p === 'password') {
+    const pw = await chiediPassword('Per eliminare l\'account scrivi la password di ' + (user.email || 'questo account') + '.');
+    if (!pw) throw Object.assign(new Error('annullato'), { code: 'cancel' });
+    try { await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pw)); }
+    catch (e) { if (e?.code === 'auth/invalid-credential' || e?.code === 'auth/wrong-password') throw new Error('password non corretta'); throw e; }
+    return null;
+  }
   if (p === 'apple.com') {
     if (!isNative) { await reauthenticateWithPopup(user, new OAuthProvider('apple.com')); return null; }
     const r = await FirebaseAuthentication.signInWithApple();
@@ -2124,6 +2296,9 @@ function renderSpazio(){
   const testo=(id,t)=>{ const el=document.getElementById(id); if(el) el.textContent=t; };
   testo('accountPiano', piano.nome);
   testo('accountSpazio', `${testoUso(st)} usati per foto e PDF`);
+  testo('accountLimite', piano.id==='plus'
+    ? `Con Plus hai ${fmtSpazio(PIANI.plus.byte)} per i documenti.`
+    : `La versione gratuita include ${fmtSpazio(PIANI.gratuito.byte)}. Con Cerottino Plus arrivi a ${fmtSpazio(PIANI.plus.byte)}.`);
   const barra=document.getElementById('accountSpazioBarra');
   if(barra){ barra.style.width=perc+'%'; barra.parentElement.className=cls; }
   const av=document.getElementById('spazioAvviso');
