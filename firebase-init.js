@@ -7,8 +7,12 @@ import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.12.0/firebas
 import { getStorage } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 import { firebaseConfig } from './firebase-config.js';
 
-// Dentro l'app iOS il "ponte" di Capacitor definisce window.Capacitor prima della pagina.
+// Dentro le app iOS e Android il "ponte" di Capacitor definisce window.Capacitor prima della pagina.
 export const isNative = !!window.Capacitor?.isNativePlatform?.();
+// 'ios', 'android' oppure 'web'. Serve per i pochi testi e comportamenti che cambiano tra i telefoni.
+export const piattaforma = isNative ? (window.Capacitor.getPlatform?.() || 'ios') : 'web';
+export const isAndroid = piattaforma === 'android';
+export const isIOS = piattaforma === 'ios';
 
 export const app = initializeApp(firebaseConfig);
 
@@ -25,11 +29,12 @@ export const db = getFirestore(app);
 // Allegati dei documenti (foto e PDF): Cloud Storage nella stessa regione UE del database.
 export const storage = getStorage(app);
 
-// Plugin nativi (solo nell'app iOS). Sul web restano null.
+// Plugin nativi (solo nelle app iOS e Android). Sul web restano null.
 // Filesystem e Share servono per salvare e condividere il PDF per il medico.
-// NativeBiometric: blocco con Face ID / Touch ID. PrivacyScreen: nasconde i dati nell'elenco app aperte.
+// NativeBiometric: blocco con Face ID / Touch ID / impronta. PrivacyScreen: nasconde i dati nell'elenco app aperte.
+// App: tasto "Indietro" di Android.
 let FirebaseAuthentication = null, LocalNotifications = null, Filesystem = null, Share = null,
-  NativeBiometric = null, PrivacyScreen = null;
+  NativeBiometric = null, PrivacyScreen = null, App = null;
 if (isNative) {
   const { registerPlugin } = await import('./vendor/capacitor-core.js');
   FirebaseAuthentication = registerPlugin('FirebaseAuthentication');
@@ -38,5 +43,6 @@ if (isNative) {
   Share = registerPlugin('Share');
   NativeBiometric = registerPlugin('NativeBiometric');
   PrivacyScreen = registerPlugin('PrivacyScreen');
+  App = registerPlugin('App');
 }
-export { FirebaseAuthentication, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen };
+export { FirebaseAuthentication, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App };

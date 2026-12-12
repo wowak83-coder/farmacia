@@ -481,7 +481,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group">
       <label class="row" id="rigaBlocco" for="swBlocco"><span class="row-main"><span class="row-title" style="display:block;white-space:normal" id="titoloBlocco">Blocca con Face ID</span><span class="row-sub" style="display:block" id="subBlocco">Chiede di sbloccare l'app quando la apri</span></span><input type="checkbox" class="switch" id="swBlocco" onchange="cambiaBlocco(this)"/></label>
       <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
-      <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
+      <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
+      <label class="row" id="rigaSveglie" style="display:none" onclick="apriSveglieAndroid()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria all'ora esatta</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglie">Permesso "Sveglie e promemoria" di Android</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
+      <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
     </div>
     <p class="note-text" id="nota2fa"></p>
     <div class="group-label">Informazioni</div>
@@ -836,7 +838,7 @@ import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, order
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-import { auth, db, storage, isNative, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
 import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
@@ -852,7 +854,7 @@ import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizz
 import { PIANI, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
 import { CONFIG_ABBONAMENTI, acquistiDisponibili, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
-// Nell'app iOS il login si fa nella pagina locale, non in Chrome.
+// Nelle app iOS e Android il login si fa nella pagina locale, non nel browser.
 if (isNative) {
   document.getElementById('notLogged').innerHTML = `
     <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
@@ -861,8 +863,8 @@ if (isNative) {
     <a class="btn-chrome" href="login.html">Accedi</a>`;
 }
 
-// ---- BLOCCO APP (Face ID / Touch ID / codice del telefono) ----
-// Impostazione di questo dispositivo. Il controllo vero lo fa iOS: noi chiediamo solo
+// ---- BLOCCO APP (Face ID / Touch ID / impronta / codice del telefono) ----
+// Impostazione di questo dispositivo. Il controllo vero lo fa il telefono (iOS o Android): noi chiediamo solo
 // "è il proprietario del telefono?" e, finché non risponde sì, teniamo i dati coperti.
 const blocco = { attivo: false, nascostaDa: null, inVerifica: false, tipo: 0 };
 blocco.attivo = isNative && localStorage.getItem('farm_blocco') === '1';
@@ -875,7 +877,7 @@ async function verificaIdentita(motivo) {
     await NativeBiometric.verifyIdentity({ reason: motivo, title: 'Cerottino', useFallback: true, fallbackTitle: 'Usa il codice' });
     return true;
   } finally {
-    // iOS manda l'app "in pausa" mentre mostra Face ID o il codice: ignoriamo quel passaggio.
+    // iOS e Android mandano l'app "in pausa" mentre mostrano Face ID, impronta o codice: ignoriamo quel passaggio.
     setTimeout(() => { blocco.inVerifica = false; }, 800);
   }
 }
@@ -902,9 +904,25 @@ window.esciDalBlocco = async () => {
   await window.esci();
 };
 
+// Protezione dello schermo. iOS: sfocatura nell'elenco delle app aperte (sempre).
+// Android: FLAG_SECURE, che nasconde l'app nelle app recenti ma blocca anche gli screenshot:
+// è attiva di base, ma si può spegnere (es. per fare le schermate per il Play Store).
+function proteggiSchermo() { return !isAndroid || localStorage.getItem('farm_schermo') !== '0'; }
+function applicaProtezioneSchermo() {
+  if (!isNative || !PrivacyScreen) return;
+  const p = proteggiSchermo()
+    ? PrivacyScreen.enable({ ios: { blurEffect: 'light' }, android: { dimBackground: false, privacyModeOnActivityHidden: 'none' } })
+    : PrivacyScreen.disable();
+  p.catch(e => console.error('PrivacyScreen:', e));
+}
+window.setProteggiSchermo = on => {
+  if (on) localStorage.removeItem('farm_schermo'); else localStorage.setItem('farm_schermo', '0');
+  applicaProtezioneSchermo();
+  showToast(on ? 'Cerottino è nascosto nelle app recenti' : 'Screenshot consentiti: Cerottino è visibile nelle app recenti');
+};
+
 if (isNative) {
-  // Nell'elenco delle app aperte iOS mostra una sfocatura al posto dei farmaci.
-  PrivacyScreen?.enable({ ios: { blurEffect: 'light' } }).catch(e => console.error('PrivacyScreen:', e));
+  applicaProtezioneSchermo();
   if (blocco.attivo) { mostraBlocco(true); sbloccaApp(); }
   document.addEventListener('visibilitychange', () => {
     if (blocco.inVerifica || !blocco.attivo) return;
@@ -916,25 +934,52 @@ if (isNative) {
   });
 }
 
+// Tasto "Indietro" di Android: chiude prima ciò che è aperto sopra (scanner, visore, finestre),
+// come ci si aspetta su Android; se non c'è niente da chiudere, manda l'app in background.
+if (isAndroid && App) {
+  App.addListener('backButton', () => {
+    if (document.getElementById('blocco').classList.contains('on')) { App.minimizeApp(); return; }
+    const annullaScan = document.querySelector('[data-a=annulla]');
+    if (annullaScan) { annullaScan.click(); return; }
+    if (document.getElementById('visore').style.display !== 'none') { chiudiVisore(); return; }
+    if (document.getElementById('modalChiediPassword').style.display !== 'none') { rispostaPassword(null); return; }
+    if (document.getElementById('modalGuida').style.display !== 'none') { chiudiGuida(); return; }
+    // Le finestre aperte: chiudiamo quella più in alto. Il consenso non si chiude: serve per usare l'app.
+    const aperte = [...document.querySelectorAll('.modal-overlay')].reverse()
+      .filter(m => m.style.display !== 'none' && m.id !== 'modalConsenso')
+      .sort((x, y) => (Number(getComputedStyle(y).zIndex) || 0) - (Number(getComputedStyle(x).zIndex) || 0));
+    if (aperte.length) { closeModal(aperte[0].id); return; }
+    App.minimizeApp();
+  });
+}
+
 async function preparaImpostazioniSicurezza() {
   document.getElementById('swNotifDettagli').checked = notificheDettagliate();
   const sw = document.getElementById('swBlocco');
   if (!isNative) {
     sw.disabled = true; sw.checked = false;
-    document.getElementById('titoloBlocco').textContent = 'Blocca con Face ID';
-    document.getElementById('subBlocco').textContent = 'Disponibile nell\'app per iPhone';
+    document.getElementById('titoloBlocco').textContent = 'Blocca con Face ID o impronta';
+    document.getElementById('subBlocco').textContent = 'Disponibile nell\'app per iPhone e Android';
     document.getElementById('rigaAttesa').style.display = 'none';
     return;
   }
   sw.checked = blocco.attivo;
+  if (isAndroid) {
+    document.getElementById('rigaSchermo').style.display = '';
+    document.getElementById('swSchermo').checked = proteggiSchermo();
+    document.getElementById('subNotifDettagli').textContent = 'Se attivo, sulla schermata di blocco Android mostra solo "Contenuto nascosto"; lo vede chi sblocca il telefono';
+    aggiornaRigaSveglie();
+  }
   try {
     const r = await NativeBiometric.isAvailable({ useFallback: true });
     blocco.tipo = r.biometryType;
-    document.getElementById('titoloBlocco').textContent = 'Blocca con ' + (r.biometryType === 1 || r.biometryType === 2 ? nomeSblocco(r.biometryType) : 'codice');
+    document.getElementById('titoloBlocco').textContent = 'Blocca con ' + ([1, 2, 3, 4, 5, 6].includes(r.biometryType) ? nomeSblocco(r.biometryType) : 'codice');
     sw.disabled = !r.isAvailable && !blocco.attivo;
     document.getElementById('subBlocco').textContent = r.isAvailable
       ? 'Chiede di sbloccare l\'app quando la apri o ci torni'
-      : 'Imposta prima un codice sul telefono (Impostazioni di iPhone → Face ID e codice)';
+      : (isAndroid
+        ? 'Imposta prima un blocco schermo (Impostazioni di Android → Sicurezza → Blocco schermo)'
+        : 'Imposta prima un codice sul telefono (Impostazioni di iPhone → Face ID e codice)');
   } catch (e) { console.error(e); }
   renderAttese();
 }
@@ -1097,7 +1142,7 @@ const PASSI_GUIDA=[
   { ill:()=>`<div class="guida-ill">${ic('bell')}</div>`, titolo:'Terapie e promemoria',
     testo:()=>isNative
       ?'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria e segni la dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico.'
-      :'Crea una terapia con i farmaci, le dosi e gli orari e segna ogni dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico. Dal browser i promemoria arrivano solo con la pagina aperta: per averli sempre usa l\'app su iPhone.' },
+      :'Crea una terapia con i farmaci, le dosi e gli orari e segna ogni dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico. Dal browser i promemoria arrivano solo con la pagina aperta: per averli sempre usa l\'app per iPhone o Android.' },
   { ill:()=>`<div class="guida-ill">${ic('doc')}</div>`, titolo:'Documenti e archivio',
     testo:'Fotografa ricette, referti e certificati, o allega un PDF. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
   { soloWeb:true, ill:()=>`<div class="guida-ill">${ic('share')}</div>`, titolo:'Sempre a portata di mano',
@@ -1201,7 +1246,7 @@ function mostraAccount(user) {
   }
   document.getElementById('accountAccesso').innerHTML = righe.join('');
   document.getElementById('nota2fa').textContent = haPassword(user) && metodi.length === 1
-    ? 'Usa una password che non usi altrove e attiva il blocco con Face ID: i tuoi dati sanitari restano protetti anche se qualcuno prende il telefono.'
+    ? 'Usa una password che non usi altrove e attiva il blocco dell\'app (Face ID o impronta): i tuoi dati sanitari restano protetti anche se qualcuno prende il telefono.'
     : 'Verifica in due passaggi: l\'accesso avviene con il tuo account ' + metodi.filter(m => m !== 'password').map(nomeMetodo).join(' o ') + '. Attiva lì la verifica in due passaggi (per Apple è già obbligatoria) e proteggi anche Cerottino.';
   fbAuth.getIdTokenResult(user).then(t => { metodoIngresso = t.signInProvider; }).catch(() => {});
 }
@@ -1576,7 +1621,7 @@ window.setNotificheDettagliate = on => {
 };
 
 async function scheduleAlarm(nome, time, dettaglio) {
-  if (isNative) return; // nell'app iOS ci pensa riprogrammaNotificheNative()
+  if (isNative) return; // nelle app iOS e Android ci pensa riprogrammaNotificheNative()
   if (!notificheDettagliate()) { nome = NOTIF_ANONIME.titolo; dettaglio = NOTIF_ANONIME.dose; }
   if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.ready;
@@ -1584,10 +1629,50 @@ async function scheduleAlarm(nome, time, dettaglio) {
   }
 }
 
-// ---- NOTIFICHE NATIVE (app iOS) ----
+// ---- NOTIFICHE NATIVE (app iOS e Android) ----
 // Le sveglie vengono ricalcolate da zero a ogni modifica delle terapie e a ogni apertura:
 // si leggono le terapie attive di TUTTI i profili e si programma una notifica giornaliera
 // per ogni orario. iOS tiene al massimo 64 notifiche in coda.
+//
+// Android in più vuole:
+// - un "canale" (lo vede l'utente in Impostazioni → App → Cerottino → Notifiche) con importanza alta,
+//   così il promemoria suona e compare in alto; a telefono bloccato il testo resta nascosto (visibilità privata);
+// - il permesso "Sveglie e promemoria" per suonare all'ora esatta (Android 12+). Senza, Android
+//   può ritardare il promemoria di qualche minuto: lo chiediamo una volta, poi si cambia dalle Impostazioni.
+const CANALE_ANDROID = 'promemoria';
+let canaleCreato = false;
+async function preparaCanaleAndroid() {
+  if (!isAndroid || canaleCreato) return;
+  await LocalNotifications.createChannel({ id: CANALE_ANDROID, name: 'Promemoria terapie', description: 'Orari delle dosi e promemoria ricetta',
+    importance: 4, visibility: 0, vibration: true, lights: true, lightColor: '#1F6F55' });
+  canaleCreato = true;
+}
+async function sveglieEsatteConcesse() {
+  if (!isAndroid) return true;
+  try { return (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === 'granted'; }
+  catch (e) { console.error(e); return false; }
+}
+async function aggiornaRigaSveglie() {
+  if (!isAndroid) return;
+  const ok = await sveglieEsatteConcesse();
+  document.getElementById('rigaSveglie').style.display = '';
+  document.getElementById('subSveglie').textContent = ok
+    ? 'Attivo: i promemoria arrivano all\'ora esatta'
+    : 'Non attivo: i promemoria possono arrivare con qualche minuto di ritardo. Tocca per attivarlo';
+}
+window.apriSveglieAndroid = async () => {
+  try { await LocalNotifications.changeExactNotificationSetting(); } catch (e) { console.error(e); }
+  await aggiornaRigaSveglie();
+  riprogrammaNotificheNative();
+};
+// Prima volta che ci sono promemoria da programmare: spieghiamo e apriamo l'impostazione di Android.
+async function chiediSveglieUnaVolta() {
+  if (!isAndroid || localStorage.getItem('farm_sveglie_chieste') === '1') return;
+  localStorage.setItem('farm_sveglie_chieste', '1');
+  if (confirm('Per avvisarti all\'ora esatta della dose, Android chiede il permesso "Sveglie e promemoria".\n\nApro l\'impostazione? Puoi cambiarla quando vuoi da Impostazioni di Cerottino.')) {
+    try { await LocalNotifications.changeExactNotificationSetting(); } catch (e) { console.error(e); }
+  }
+}
 let riprogrammaTimer = null;
 function riprogrammaNotificheNative() {
   if (!isNative || !uid) return;
@@ -1651,7 +1736,16 @@ function riprogrammaNotificheNative() {
       }
       // iOS tiene al massimo 64 notifiche: fino a 8 posti per le ricette, il resto alle dosi.
       const ric = ricette.slice(0, 8).map((n, i) => ({ ...n, id: 1000 + i }));
-      const tutte = [...notifiche.slice(0, 64 - ric.length), ...ric];
+      let tutte = [...notifiche.slice(0, 64 - ric.length), ...ric];
+      if (isAndroid && tutte.length) {
+        await preparaCanaleAndroid();
+        await chiediSveglieUnaVolta();
+        // Senza il permesso chiediamo sveglie "non esatte": altrimenti il plugin aprirebbe
+        // le Impostazioni di Android a ogni apertura dell'app.
+        const esatte = await sveglieEsatteConcesse();
+        tutte = tutte.map(n => ({ ...n, channelId: CANALE_ANDROID, smallIcon: 'ic_stat_cerottino', iconColor: '#1F6F55',
+          isExactNotification: esatte, autoCancel: true }));
+      }
       if (tutte.length) await LocalNotifications.schedule({ notifications: tutte });
     } catch (e) { console.error('Notifiche native:', e); }
   }, 800);

@@ -28,6 +28,11 @@ test('nome del tipo di sblocco e annullamento', () => {
   assert.equal(B.nomeSblocco(2), 'Face ID');
   assert.equal(B.nomeSblocco(1), 'Touch ID');
   assert.equal(B.nomeSblocco(7), 'codice del telefono');
+  // Android
+  assert.equal(B.nomeSblocco(3), 'impronta');
+  assert.equal(B.nomeSblocco(4), 'riconoscimento del volto');
+  assert.equal(B.nomeSblocco(6), 'impronta o volto');
+  assert.equal(B.nomeSblocco(0), 'codice del telefono');
   assert.equal(B.eAnnullato({ code: '16' }), true);
   assert.equal(B.eAnnullato({ code: '10', message: 'Biometric authentication failed' }), false);
 });

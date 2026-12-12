@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo Cerottino (cerotto sorridente), disegnato da brand/icon.svg. -->
+<!-- Icona a tema (Android 13+): solo la sagoma, il colore lo sceglie il telefono. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1520" android:viewportHeight="1520">
+    <group android:translateX="248" android:translateY="248">
+        <group android:rotation="-45" android:pivotX="512" android:pivotY="512">
+            <path android:fillColor="#000000" android:fillType="evenOdd" android:pathData="M287,357 h450 a155,155 0 0 1 0,310 h-450 a155,155 0 0 1 0,-310 z M429,387 h166 a52,52 0 0 1 52,52 v146 a52,52 0 0 1 -52,52 h-166 a52,52 0 0 1 -52,-52 v-146 a52,52 0 0 1 52,-52 z M211,468 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z M211,556 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z M283,512 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z M783,468 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z M783,556 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z M711,512 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z"/>
+        </group>
+        <path android:fillColor="#000000" android:pathData="M462,486 a20,23 0 1 0 40,0 a20,23 0 1 0 -40,0 z M522,486 a20,23 0 1 0 40,0 a20,23 0 1 0 -40,0 z"/>
+        <path android:strokeColor="#000000" android:strokeWidth="19" android:strokeLineCap="round" android:pathData="M474,538 Q512,576 550,538"/>
+    </group>
+</vector>

@@ -130,7 +130,7 @@ import { GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect,
   getRedirectResult, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { auth, isNative, FirebaseAuthentication } from './firebase-init.js';
+import { auth, isNative, isIOS, isAndroid, FirebaseAuthentication, App } from './firebase-init.js';
 import { normalizzaEmail, emailValida, problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore,
   serveVerifica, impostazioniLink } from './credenziali.js';
 
@@ -145,8 +145,11 @@ const btns = () => document.querySelectorAll('.btn-google, .btn-primary');
 const busy = on => btns().forEach(b => b.disabled = on);
 
 if (isNative) {
-  // App iOS: niente istruzioni "aggiungi a Home", accesso nativo, poi si va all'app.
-  document.getElementById('btnApple').style.display = 'flex';
+  // App iOS e Android: niente istruzioni "aggiungi a Home", accesso nativo, poi si va all'app.
+  // "Accedi con Apple" solo su iPhone (su Android è facoltativo e serve una configurazione in più).
+  if (isIOS) document.getElementById('btnApple').style.display = 'flex';
+  // Android: "Indietro" dalla pagina di accesso chiude l'app invece di tornare a una pagina vuota.
+  if (isAndroid) App?.addListener('backButton', () => App.minimizeApp());
   msg('Accedi per ritrovare i tuoi medicinali su tutti i dispositivi.');
   onAuthStateChanged(auth, user => { if (user) dopoAccesso(user); });
 } else {
@@ -284,7 +287,7 @@ window.doLogin = async () => {
   busy(true); msg('Accesso in corso...');
   if (isNative) {
     try {
-      // Il plugin apre il login Google di iOS e ci restituisce il token;
+      // Il plugin apre il login Google del telefono (iOS o Android) e ci restituisce il token;
       // l'accesso a Firebase lo fa poi l'SDK web, che è quello usato dall'app.
       const r = await FirebaseAuthentication.signInWithGoogle();
       await signInWithCredential(auth, GoogleAuthProvider.credential(r.credential?.idToken));

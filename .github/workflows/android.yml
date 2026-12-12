@@ -1,0 +1,62 @@
+# Compila l'app Android a ogni modifica che la riguarda, per accorgersi subito se qualcosa si rompe.
+# Non pubblica niente: produce solo un APK di prova.
+# Se nei "Secrets" del repository c'è GOOGLE_SERVICES_JSON (il contenuto di google-services.json),
+# l'APK funziona davvero ed è scaricabile da questa pagina (Actions → la corsa → Artifacts).
+name: App Android
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'scripts/build-www.mjs'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: google-services.json (vero se c'è il secret, altrimenti di prova)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "VERO=1" >> "$GITHUB_ENV"
+          else
+            cat > android/app/google-services.json <<'JSON'
+          {"project_info":{"project_number":"1","project_id":"prova","storage_bucket":"prova.appspot.com"},
+           "client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.wowak83.farmaciadicasa"}},
+           "oauth_client":[{"client_id":"1-prova.apps.googleusercontent.com","client_type":3}],
+           "api_key":[{"current_key":"prova"}],
+           "services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}
+          JSON
+          fi
+      - name: Compila (debug)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: env.VERO == '1'
+        with:
+          name: cerottino-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

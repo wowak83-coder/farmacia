@@ -5,13 +5,25 @@
   "ios": {
     "contentInset": "automatic"
   },
+  "android": {
+    "backgroundColor": "#F5F6F4",
+    "allowMixedContent": false
+  },
   "plugins": {
     "FirebaseAuthentication": {
       "skipNativeAuth": true,
-      "providers": ["google.com", "apple.com"]
+      "providers": [
+        "google.com",
+        "apple.com"
+      ]
     },
     "LocalNotifications": {
+      "smallIcon": "ic_stat_cerottino",
       "iconColor": "#1F6F55"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "LIGHT"
     }
   },
   "experimental": {
@@ -19,10 +31,14 @@
       "spm": {
         "swiftToolsVersion": "6.1",
         "packageOptions": {
-          "@capacitor-firebase/authentication": { "symlink": true }
+          "@capacitor-firebase/authentication": {
+            "symlink": true
+          }
         },
         "packageTraits": {
-          "@capacitor-firebase/authentication": ["Google"]
+          "@capacitor-firebase/authentication": [
+            "Google"
+          ]
         }
       }
     }
