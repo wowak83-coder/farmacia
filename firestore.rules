@@ -80,6 +80,91 @@ service cloud.firestore {
       }
     }
 
+    // ---- SPAZIO PER GLI ALLEGATI (piano gratuito / Cerottino Plus) ----
+    // Le regole non sanno sommare le dimensioni dei file, quindi teniamo un contatore:
+    //   users/{uid}/spazio/uso          { byte, file, ultimo }   (totale usato)
+    //   users/{uid}/allegati/{fileId}   { byte, path, creato }  (una "prenotazione" per ogni file)
+    // Ogni prenotazione si crea (o si cancella) nello stesso batch in cui il contatore
+    // sale (o scende) esattamente della sua dimensione: le regole controllano i due lati,
+    // quindi il contatore non si può falsificare dall'app. Un file alla volta per batch.
+    // Storage accetta un file solo se esiste la sua prenotazione con la stessa dimensione
+    // (vedi storage.rules). Limiti uguali a spazio.js.
+    function utentePlus(userId) {
+      return ('revenueCatEntitlements' in request.auth.token
+              && request.auth.token.revenueCatEntitlements.hasAny(['plus']))
+        || (exists(/databases/$(database)/documents/abbonamenti/$(userId))
+            && get(/databases/$(database)/documents/abbonamenti/$(userId)).data.fino > request.time);
+    }
+    function limiteByte(userId) {
+      return utentePlus(userId) ? 5 * 1024 * 1024 * 1024 : 100 * 1024 * 1024;
+    }
+    function limiteFile(userId) {
+      return utentePlus(userId) ? 50000 : 2000;
+    }
+    function contatore(userId) {
+      return /databases/$(database)/documents/users/$(userId)/spazio/uso;
+    }
+    function prenotazione(userId, fileId) {
+      return /databases/$(database)/documents/users/$(userId)/allegati/$(fileId);
+    }
+    // Il contatore passa da "prima" a "dopo" aggiungendo o togliendo la prenotazione "ultimo".
+    function aggiuntaValida(userId, prima, dopo) {
+      return !exists(prenotazione(userId, dopo.ultimo))
+        && existsAfter(prenotazione(userId, dopo.ultimo))
+        && dopo.byte == prima.byte + getAfter(prenotazione(userId, dopo.ultimo)).data.byte
+        && dopo.file == prima.file + 1
+        && dopo.byte <= limiteByte(userId)
+        && dopo.file <= limiteFile(userId);
+    }
+    function rimozioneValida(userId, prima, dopo) {
+      return exists(prenotazione(userId, dopo.ultimo))
+        && !existsAfter(prenotazione(userId, dopo.ultimo))
+        && dopo.byte == prima.byte - get(prenotazione(userId, dopo.ultimo)).data.byte
+        && dopo.file == prima.file - 1;
+    }
+
+    match /users/{userId}/spazio/{voce} {
+      allow read: if isOwner(userId);
+      // Si crea vuoto, si cancella solo vuoto (altrimenti si potrebbe "azzerare" lo spazio).
+      allow create: if isOwner(userId) && voce == 'uso'
+        && request.resource.data.keys().hasOnly(['byte', 'file'])
+        && request.resource.data.byte == 0 && request.resource.data.file == 0;
+      allow delete: if isOwner(userId) && resource.data.byte == 0 && resource.data.file == 0;
+      allow update: if isOwner(userId) && voce == 'uso'
+        && request.resource.data.keys().hasOnly(['byte', 'file', 'ultimo'])
+        && request.resource.data.byte is int && request.resource.data.file is int
+        && request.resource.data.ultimo is string
+        && (aggiuntaValida(userId, resource.data, request.resource.data)
+            || rimozioneValida(userId, resource.data, request.resource.data));
+    }
+
+    match /users/{userId}/allegati/{fileId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && fileId.matches('^[0-9a-f]{20}$')
+        && request.resource.data.keys().hasOnly(['byte', 'path', 'creato'])
+        && request.resource.data.byte is int
+        && request.resource.data.byte > 0
+        && request.resource.data.byte <= 15 * 1024 * 1024
+        && request.resource.data.creato == request.time
+        && request.resource.data.path is string
+        && request.resource.data.path.matches('^users/' + userId + '/profili/[A-Za-z0-9_-]+/documenti/[A-Za-z0-9_-]+/' + fileId + '[.](jpg|pdf)$')
+        && getAfter(contatore(userId)).data.ultimo == fileId
+        && getAfter(contatore(userId)).data.byte == get(contatore(userId)).data.byte + request.resource.data.byte;
+      allow delete: if isOwner(userId)
+        && getAfter(contatore(userId)).data.ultimo == fileId
+        && getAfter(contatore(userId)).data.byte == get(contatore(userId)).data.byte - resource.data.byte;
+      allow update: if false;
+    }
+
+    // Abbonamento regalato o attivato a mano (es. tester): lo scrive solo Fabrizio dalla
+    // console Firebase, { piano: 'plus', fino: <timestamp> }. Gli abbonamenti comprati
+    // nell'app arrivano invece come "custom claim" revenueCatEntitlements sull'account.
+    match /abbonamenti/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
     // Qualsiasi altro percorso: negato.
     match /{document=**} {
       allow read, write: if false;
