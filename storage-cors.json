@@ -1,6 +1,6 @@
 [
   {
-    "origin": ["https://wowak83-coder.github.io", "capacitor://localhost", "http://localhost", "http://localhost:8080"],
+    "origin": ["https://www.cerottino.it", "https://cerottino.it", "https://wowak83-coder.github.io", "capacitor://localhost", "http://localhost", "http://localhost:8080"],
     "method": ["GET"],
     "responseHeader": ["Content-Type"],
     "maxAgeSeconds": 3600

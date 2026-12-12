@@ -1,7 +1,7 @@
-const CACHE = 'farmacia-v12';
-const ASSETS = ['/farmacia/', '/farmacia/index.html', '/farmacia/manifest.json', '/farmacia/firebase-config.js', '/farmacia/firebase-init.js',
-  '/farmacia/codici.js', '/farmacia/catalogo.js', '/farmacia/scanner.js', '/farmacia/documenti.js',
-  '/farmacia/calcoli.js', '/farmacia/pdf.js', '/farmacia/rapporto.js', '/farmacia/blocco.js'];
+const CACHE = 'farmacia-v13';
+const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js',
+  './codici.js', './catalogo.js', './scanner.js', './documenti.js',
+  './calcoli.js', './pdf.js', './rapporto.js', './blocco.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
 let scheduledAlarms = {};
@@ -78,8 +78,8 @@ function fireNotification(nome, dettaglio) {
   // Il titolo arriva già anonimo ("Cerottino") se l'utente non ha scelto di vedere i dettagli.
   self.registration.showNotification(nome, {
     body: dettaglio || 'È ora della tua terapia',
-    icon: '/farmacia/icon-192.png',
-    badge: '/farmacia/icon-192.png',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
     tag: nome,
     renotify: true,
     requireInteraction: false,
@@ -90,5 +90,5 @@ function fireNotification(nome, dettaglio) {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   if (e.action === 'ok') return;
-  e.waitUntil(clients.openWindow('/farmacia/'));
+  e.waitUntil(clients.openWindow('./'));
 });
