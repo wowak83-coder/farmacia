@@ -1,7 +1,7 @@
-const CACHE = 'farmacia-v18';
+const CACHE = 'farmacia-v19';
 const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js',
   './codici.js', './catalogo.js', './scanner.js', './documenti.js',
-  './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js'];
+  './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js'];
 
 // Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
 let scheduledAlarms = {};

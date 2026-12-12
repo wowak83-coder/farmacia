@@ -42,12 +42,23 @@ service cloud.firestore {
                 && (!('versione' in request.resource.data.guida) || request.resource.data.guida.versione is int)
                 && (!('web' in request.resource.data.guida) || request.resource.data.guida.web is int)));
 
+      // Profili: 3 col piano gratuito, illimitati (fino a 100) con Plus. Ogni profilo nuovo nasce
+      // "contato" (contato: true) e nello stesso batch alza il contatore users/{uid}/spazio/profili.
+      // I profili creati prima del limite non hanno il segno: restano tutti, e l'app li "adotta"
+      // nel contatore (senza controllare il limite) così da contarli da lì in poi.
       match /profili/{profiloId} {
-        allow read, delete: if isOwner(userId);
-        allow create, update: if isOwner(userId) && sizeOk()
-          && request.resource.data.nome is string
-          && request.resource.data.nome.size() > 0
-          && request.resource.data.nome.size() <= 60;
+        allow read: if isOwner(userId);
+        allow delete: if isOwner(userId)
+          && (resource.data.get('contato', false) != true
+              || profiloScontato(userId, profiloId));
+        allow create: if isOwner(userId) && profiloValido()
+          && request.resource.data.contato == true
+          && profiloContato(userId, profiloId);
+        allow update: if isOwner(userId) && profiloValido()
+          && (request.resource.data.get('contato', false) == resource.data.get('contato', false)
+              || (resource.data.get('contato', false) != true
+                  && request.resource.data.contato == true
+                  && profiloContato(userId, profiloId)));
 
         match /medicinali/{medId} {
           allow read, delete: if isOwner(userId);
@@ -136,13 +147,60 @@ service cloud.firestore {
         && dopo.file == prima.file - 1;
     }
 
+    function profiloValido() {
+      return request.resource.data.size() <= 50
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 60;
+    }
+    function limiteProfili(userId) {
+      return utentePlus(userId) ? 100 : 3;
+    }
+    function contatoreProfili(userId) {
+      return /databases/$(database)/documents/users/$(userId)/spazio/profili;
+    }
+    function percorsoProfilo(userId, profiloId) {
+      return /databases/$(database)/documents/users/$(userId)/profili/$(profiloId);
+    }
+    // Nello stesso batch il contatore sale (o scende) di uno indicando proprio questo profilo.
+    function profiloContato(userId, profiloId) {
+      return getAfter(contatoreProfili(userId)).data.ultimo == profiloId
+        && getAfter(contatoreProfili(userId)).data.n == get(contatoreProfili(userId)).data.n + 1;
+    }
+    function profiloScontato(userId, profiloId) {
+      return getAfter(contatoreProfili(userId)).data.ultimo == profiloId
+        && getAfter(contatoreProfili(userId)).data.n == get(contatoreProfili(userId)).data.n - 1;
+    }
+    function profiliValidi(userId, prima, dopo) {
+      let p = percorsoProfilo(userId, dopo.ultimo);
+      return (dopo.n == prima.n + 1 && existsAfter(p) && getAfter(p).data.get('contato', false) == true
+              && (
+                // profilo nuovo: qui vale il limite del piano
+                (!exists(p) && dopo.n <= limiteProfili(userId))
+                // profilo di prima del limite che entra nel conteggio: nessun limite
+                || (exists(p) && get(p).data.get('contato', false) != true)))
+        || (dopo.n == prima.n - 1 && exists(p) && get(p).data.get('contato', false) == true && !existsAfter(p));
+    }
+
     match /users/{userId}/spazio/{voce} {
       allow read: if isOwner(userId);
-      // Si crea vuoto, si cancella solo vuoto (altrimenti si potrebbe "azzerare" lo spazio).
-      allow create: if isOwner(userId) && voce == 'uso'
-        && request.resource.data.keys().hasOnly(['byte', 'file'])
-        && request.resource.data.byte == 0 && request.resource.data.file == 0;
-      allow delete: if isOwner(userId) && resource.data.byte == 0 && resource.data.file == 0;
+      // Si crea vuoto, si cancella solo vuoto (altrimenti si potrebbe "azzerare" il conteggio).
+      allow create: if isOwner(userId)
+        && ((voce == 'uso'
+             && request.resource.data.keys().hasOnly(['byte', 'file'])
+             && request.resource.data.byte == 0 && request.resource.data.file == 0)
+          || (voce == 'profili'
+             && request.resource.data.keys().hasOnly(['n'])
+             && request.resource.data.n == 0));
+      allow delete: if isOwner(userId)
+        && ((voce == 'uso' && resource.data.byte == 0 && resource.data.file == 0)
+          || (voce == 'profili' && resource.data.n == 0));
+      allow update: if isOwner(userId) && voce == 'profili'
+        && request.resource.data.keys().hasOnly(['n', 'ultimo'])
+        && request.resource.data.n is int
+        && request.resource.data.ultimo is string
+        && request.resource.data.ultimo.size() <= 40
+        && profiliValidi(userId, resource.data, request.resource.data);
       allow update: if isOwner(userId) && voce == 'uso'
         && request.resource.data.keys().hasOnly(['byte', 'file', 'ultimo'])
         && request.resource.data.byte is int && request.resource.data.file is int
