@@ -863,7 +863,7 @@ import { creaZip, fileEsportazione, nomeSicuro } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
-import { CONFIG_ABBONAMENTI, acquistiDisponibili, acquistoWebDisponibile, linkAcquistoWeb, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
+import { CONFIG_ABBONAMENTI, acquistiDisponibili, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
 // Nelle app iOS e Android il login si fa nella pagina locale, non nel browser.
 if (isNative) {
@@ -1092,11 +1092,14 @@ onAuthStateChanged(auth, user => {
   }
 });
 
+// Dal sito (plus.html → index.html?plus=1) si apre subito la schermata Plus.
+const apriPlusAllAvvio = !isNative && new URLSearchParams(location.search).has('plus');
 function avviaApp() {
   if (unsubProfili) return;
   initProfili();
   requestNotifPerm();
   avviaSpazio();
+  if (apriPlusAllAvvio) setTimeout(() => apriSpazio(), 800);
   mostraGuidaSeServe();
 }
 
@@ -2546,7 +2549,7 @@ function renderPlus(){
   const daStore=acquistiDisponibili()&&listaOfferte?.length;
   const piani=daStore?listaOfferte:CONFIG_ABBONAMENTI.prezziIndicativi;
   const sel=opzionePlus||piani[0]?.id;
-  const cliccabili=daStore||acquistoWebDisponibile();
+  const cliccabili=daStore;
   html+=`<div class="piani">${piani.map(o=>`<button class="piano-opz ${cliccabili&&o.id===sel?'sel':''}" ${cliccabili?`onclick="scegliPlus(${jsArg(o.id)})"`:'tabindex="-1" style="cursor:default"'}><span><b>${esc(o.titolo)}</b>${o.nota?`<br><span class="row-sub">${esc(o.nota)}</span>`:''}</span><span>${esc(o.prezzo)}</span></button>`).join('')}</div>`;
   if(acquistiDisponibili()){
     html+=listaOfferte?.length
@@ -2554,15 +2557,12 @@ function renderPlus(){
          <button class="btn btn-plain btn-full" onclick="ripristinaPlus()">Ripristina acquisti</button></div>`
       : `<p class="note-text" style="text-align:center">${listaOfferte?'Abbonamenti non disponibili in questo momento.':'Carico i prezzi…'}</p>
          <div class="modal-actions"><button class="btn btn-plain btn-full" onclick="ripristinaPlus()">Ripristina acquisti</button></div>`;
-  }else if(acquistoWebDisponibile()){
-    html+=`<div class="modal-actions"><button class="btn btn-primary btn-full" onclick="abbonatiPlusWeb()">Abbonati</button></div>
-      <p class="note-text">Hai già Plus sull'app per iPhone o Android? Vale anche qui, con lo stesso account.</p>`;
   }else if(isNative){
     html+=`<p class="note-text">Plus arriverà a breve. Intanto tutto quello che ti serve per prendere bene le medicine resta gratis.</p>`;
   }else{
-    html+=`<p class="note-text">Plus si attiva dall'app Cerottino per iPhone o Android e vale anche qui sul web, con lo stesso account.</p>`;
+    html+=`<p class="note-text">Plus si acquista dall'app Cerottino per iPhone o Android e vale anche qui sul web, con lo stesso account. <a href="plus.html">Piani e domande frequenti</a></p>`;
   }
-  if(acquistiDisponibili()||acquistoWebDisponibile()){
+  if(acquistiDisponibili()){
     html+=`<p class="note-text" style="font-size:12px">${esc(store.pagamento)}. L'abbonamento si rinnova automaticamente allo stesso prezzo finché non lo annulli; puoi annullarlo quando vuoi da ${esc(store.annulla)}, almeno 24 ore prima del rinnovo. Il piano Famiglia si condivide con "In famiglia" dello store, dove disponibile. Se lo annulli o scade non perdi nulla: documenti e profili restano tutti, semplicemente non ne potrai aggiungere oltre i limiti gratuiti. <a href="termini.html">Termini d'uso</a> · <a href="privacy.html">Privacy</a></p>`;
   }
   html+=inArrivo+`<div class="group-label">Gratis per sempre</div><ul class="vantaggi piccoli">${GRATIS_PER_SEMPRE.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
@@ -2605,15 +2605,6 @@ window.abbonatiPlus=async()=>{
   }catch(e){ console.error(e); stato.textContent='Acquisto non riuscito. Riprova tra poco.'; }
   finally{ const b=document.getElementById('btnAbbonati'); if(b) b.disabled=false; }
 };
-// Sul web: pagina di pagamento di RevenueCat (Stripe). Al ritorno nella pagina rileggiamo il piano.
-window.abbonatiPlusWeb=()=>{
-  if(!uid) return;
-  window.open(linkAcquistoWeb(uid),'_blank','noopener');
-  document.getElementById('plusStato').textContent='Completa il pagamento nella pagina che si è aperta: Plus si attiva da solo.';
-};
-document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible'&&uid&&piano.id!=='plus'&&document.getElementById('modalPlus').style.display==='flex') attendiPlus();
-});
 window.ripristinaPlus=async()=>{
   const stato=document.getElementById('plusStato');
   stato.textContent='Controllo i tuoi acquisti…';

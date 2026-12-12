@@ -113,6 +113,7 @@
   </div>
 
   <p class="legal" id="legal">Accedendo accetti l'<a href="privacy.html">informativa sulla privacy</a> e i <a href="termini.html">termini d'uso</a>. L'app non sostituisce il parere del medico o del farmacista.</p>
+  <p class="legal" id="linkPlus" style="display:none"><a href="plus.html">Cerottino è gratis · scopri Cerottino Plus</a></p>
   <div id="postLogin" style="display:none;width:100%;max-width:320px;">
     <p class="success">Accesso effettuato</p>
     <div class="steps" style="margin-top:1rem;">
@@ -133,6 +134,9 @@ import { GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect,
 import { auth, isNative, isIOS, isAndroid, FirebaseAuthentication, App } from './firebase-init.js';
 import { normalizzaEmail, emailValida, problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore,
   serveVerifica, impostazioniLink } from './credenziali.js';
+
+// Sul sito (non nelle app) un link alla pagina dei piani.
+if (!isNative) document.getElementById('linkPlus').style.display = '';
 
 // Le istruzioni "aggiungi a Home" servono solo su iPhone/iPad in Safari; altrove (computer, Android,
 // app già installata) dopo l'accesso si entra direttamente nell'app.
