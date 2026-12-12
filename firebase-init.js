@@ -25,12 +25,16 @@ export const storage = getStorage(app);
 
 // Plugin nativi (solo nell'app iOS). Sul web restano null.
 // Filesystem e Share servono per salvare e condividere il PDF per il medico.
-let FirebaseAuthentication = null, LocalNotifications = null, Filesystem = null, Share = null;
+// NativeBiometric: blocco con Face ID / Touch ID. PrivacyScreen: nasconde i dati nell'elenco app aperte.
+let FirebaseAuthentication = null, LocalNotifications = null, Filesystem = null, Share = null,
+  NativeBiometric = null, PrivacyScreen = null;
 if (isNative) {
   const { registerPlugin } = await import('./vendor/capacitor-core.js');
   FirebaseAuthentication = registerPlugin('FirebaseAuthentication');
   LocalNotifications = registerPlugin('LocalNotifications');
   Filesystem = registerPlugin('Filesystem');
   Share = registerPlugin('Share');
+  NativeBiometric = registerPlugin('NativeBiometric');
+  PrivacyScreen = registerPlugin('PrivacyScreen');
 }
-export { FirebaseAuthentication, LocalNotifications, Filesystem, Share };
+export { FirebaseAuthentication, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen };

@@ -7,6 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#F5F6F4">
 <meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cerottino">
@@ -287,16 +288,37 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .step:last-child{margin-bottom:0;}
 .step-num{background:var(--accent-soft);color:var(--accent);width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;}
 .btn-chrome{display:inline-flex;align-items:center;justify-content:center;height:50px;padding:0 28px;background:var(--accent);color:#fff;border-radius:14px;font-size:17px;font-weight:600;text-decoration:none;}
+/* Blocco app (Face ID / Touch ID): copre tutto finché non si sblocca */
+.blocco{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:10000;gap:16px;padding:32px;text-align:center;}
+.blocco.on{display:flex;}
+.blocco p{color:var(--muted);font-size:15px;max-width:280px;margin:0;}
+.blocco .msg{min-height:20px;font-size:14px;color:var(--danger);}
+.attese{display:flex;gap:8px;flex-wrap:wrap;padding:4px 16px 12px;}
 </style>
 </head>
 <body>
+
+<!-- BLOCCO APP: nell'app iOS, se attivato, copre i dati finché non si sblocca con Face ID / Touch ID o codice -->
+<div class="blocco" id="blocco" aria-modal="true" role="dialog" aria-label="Cerottino bloccato">
+  <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
+  <h2 style="margin:0">Cerottino è bloccato</h2>
+  <p>I tuoi dati sanitari sono protetti. Sbloccali per continuare.</p>
+  <button class="btn btn-primary" id="btnSblocca" onclick="sbloccaApp()">Sblocca</button>
+  <div class="msg" id="bloccoMsg"></div>
+  <button class="link-btn" onclick="esciDalBlocco()">Non riesci a sbloccare? Esci e accedi di nuovo</button>
+</div>
+<script>
+  // Mostra subito il blocco, prima che la pagina disegni i dati (il resto è nel modulo più sotto).
+  if (window.Capacitor?.isNativePlatform?.() && localStorage.getItem('farm_blocco') === '1')
+    document.getElementById('blocco').classList.add('on');
+</script>
 
 <!-- NOT LOGGED -->
 <div class="not-logged" id="notLogged" style="display:none">
   <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
   <h2>Cerottino</h2>
   <p>Per usare l'app devi prima accedere con Google, <strong>una volta sola</strong>, da Chrome.</p>
-  <a class="btn-chrome" href="https://wowak83-coder.github.io/farmacia/login.html" target="_blank">Apri l'accesso in Chrome</a>
+  <a class="btn-chrome" href="https://www.cerottino.it/login.html" target="_blank">Apri l'accesso in Chrome</a>
   <div class="steps-box">
     <h3>Come fare</h3>
     <div class="step"><div class="step-num">1</div><span>Tocca il pulsante qui sopra</span></div>
@@ -394,10 +416,17 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group">
       <div class="row" style="cursor:default"><span class="row-main"><div class="row-title" id="accountEmail">—</div><div class="row-sub" id="accountProvider"></div></span></div>
     </div>
+    <div class="group-label">Sicurezza e privacy</div>
+    <div class="group">
+      <label class="row" id="rigaBlocco" for="swBlocco"><span class="row-main"><span class="row-title" style="display:block;white-space:normal" id="titoloBlocco">Blocca con Face ID</span><span class="row-sub" style="display:block" id="subBlocco">Chiede di sbloccare l'app quando la apri</span></span><input type="checkbox" class="switch" id="swBlocco" onchange="cambiaBlocco(this)"/></label>
+      <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
+      <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
+    </div>
+    <p class="note-text" id="nota2fa">Verifica in due passaggi: l'accesso avviene con il tuo account Apple o Google. Attiva la verifica in due passaggi lì (per Apple è già obbligatoria) e proteggi anche Cerottino.</p>
     <div class="group-label">Informazioni</div>
     <div class="group">
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-      <a class="row" href="privacy.html#avviso-medico"><span class="row-main row-title">Avvertenze d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
     <p class="note-text">Cerottino ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
     <div class="group-label">Account</div>
@@ -438,10 +467,11 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <li>I dati sono salvati su server nell'Unione Europea e li vedi solo tu.</li>
       <li>Niente pubblicità, niente profilazione, nessuna vendita di dati.</li>
       <li>Puoi eliminare tutto in qualsiasi momento da Account → Elimina account.</li>
-      <li>L'app non sostituisce il parere del medico o del farmacista.</li>
+      <li>L'app non sostituisce il parere del medico o del farmacista: controlla sempre dosi e orari.</li>
     </ul>
-    <p class="note-text"><a href="privacy.html">Leggi l'informativa completa</a></p>
-    <label class="check-row" for="chkConsenso" style="margin-top:16px;align-items:flex-start"><input type="checkbox" id="chkConsenso" style="margin-top:3px" onchange="document.getElementById('btnConsenso').disabled=!this.checked"/>Acconsento al trattamento dei dati sulla salute miei e dei familiari che inserisco, come descritto nell'informativa.</label>
+    <p class="note-text"><a href="privacy.html">Leggi l'informativa completa</a> · <a href="termini.html">Leggi i termini d'uso</a></p>
+    <label class="check-row" for="chkConsenso" style="margin-top:16px;align-items:flex-start"><input type="checkbox" id="chkConsenso" style="margin-top:3px" onchange="aggiornaBtnConsenso()"/>Acconsento al trattamento dei dati sulla salute miei e dei familiari che inserisco, come descritto nell'informativa.</label>
+    <label class="check-row" for="chkTermini" style="margin-top:10px;align-items:flex-start"><input type="checkbox" id="chkTermini" style="margin-top:3px" onchange="aggiornaBtnConsenso()"/>Ho letto e accetto i termini d'uso. So che Cerottino non è un dispositivo medico e non sostituisce il medico o il farmacista.</label>
     <div class="modal-actions">
       <button class="btn btn-primary btn-full" id="btnConsenso" disabled onclick="accettaConsenso()">Continua</button>
       <button class="link-btn" onclick="esci()">Non accetto, esci</button>
@@ -648,9 +678,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { ref as sRef, uploadBytes, getBlob, deleteObject }
+import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-import { auth, db, storage, isNative, LocalNotifications, FirebaseAuthentication, Filesystem, Share } from './firebase-init.js';
+import { auth, db, storage, isNative, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen } from './firebase-init.js';
+import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
@@ -668,6 +699,107 @@ if (isNative) {
     <p>Accedi per ritrovare i tuoi medicinali e le tue terapie.</p>
     <a class="btn-chrome" href="login.html">Accedi</a>`;
 }
+
+// ---- BLOCCO APP (Face ID / Touch ID / codice del telefono) ----
+// Impostazione di questo dispositivo. Il controllo vero lo fa iOS: noi chiediamo solo
+// "è il proprietario del telefono?" e, finché non risponde sì, teniamo i dati coperti.
+const blocco = { attivo: false, nascostaDa: null, inVerifica: false, tipo: 0 };
+blocco.attivo = isNative && localStorage.getItem('farm_blocco') === '1';
+function attesaBlocco() { return leggiAttesa(localStorage.getItem('farm_blocco_attesa')); }
+function mostraBlocco(on) { document.getElementById('blocco').classList.toggle('on', on); }
+
+async function verificaIdentita(motivo) {
+  blocco.inVerifica = true;
+  try {
+    await NativeBiometric.verifyIdentity({ reason: motivo, title: 'Cerottino', useFallback: true, fallbackTitle: 'Usa il codice' });
+    return true;
+  } finally {
+    // iOS manda l'app "in pausa" mentre mostra Face ID o il codice: ignoriamo quel passaggio.
+    setTimeout(() => { blocco.inVerifica = false; }, 800);
+  }
+}
+
+window.sbloccaApp = async () => {
+  if (!blocco.attivo) { mostraBlocco(false); return; }
+  if (blocco.inVerifica) return;
+  const msg = document.getElementById('bloccoMsg');
+  msg.textContent = '';
+  try {
+    await verificaIdentita('Sblocca i tuoi dati sanitari');
+    mostraBlocco(false);
+  } catch (e) {
+    console.error('Sblocco:', e);
+    if (!eAnnullato(e)) msg.textContent = 'Sblocco non riuscito. Riprova.';
+  }
+};
+
+// Via d'uscita se Face ID e codice non funzionano (es. codice del telefono rimosso):
+// si esce dall'account e per rientrare serve di nuovo l'accesso Apple o Google.
+window.esciDalBlocco = async () => {
+  localStorage.removeItem('farm_blocco');
+  blocco.attivo = false;
+  await window.esci();
+};
+
+if (isNative) {
+  // Nell'elenco delle app aperte iOS mostra una sfocatura al posto dei farmaci.
+  PrivacyScreen?.enable({ ios: { blurEffect: 'light' } }).catch(e => console.error('PrivacyScreen:', e));
+  if (blocco.attivo) { mostraBlocco(true); sbloccaApp(); }
+  document.addEventListener('visibilitychange', () => {
+    if (blocco.inVerifica || !blocco.attivo) return;
+    if (document.visibilityState === 'hidden') { blocco.nascostaDa = Date.now(); return; }
+    if (deveBloccare({ attivo: blocco.attivo, nascostaDa: blocco.nascostaDa, adesso: Date.now(), attesaS: attesaBlocco() })) {
+      mostraBlocco(true); sbloccaApp();
+    }
+    blocco.nascostaDa = null;
+  });
+}
+
+async function preparaImpostazioniSicurezza() {
+  document.getElementById('swNotifDettagli').checked = notificheDettagliate();
+  const sw = document.getElementById('swBlocco');
+  if (!isNative) {
+    sw.disabled = true; sw.checked = false;
+    document.getElementById('titoloBlocco').textContent = 'Blocca con Face ID';
+    document.getElementById('subBlocco').textContent = 'Disponibile nell\'app per iPhone';
+    document.getElementById('rigaAttesa').style.display = 'none';
+    return;
+  }
+  sw.checked = blocco.attivo;
+  try {
+    const r = await NativeBiometric.isAvailable({ useFallback: true });
+    blocco.tipo = r.biometryType;
+    document.getElementById('titoloBlocco').textContent = 'Blocca con ' + (r.biometryType === 1 || r.biometryType === 2 ? nomeSblocco(r.biometryType) : 'codice');
+    sw.disabled = !r.isAvailable && !blocco.attivo;
+    document.getElementById('subBlocco').textContent = r.isAvailable
+      ? 'Chiede di sbloccare l\'app quando la apri o ci torni'
+      : 'Imposta prima un codice sul telefono (Impostazioni di iPhone → Face ID e codice)';
+  } catch (e) { console.error(e); }
+  renderAttese();
+}
+function renderAttese() {
+  document.getElementById('rigaAttesa').style.display = blocco.attivo ? '' : 'none';
+  const a = attesaBlocco();
+  document.getElementById('attese').innerHTML = ATTESE.map(x =>
+    `<button class="chip ${x.s === a ? 'active' : ''}" onclick="setAttesaBlocco(${x.s})">${x.nome}</button>`).join('');
+}
+window.setAttesaBlocco = s => { localStorage.setItem('farm_blocco_attesa', String(s)); renderAttese(); };
+window.cambiaBlocco = async el => {
+  const vuole = el.checked;
+  el.checked = blocco.attivo;   // cambia davvero solo dopo la verifica
+  try {
+    // Sia per attivare sia per disattivare serve il proprietario del telefono.
+    await verificaIdentita(vuole ? 'Attiva il blocco di Cerottino' : 'Disattiva il blocco di Cerottino');
+    blocco.attivo = vuole;
+    if (vuole) localStorage.setItem('farm_blocco', '1'); else localStorage.removeItem('farm_blocco');
+    el.checked = vuole;
+    renderAttese();
+    showToast(vuole ? 'Blocco attivato' : 'Blocco disattivato');
+  } catch (e) {
+    console.error('Blocco:', e);
+    if (!eAnnullato(e)) showToast('Verifica non riuscita');
+  }
+};
 
 // ---- CONSTANTS ----
 const COLORS = ['#2F5D8A','#1F6F55','#B4532A','#A86B00','#6E4FA3','#2A7377','#B0446E','#4E5D57'];
@@ -745,7 +877,12 @@ function avviaApp() {
 // ---- CONSENSO PRIVACY ----
 // I farmaci sono dati sulla salute (art. 9 GDPR): serve un consenso esplicito.
 // Lo chiediamo una volta per versione dell'informativa e lo salviamo in users/{uid}.
-const CONSENSO_VERSIONE = '2026-12-11-documenti';
+// 2026-12-12: aggiunti i termini d'uso (si accettano insieme al consenso).
+const CONSENSO_VERSIONE = '2026-12-12-termini';
+window.aggiornaBtnConsenso = () => {
+  document.getElementById('btnConsenso').disabled =
+    !(document.getElementById('chkConsenso').checked && document.getElementById('chkTermini').checked);
+};
 async function verificaConsenso() {
   const chiave = 'farm_consenso_' + uid;
   if (localStorage.getItem(chiave) === CONSENSO_VERSIONE) return true;
@@ -763,7 +900,7 @@ window.accettaConsenso = async () => {
   const btn = document.getElementById('btnConsenso');
   btn.disabled = true;
   try {
-    await setDoc(doc(db, 'users', uid), { consenso: { versione: CONSENSO_VERSIONE, data: Date.now() } }, { merge: true });
+    await setDoc(doc(db, 'users', uid), { consenso: { versione: CONSENSO_VERSIONE, data: Date.now(), termini: CONSENSO_VERSIONE } }, { merge: true });
     localStorage.setItem('farm_consenso_' + uid, CONSENSO_VERSIONE);
     document.getElementById('modalConsenso').style.display = 'none';
     avviaApp();
@@ -837,6 +974,9 @@ window.eliminaAccount = async () => {
     if (unsubProfili) { unsubProfili(); unsubProfili = null; }
     const profiliSnap = await getDocs(collection(db, 'users', uid, 'profili'));
     for (const p of profiliSnap.docs) await eliminaProfiloCompleto(p.id);
+    // Rete di sicurezza: cancella ogni file rimasto nella cartella dell'utente in Storage,
+    // anche quelli non più collegati a un documento (caricamenti interrotti).
+    await eliminaCartellaStorage(sRef(storage, `users/${uid}`));
     await deleteDoc(doc(db, 'users', uid));
     // Apple chiede di revocare anche il collegamento "Accedi con Apple".
     if (codiceApple && fbAuth.revokeAccessToken) {
@@ -1036,8 +1176,21 @@ async function requestNotifPerm() {
   if (!('Notification' in window)) return;
   if (Notification.permission === 'default') await Notification.requestPermission();
 }
+// Notifiche anonime: sulla schermata bloccata chiunque può leggerle, quindi di base
+// non mostrano il nome del farmaco né del familiare. Chi vuole i dettagli li attiva in Account
+// (impostazione di questo dispositivo).
+const NOTIF_ANONIME = { titolo: 'Cerottino', dose: 'È ora della tua terapia. Apri l\'app per i dettagli.',
+  ricetta: 'Una scorta sta per finire. Apri l\'app per i dettagli.' };
+function notificheDettagliate() { return localStorage.getItem('farm_notif_dettagli') === '1'; }
+window.setNotificheDettagliate = on => {
+  if (on) localStorage.setItem('farm_notif_dettagli', '1'); else localStorage.removeItem('farm_notif_dettagli');
+  riprogrammaNotificheNative();
+  showToast(on ? 'Le notifiche mostreranno il nome del farmaco' : 'Le notifiche non mostreranno il nome del farmaco');
+};
+
 async function scheduleAlarm(nome, time, dettaglio) {
   if (isNative) return; // nell'app iOS ci pensa riprogrammaNotificheNative()
+  if (!notificheDettagliate()) { nome = NOTIF_ANONIME.titolo; dettaglio = NOTIF_ANONIME.dose; }
   if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.ready;
     if (reg.active) reg.active.postMessage({ type:'SCHEDULE_ALARM', nome, time, dettaglio });
@@ -1058,6 +1211,8 @@ function riprogrammaNotificheNative() {
       const notifiche = [];
       const ricette = [];
       const adesso = new Date();
+      const dettagli = notificheDettagliate();
+      const orariAnonimi = new Set();
       for (const p of profili) {
         const snap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'terapie'));
         // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
@@ -1072,11 +1227,11 @@ function riprogrammaNotificheNative() {
             let quando = new Date(y, mo - 1, g, 9, 0);
             if (quando <= adesso) quando = new Date(adesso.getTime() + 60 * 60 * 1000); // già in soglia: tra un'ora
             const gg = calc.giorniScorte(med, terP, adesso);
-            ricette.push({
+            const testo = dettagli ? {
               title: `Chiedi la ricetta per ${med.nome}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
-              body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.',
-              schedule: { at: quando, allowWhileIdle: true }
-            });
+              body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.'
+            } : { title: 'Promemoria ricetta', body: NOTIF_ANONIME.ricetta };
+            ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true } });
           });
         }
         snap.forEach(d => {
@@ -1086,10 +1241,18 @@ function riprogrammaNotificheNative() {
           (t.medicinali || []).forEach(m => (m.alarms || []).forEach(orario => {
             const [hour, minute] = String(orario).split(':').map(Number);
             if (!Number.isInteger(hour) || !Number.isInteger(minute)) return;
+            if (!dettagli) {
+              // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci.
+              const chiave = hour * 60 + minute;
+              if (orariAnonimi.has(chiave)) return;
+              orariAnonimi.add(chiave);
+            }
             notifiche.push({
               id: notifiche.length + 1,
-              title: `${m.nome || 'Farmaco'}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
-              body: `${m.posDosi}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`,
+              ...(dettagli ? {
+                title: `${m.nome || 'Farmaco'}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
+                body: `${m.posDosi}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`
+              } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
               schedule: { on: { hour, minute }, allowWhileIdle: true }
             });
           }));
@@ -1187,7 +1350,7 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
+window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') preparaImpostazioniSicurezza(); if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -1520,6 +1683,14 @@ function renderCollegamentiDoc(){
   el.innerHTML=html;
 }
 window.toggleCollegamentoDoc=(gruppo,id,on)=>{ if(on) docForm[gruppo].add(id); else docForm[gruppo].delete(id); };
+
+async function eliminaCartellaStorage(cartella){
+  const r=await listAll(cartella);
+  for(const f of r.items){
+    try{ await deleteObject(f); }catch(e){ if(e?.code!=='storage/object-not-found') throw e; }
+  }
+  for(const sotto of r.prefixes) await eliminaCartellaStorage(sotto);
+}
 
 async function eliminaFileAllegati(allegati){
   for(const a of allegati||[]){
@@ -1886,7 +2057,7 @@ function apriModulo(voce, lettura){
       <span class="t">${esc(titoloCase(voce.nome))} – ${esc(descrizioneLeggibile(voce))}</span>
       <span class="s">${voce.principio?esc(titoloCase(voce.principio))+' · ':''}${voce.specie?'Per '+esc(voce.specie.toLowerCase())+' · ':''}AIC ${esc(voce.aic)}${lettoTxt?' · '+esc(lettoTxt):''}</span>
       ${avviso}
-      <span class="acts">${voce.foglietto?`<a class="link-a" href="${esc(voce.foglietto)}" target="_blank" rel="noopener">${ic('doc','xs')}Foglietto illustrativo</a>`:''}<button class="link-a" onclick="tornaAllaRicerca()">Cambia</button></span></div>`;
+      <span class="acts">${/^https:\/\//i.test(voce.foglietto||'')?`<a class="link-a" href="${esc(voce.foglietto)}" target="_blank" rel="noopener">${ic('doc','xs')}Foglietto illustrativo</a>`:''}<button class="link-a" onclick="tornaAllaRicerca()">Cambia</button></span></div>`;
   } else if(lettura){
     const s=giaVisto?'L\'hai già inserito in passato: ho ripreso il nome.'
       : lettura.aic?`Il codice AIC ${esc(lettura.aic)} non è nel catalogo aggiornato. Scrivi il nome qui sotto.`

@@ -1,7 +1,7 @@
 // Copia i file della web app in www/, la cartella che Capacitor mette dentro l'app iOS.
 import { rmSync, mkdirSync, copyFileSync, cpSync } from 'node:fs';
 
-const files = ['index.html', 'login.html', 'privacy.html', 'firebase-config.js', 'firebase-init.js',
+const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', 'blocco.js', 'firebase-config.js', 'firebase-init.js',
   'codici.js', 'catalogo.js', 'scanner.js', 'documenti.js', 'calcoli.js', 'pdf.js', 'rapporto.js',
   'manifest.json', 'icon-192.png', 'icon-512.png'];
 
