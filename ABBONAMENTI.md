@@ -75,14 +75,13 @@ Su iPhone e Android gli abbonamenti **devono** passare dagli acquisti in-app deg
 4. Crea un **account di servizio** con accesso alle API di Google Play per RevenueCat e attiva le **notifiche in tempo reale** (Pub/Sub) seguendo la guida di RevenueCat.
 5. Il permesso BILLING lo aggiunge da solo il plugin. Sezione "Sicurezza dei dati": aggiungi "Cronologia acquisti".
 
-### 3. Web (sito), facoltativo
-1. In RevenueCat collega **Stripe** (Web Billing) e crea un **Web Purchase Link** per l'offerta con mensile e annuale (il Famiglia sul web non ha la condivisione: lascialo fuori).
-2. Copia il link in `linkAcquistoWeb` di `abbonamento.js`: l'app aggiunge da sola l'id dell'utente, così Plus va sull'account giusto.
-3. Sul web l'IVA è tua: attiva **Stripe Tax** e il regime **OSS** per i clienti UE (chiedi al commercialista). In alternativa si può usare un "merchant of record" (Paddle, Lemon Squeezy) che la gestisce lui, ma non passa da RevenueCat Web Billing.
-4. Dentro le app iOS e Android la schermata Plus **non** parla mai del sito: lo vietano gli store (anti-steering). Nell'UE il DMA permette link esterni con autorizzazioni e commissioni comunque dovute: per un'app piccola non conviene.
+### 3. Sul sito
+Sul web **non si vende** (scelta di Fabrizio, 12/12/2026): la pagina pubblica `plus.html` mostra piani, prezzi e domande frequenti e rimanda alle app. Chi compra Plus su iPhone o Android lo ritrova anche sul web, perché è legato all'account Cerottino. `plus.html` non entra nelle app (non è nell'elenco di `scripts/build-www.mjs`), e dentro le app non si nomina mai il sito per i pagamenti.
+
+Se un giorno vorrai vendere anche dal sito: RevenueCat Web Billing (con Stripe, venditore sei tu e l'IVA la gestisci tu) oppure Paddle collegato a RevenueCat (Paddle fa da venditore e gestisce l'IVA). Con ogni probabilità serve la partita IVA: vedi sotto.
 
 ### 4. RevenueCat
-1. Progetto con le app iOS (bundle id) e Android (`com.wowak83.farmaciadicasa`), più Web Billing se lo usi; carica le chiavi dei punti sopra.
+1. Progetto con le app iOS (bundle id) e Android (`com.wowak83.farmaciadicasa`); carica le chiavi dei punti sopra.
 2. **Entitlement** `plus` con tutti i prodotti; **offering** `default` con i pacchetti Annual, Monthly e un pacchetto personalizzato per Famiglia.
 3. Firma il **DPA** di RevenueCat dalla dashboard.
 4. Copia le chiavi pubbliche `appl_...` e `goog_...`.
@@ -94,15 +93,19 @@ Su iPhone e Android gli abbonamenti **devono** passare dagli acquisti in-app deg
 
 ### 6. Nell'app
 1. `npm i @revenuecat/purchases-capacitor`, poi `npx cap sync`.
-2. In `abbonamento.js`: `attivi: true`, `revenueCatChiaveIos`, `revenueCatChiaveAndroid` e, se vuoi il web, `linkAcquistoWeb`.
+2. In `abbonamento.js`: `attivi: true`, `revenueCatChiaveIos` e `revenueCatChiaveAndroid`.
 3. Prova con gli account **Sandbox** (Apple) e con i **tester con licenza** (Google Play), poi su TestFlight e sul canale di test interno: acquisto, "Ripristina acquisti", annullamento, rinnovo, Plus che compare anche sul web con lo stesso account.
 
-## IVA
-- Negli store il venditore è Apple o Google, che incassano e versano l'IVA di ogni paese. Tu ricevi il netto: chiedi al commercialista come registrarlo.
-- Sul sito il venditore sei tu (vedi sopra, Stripe Tax e OSS).
+## Prima di vendere: tasse e partita IVA (da verificare con un commercialista)
+Queste sono indicazioni generali, non una consulenza: prima di accendere i pagamenti parlane con un commercialista.
+- **Negli store il venditore è Apple o Google** ("merchant of record"): incassano dal cliente, applicano e versano l'IVA di ogni paese e a te girano il netto. Non devi fare fatture ai clienti né occuparti dell'IVA verso di loro.
+- **Il guadagno però è tuo e va dichiarato.** Un abbonamento venduto in modo continuativo di solito è considerato un'attività abituale, e per un'attività abituale in Italia serve in genere la **partita IVA** (spesso in regime forfettario), con l'iscrizione all'INPS (gestione separata o commercianti, a seconda dell'inquadramento). Il commercialista ti dirà codice ATECO, regime e come registrare i pagamenti di Apple e Google (che ti mandano i loro resoconti mensili).
+- **Per gli store** servono comunque: IBAN, moduli fiscali (per Apple il modulo W-8BEN, che dichiara che non sei residente negli Stati Uniti) e, su Google, il profilo pagamenti. Tutti e due chiedono un codice fiscale o una partita IVA.
+- **Vendere dal sito** (che per ora non facciamo) ti renderebbe venditore diretto: IVA del paese del cliente con il regime **OSS** sopra i 10.000 € di vendite ad altri paesi UE, ricevute, diritto di recesso di 14 giorni: per questo conviene partire dagli store.
+- **Commissioni**: 15% sia con Apple (Small Business Program) sia con Google, se ti iscrivi ai programmi per i piccoli sviluppatori.
 
 ## Privacy e termini (aggiornati)
-- **Termini d'uso**, sezione "8 bis": cosa resta gratis, cosa dà Plus, piano Famiglia, rinnovo e annullamento su App Store, Google Play e web, cosa succede alla scadenza.
-- **Informativa privacy**: contatori di spazio e profili, RevenueCat e Stripe come responsabili (mai dati sanitari), esportazione gratuita da Account.
+- **Termini d'uso**, sezione "8 bis": cosa resta gratis, cosa dà Plus, piano Famiglia, rinnovo e annullamento su App Store e Google Play (sul sito non si compra), cosa succede alla scadenza.
+- **Informativa privacy**: contatori di spazio e profili, RevenueCat come responsabile (mai dati sanitari), esportazione gratuita da Account.
 - La versione del consenso non è cambiata: nessuno dei nuovi fornitori riceve dati sanitari. Se preferisci far riaccettare a tutti l'informativa, cambia `CONSENSO_VERSIONE` in `index.html`.
-- **Elimina account**: se l'utente ha Plus, l'app ricorda che l'abbonamento va annullato nello store (testo diverso per iPhone, Android e web).
+- **Elimina account**: se l'utente ha Plus, l'app ricorda che l'abbonamento va annullato nello store (testo diverso per iPhone e Android).

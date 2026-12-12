@@ -1,16 +1,15 @@
-// Abbonamento Cerottino Plus: App Store (iPhone), Google Play (Android) e web, tutto tramite RevenueCat.
+// Abbonamento Cerottino Plus: App Store (iPhone) e Google Play (Android), tramite RevenueCat.
+// Sul web (sito) non si compra: si vedono piani e prezzi, e chi ha Plus dall'app lo ritrova anche lì.
 //
 // SPENTO finché non ci sono gli account sviluppatore: con attivi = false l'app mostra spazio, limiti,
 // avvisi e la schermata Plus, ma "Abbonati" dice che arriva a breve. Per accenderlo segui ABBONAMENTI.md.
 //
 // Perché RevenueCat: controlla le ricevute di Apple e Google sul suo server (non ci si può fidare
-// dell'app), gestisce rinnovi, rimborsi, "Ripristina acquisti" e la vendita sul web con Stripe,
-// e con la sua estensione Firebase mette sull'account il segno revenueCatEntitlements: ['plus']
+// dell'app), gestisce rinnovi, rimborsi e "Ripristina acquisti", e con la sua estensione Firebase mette sull'account il segno revenueCatEntitlements: ['plus']
 // che leggono le regole. Gratis fino a 2.500 $ di incassi al mese.
 //
-// Regole degli store: nell'app iOS e Android si vende SOLO con l'acquisto in-app dello store,
-// e non si parla del sito. Sul web si vende con il link di pagamento di RevenueCat (Stripe).
-// Plus è legato all'account Cerottino: comprato su uno, vale anche sugli altri.
+// Regole degli store: nell'app iOS e Android si vende SOLO con l'acquisto in-app dello store.
+// Plus è legato all'account Cerottino: comprato su iPhone o Android, vale ovunque (anche sul web).
 //
 // ID dei prodotti, uguali su tutti gli store (su Google Play sono abbonamenti con un "piano base"):
 //   cerottino_plus_mensile   2,49 €/mese   (piano base "mensile")
@@ -22,7 +21,6 @@ export const CONFIG_ABBONAMENTI = {
   attivi: false,
   revenueCatChiaveIos: '',            // "appl_..." da RevenueCat → Project settings → API keys
   revenueCatChiaveAndroid: '',        // "goog_..."
-  linkAcquistoWeb: '',                // Web Purchase Link di RevenueCat (Stripe); l'app aggiunge l'id dell'utente
   offerta: 'default',                 // offering di RevenueCat (se vuoto usa quella "current")
   // Solo testo, finché lo store non risponde con i prezzi veri (che possono cambiare per paese).
   prezziIndicativi: [
@@ -48,13 +46,6 @@ function chiave() {
 export function acquistiDisponibili() {
   return !!(CONFIG_ABBONAMENTI.attivi && piattaforma() !== 'web' && chiave());
 }
-// Acquisto dal sito (solo nella versione web, mai dentro le app).
-export function acquistoWebDisponibile() {
-  return !!(CONFIG_ABBONAMENTI.attivi && piattaforma() === 'web' && CONFIG_ABBONAMENTI.linkAcquistoWeb);
-}
-export function linkAcquistoWeb(uid) {
-  return CONFIG_ABBONAMENTI.linkAcquistoWeb.replace(/\/?$/, '/') + encodeURIComponent(uid);
-}
 
 // Testi che cambiano tra App Store e Google Play.
 export function testiStore() {
@@ -69,9 +60,9 @@ export function testiStore() {
     elimina: 'eliminare l\'account non annulla l\'abbonamento con Apple. Annullalo da Impostazioni → il tuo nome → Abbonamenti, altrimenti continua a rinnovarsi.',
   };
   return {
-    pagamento: 'Pagamento con carta tramite Stripe',
-    annulla: 'il link nell\'email di conferma dell\'acquisto',
-    elimina: 'eliminare l\'account non annulla l\'abbonamento: annullalo dove l\'hai acquistato (App Store, Google Play o dal link nell\'email di conferma), altrimenti continua a rinnovarsi.',
+    pagamento: 'Si acquista nell\'app per iPhone o Android',
+    annulla: 'lo store dove l\'hai acquistato (App Store o Google Play)',
+    elimina: 'eliminare l\'account non annulla l\'abbonamento: annullalo nello store dove l\'hai acquistato (App Store o Google Play), altrimenti continua a rinnovarsi.',
   };
 }
 
