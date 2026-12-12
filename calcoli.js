@@ -7,6 +7,7 @@
 //   prese:  { "AAAA-MM-GG": ["medId@08:00", ...] }   dosi segnate come prese
 //   pause:  [ { dal:"AAAA-MM-GG", al:"AAAA-MM-GG" } ]  pause concluse
 //   pausaDal: "AAAA-MM-GG"                             pausa in corso (con attiva=false)
+//   archiviata: "AAAA-MM-GG"                           spostata nell'archivio quel giorno (vedi archivio.js)
 
 // Quanti giorni di storico teniamo nel documento della terapia (circa 13 mesi).
 export const GIORNI_STORICO = 400;
@@ -30,7 +31,7 @@ export function giorniTra(dal, al) {
 // Stessa logica di prima (date UTC come nel calcolo originale), ma con i dati passati come argomenti.
 function isoUtc(d) { return d.toISOString().split('T')[0]; }
 function terapiaInCorso(t, oggiStr) {
-  if (!t.attiva) return false;
+  if (!t.attiva || t.archiviata) return false;
   if (!t.cronica && t.fine && t.fine < oggiStr) return false;
   return true;
 }
@@ -106,6 +107,8 @@ export function terapiaPrevistaIl(t, giorno) {
     if (giorno < creata) return false;
   }
   if (!t.cronica && t.fine && giorno > t.fine) return false;
+  // Archiviata: dal giorno dell'archiviazione non è più prevista (i giorni prima restano nello storico).
+  if (t.archiviata && giorno >= t.archiviata) return false;
   for (const p of t.pause || []) if (p?.dal && giorno >= p.dal && (!p.al || giorno < p.al)) return false;
   if (!t.attiva) {
     // Pausa in corso: se sappiamo da quando, i giorni prima restano validi.
