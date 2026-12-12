@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cerottino</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#F5F6F4">
 <meta name="color-scheme" content="light">
@@ -11,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cerottino">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{
   --bg:#F5F6F4;--card:#FFFFFF;--ink:#17201C;--muted:#5F6863;--faint:#9AA19D;
@@ -287,8 +289,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 /* NOT LOGGED */
 .not-logged{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:16px;padding:32px;text-align:center;}
-.app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;}
-.app-mark svg{width:36px;height:36px;fill:#fff;}
+.app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.app-mark svg{width:100%;height:100%;display:block;}
 .not-logged h2{font-size:28px;font-weight:700;letter-spacing:-.02em;}
 .not-logged p{color:var(--muted);font-size:16px;max-width:300px;line-height:1.5;}
 .steps-box{background:var(--card);border-radius:var(--radius);padding:16px 18px;width:100%;max-width:320px;text-align:left;}
@@ -338,7 +340,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- BLOCCO APP: nell'app iOS, se attivato, copre i dati finché non si sblocca con Face ID / Touch ID o codice -->
 <div class="blocco" id="blocco" aria-modal="true" role="dialog" aria-label="Cerottino bloccato">
-  <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
+  <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
   <h2 style="margin:0">Cerottino è bloccato</h2>
   <p>I tuoi dati sanitari sono protetti. Sbloccali per continuare.</p>
   <button class="btn btn-primary" id="btnSblocca" onclick="sbloccaApp()">Sblocca</button>
@@ -353,7 +355,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- NOT LOGGED -->
 <div class="not-logged" id="notLogged" style="display:none">
-  <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
+  <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
   <h2>Cerottino</h2>
   <p>Per usare l'app devi prima accedere con Google, <strong>una volta sola</strong>, da Chrome.</p>
   <a class="btn-chrome" href="https://www.cerottino.it/login.html" target="_blank">Apri l'accesso in Chrome</a>
@@ -796,7 +798,7 @@ import { CONFIG_ABBONAMENTI, acquistiDisponibili, avviaAcquisti, chiudiAcquisti,
 // Nell'app iOS il login si fa nella pagina locale, non in Chrome.
 if (isNative) {
   document.getElementById('notLogged').innerHTML = `
-    <div class="app-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg></div>
+    <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
     <h2>Cerottino</h2>
     <p>Accedi per ritrovare i tuoi medicinali e le tue terapie.</p>
     <a class="btn-chrome" href="login.html">Accedi</a>`;
@@ -1023,7 +1025,7 @@ window.accettaConsenso = async () => {
 // Poche schermate che spiegano com'è fatta l'app. Si apre da sola una volta per utente
 // (segno salvato sul telefono e in users/{uid}.guida, così non riappare su un altro dispositivo)
 // e si può riaprire da Account > Come funziona Cerottino.
-const CROCE_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg>';
+const CROCE_SVG='<svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg>';
 const PASSI_GUIDA=[
   { ill:`<div class="guida-ill mark">${CROCE_SVG}</div>`, titolo:'Benvenuto in Cerottino',
     testo:'I farmaci di casa, le terapie con i promemoria e i documenti sanitari di tutta la famiglia, in un posto solo. Ti mostro come funziona in un minuto.' },
