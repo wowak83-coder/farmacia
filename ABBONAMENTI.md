@@ -1,13 +1,27 @@
-# Spazio per i documenti e Cerottino Plus
+# Cerottino Plus: piani, prezzi e come accendere i pagamenti
 
-## Come funziona, in breve
+## Piani
 
-- **Piano gratuito**: 100 MB per foto e PDF (circa 250 pagine fotografate), per tutto l'account, cioè per tutti i profili insieme. Tutto il resto dell'app resta gratis.
-- **Avvisi**: dall'80% compare un avviso in Documenti; al 100% l'app non carica altri file e apre la schermata Plus. I documenti salvati restano sempre tutti.
-- **Cerottino Plus**: 5 GB. Proposta: **1,99 €/mese o 19,99 €/anno**.
-- Se Plus scade, non si cancella nulla: semplicemente non si aggiungono file finché non si torna sotto i 100 MB.
+| | Gratis per sempre | Cerottino Plus |
+|---|---|---|
+| Armadietto, scadenze, scorte | ✓ | ✓ |
+| Terapie e promemoria | ✓ | ✓ |
+| Scansione e foglietto AIFA | ✓ | ✓ |
+| Storico dosi e PDF per il medico | fino a 90 giorni, un profilo | anche 6 e 12 mesi, più profili in un PDF, grafici per settimana e mese |
+| Esportazione completa dei dati (ZIP) | ✓ | ✓ |
+| Profili (animali compresi) | 3 | illimitati (tetto tecnico 100) |
+| Spazio per foto e PDF | 100 MB | 5 GB |
 
-I numeri stanno in `spazio.js` (`PIANI`) e in `firestore.rules` (`limiteByte`, `limiteFile`): vanno cambiati **in entrambi i posti**.
+**Prezzi**: Annuale **19,99 €/anno** (in evidenza, "risparmi il 33%"), Mensile **2,49 €/mese**, Famiglia **29,99 €/anno**.
+
+**In arrivo** (mostrate nella schermata Plus come "in arrivo", non vendute come incluse): condivisione in famiglia con avviso se si salta una dose, widget e Apple Watch, temi e icone con la mascotte.
+
+Alcune scelte:
+- **L'esportazione dei dati è gratis per tutti.** Il GDPR (art. 20, portabilità) dà a chiunque il diritto di avere i propri dati in un formato leggibile: farla pagare esporrebbe a reclami al Garante. È anche un buon argomento di fiducia ("i tuoi dati sono tuoi").
+- **Il piano Famiglia** oggi dà Plus a tutto il tuo account (che già contiene i profili dei familiari) e, su iPhone, si condivide fino a 6 persone con "In famiglia" di Apple: ognuno ha Plus sul proprio account. La condivisione dei dati tra account arriverà dopo.
+- **Se Plus scade** non si cancella nulla: profili e documenti restano, solo non se ne aggiungono oltre i limiti gratuiti.
+
+I limiti stanno in `spazio.js` (`PIANI`) e in `firestore.rules` (`limiteByte`, `limiteFile`, `limiteProfili`): vanno cambiati **in entrambi i posti**. I prezzi veri li decidi negli store; quelli in `abbonamento.js` sono solo il testo mostrato finché gli acquisti sono spenti.
 
 ### Perché il limite non si può aggirare
 
@@ -16,7 +30,7 @@ Le regole di Firebase non sanno sommare le dimensioni dei file, quindi l'app tie
 - `users/{uid}/spazio/uso` → `{ byte, file }`, il totale usato;
 - `users/{uid}/allegati/{id}` → una "prenotazione" per ogni file, con la sua dimensione.
 
-Per caricare un file l'app prima lo prenota: nella stessa transazione crea la prenotazione e alza il contatore della stessa cifra. Le regole controllano che i conti tornino e che non si superi il limite del piano. Storage accetta il file solo se la prenotazione esiste e ha **esattamente** la sua dimensione. Chi modificasse l'app non può quindi caricare più del dovuto, né azzerare il contatore. È tutto provato con gli emulatori Firebase (`test/regole-spazio.emu.mjs`, 31 controlli).
+Per caricare un file l'app prima lo prenota: nella stessa transazione crea la prenotazione e alza il contatore della stessa cifra. Le regole controllano che i conti tornino e che non si superi il limite del piano. Storage accetta il file solo se la prenotazione esiste e ha **esattamente** la sua dimensione. Chi modificasse l'app non può quindi caricare più del dovuto, né azzerare il contatore. Per i **profili** vale lo stesso schema: `users/{uid}/spazio/profili` → `{ n }` e il segno `contato: true` su ogni profilo nuovo. I profili creati prima del limite non si perdono: l'app li aggiunge al conteggio senza controllare il limite, quindi chi ne ha già più di 3 li tiene tutti ma non ne crea altri. È tutto provato con gli emulatori Firebase (`test/regole-spazio.emu.mjs`).
 
 Non serve nessuna Cloud Function per il limite: costa zero in più.
 
@@ -24,7 +38,7 @@ Non serve nessuna Cloud Function per il limite: costa zero in più.
 
 - Spazio: circa 0,026 $ al GB al mese. Un utente gratuito pieno (100 MB) costa **circa 0,003 $ al mese**; 10.000 utenti tutti pieni costano circa 26 $ al mese.
 - Download: circa 0,12 $ al GB. Le foto si scaricano solo quando si aprono, e restano in memoria finché l'app è aperta.
-- Un utente Plus pieno (5 GB) costa circa 0,13 $ al mese, contro circa 1,39 € netti che ti restano da 1,99 € (tolta l'IVA del 22% e il 15% di Apple con lo Small Business Program).
+- Un utente Plus pieno (5 GB) costa circa 0,13 $ al mese, contro circa 1,73 € netti che ti restano da 2,49 € al mese (tolta l'IVA del 22% e il 15% dello store con i programmi per piccoli sviluppatori di Apple e Google).
 - Tieni l'avviso di budget a 5 € su Google Cloud.
 
 ## Cosa fare adesso (con Blaze attivo)
@@ -34,48 +48,61 @@ Non serve nessuna Cloud Function per il limite: costa zero in più.
 3. Se avevi già caricato file di prova prima di questa versione, non si aprono più (non hanno la prenotazione): eliminali e ricaricali.
 4. Per regalare Plus a qualcuno (tester, amici): Firestore → collezione `abbonamenti` → documento con id = uid dell'utente → campi `piano` (stringa `plus`) e `fino` (timestamp di scadenza). Solo tu puoi scriverlo dalla console; l'app non può.
 
-## Quando hai l'account Apple Developer (a pagamento)
+## Accendere i pagamenti
 
-Gli abbonamenti in un'app iOS **devono** passare dagli acquisti in-app di Apple (regola 3.1.1 della App Review). L'app è già pronta, spenta (`abbonamento.js`, `attivi: false`). Per accenderla:
+Su iPhone e Android gli abbonamenti **devono** passare dagli acquisti in-app degli store (Apple: regola 3.1.1; Google: norme sui pagamenti di Google Play). Tutto passa da **RevenueCat** (gratis fino a 2.500 $ di incassi al mese), che controlla le ricevute e mette sull'account Firebase il segno `revenueCatEntitlements: ["plus"]` letto dalle regole. L'app è pronta ma spenta (`abbonamento.js`, `attivi: false`).
 
-### 1. App Store Connect
-1. **Contratti, imposte e banking**: firma il contratto "Paid Applications", inserisci IBAN e moduli fiscali.
-2. Iscriviti all'**App Store Small Business Program** (commissione 15% invece del 30%).
-3. App → **Abbonamenti** → crea il gruppo "Cerottino Plus" con due prodotti:
-   - `cerottino_plus_mensile`, 1 mese, 1,99 €;
-   - `cerottino_plus_annuale`, 1 anno, 19,99 €.
-   Per ognuno: nome e descrizione in italiano e uno screenshot della schermata Plus per la revisione.
-4. **In famiglia (Family Sharing)**: lascialo spento all'inizio. Plus vale già per tutti i profili dell'account, e una volta acceso non si può più spegnere.
-5. **Chiavi**: Utenti e accessi → Integrazioni → crea una chiave "In-App Purchase" (file .p8) e una chiave API App Store Connect. Servono a RevenueCat.
+**Gli stessi ID ovunque** (entitlement `plus` per tutti):
 
-### 2. RevenueCat (gratis fino a 2.500 $ di incassi al mese)
-1. Crea un progetto e aggiungi l'app iOS con il bundle id di Cerottino; carica le chiavi del punto 1.5.
-2. Crea l'**entitlement** `plus` e collegaci i due prodotti.
-3. Crea l'**offering** `default` con i pacchetti Monthly e Annual.
-4. In App Store Connect imposta l'URL delle "App Store Server Notifications" che ti dà RevenueCat.
-5. Copia la **chiave pubblica iOS** (`appl_...`).
+| Piano | ID prodotto | Google Play: piano base |
+|---|---|---|
+| Mensile 2,49 € | `cerottino_plus_mensile` | `mensile` (1 mese) |
+| Annuale 19,99 € | `cerottino_plus_annuale` | `annuale` (1 anno) |
+| Famiglia 29,99 € | `cerottino_plus_famiglia` | `annuale` (1 anno) |
 
-### 3. Firebase: estensione di RevenueCat
-1. Firebase → Extensions → installa **"Enable In-App Purchases with RevenueCat"**, nella stessa regione UE del database.
-2. Attiva l'opzione che imposta i **custom claims** sugli utenti: mette `revenueCatEntitlements: ["plus"]` sull'account, che è ciò che leggono le regole.
-3. Copia in RevenueCat (Integrations → Firebase) l'URL del webhook e il segreto che ti dà l'estensione.
+### 1. App Store Connect (quando hai l'account Apple Developer)
+1. **Contratti, imposte e banking**: firma "Paid Applications", inserisci IBAN e moduli fiscali. Iscriviti all'**App Store Small Business Program** (15% invece del 30%).
+2. App → **Abbonamenti** → gruppo "Cerottino Plus" con i tre prodotti della tabella. Per ognuno: nome e descrizione in italiano e uno screenshot della schermata Plus.
+3. Su `cerottino_plus_famiglia` attiva **"In famiglia" (Family Sharing)**; sugli altri due lascialo spento (una volta acceso non si spegne più).
+4. Utenti e accessi → Integrazioni: crea una chiave **In-App Purchase** (.p8) e una chiave API App Store Connect per RevenueCat.
+5. In Xcode → target App → Signing & Capabilities → aggiungi **In-App Purchase**.
+6. `PrivacyInfo.xcprivacy` ed etichette privacy di App Store Connect: aggiungi "Purchase History" (collegato all'utente, non per tracciamento, scopo App Functionality).
 
-### 4. Nell'app
-1. `npm i @revenuecat/purchases-capacitor` e poi `npm run ios` (fa `cap sync`).
-2. In Xcode → target App → Signing & Capabilities → aggiungi **In-App Purchase**.
-3. In `abbonamento.js`: `attivi: true` e `revenueCatChiaveIos: 'appl_...'`.
-4. `ios/App/App/PrivacyInfo.xcprivacy`: aggiungi il tipo di dato "Purchase History" (collegato all'utente, non usato per tracciamento, scopo "App Functionality"). Fai lo stesso nelle etichette privacy di App Store Connect.
-5. Prova con un account **Sandbox** (Impostazioni → App Store → Account sandbox) e poi su TestFlight: acquisto, "Ripristina acquisti", annullamento, rinnovo.
+### 2. Google Play Console (quando hai l'account sviluppatore Google)
+1. **Profilo pagamenti** collegato e iscrizione al programma con commissione del **15%**.
+2. Monetizza → Prodotti → **Abbonamenti**: crea i tre abbonamenti con gli ID della tabella e i piani base indicati, prezzo in euro (Google propone i prezzi per gli altri paesi).
+3. Per il piano Famiglia controlla se Google Play permette la condivisione in famiglia per gli abbonamenti nel tuo account: se non c'è, **non** mettere `cerottino_plus_famiglia` nell'offerta Android (l'app mostra solo i piani che lo store restituisce).
+4. Crea un **account di servizio** con accesso alle API di Google Play per RevenueCat e attiva le **notifiche in tempo reale** (Pub/Sub) seguendo la guida di RevenueCat.
+5. Il permesso BILLING lo aggiunge da solo il plugin. Sezione "Sicurezza dei dati": aggiungi "Cronologia acquisti".
 
-## Pagamenti sul web e regole UE
+### 3. Web (sito), facoltativo
+1. In RevenueCat collega **Stripe** (Web Billing) e crea un **Web Purchase Link** per l'offerta con mensile e annuale (il Famiglia sul web non ha la condivisione: lascialo fuori).
+2. Copia il link in `linkAcquistoWeb` di `abbonamento.js`: l'app aggiunge da sola l'id dell'utente, così Plus va sull'account giusto.
+3. Sul web l'IVA è tua: attiva **Stripe Tax** e il regime **OSS** per i clienti UE (chiedi al commercialista). In alternativa si può usare un "merchant of record" (Paddle, Lemon Squeezy) che la gestisce lui, ma non passa da RevenueCat Web Billing.
+4. Dentro le app iOS e Android la schermata Plus **non** parla mai del sito: lo vietano gli store (anti-steering). Nell'UE il DMA permette link esterni con autorizzazioni e commissioni comunque dovute: per un'app piccola non conviene.
 
-- **Sul web (PWA)** per ora non si compra: chi ha Plus dall'iPhone lo ritrova anche sul web, perché è legato all'account. Se un giorno vorrai vendere anche dal sito, la strada più semplice è **RevenueCat Web Billing** con **Stripe**: lo stesso entitlement `plus` vale ovunque. In quel caso l'IVA delle vendite web la gestisci tu (regime OSS per i clienti UE), a meno di usare un "merchant of record" come Paddle o Lemon Squeezy.
-- **Dentro l'app iOS** non bisogna invitare a pagare altrove. Nell'UE il Digital Markets Act permette, con un'autorizzazione di Apple, di linkare a un pagamento esterno, ma Apple applica comunque commissioni e un iter in più: per un'app piccola non conviene. Per questo, dentro l'app iOS, la schermata Plus non parla mai del sito.
-- **IVA**: sugli acquisti nell'App Store il venditore è Apple, che incassa e versa l'IVA di ogni paese. Tu ricevi da Apple il netto: chiedi al commercialista come registrarlo.
+### 4. RevenueCat
+1. Progetto con le app iOS (bundle id) e Android (`com.wowak83.farmaciadicasa`), più Web Billing se lo usi; carica le chiavi dei punti sopra.
+2. **Entitlement** `plus` con tutti i prodotti; **offering** `default` con i pacchetti Annual, Monthly e un pacchetto personalizzato per Famiglia.
+3. Firma il **DPA** di RevenueCat dalla dashboard.
+4. Copia le chiavi pubbliche `appl_...` e `goog_...`.
 
-## Privacy e termini (già aggiornati in questa versione)
+### 5. Firebase: estensione di RevenueCat
+1. Firebase → Extensions → **"Enable In-App Purchases with RevenueCat"**, nella stessa regione UE del database.
+2. Attiva l'opzione che imposta i **custom claims** sugli utenti.
+3. Copia in RevenueCat (Integrations → Firebase) l'URL del webhook e il segreto dell'estensione.
 
-- **Termini d'uso**: nuova sezione "8 bis" con piano gratuito, Plus, rinnovo automatico, annullamento, cosa succede alla scadenza.
-- **Informativa privacy**: il contatore di spazio e RevenueCat come responsabile (riceve solo l'id casuale dell'account e i dati dell'acquisto, mai dati sanitari). Prima di accendere gli acquisti, firma il DPA di RevenueCat (dalla dashboard).
-- Non ho cambiato la versione del consenso: RevenueCat non riceve dati sanitari. Se preferisci far riaccettare a tutti l'informativa, basta cambiare `CONSENSO_VERSIONE` in `index.html`.
-- **Elimina account**: se l'utente ha Plus, l'app ricorda che l'abbonamento Apple va annullato a parte (Apple lo chiede).
+### 6. Nell'app
+1. `npm i @revenuecat/purchases-capacitor`, poi `npx cap sync`.
+2. In `abbonamento.js`: `attivi: true`, `revenueCatChiaveIos`, `revenueCatChiaveAndroid` e, se vuoi il web, `linkAcquistoWeb`.
+3. Prova con gli account **Sandbox** (Apple) e con i **tester con licenza** (Google Play), poi su TestFlight e sul canale di test interno: acquisto, "Ripristina acquisti", annullamento, rinnovo, Plus che compare anche sul web con lo stesso account.
+
+## IVA
+- Negli store il venditore è Apple o Google, che incassano e versano l'IVA di ogni paese. Tu ricevi il netto: chiedi al commercialista come registrarlo.
+- Sul sito il venditore sei tu (vedi sopra, Stripe Tax e OSS).
+
+## Privacy e termini (aggiornati)
+- **Termini d'uso**, sezione "8 bis": cosa resta gratis, cosa dà Plus, piano Famiglia, rinnovo e annullamento su App Store, Google Play e web, cosa succede alla scadenza.
+- **Informativa privacy**: contatori di spazio e profili, RevenueCat e Stripe come responsabili (mai dati sanitari), esportazione gratuita da Account.
+- La versione del consenso non è cambiata: nessuno dei nuovi fornitori riceve dati sanitari. Se preferisci far riaccettare a tutti l'informativa, cambia `CONSENSO_VERSIONE` in `index.html`.
+- **Elimina account**: se l'utente ha Plus, l'app ricorda che l'abbonamento va annullato nello store (testo diverso per iPhone, Android e web).

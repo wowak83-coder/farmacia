@@ -120,6 +120,48 @@ await ok('email confermata: creare il contatore', setDoc(doc(pwSi.firestore(), '
 await ok('email confermata: leggere il proprio contatore', getDoc(doc(pwSi.firestore(), 'users', 'utente4', 'spazio', 'uso')));
 await ok('Google (email già garantita da Google): leggere', getDoc(doc(gNo.firestore(), 'users', 'utente5', 'spazio', 'uso')));
 
+// ---- PROFILI: 3 gratis, illimitati con Plus, quelli di prima del limite non si perdono ----
+const u3 = 'utente3';
+const db3 = env.authenticatedContext(u3).firestore();
+const cp = doc(db3, 'users', u3, 'spazio', 'profili');
+const nuovoProfilo = (d, u, pid, extra = {}) => runTransaction(d, async tx => {
+  const c = (await tx.get(doc(d, 'users', u, 'spazio', 'profili'))).data();
+  tx.set(doc(d, 'users', u, 'profili', pid), { nome: 'P ' + pid, createdAt: 1, contato: true, ...extra });
+  tx.set(doc(d, 'users', u, 'spazio', 'profili'), { n: c.n + 1, ultimo: pid });
+});
+const togliProfilo = (d, u, pid) => runTransaction(d, async tx => {
+  const c = (await tx.get(doc(d, 'users', u, 'spazio', 'profili'))).data();
+  tx.delete(doc(d, 'users', u, 'profili', pid));
+  tx.set(doc(d, 'users', u, 'spazio', 'profili'), { n: c.n - 1, ultimo: pid });
+});
+// Due profili creati prima del limite (scritti come amministratore, senza "contato").
+await env.withSecurityRulesDisabled(async c => {
+  for (const pid of ['vecchio1', 'vecchio2']) await setDoc(doc(c.firestore(), 'users', u3, 'profili', pid), { nome: pid, createdAt: 0 });
+});
+await no('profilo nuovo senza contatore', setDoc(doc(db3, 'users', u3, 'profili', 'x'), { nome: 'X', createdAt: 1 }));
+await ok('contatore profili a zero', setDoc(cp, { n: 0 }));
+await no('profilo nuovo senza segno "contato"', setDoc(doc(db3, 'users', u3, 'profili', 'x'), { nome: 'X', createdAt: 1 }));
+await ok('profili 1, 2, 3', (async () => { for (const pid of ['a', 'b', 'c']) await nuovoProfilo(db3, u3, pid); })());
+await no('il quarto profilo (piano gratuito)', nuovoProfilo(db3, u3, 'd'));
+await no('contatore che scende senza togliere un profilo', setDoc(cp, { n: 0, ultimo: 'a' }));
+await no('cancellare un profilo contato senza scalarlo', deleteDoc(doc(db3, 'users', u3, 'profili', 'a')));
+await ok('modificare il nome di un profilo', setDoc(doc(db3, 'users', u3, 'profili', 'a'), { nome: 'Mamma', createdAt: 1, contato: true }));
+await no('togliere il segno "contato" a un profilo', setDoc(doc(db3, 'users', u3, 'profili', 'a'), { nome: 'Mamma', createdAt: 1 }));
+await ok('i profili di prima restano e si modificano', setDoc(doc(db3, 'users', u3, 'profili', 'vecchio1'), { nome: 'Nonno', createdAt: 0 }));
+await ok('"adottare" un profilo di prima oltre il limite', runTransaction(db3, async tx => {
+  const c = (await tx.get(cp)).data();
+  tx.update(doc(db3, 'users', u3, 'profili', 'vecchio1'), { contato: true });
+  tx.set(cp, { n: c.n + 1, ultimo: 'vecchio1' });
+}));
+await ok('cancellare un profilo di prima non contato', deleteDoc(doc(db3, 'users', u3, 'profili', 'vecchio2')));
+await ok('togliere un profilo contato', togliProfilo(db3, u3, 'vecchio1'));
+await ok('togliere un altro profilo', togliProfilo(db3, u3, 'c'));
+await ok('ora (2 di 3) se ne crea di nuovo uno', nuovoProfilo(db3, u3, 'e'));
+await no('ma non un altro ancora', nuovoProfilo(db3, u3, 'f'));
+await env.withSecurityRulesDisabled(async c => setDoc(doc(c.firestore(), 'abbonamenti', u3), { piano: 'plus', fino: new Date(2100, 0, 1) }));
+await ok('con Plus il quarto e il quinto profilo', (async () => { await nuovoProfilo(db3, u3, 'f'); await nuovoProfilo(db3, u3, 'g'); })());
+await no('cancellare il contatore profili non vuoto', deleteDoc(cp));
+
 await env.cleanup();
 console.log('\nTutte le prove sulle regole di spazio sono passate.');
 process.exit(0);

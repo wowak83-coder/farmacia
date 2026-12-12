@@ -2,7 +2,7 @@
 import { rmSync, mkdirSync, copyFileSync, cpSync } from 'node:fs';
 
 const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', 'blocco.js', 'firebase-config.js', 'firebase-init.js',
-  'codici.js', 'catalogo.js', 'scanner.js', 'documenti.js', 'calcoli.js', 'archivio.js', 'pdf.js', 'rapporto.js', 'spazio.js', 'abbonamento.js', 'credenziali.js',
+  'codici.js', 'catalogo.js', 'scanner.js', 'documenti.js', 'calcoli.js', 'archivio.js', 'pdf.js', 'rapporto.js', 'spazio.js', 'abbonamento.js', 'credenziali.js', 'esporta.js',
   'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon.png'];
 
 rmSync('www', { recursive: true, force: true });

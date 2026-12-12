@@ -69,3 +69,12 @@ test('prenotazioni orfane: senza documento e più vecchie di un\'ora', () => {
   ];
   assert.deepEqual(prenotazioniOrfane(pren, new Set(['p/a.jpg']), ora).map(p => p.id), ['b']);
 });
+
+import { puoCreareProfilo, PERIODI_REPORT } from '../spazio.js';
+test('profili: 3 col piano gratuito, molti con Plus', () => {
+  assert.equal(puoCreareProfilo(2, PIANI.gratuito), true);
+  assert.equal(puoCreareProfilo(3, PIANI.gratuito), false);
+  assert.equal(puoCreareProfilo(5, PIANI.gratuito), false);   // profili di prima: restano, ma non se ne creano altri
+  assert.equal(puoCreareProfilo(5, PIANI.plus), true);
+  assert.deepEqual(PERIODI_REPORT.filter(p => !p.plus).map(p => p.giorni), [7, 30, 90]);
+});

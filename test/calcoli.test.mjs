@@ -73,3 +73,22 @@ test('il PDF per il medico è un PDF valido', () => {
   assert.equal(s.slice(xref, xref + 4), 'xref');
   assert.ok(s.includes('Riepilogo terapie'));
 });
+
+import { creaRapportoFamigliaPdf, perSettimana, perMese } from '../rapporto.js';
+test('report avanzati: settimane, mesi e PDF con più profili', () => {
+  const giorni = Array.from({ length: 10 }, (_, i) => ({ data: aggiungiGiorni('2026-11-28', i), previste: 2, prese: i % 2 ? 2 : 1 }));
+  const sett = perSettimana(giorni);
+  assert.equal(sett.length, 2);
+  assert.deepEqual([sett[0].previste, sett[0].prese, sett[1].previste], [14, 10, 6]);
+  assert.deepEqual(perMese(giorni).map(m => [m.mese, m.previste]), [['2026-11', 6], ['2026-12', 14]]);
+  const t2 = { ...terapia, id: 't2', inizio: '2026-06-01', fine: '2026-12-31' };
+  for (const g of [182, 365]) {
+    const bytes = creaRapportoFamigliaPdf({ giorni: g, adesso, profili: [
+      { profilo: { nome: 'Mamma' }, terapie: [terapia], medicinali: [med] },
+      { profilo: { nome: 'Fido', tipo: 'animale', specie: 'Cane' }, terapie: [t2], medicinali: [med] },
+    ] });
+    const s = Buffer.from(bytes).toString('latin1');
+    assert.ok(s.startsWith('%PDF-1.4') && s.trimEnd().endsWith('%%EOF'));
+    assert.ok(s.includes('Riepilogo terapie') && s.includes('Fido') && s.includes('Una barra per settimana'));
+  }
+});

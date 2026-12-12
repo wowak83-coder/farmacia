@@ -116,7 +116,9 @@ svg.i.xs{width:16px;height:16px;}
 .piano-opz{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 16px;border-radius:14px;border:1.5px solid var(--border);background:var(--card);font:inherit;color:inherit;text-align:left;cursor:pointer;}
 .piano-opz.sel{border-color:var(--accent);background:var(--accent-soft);}
 .piano-opz b{font-size:16px;}
-.vantaggi{margin:14px 4px 0;padding-left:20px;font-size:15px;line-height:1.6;}
+.vantaggi{margin:14px 4px 0;padding-left:20px;font-size:15px;line-height:1.5;}
+.vantaggi li{margin-bottom:6px;}
+.vantaggi.piccoli{font-size:14px;color:var(--muted);margin-top:4px;}
 .dose{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);}
 .dose:last-child{border-bottom:none;}
 .dose-time{width:48px;font-size:15px;font-weight:600;color:var(--muted);flex-shrink:0;font-variant-numeric:tabular-nums;}
@@ -217,6 +219,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .color-grid{display:flex;gap:12px;flex-wrap:wrap;}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;}
 .seg button{flex:1;height:34px;border:none;background:none;border-radius:8px;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;}
+.badge-plus{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:2px;}
 .seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12);}
 .specie-grid{display:flex;gap:8px;flex-wrap:wrap;}
 .specie-grid .chip.active{background:var(--accent);border-color:var(--accent);}
@@ -458,7 +461,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title">Profili</div><button class="link-btn" onclick="closeModal('modalProfili')">Fine</button></div>
     <div class="group" id="profileList"></div>
     <div class="modal-actions">
-      <button class="btn btn-soft btn-full" onclick="apriProfilo(null);closeModal('modalProfili')">Nuovo profilo</button>
+      <button class="btn btn-soft btn-full" onclick="closeModal('modalProfili');apriProfilo(null)">Nuovo profilo</button>
+      <p class="note-text" id="profiliLimite" style="text-align:center;margin-top:0"></p>
     </div>
   </div>
 </div>
@@ -490,6 +494,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group">
       <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
     <p class="note-text">Cerottino ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
@@ -571,7 +576,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <li>il tuo account di accesso.</li>
     </ul>
     <p class="note-text">L'operazione non si può annullare. Per sicurezza ti chiederemo di confermare il tuo account.</p>
-    <p class="note-text" id="eliminaNotaPlus" style="display:none"><b>Hai Cerottino Plus:</b> eliminare l'account non annulla l'abbonamento con Apple. Annullalo da Impostazioni → il tuo nome → Abbonamenti, altrimenti continua a rinnovarsi.</p>
+    <p class="note-text" id="eliminaNotaPlus" style="display:none"></p>
     <label class="check-row" for="chkElimina" style="margin-top:16px"><input type="checkbox" id="chkElimina" onchange="document.getElementById('btnEliminaAccount').disabled=!this.checked"/>Ho capito, voglio eliminare tutto</label>
     <div class="modal-actions">
       <button class="btn btn-danger-soft btn-full" id="btnEliminaAccount" disabled onclick="eliminaAccount()">Elimina definitivamente</button>
@@ -770,10 +775,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button data-g="30" class="on" onclick="setPeriodoStorico(30)">30 giorni</button>
       <button data-g="90" onclick="setPeriodoStorico(90)">90 giorni</button>
     </div>
+    <div class="seg" role="group" aria-label="Periodi lunghi (Plus)" id="storicoPeriodoPlus" style="margin-top:6px">
+      <button data-g="182" onclick="setPeriodoStorico(182)">6 mesi <span class="badge-plus">Plus</span></button>
+      <button data-g="365" onclick="setPeriodoStorico(365)">12 mesi <span class="badge-plus">Plus</span></button>
+    </div>
     <div id="storicoBody" style="margin-top:16px"></div>
     <div class="modal-actions">
+      <label class="check-row" for="chkPdfTutti" id="rigaPdfTutti" style="font-size:15px;margin-bottom:6px"><input type="checkbox" id="chkPdfTutti" onchange="cambiaPdfTutti(this)"/><span>Tutti i profili in un solo PDF <span class="badge-plus">Plus</span></span></label>
       <button class="btn btn-primary btn-full" id="btnPdf" onclick="esportaPdf()"></button>
-      <p class="note-text" style="text-align:center;margin-top:0">Terapie, dosi prese e saltate e farmaci di questo profilo, nel periodo scelto.</p>
+      <p class="note-text" style="text-align:center;margin-top:0">Terapie, dosi prese e saltate e farmaci nel periodo scelto.</p>
     </div>
   </div>
 </div>
@@ -848,11 +858,12 @@ import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGti
 import { scansiona } from './scanner.js';
 import * as calc from './calcoli.js';
 import * as A from './archivio.js';
-import { creaRapportoPdf } from './rapporto.js';
+import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
+import { creaZip, fileEsportazione, nomeSicuro } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
-import { PIANI, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
-import { CONFIG_ABBONAMENTI, acquistiDisponibili, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
+import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
+import { CONFIG_ABBONAMENTI, acquistiDisponibili, acquistoWebDisponibile, linkAcquistoWeb, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
 // Nelle app iOS e Android il login si fa nella pagina locale, non nel browser.
 if (isNative) {
@@ -1429,6 +1440,7 @@ window.eliminaAccount = async () => {
 };
 
 // ---- PROFILI ----
+let creazioneIo = false;
 async function initProfili() {
   // Ascolta la collezione profili
   unsubProfili = onSnapshot(
@@ -1436,12 +1448,15 @@ async function initProfili() {
     async snap => {
       profili = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       riprogrammaNotificheNative();
+      if (!snap.metadata.fromCache) adottaProfili();
 
       // Se non ci sono profili, crea "Io" di default
       if (profili.length === 0) {
-        const ref = await addDoc(collection(db, 'users', uid, 'profili'), {
-          nome: 'Io', colore: COLORS[0], createdAt: Date.now()
-        });
+        if (snap.metadata.fromCache || creazioneIo) return;   // aspettiamo la risposta del server
+        creazioneIo = true;
+        try { await creaProfiloContato({ nome: 'Io', colore: COLORS[0], createdAt: Date.now() }); }
+        catch (e) { console.error('Profilo iniziale:', e); }
+        finally { creazioneIo = false; }
         return; // il listener si riattiva
       }
 
@@ -1487,6 +1502,9 @@ function updateProfileHeader() {
 
 function renderProfileList() {
   const list = document.getElementById('profileList');
+  const lim = document.getElementById('profiliLimite');
+  if (lim) lim.textContent = piano.id === 'plus' ? '' :
+    `Piano gratuito: ${Math.min(profili.length, 99)} di ${PIANI.gratuito.profili} profili, animali compresi. Con Plus sono illimitati.`;
   list.innerHTML = profili.map(p => `
     <div class="row profile-row ${p.id === currentProfiloId ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)})">
       <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
@@ -1504,6 +1522,8 @@ function avatarDi(p) { return isAnimale(p) ? ic('paw') : esc(iniziale(p.nome)); 
 
 let profiloForm = { id: null, tipo: 'persona', specie: '' };
 window.apriProfilo = id => {
+  // Profilo nuovo oltre il limite del piano gratuito: prima la schermata Plus.
+  if (!id && !puoCreareProfilo(profili.length, piano)) { apriSpazio('profili'); return; }
   const p = id ? profili.find(x => x.id === id) : null;
   profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) ? 'animale' : 'persona', specie: p?.specie || '' };
   document.getElementById('pNome').value = p ? p.nome : '';
@@ -1533,8 +1553,15 @@ window.salvaProfiloNuovo = async () => {
   const dati = { nome, colore: selectedColor, tipo: profiloForm.tipo, specie: animale ? profiloForm.specie : '' };
   try {
     if (profiloForm.id) await updateDoc(doc(db, 'users', uid, 'profili', profiloForm.id), dati);
-    else await addDoc(collection(db, 'users', uid, 'profili'), { ...dati, createdAt: Date.now() });
-  } catch (e) { console.error(e); showToast('Salvataggio non riuscito, riprova'); return; }
+    else {
+      if (!puoCreareProfilo(profili.length, piano)) { closeModal('modalNuovoProfilo'); apriSpazio('profili'); return; }
+      await creaProfiloContato({ ...dati, createdAt: Date.now() });
+    }
+  } catch (e) {
+    console.error(e);
+    if (e?.code === 'permission-denied' && !profiloForm.id) { closeModal('modalNuovoProfilo'); apriSpazio('profili'); return; }
+    showToast('Salvataggio non riuscito, riprova'); return;
+  }
   showToast(profiloForm.id ? 'Profilo aggiornato' : 'Profilo creato');
   closeModal('modalNuovoProfilo');
   document.getElementById('pNome').value = '';
@@ -1574,7 +1601,7 @@ async function eliminaProfiloCompleto(id) {
   }
   // Il profilo si cancella per ultimo: se qualcosa fallisce sopra,
   // il profilo resta visibile e l'utente può riprovare.
-  await deleteDoc(doc(db, ...base));
+  await eliminaDocProfilo(id);
 }
 
 // ---- LISTENERS ----
@@ -1831,7 +1858,7 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') document.getElementById('eliminaNotaPlus').style.display=piano.id==='plus'?'':'none'; if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
+window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -2348,7 +2375,7 @@ function avviaSpazio(){
     .then(s=>{ regaloPlus=s.exists()?s.data():null; })
     .catch(()=>{})
     .finally(()=>aggiornaPiano());
-  avviaAcquisti(isNative, uid).catch(e=>console.error('Acquisti:',e));
+  avviaAcquisti(uid).catch(e=>console.error('Acquisti:',e));
 }
 function fermaSpazio(){ if(unsubUso){ unsubUso(); unsubUso=null; } }
 
@@ -2380,6 +2407,59 @@ async function azzeraSpazio(){
   for(const p of pren.docs) await rilasciaSpazio(p.id);
   const c=await getDoc(usoRef());
   if(c.exists()) await deleteDoc(usoRef());
+  const cp=await getDoc(profiliRef());
+  if(cp.exists()&&cp.data().n===0) await deleteDoc(profiliRef());
+}
+
+// ---- PROFILI CONTATI (3 gratis, illimitati con Plus) ----
+// Ogni profilo nuovo nasce con contato: true e nella stessa transazione alza users/{uid}/spazio/profili:
+// le regole lo controllano. I profili di prima del limite si "adottano" nel contatore (senza limite).
+const profiliRef=()=>doc(db,'users',uid,'spazio','profili');
+async function assicuraContatoreProfili(){
+  const c=await getDoc(profiliRef());
+  if(!c.exists()) await setDoc(profiliRef(),{n:0});
+}
+async function creaProfiloContato(dati){
+  await assicuraContatoreProfili();
+  const ref=doc(collection(db,'users',uid,'profili'));
+  await runTransaction(db, async tx=>{
+    const c=await tx.get(profiliRef());
+    tx.set(ref,{...dati,contato:true});
+    tx.set(profiliRef(),{n:(c.data()?.n||0)+1,ultimo:ref.id});
+  });
+  return ref;
+}
+async function eliminaDocProfilo(id){
+  const ref=doc(db,'users',uid,'profili',id);
+  await runTransaction(db, async tx=>{
+    const p=await tx.get(ref);
+    if(!p.exists()) return;
+    if(p.data().contato===true){
+      const c=await tx.get(profiliRef());
+      tx.delete(ref);
+      tx.set(profiliRef(),{n:Math.max(0,(c.data()?.n||0)-1),ultimo:id});
+    }else tx.delete(ref);
+  });
+}
+let adozioneFatta=false;
+async function adottaProfili(){
+  if(adozioneFatta||!uid) return;
+  const vecchi=profili.filter(p=>p.contato!==true);
+  adozioneFatta=true;
+  if(!vecchi.length) return;
+  try{
+    await assicuraContatoreProfili();
+    for(const p of vecchi){
+      const ref=doc(db,'users',uid,'profili',p.id);
+      await runTransaction(db, async tx=>{
+        const c=await tx.get(profiliRef());
+        const d=await tx.get(ref);
+        if(!d.exists()||d.data().contato===true) return;
+        tx.update(ref,{contato:true});
+        tx.set(profiliRef(),{n:(c.data()?.n||0)+1,ultimo:p.id});
+      });
+    }
+  }catch(e){ console.error('Conteggio profili:',e); adozioneFatta=false; }
 }
 // Rete di sicurezza: se un caricamento si è interrotto a metà (app chiusa, rete persa),
 // resta una prenotazione senza documento che occupa spazio. Qui la troviamo e la liberiamo.
@@ -2434,44 +2514,58 @@ function renderSpazio(){
 }
 
 const fmtData=ms=>new Date(ms).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
+const NOTE_MOTIVO={
+  pieno:'Questi file non ci stanno nello spazio gratuito. Puoi passare a Plus oppure eliminare documenti che non ti servono più.',
+  profili:`Con il piano gratuito puoi avere ${PIANI.gratuito.profili} profili, animali compresi. Con Plus non hai limiti. I profili che hai già restano tutti.`,
+  report:'I report su 6 o 12 mesi e quelli con più profili insieme fanno parte di Plus. Il PDF fino a 90 giorni resta gratis.',
+};
 function renderPlus(){
   const st=statoSpazio(uso,piano);
   const plus=piano.id==='plus';
+  const store=testiStore();
   document.getElementById('plusPiano').textContent=piano.nome;
   document.getElementById('plusUso').textContent=testoUso(st);
   const barra=document.getElementById('plusBarra');
   barra.style.width=percentuale(st)+'%';
   barra.parentElement.className='progress'+(st.livello==='pieno'?' full':st.livello==='avviso'?' warn':'');
-  document.getElementById('plusNota').textContent=motivoPlus==='pieno'&&!plus
-    ? 'Questi file non ci stanno nello spazio gratuito. Puoi passare a Plus oppure eliminare documenti che non ti servono più.'
-    : plus ? `Hai ${fmtSpazio(PIANI.plus.byte)} per foto e PDF, per tutti i profili del tuo account.`
-    : `Il piano gratuito comprende ${fmtSpazio(PIANI.gratuito.byte)} per foto e PDF (circa 250 pagine fotografate), per tutti i profili del tuo account. Tutto il resto di Cerottino è gratis.`;
+  const nProf=profili.length;
+  document.getElementById('plusNota').textContent=(motivoPlus&&!plus&&NOTE_MOTIVO[motivoPlus])
+    || (plus ? `Hai ${fmtSpazio(PIANI.plus.byte)} per foto e PDF e profili illimitati (ora ${nProf}).`
+             : `Gratis: ${fmtSpazio(PIANI.gratuito.byte)} per foto e PDF (circa 250 pagine) e ${PIANI.gratuito.profili} profili. Ne usi ${Math.min(nProf,99)} di ${PIANI.gratuito.profili}.`);
   const corpo=document.getElementById('plusCorpo');
+  const inArrivo=`<div class="group-label">In arrivo con Plus</div><ul class="vantaggi piccoli">${FUNZIONI_IN_ARRIVO.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
   if(plus){
     const fino=regaloPlus?.fino?.toMillis?.();
-    corpo.innerHTML=`<p class="note-text">Grazie per sostenere Cerottino!${fino&&!acquistiDisponibili(isNative)?` Plus è attivo fino al ${esc(fmtData(fino))}.`:''}</p>`+
-      (acquistiDisponibili(isNative)?`<div class="modal-actions"><button class="btn btn-soft btn-full" onclick="gestisciPlus()">Gestisci abbonamento</button></div>`:'');
+    corpo.innerHTML=`<p class="note-text">Grazie per sostenere Cerottino!${fino&&!acquistiDisponibili()?` Plus è attivo fino al ${esc(fmtData(fino))}.`:''}</p>`+inArrivo+
+      (acquistiDisponibili()?`<div class="modal-actions"><button class="btn btn-soft btn-full" onclick="gestisciPlus()">Gestisci abbonamento</button></div>`:'');
     return;
   }
   let html=`<div class="group-label">Cerottino Plus</div>
-    <ul class="vantaggi">
-      <li><b>${fmtSpazio(PIANI.plus.byte)}</b> per foto e PDF di ricette, referti e certificati</li>
-      <li>Vale per tutti i profili: familiari e animali</li>
-      <li>Sostieni un'app senza pubblicità e che non vende i tuoi dati</li>
-    </ul>`;
-  if(acquistiDisponibili(isNative)){
+    <ul class="vantaggi">${FUNZIONI_PLUS.map(f=>`<li><b>${esc(f.titolo)}</b><br><span class="row-sub" style="white-space:normal">${esc(f.testo)}</span></li>`).join('')}</ul>`;
+  // Piani: quelli veri dello store se ci sono, altrimenti i prezzi indicativi (solo da vedere).
+  const daStore=acquistiDisponibili()&&listaOfferte?.length;
+  const piani=daStore?listaOfferte:CONFIG_ABBONAMENTI.prezziIndicativi;
+  const sel=opzionePlus||piani[0]?.id;
+  const cliccabili=daStore||acquistoWebDisponibile();
+  html+=`<div class="piani">${piani.map(o=>`<button class="piano-opz ${cliccabili&&o.id===sel?'sel':''}" ${cliccabili?`onclick="scegliPlus(${jsArg(o.id)})"`:'tabindex="-1" style="cursor:default"'}><span><b>${esc(o.titolo)}</b>${o.nota?`<br><span class="row-sub">${esc(o.nota)}</span>`:''}</span><span>${esc(o.prezzo)}</span></button>`).join('')}</div>`;
+  if(acquistiDisponibili()){
     html+=listaOfferte?.length
-      ? `<div class="piani">${listaOfferte.map(o=>`<button class="piano-opz ${o.id===opzionePlus?'sel':''}" onclick="scegliPlus(${jsArg(o.id)})"><b>${esc(o.titolo)}</b><span>${esc(o.prezzo)}</span></button>`).join('')}</div>
-         <div class="modal-actions"><button class="btn btn-primary btn-full" id="btnAbbonati" onclick="abbonatiPlus()">Abbonati</button>
+      ? `<div class="modal-actions"><button class="btn btn-primary btn-full" id="btnAbbonati" onclick="abbonatiPlus()">Abbonati</button>
          <button class="btn btn-plain btn-full" onclick="ripristinaPlus()">Ripristina acquisti</button></div>`
       : `<p class="note-text" style="text-align:center">${listaOfferte?'Abbonamenti non disponibili in questo momento.':'Carico i prezzi…'}</p>
          <div class="modal-actions"><button class="btn btn-plain btn-full" onclick="ripristinaPlus()">Ripristina acquisti</button></div>`;
-    html+=`<p class="note-text" style="font-size:12px">Pagamento con il tuo ID Apple. L'abbonamento si rinnova automaticamente allo stesso prezzo finché non lo annulli; puoi annullarlo quando vuoi da Impostazioni → il tuo nome → Abbonamenti, almeno 24 ore prima del rinnovo. Se lo annulli o scade, i documenti salvati restano tutti: semplicemente non potrai aggiungerne finché non torni sotto i ${fmtSpazio(PIANI.gratuito.byte)}. <a href="termini.html">Termini d'uso</a> · <a href="privacy.html">Privacy</a></p>`;
+  }else if(acquistoWebDisponibile()){
+    html+=`<div class="modal-actions"><button class="btn btn-primary btn-full" onclick="abbonatiPlusWeb()">Abbonati</button></div>
+      <p class="note-text">Hai già Plus sull'app per iPhone o Android? Vale anche qui, con lo stesso account.</p>`;
   }else if(isNative){
-    html+=`<p class="note-text">Plus arriverà a breve (indicativamente ${esc(CONFIG_ABBONAMENTI.prezziIndicativi.mensile)} oppure ${esc(CONFIG_ABBONAMENTI.prezziIndicativi.annuale)}). Intanto puoi liberare spazio eliminando i documenti che non ti servono più.</p>`;
+    html+=`<p class="note-text">Plus arriverà a breve. Intanto tutto quello che ti serve per prendere bene le medicine resta gratis.</p>`;
   }else{
-    html+=`<p class="note-text">Plus si attiva dall'app Cerottino per iPhone e vale anche qui sul web, con lo stesso account.</p>`;
+    html+=`<p class="note-text">Plus si attiva dall'app Cerottino per iPhone o Android e vale anche qui sul web, con lo stesso account.</p>`;
   }
+  if(acquistiDisponibili()||acquistoWebDisponibile()){
+    html+=`<p class="note-text" style="font-size:12px">${esc(store.pagamento)}. L'abbonamento si rinnova automaticamente allo stesso prezzo finché non lo annulli; puoi annullarlo quando vuoi da ${esc(store.annulla)}, almeno 24 ore prima del rinnovo. Il piano Famiglia si condivide con "In famiglia" dello store, dove disponibile. Se lo annulli o scade non perdi nulla: documenti e profili restano tutti, semplicemente non ne potrai aggiungere oltre i limiti gratuiti. <a href="termini.html">Termini d'uso</a> · <a href="privacy.html">Privacy</a></p>`;
+  }
+  html+=inArrivo+`<div class="group-label">Gratis per sempre</div><ul class="vantaggi piccoli">${GRATIS_PER_SEMPRE.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
   corpo.innerHTML=html;
 }
 window.apriSpazio=motivo=>{
@@ -2480,7 +2574,7 @@ window.apriSpazio=motivo=>{
   renderPlus();
   openModal('modalPlus');
   riallineaSpazio();
-  if(acquistiDisponibili(isNative)&&!listaOfferte){
+  if(acquistiDisponibili()&&!listaOfferte){
     offerte().then(l=>{ listaOfferte=l; opzionePlus=(l.find(o=>o.id==='annuale')||l[0])?.id||null; })
       .catch(e=>{ console.error('Offerte:',e); listaOfferte=[]; })
       .finally(()=>renderPlus());
@@ -2488,7 +2582,7 @@ window.apriSpazio=motivo=>{
 };
 window.scegliPlus=id=>{ opzionePlus=id; renderPlus(); };
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-// Dopo l'acquisto Apple avvisa RevenueCat, che mette il segno "plus" sull'account Firebase:
+// Dopo l'acquisto lo store avvisa RevenueCat, che mette il segno "plus" sull'account Firebase:
 // rileggiamo il token per qualche secondo finché non arriva.
 async function attendiPlus(){
   const stato=document.getElementById('plusStato');
@@ -2504,19 +2598,28 @@ window.abbonatiPlus=async()=>{
   const o=listaOfferte?.find(x=>x.id===opzionePlus); if(!o) return;
   const btn=document.getElementById('btnAbbonati'); if(btn) btn.disabled=true;
   const stato=document.getElementById('plusStato');
-  stato.textContent='Apro l\'App Store…';
+  stato.textContent='Apro lo store…';
   try{
     if(await compra(o.pacchetto)) await attendiPlus();
     else stato.textContent='';
   }catch(e){ console.error(e); stato.textContent='Acquisto non riuscito. Riprova tra poco.'; }
   finally{ const b=document.getElementById('btnAbbonati'); if(b) b.disabled=false; }
 };
+// Sul web: pagina di pagamento di RevenueCat (Stripe). Al ritorno nella pagina rileggiamo il piano.
+window.abbonatiPlusWeb=()=>{
+  if(!uid) return;
+  window.open(linkAcquistoWeb(uid),'_blank','noopener');
+  document.getElementById('plusStato').textContent='Completa il pagamento nella pagina che si è aperta: Plus si attiva da solo.';
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&uid&&piano.id!=='plus'&&document.getElementById('modalPlus').style.display==='flex') attendiPlus();
+});
 window.ripristinaPlus=async()=>{
   const stato=document.getElementById('plusStato');
   stato.textContent='Controllo i tuoi acquisti…';
   try{
     if(await ripristina()) await attendiPlus();
-    else stato.textContent='Nessun abbonamento attivo trovato per questo ID Apple.';
+    else stato.textContent='Nessun abbonamento attivo trovato per questo account dello store.';
   }catch(e){ console.error(e); stato.textContent='Non riesco a controllare gli acquisti. Riprova tra poco.'; }
 };
 window.gestisciPlus=async()=>{ window.open(await urlGestione(),'_blank'); };
@@ -2611,9 +2714,19 @@ function renderAderenza(){
 
 let storicoGiorni=30;
 window.apriStorico = () => { renderStorico(); openModal('modalStorico'); };
-window.setPeriodoStorico = g => { storicoGiorni=g; renderStorico(); };
+window.setPeriodoStorico = g => {
+  // 6 e 12 mesi fanno parte dei report avanzati di Plus.
+  if(PERIODI_REPORT.find(p=>p.giorni===g)?.plus&&piano.id!=='plus'){ apriSpazio('report'); return; }
+  storicoGiorni=g; renderStorico();
+};
+window.cambiaPdfTutti = el => {
+  if(el.checked&&piano.id!=='plus'){ el.checked=false; apriSpazio('report'); }
+};
 function renderStorico(){
-  document.querySelectorAll('#storicoPeriodo button').forEach(b=>b.classList.toggle('on',+b.dataset.g===storicoGiorni));
+  document.querySelectorAll('#storicoPeriodo button,#storicoPeriodoPlus button').forEach(b=>b.classList.toggle('on',+b.dataset.g===storicoGiorni));
+  document.querySelectorAll('#modalStorico .badge-plus').forEach(b=>b.style.display=piano.id==='plus'?'none':'');
+  document.getElementById('rigaPdfTutti').style.display=profili.length>1?'':'none';
+  if(piano.id!=='plus'){ document.getElementById('chkPdfTutti').checked=false; if(storicoGiorni>90) storicoGiorni=30; }
   const animale=isAnimale(profiloAttivo());
   document.getElementById('btnPdf').innerHTML=`${ic('share','sm')}Esporta PDF per il ${animale?'veterinario':'medico'}`;
   const oggi=oggiLocale();
@@ -2647,13 +2760,79 @@ function renderStorico(){
 
 // ---- EXPORT PDF ----
 function base64Da(bytes){ let s=''; for(let i=0;i<bytes.length;i+=0x8000) s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)); return btoa(s); }
+// ---- ESPORTAZIONE COMPLETA (gratis per tutti: è un diritto, art. 20 GDPR) ----
+async function salvaOCondividi(bytes, nomeFile, tipo, titolo){
+  if(isNative&&Filesystem&&Share){
+    const { uri } = await Filesystem.writeFile({ path:nomeFile, data:base64Da(bytes), directory:'CACHE' });
+    await Share.share({ title:titolo, url:uri, dialogTitle:titolo });
+    return;
+  }
+  const file=new File([bytes],nomeFile,{type:tipo});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({ files:[file], title:titolo }); return; }
+  const url=URL.createObjectURL(file);
+  const a=document.createElement('a'); a.href=url; a.download=nomeFile; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+window.esportaDati = async () => {
+  if(!uid) return;
+  const btn=document.getElementById('btnEsportaDati');
+  const stato=document.getElementById('esportaStato');
+  const testoPrima=stato.textContent;
+  btn.disabled=true;
+  try{
+    stato.textContent='Raccolgo i dati…';
+    const prof=await getDocs(query(collection(db,'users',uid,'profili'),orderBy('createdAt','asc')));
+    const dati=[];
+    for(const p of prof.docs){
+      const leggi=async sub=>(await getDocs(collection(db,'users',uid,'profili',p.id,sub))).docs.map(d=>({id:d.id,...d.data()}));
+      const [medicinali,terapie,documenti]=await Promise.all([leggi('medicinali'),leggi('terapie'),leggi('documenti')]);
+      const { contato, ...profilo }=p.data();
+      dati.push({ profilo:{ id:p.id, ...profilo }, medicinali, terapie, documenti });
+    }
+    const u=auth.currentUser;
+    const { file, cartellaDi }=fileEsportazione(dati,{ account:{ email:u?.email||'', accesso:(u?.providerData||[]).map(p=>p.providerId) } });
+    // Allegati: uno per uno, nella cartella documenti/ del profilo.
+    const allegati=dati.flatMap(d=>d.documenti.flatMap(doc=>(doc.allegati||[]).map((a,i)=>({ a, doc, dir:cartellaDi[d.profilo.id] }))));
+    const usati=new Set();
+    for(const [n,{a,doc,dir}] of allegati.entries()){
+      if(!a?.path) continue;
+      stato.textContent=`Scarico i file allegati (${n+1} di ${allegati.length})…`;
+      try{
+        const blob=await getBlob(sRef(storage,a.path));
+        let nome=`${dir}/documenti/${doc.data||'senza-data'}-${nomeSicuro(doc.titolo,'documento')}`;
+        let k=1, finale=nome; while(usati.has(finale)) finale=`${nome}-${++k}`;
+        usati.add(finale);
+        file.push({ nome:`${finale}.${a.tipo==='pdf'?'pdf':'jpg'}`, dati:new Uint8Array(await blob.arrayBuffer()) });
+      }catch(e){ console.error('Allegato non scaricato:',e); }
+    }
+    stato.textContent='Preparo il file…';
+    const zip=creaZip(file);
+    await salvaOCondividi(zip,`Cerottino-dati-${oggiLocale()}.zip`,'application/zip','I miei dati di Cerottino');
+    stato.textContent=testoPrima;
+  }catch(e){
+    if(e?.name!=='AbortError'&&!/cancel/i.test(e?.message||'')){ console.error(e); showToast('Esportazione non riuscita, riprova'); }
+    stato.textContent=testoPrima;
+  }finally{ btn.disabled=false; }
+};
+
 window.esportaPdf = async () => {
   const p=profiloAttivo();
   const btn=document.getElementById('btnPdf'); btn.disabled=true;
   try{
-    const bytes=creaRapportoPdf({ profilo:p, terapie, medicinali, giorni:storicoGiorni });
-    const nomeFile=`Cerottino-${normRicerca(p?.nome||'profilo').replace(/ /g,'-')||'profilo'}-${oggiLocale()}.pdf`;
-    const titolo=`Riepilogo terapie di ${p?.nome||''}`;
+    const tutti=piano.id==='plus'&&profili.length>1&&document.getElementById('chkPdfTutti').checked;
+    let bytes;
+    if(tutti){
+      // Report avanzato (Plus): leggiamo farmaci e terapie di ogni profilo.
+      const dati=[];
+      for(const pr of profili){
+        if(pr.id===currentProfiloId){ dati.push({ profilo:pr, terapie, medicinali }); continue; }
+        const [ts,ms]=await Promise.all([getDocs(collection(db,'users',uid,'profili',pr.id,'terapie')),getDocs(collection(db,'users',uid,'profili',pr.id,'medicinali'))]);
+        dati.push({ profilo:pr, terapie:ts.docs.map(d=>({id:d.id,...d.data()})), medicinali:ms.docs.map(d=>({id:d.id,...d.data()})) });
+      }
+      bytes=creaRapportoFamigliaPdf({ profili:dati, giorni:storicoGiorni });
+    }else bytes=creaRapportoPdf({ profilo:p, terapie, medicinali, giorni:storicoGiorni });
+    const nomeFile=`Cerottino-${tutti?'famiglia':(normRicerca(p?.nome||'profilo').replace(/ /g,'-')||'profilo')}-${oggiLocale()}.pdf`;
+    const titolo=tutti?'Riepilogo terapie di più profili':`Riepilogo terapie di ${p?.nome||''}`;
     if(isNative&&Filesystem&&Share){
       // Nell'app iOS: salviamo il file nella cache e apriamo il menu Condividi (Mail, WhatsApp, Stampa, File...).
       const { uri } = await Filesystem.writeFile({ path:nomeFile, data:base64Da(bytes), directory:'CACHE' });
