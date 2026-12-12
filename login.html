@@ -318,7 +318,10 @@ window.doLoginApple = async () => {
     await signInWithCredential(auth, cred);
   } catch (e) {
     console.error(e);
-    msg('Accesso con Apple non riuscito. Serve l\'account sviluppatore Apple a pagamento: per ora usa Google.');
+    // Se l'utente chiude il foglio di Apple non è un errore: torniamo semplicemente alla pagina.
+    const annullato = /cancel|1001/i.test(String(e?.code || e?.message || e));
+    msg(annullato ? 'Accedi per ritrovare i tuoi medicinali su tutti i dispositivi.'
+      : 'Accesso con Apple non riuscito. Controlla la connessione e riprova, oppure usa Google o la tua email.');
     busy(false);
   }
 };
