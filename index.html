@@ -551,7 +551,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <p class="note-text">Cerottino ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
     <div class="group-label">Account</div>
     <div class="group">
-      <button class="row" onclick="esci()"><span class="row-main row-title">Esci</span></button>
+      <button class="row" onclick="chiediEsci()"><span class="row-main row-title">Esci</span></button>
       <button class="row danger" onclick="openModal('modalEliminaAccount');closeModal('modalImpostazioni')"><span class="row-main row-title">Elimina account</span></button>
     </div>
   </div>
@@ -692,6 +692,34 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: CONFERMA USCITA -->
+<div class="modal-overlay" id="modalEsci" style="display:none;z-index:220" onclick="closeModalOutside(event,'modalEsci')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Vuoi uscire?</div><button class="link-btn" onclick="closeModal('modalEsci')">Annulla</button></div>
+    <p class="note-text" style="margin-top:0">I tuoi profili, farmaci, terapie e documenti restano salvati: li ritrovi quando rientri.</p>
+    <p class="note-text" id="esciAccesso"></p>
+    <p class="note-text" id="esciPromemoria" style="display:none">Finché non rientri, su questo telefono non riceverai i promemoria delle terapie.</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="btnEsciConferma" onclick="confermaEsci()">Esci</button>
+      <button class="btn btn-plain btn-full" onclick="closeModal('modalEsci')">Resta nell'account</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ELIMINA ACCOUNT, SECONDA CONFERMA -->
+<div class="modal-overlay" id="modalEliminaConferma" style="display:none;z-index:230" onclick="closeModalOutside(event,'modalEliminaConferma')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Sei proprio sicuro?</div><button class="link-btn" onclick="closeModal('modalEliminaConferma')">Annulla</button></div>
+    <p class="note-text" style="margin-top:0" id="eliminaRiepilogo"></p>
+    <p class="note-text"><b>Non potremo recuperarli in nessun modo</b>, nemmeno scrivendo all'assistenza.</p>
+    <p class="note-text">Se vuoi solo smettere di usare Cerottino per un po', puoi semplicemente uscire: i dati restano salvati.</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" onclick="closeModal('modalEliminaConferma')">No, tieni il mio account</button>
+      <button class="btn btn-danger-soft btn-full" onclick="closeModal('modalEliminaConferma');document.getElementById('modalEliminaAccount').style.display='flex';eliminaAccount()">Sì, elimina tutto per sempre</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: ELIMINA ACCOUNT -->
 <div class="modal-overlay" id="modalEliminaAccount" style="display:none" onclick="closeModalOutside(event,'modalEliminaAccount')">
   <div class="modal">
@@ -706,9 +734,13 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     </ul>
     <p class="note-text">L'operazione non si può annullare. Per sicurezza ti chiederemo di confermare il tuo account.</p>
     <p class="note-text" id="eliminaNotaPlus" style="display:none"></p>
+    <div class="group-label">Prima di eliminare</div>
+    <div class="group">
+      <button class="row" onclick="esportaDati('btnEsportaPrima','esportaStatoPrima')" id="btnEsportaPrima"><span class="row-main"><span class="row-title" style="display:block">Scarica una copia dei tuoi dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStatoPrima">File ZIP con profili, farmaci, terapie, documenti e allegati. Dopo l'eliminazione non sarà più possibile.</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
     <label class="check-row" for="chkElimina" style="margin-top:16px"><input type="checkbox" id="chkElimina" onchange="document.getElementById('btnEliminaAccount').disabled=!this.checked"/>Ho capito, voglio eliminare tutto</label>
     <div class="modal-actions">
-      <button class="btn btn-danger-soft btn-full" id="btnEliminaAccount" disabled onclick="eliminaAccount()">Elimina definitivamente</button>
+      <button class="btn btn-danger-soft btn-full" id="btnEliminaAccount" disabled onclick="closeModal('modalEliminaAccount');openModal('modalEliminaConferma')">Continua</button>
       <div class="note-text" id="eliminaStato" style="text-align:center;margin:0"></div>
     </div>
   </div>
@@ -1508,6 +1540,23 @@ async function chiudiSessione() {
   }
 }
 
+// Conferma prima di uscire (dalla pagina Account). esciDalBlocco esce senza chiedere.
+window.chiediEsci = () => {
+  const user = auth.currentUser;
+  const m = user ? metodoPerConferma(user.providerData, metodoIngresso) : null;
+  const come = m === 'password' ? 'la tua email e la password' : m === 'apple.com' ? 'di nuovo Accedi con Apple' : m ? 'di nuovo Accedi con Google' : '';
+  document.getElementById('esciAccesso').textContent = come ? 'Per rientrare userai ' + come + (m === 'password' && user?.email ? ' (' + user.email + ').' : '.') : '';
+  document.getElementById('esciPromemoria').style.display = isNative ? '' : 'none';
+  document.getElementById('btnEsciConferma').disabled = false;
+  closeModal('modalImpostazioni');
+  openModal('modalEsci');
+};
+window.confermaEsci = async () => {
+  document.getElementById('btnEsciConferma').disabled = true;
+  try { await window.esci(); }
+  catch (e) { console.error(e); document.getElementById('btnEsciConferma').disabled = false; showToast('Uscita non riuscita, riprova'); }
+};
+
 window.esci = async () => {
   await chiudiSessione();
   await signOut(auth);
@@ -2009,7 +2058,7 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
+window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -2938,10 +2987,10 @@ async function salvaOCondividi(bytes, nomeFile, tipo, titolo){
   const a=document.createElement('a'); a.href=url; a.download=nomeFile; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
-window.esportaDati = async () => {
+window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
   if(!uid) return;
-  const btn=document.getElementById('btnEsportaDati');
-  const stato=document.getElementById('esportaStato');
+  const btn=document.getElementById(btnId);
+  const stato=document.getElementById(statoId);
   const testoPrima=stato.textContent;
   btn.disabled=true;
   try{
