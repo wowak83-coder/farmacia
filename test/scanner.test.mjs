@@ -53,3 +53,20 @@ test('NRE in due codici a barre', () => {
   assert.equal(s.aggiungi(['1200A']).fine, undefined);
   assert.equal(s.aggiungi(['1234567890']).fine.nre, '1200A1234567890');
 });
+
+test('bollino con più codici: vince il codice AIC che il catalogo conosce, senza fermarsi sugli altri', () => {
+  const cat = { '004763330': 'Aspirina C' };
+  const ora = orologio();
+  const s = new Sessione({ riconosci: l => cat[l.aic] ? { nome: cat[l.aic] } : null, testo: true, ora });
+  // numero progressivo (9 cifre, non nel catalogo) e Data Matrix sconosciuto: non deve fermarsi
+  let st = s.aggiungi(['050920632', 'XK29-ABC']);
+  ora.avanti(10000);
+  st = s.aggiungi();
+  assert.equal(st.fine, undefined);
+  // poi legge il Code 32 dell'AIC
+  st = s.aggiungi(['04KCQ2']);
+  assert.match(st.suggerimento, /Aspirina C/);
+  st = s.aggiungi([], ['Scad. 05/2028']);
+  assert.equal(st.fine.aic, '004763330');
+  assert.equal(st.fine.scadenza, '2028-05');
+});

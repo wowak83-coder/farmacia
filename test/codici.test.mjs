@@ -74,3 +74,11 @@ test('codice NRE dal promemoria', () => {
   assert.equal(nreDa([], ['CODICE NRE 1200A 1234567890']), '1200A1234567890');              // dal testo
   assert.equal(nreDa(['RSSMRA80A01H501U'], []), '');                                          // il codice fiscale no
 });
+
+test('bollino: codice a barre Code 32 (Aspirina C 20 cpr, A004763330)', () => {
+  const r = leggiCodice('04KCQ2');
+  assert.equal(r.tipo, 'aic');
+  assert.equal(r.aic, '004763330');
+  assert.equal(leggiCodice('*04KCQ2*').aic, '004763330');
+  assert.equal(leggiCodice('04KCQ3').tipo, 'sconosciuto');   // cifra di controllo sbagliata
+});

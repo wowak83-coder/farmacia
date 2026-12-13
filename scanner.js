@@ -72,6 +72,7 @@ export class Sessione {
     this.codici = new Set(); this.testi = new Set();
     this.l = { tipo: 'sconosciuto', aic: '', gtin: '', scadenza: '', lotto: '', seriale: '', grezzo: '', scadenzaDaTesto: false };
     this.daQuando = {}; this.sconosciutoDa = null;
+    this.aicVisti = [];   // sul bollino ci sono più codici a 9 cifre (AIC e numero progressivo): vince quello nel catalogo
   }
 
   // Aggiunge quello che si vede ora; restituisce { fine, suggerimento, salta }.
@@ -89,7 +90,7 @@ export class Sessione {
     for (const c of nuovi) {
       const x = leggiCodice(c);
       if (x.tipo === 'sconosciuto') { this.sconosciutoDa ??= this.ora(); continue; }
-      if (!l.aic && x.aic) l.aic = x.aic;
+      if (x.aic && !this.aicVisti.includes(x.aic)) this.aicVisti.push(x.aic);
       if (!l.gtin && x.gtin) l.gtin = x.gtin;
       if (x.scadenza && (!l.scadenza || l.scadenzaDaTesto)) { l.scadenza = x.scadenza; l.scadenzaDaTesto = false; }
       if (!l.lotto && x.lotto) l.lotto = x.lotto;
@@ -102,8 +103,12 @@ export class Sessione {
       if (!l.lotto) l.lotto = lottoDaTesti([...this.testi]);
     }
 
+    // Tra i codici a 9 cifre visti si sceglie quello che il catalogo riconosce.
+    let voce = null;
+    for (const aic of this.aicVisti) { voce = this.riconosci({ ...l, aic }); if (voce) { l.aic = aic; break; } }
+    if (!voce && l.gtin) voce = this.riconosci({ ...l, aic: '' });
+    if (!voce && !l.aic && this.aicVisti.length) l.aic = this.aicVisti[0];
     const haCodice = !!(l.aic || l.gtin);
-    const voce = haCodice ? this.riconosci({ ...l }) : null;
     const t = k => (this.daQuando[k] ??= this.ora(), this.ora() - this.daQuando[k]);
     if (voce && l.scadenza) return { fine: this.risultato() };
     if (voce) {
@@ -116,7 +121,9 @@ export class Sessione {
       };
     }
     if (haCodice || l.scadenza) {
-      if (t('parziale') > ATTESA_PARZIALE) return { fine: this.risultato() };
+      // Ci si ferma da soli solo con scadenza letta e nessun codice AIC (dispositivi medici, molti veterinari):
+      // un codice a 9 cifre non riconosciuto (es. il numero progressivo del bollino) non basta mai.
+      if (l.scadenza && !this.aicVisti.length && t('parziale') > ATTESA_PARZIALE) return { fine: this.risultato() };
       return {
         suggerimento: (l.scadenza ? 'Ho letto la scadenza. ' : 'Ho letto il codice. ') +
           'Per riconoscere il farmaco inquadra anche il codice a barre lungo della scatola (codice AIC)',

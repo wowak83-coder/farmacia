@@ -106,6 +106,25 @@ export function scadenzaDaGs1(v) {
   return `20${v.slice(0, 2)}-${v.slice(2, 4)}`;
 }
 
+// Il codice a barre del bollino è in "Code 32" (codice farmaceutico italiano): il codice AIC a 9 cifre
+// scritto in base 32 con 6 caratteri Code 39 (es. "04KCQ2" = AIC 004763330, stampato sotto come "A004763330").
+// Un lettore Code 39 restituisce i 6 caratteri: qui li riconvertiamo e controlliamo la cifra di controllo.
+const BASE32 = '0123456789BCDFGHJKLMNPQRSTUVWXYZ';
+function controlloCode32(d) {
+  let somma = 0;
+  for (let i = 0; i < 8; i++) { let v = +d[i]; if (i % 2 === 1) { v *= 2; if (v > 9) v -= 9; } somma += v; }
+  return somma % 10 === +d[8];
+}
+export function aicDaCode32(testo) {
+  const t = String(testo || '').toUpperCase().replace(/^\*|\*$/g, '');
+  if (!/^[0-9BCDFGHJKLMNPQRSTUVWXYZ]{6}$/.test(t)) return '';
+  let n = 0;
+  for (const c of t) n = n * 32 + BASE32.indexOf(c);
+  if (n >= 1e9) return '';
+  const d = String(n).padStart(9, '0');
+  return controlloCode32(d) ? d : '';
+}
+
 function aicDa(v) {
   const m = String(v || '').replace(/\s/g, '').match(/^A?(\d{9})$/i);
   return m ? m[1] : '';
@@ -114,9 +133,12 @@ function aicDa(v) {
 // Restituisce { tipo, aic, gtin, scadenza, lotto, seriale, grezzo }.
 // tipo: 'gs1' | 'aic' | 'ean' | 'sconosciuto'
 export function leggiCodice(testo) {
-  const grezzo = String(testo || '').trim();
+  const grezzo = String(testo || '').trim().replace(/^\*(.+)\*$/, '$1');
   const r = { tipo: 'sconosciuto', aic: '', gtin: '', scadenza: '', lotto: '', seriale: '', grezzo };
   if (!grezzo) return r;
+
+  const c32 = aicDaCode32(grezzo);
+  if (c32) return { ...r, tipo: 'aic', aic: c32 };
 
   const aic = aicDa(grezzo);
   if (aic && (/^A/i.test(grezzo) || grezzo.length === 9)) return { ...r, tipo: 'aic', aic };
