@@ -8,7 +8,7 @@
 import { leggiCodice, scadenzaDaTesti, lottoDaTesti, nreDa, aicDaTesti } from './codici.js';
 
 // Compare nei dettagli della scansione: serve a capire se sul telefono c'è la versione giusta.
-export const VERSIONE_LETTORE = 'lettore 5';
+export const VERSIONE_LETTORE = 'lettore 6';
 
 const FORMATI = ['DataMatrix', 'Code39', 'EAN-13', 'EAN-8', 'UPC-A', 'Code128', 'QRCode'];
 const OPZIONI = { formats: FORMATI, tryHarder: true, textMode: 'HRI', maxNumberOfSymbols: 4 };
@@ -62,6 +62,15 @@ async function leggiFoto(zx, file) {
 }
 
 const ICONA_FOTO = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+
+// Riga di dettagli tecnici sotto la fotocamera: nascosta di default, si attiva tenendo premuta
+// la nota del catalogo AIFA (in Armadietto, "+") per un secondo. Serve solo per capire i casi che non vanno.
+export const diagnostica = () => { try { return localStorage.getItem('cerottino-diagnostica') === '1'; } catch { return false; } };
+export function cambiaDiagnostica() {
+  const on = !diagnostica();
+  try { on ? localStorage.setItem('cerottino-diagnostica', '1') : localStorage.removeItem('cerottino-diagnostica'); } catch {}
+  return on;
+}
 
 const meseAnnoLeggibile = s => s.slice(5, 7) + '/' + s.slice(0, 4);
 
@@ -218,7 +227,7 @@ function scansionaNativo(S, opz) {
     const gestisci = st => {
       if (finito) return;
       if (st.fine) return fine(st.fine);
-      const agg = { suggerimento: st.suggerimento || SUGGERIMENTO[opz.modo], salta: st.salta || '', dettagli: sess.dettagli() };
+      const agg = { suggerimento: st.suggerimento || SUGGERIMENTO[opz.modo], salta: st.salta || '', dettagli: diagnostica() ? sess.dettagli() : '' };
       const ora = JSON.stringify(agg);
       if (ora !== ultimo) { ultimo = ora; S.aggiorna(agg).catch(() => {}); }
     };
@@ -298,7 +307,7 @@ function scansionaWeb(opz) {
     const gestisci = st => {
       if (st.fine) return chiudi(st.fine), true;
       if (st.suggerimento) dici(st.suggerimento);
-      ov.querySelector('.scan-dettagli').textContent = sess.dettagli();
+      ov.querySelector('.scan-dettagli').textContent = diagnostica() ? sess.dettagli() : '';
       salta.hidden = !st.salta;
       if (st.salta) salta.textContent = st.salta;
       return false;
