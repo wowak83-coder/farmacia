@@ -7,6 +7,8 @@
 //  - EAN-13 / UPC (parafarmaci, integratori).
 // Tutte le funzioni sono "pure": nessun accesso a rete o pagina, così si possono provare anche con Node.
 
+import { normalizzaNre, trovaNre } from './contatti.js';
+
 const GS = '\u001d';
 
 // Application Identifier GS1 che ci interessano. n = lunghezza fissa, max = lunghezza variabile.
@@ -140,4 +142,64 @@ export function leggiCodice(testo) {
 export function migliore(letture) {
   const punti = l => l.tipo === 'gs1' ? (l.aic ? 5 : 4) : l.tipo === 'aic' ? 3 : l.tipo === 'ean' ? 2 : 0;
   return letture.slice().sort((a, b) => punti(b) - punti(a))[0] || null;
+}
+
+// ---- Testo stampato sulla confezione (solo con il lettore nativo di iPhone, che riconosce anche il testo) ----
+
+const MESI = { GEN: 1, JAN: 1, FEB: 2, MAR: 3, APR: 4, MAG: 5, MAY: 5, GIU: 6, JUN: 6, LUG: 7, JUL: 7, AGO: 8, AUG: 8,
+  SET: 9, SEP: 9, OTT: 10, OCT: 10, NOV: 11, DIC: 12, DEC: 12 };
+const PAROLA_SCAD = /\b(?:SCAD(?:ENZA)?|SCAD\.|EXP(?:IRY)?|EXP\.|EX|USE\s*BY|UTILIZZARE\s*ENTRO|DA\s*CONSUMARSI|VAL(?:IDO)?)\b\.?/;
+const PAROLA_PROD = /\b(?:PROD|MFG|MFD|FAB|PRODUZIONE|DATA\s*DI\s*PRODUZIONE|PRODOTTO)\b/;
+
+function annoPieno(a) { a = +a; return a < 100 ? 2000 + a : a; }
+function meseAnno(m, a) {
+  m = +m; a = annoPieno(a);
+  if (!(m >= 1 && m <= 12) || a < 2015 || a > 2045) return '';
+  return `${a}-${String(m).padStart(2, '0')}`;
+}
+
+// Prima data riconoscibile in un pezzo di testo: "10/2027", "10.2027", "10 2027", "2027-10", "31/10/27", "OTT 2027", "10/27".
+export function dataDaTesto(s) {
+  s = String(s || '').toUpperCase();
+  let m;
+  if ((m = s.match(/\b(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4}|\d{2})\b/))) return meseAnno(m[2], m[3]);
+  if ((m = s.match(/\b(20\d{2})\s*[\/\-.]\s*(\d{1,2})\b/))) return meseAnno(m[2], m[1]);
+  if ((m = s.match(/\b(\d{1,2})\s*[\/\-. ]\s*(20\d{2})\b/))) return meseAnno(m[1], m[2]);
+  if ((m = s.match(/\b(GEN|JAN|FEB|MAR|APR|MAG|MAY|GIU|JUN|LUG|JUL|AGO|AUG|SET|SEP|OTT|OCT|NOV|DIC|DEC)[A-Z]*\.?\s*[\/\-. ]?\s*(20\d{2}|\d{2})\b/))) return meseAnno(MESI[m[1]], m[2]);
+  if ((m = s.match(/\b(\d{1,2})\s*[\/\-.]\s*(\d{2})\b/))) return meseAnno(m[1], m[2]);
+  return '';
+}
+
+// Scadenza dai testi letti. Vince una data vicino a "SCAD"/"EXP"; altrimenti una riga che è solo una data
+// (se ce n'è più d'una si prende la più lontana: la scadenza viene dopo la data di produzione).
+export function scadenzaDaTesti(testi) {
+  const righe = [...new Set((testi || []).map(t => String(t || '').toUpperCase().replace(/\s+/g, ' ').trim()).filter(Boolean))];
+  for (const r of righe) {
+    const k = r.match(PAROLA_SCAD);
+    if (!k) continue;
+    const d = dataDaTesto(r.slice(k.index + k[0].length, k.index + k[0].length + 24));
+    if (d) return d;
+  }
+  // "EXP" da una parte e la data su un'altra riga: succede quando sono stampate su due righe.
+  const sole = righe.filter(r => !PAROLA_PROD.test(r) && /^[\s\d\/\-.A-Z]{4,14}$/.test(r) && /\d{2}/.test(r)).map(dataDaTesto).filter(Boolean);
+  return sole.length ? sole.sort().pop() : '';
+}
+
+export function lottoDaTesti(testi) {
+  for (const t of testi || []) {
+    const m = String(t || '').toUpperCase().match(/\b(?:LOTTO|LOT|BATCH|L\.)[\s:.]*([A-Z0-9][A-Z0-9\-\/]{2,19})\b/);
+    if (m && /\d/.test(m[1])) return m[1];
+  }
+  return '';
+}
+
+// ---- Codice NRE della ricetta elettronica ----
+// Sul promemoria il codice NRE (15 caratteri, es. 1200A1234567890) è stampato come codice a barre,
+// spesso diviso in due: "1200A" e "1234567890". Lo ricomponiamo, oppure lo prendiamo dal testo stampato.
+export function nreDa(codici, testi) {
+  const pezzi = [...new Set((codici || []).map(c => String(c || '').toUpperCase().replace(/[\s*]/g, '')))];
+  for (const p of pezzi) { const n = normalizzaNre(p); if (n) return n; }
+  const inizio = pezzi.filter(p => /^\d{4}A$/.test(p)), fine = pezzi.filter(p => /^\d{10}$/.test(p));
+  for (const a of inizio) for (const b of fine) { const n = normalizzaNre(a + b); if (n) return n; }
+  return trovaNre((testi || []).join('\n'));
 }

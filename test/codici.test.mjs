@@ -46,3 +46,31 @@ test('EAN-13 valido e non valido', () => {
 test('codice interno della boccetta (non serve)', () => {
   assert.equal(leggiCodice('49836E744/4-IT').tipo, 'sconosciuto');
 });
+
+import { scadenzaDaTesti, lottoDaTesti, nreDa } from '../codici.js';
+
+test('scadenza dal testo stampato', () => {
+  assert.equal(scadenzaDaTesti(['EXP 10.2027', 'Lot 815']), '2027-10');
+  assert.equal(scadenzaDaTesti(['SCAD. 03/2026']), '2026-03');
+  assert.equal(scadenzaDaTesti(['Scad 03 2026']), '2026-03');
+  assert.equal(scadenzaDaTesti(['EXP', '10 2027']), '2027-10');            // su due righe
+  assert.equal(scadenzaDaTesti(['PROD 01/2024', 'EXP 01/2027']), '2027-01');
+  assert.equal(scadenzaDaTesti(['01/2024', '01/2027']), '2027-01');         // la più lontana
+  assert.equal(scadenzaDaTesti(['SCAD OTT 2027']), '2027-10');
+  assert.equal(scadenzaDaTesti(['EXP 2028-05']), '2028-05');
+  assert.equal(scadenzaDaTesti(['ScAD 31/05/28']), '2028-05');
+  assert.equal(scadenzaDaTesti(['TACHIPIRINA 500 mg', '20 compresse']), '');
+  assert.equal(scadenzaDaTesti(['Prezzo al pubblico: € 48,50']), '');
+});
+
+test('lotto dal testo stampato', () => {
+  assert.equal(lottoDaTesti(['Lot.: LE2096981', 'Exp.: 10/2027']), 'LE2096981');
+  assert.equal(lottoDaTesti(['20 compresse']), '');
+});
+
+test('codice NRE dal promemoria', () => {
+  assert.equal(nreDa(['1200A', '1234567890', 'RSSMRA80A01H501U'], []), '1200A1234567890');   // in due parti
+  assert.equal(nreDa(['1200A1234567890'], []), '1200A1234567890');
+  assert.equal(nreDa([], ['CODICE NRE 1200A 1234567890']), '1200A1234567890');              // dal testo
+  assert.equal(nreDa(['RSSMRA80A01H501U'], []), '');                                          // il codice fiscale no
+});
