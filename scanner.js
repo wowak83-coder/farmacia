@@ -5,7 +5,10 @@
 // La decisione su quando fermarsi è in Sessione: unisce i codici visti in più inquadrature
 // (es. il codice AIC del bollino per sapere che farmaco è + il Data Matrix per scadenza e lotto).
 
-import { leggiCodice, scadenzaDaTesti, lottoDaTesti, nreDa } from './codici.js';
+import { leggiCodice, scadenzaDaTesti, lottoDaTesti, nreDa, aicDaTesti } from './codici.js';
+
+// Compare nei dettagli della scansione: serve a capire se sul telefono c'è la versione giusta.
+export const VERSIONE_LETTORE = 'lettore 4';
 
 const FORMATI = ['DataMatrix', 'Code39', 'EAN-13', 'EAN-8', 'UPC-A', 'Code128', 'QRCode'];
 const OPZIONI = { formats: FORMATI, tryHarder: true, textMode: 'HRI', maxNumberOfSymbols: 4 };
@@ -72,11 +75,18 @@ export class Sessione {
     this.codici = new Set(); this.testi = new Set();
     this.l = { tipo: 'sconosciuto', aic: '', gtin: '', scadenza: '', lotto: '', seriale: '', grezzo: '', scadenzaDaTesto: false };
     this.daQuando = {}; this.sconosciutoDa = null;
-    this.aicVisti = [];   // sul bollino ci sono più codici a 9 cifre (AIC e numero progressivo): vince quello nel catalogo
+    this.aicVisti = [];
+    this.grezzi = [];     // ultimi codici letti così come arrivano dal lettore, per i dettagli a schermo   // sul bollino ci sono più codici a 9 cifre (AIC e numero progressivo): vince quello nel catalogo
   }
 
   // Aggiunge quello che si vede ora; restituisce { fine, suggerimento, salta }.
+  // codici: testi dei codici, oppure { testo, formato } dal lettore nativo.
   aggiungi(codici = [], testi = []) {
+    for (const c of codici) {
+      const g = typeof c === 'string' ? { testo: c, formato: '' } : c;
+      if (g?.testo && !this.grezzi.some(x => x.testo === g.testo)) this.grezzi = [...this.grezzi, g].slice(-4);
+    }
+    codici = codici.map(c => typeof c === 'string' ? c : c?.testo).filter(Boolean);
     for (const t of testi) if (t) this.testi.add(String(t));
     const nuovi = codici.filter(c => c && !this.codici.has(c));
     nuovi.forEach(c => this.codici.add(c));
@@ -106,6 +116,10 @@ export class Sessione {
     // Tra i codici a 9 cifre visti si sceglie quello che il catalogo riconosce.
     let voce = null;
     for (const aic of this.aicVisti) { voce = this.riconosci({ ...l, aic }); if (voce) { l.aic = aic; break; } }
+    // Se le barre non si leggono, il codice AIC stampato sotto (A004763330) letto come testo.
+    if (!voce && this.testi.size) {
+      for (const aic of aicDaTesti([...this.testi])) { voce = this.riconosci({ ...l, aic }); if (voce) { l.aic = aic; break; } }
+    }
     if (!voce && l.gtin) voce = this.riconosci({ ...l, aic: '' });
     if (!voce && !l.aic && this.aicVisti.length) l.aic = this.aicVisti[0];
     const haCodice = !!(l.aic || l.gtin);
@@ -133,6 +147,13 @@ export class Sessione {
     if (this.sconosciutoDa !== null && this.ora() - this.sconosciutoDa > 1500)
       return { suggerimento: 'Questo codice non contiene i dati del farmaco. Prova con il codice sulla scatola o col bollino.' };
     return {};
+  }
+
+  // Riga di dettagli a schermo: cosa è arrivato davvero dal lettore (per capire i casi che non vanno).
+  dettagli() {
+    const c = this.grezzi.map(g => `${g.formato || '?'}: ${g.testo.replace(/[\x00-\x1f]/g, '·').slice(0, 40)}`);
+    const t = [...this.testi].slice(-3).map(x => x.replace(/\s+/g, ' ').slice(0, 30));
+    return [VERSIONE_LETTORE, c.length ? 'Codici → ' + c.join(' | ') : 'Nessun codice', t.length ? 'Testo → ' + t.join(' | ') : ''].filter(Boolean).join('\n');
   }
 
   // Quello che si è letto finora (null se niente).
@@ -184,12 +205,13 @@ function scansionaNativo(S, opz) {
     const gestisci = st => {
       if (finito) return;
       if (st.fine) return fine(st.fine);
-      const ora = JSON.stringify([st.suggerimento || SUGGERIMENTO[opz.modo], st.salta || '']);
-      if (ora !== ultimo) { ultimo = ora; S.aggiorna({ suggerimento: st.suggerimento || SUGGERIMENTO[opz.modo], salta: st.salta || '' }).catch(() => {}); }
+      const agg = { suggerimento: st.suggerimento || SUGGERIMENTO[opz.modo], salta: st.salta || '', dettagli: sess.dettagli() };
+      const ora = JSON.stringify(agg);
+      if (ora !== ultimo) { ultimo = ora; S.aggiorna(agg).catch(() => {}); }
     };
     (async () => {
       try {
-        h1 = await entro(3000, S.addListener('letture', d => gestisci(sess.aggiungi((d.codici || []).map(c => c.testo), d.testi || []))));
+        h1 = await entro(3000, S.addListener('letture', d => gestisci(sess.aggiungi(d.codici || [], d.testi || []))));
         h2 = await entro(3000, S.addListener('chiuso', d => {
           if (finito) return;
           finito = true; clearInterval(timer); h1?.remove(); h2?.remove();
@@ -241,6 +263,7 @@ function scansionaWeb(opz) {
       <div class="scan-top"><button class="scan-btn" data-a="annulla">Annulla</button></div>
       <div class="scan-bottom">
         <div class="scan-hint">${SUGGERIMENTO[opz.modo]}</div>
+        <div class="scan-dettagli" style="font:11px/1.35 ui-monospace,Menlo,monospace;opacity:.75;white-space:pre-wrap;max-width:340px;text-align:left"></div>
         <button class="scan-btn" data-a="salta" hidden></button>
         <label class="scan-btn scan-foto">${ICONA_FOTO}Scatta una foto
           <input type="file" accept="image/*" capture="environment" hidden></label>
@@ -262,6 +285,7 @@ function scansionaWeb(opz) {
     const gestisci = st => {
       if (st.fine) return chiudi(st.fine), true;
       if (st.suggerimento) dici(st.suggerimento);
+      ov.querySelector('.scan-dettagli').textContent = sess.dettagli();
       salta.hidden = !st.salta;
       if (st.salta) salta.textContent = st.salta;
       return false;

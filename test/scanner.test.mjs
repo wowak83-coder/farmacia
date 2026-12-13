@@ -70,3 +70,13 @@ test('bollino con più codici: vince il codice AIC che il catalogo conosce, senz
   assert.equal(st.fine.aic, '004763330');
   assert.equal(st.fine.scadenza, '2028-05');
 });
+
+test('bollino con barre illeggibili: AIC preso dal testo stampato "A004763330"', () => {
+  const cat = { '004763330': 'Aspirina C' };
+  const s = new Sessione({ riconosci: l => cat[l.aic] ? { nome: cat[l.aic] } : null, testo: true });
+  let st = s.aggiungi([{ testo: 'XK29-ABC', formato: 'VNBarcodeSymbologyDataMatrix' }], ['ASPIRINA C', 'A0O4763330']);
+  assert.match(st.suggerimento, /Aspirina C/);
+  assert.match(s.dettagli(), /DataMatrix: XK29-ABC/);
+  st = s.aggiungi([], ['Scad. 05/2028']);
+  assert.equal(st.fine.aic, '004763330');
+});
