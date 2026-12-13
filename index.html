@@ -1021,7 +1021,7 @@ import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegat
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail } = fbAuth;
 import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
-import { scansiona } from './scanner.js';
+import { scansiona, cambiaDiagnostica } from './scanner.js';
 import * as calc from './calcoli.js';
 import * as A from './archivio.js';
 import * as C from './contatti.js';
@@ -3256,6 +3256,12 @@ window.apriAggiungi = () => {
   renderRisultatiAifa();
   mostraPasso('scelta');
   openModal('modalMed');
+  // Gesto nascosto: tenendo premuta per un secondo la nota del catalogo si mostrano/nascondono i dettagli tecnici dello scanner.
+  { const n=document.getElementById('aifaNota'); let tm=null;
+    if(!n.dataset.gesto){ n.dataset.gesto='1';
+    const via=()=>{ clearTimeout(tm); tm=null; };
+    n.addEventListener('pointerdown',()=>{ via(); tm=setTimeout(()=>{ tm=null; showToast(cambiaDiagnostica()?'Dettagli scanner attivi':'Dettagli scanner nascosti'); },1000); });
+    ['pointerup','pointerleave','pointercancel'].forEach(e=>n.addEventListener(e,via)); } }
   caricaCatalogo().then(()=>{ document.getElementById('aifaNota').textContent=`Catalogo dei farmaci autorizzati: open data AIFA${versioneCatalogoVet()?' e Ministero della Salute (veterinari)':''}, aggiornato al ${fmtDateFull(versioneCatalogo())}`; }).catch(()=>{});
 };
 
