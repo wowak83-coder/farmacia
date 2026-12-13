@@ -124,3 +124,9 @@ test('guida iniziale: si mostra finché non è stata vista', () => {
   assert.equal(A.campoGuida(true), 'versione');
   assert.equal(A.campoGuida(false), 'web');
 });
+
+test('archiviata lo stesso giorno di una dose presa: quel giorno resta nella terapia', () => {
+  const t = { inizio: '2026-12-11', archiviata: '2026-12-13', prese: { '2026-12-13': ['m1@08:00'] } };
+  assert.equal(A.fineEffettiva(t), '2026-12-13');
+  assert.equal(A.fineEffettiva({ ...t, prese: {} }), '2026-12-12');
+});

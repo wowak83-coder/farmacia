@@ -670,6 +670,22 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: AGGIUNGI PASSWORD (account con solo Apple o Google) -->
+<div class="modal-overlay" id="modalAggiungiPassword" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalAggiungiPassword')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Email e password</div><button class="link-btn" onclick="closeModal('modalAggiungiPassword')">Annulla</button></div>
+    <form class="form-col" onsubmit="event.preventDefault();salvaNuovaPassword()" novalidate>
+      <p class="note-text" style="margin:0">Scegli una password: potrai accedere anche con <b id="apEmail"></b> e questa password, dal sito e dall'app Android. L'accesso di adesso continua a funzionare.</p>
+      <input type="email" autocomplete="username" id="apUtente" style="display:none" aria-hidden="true" tabindex="-1"/>
+      <div class="field"><label for="apNuova">Password</label><input type="password" id="apNuova" autocomplete="new-password" oninput="aggiornaForza('apNuova','apMeter','apRegole')"/>
+        <div class="pw-meter" id="apMeter"><span></span><span></span><span></span><span></span></div>
+        <div class="row-sub" id="apRegole" style="white-space:normal"></div></div>
+      <div class="form-err" id="apErr" role="alert"></div>
+      <button class="btn btn-primary btn-full" id="apSalva" type="submit">Salva la password</button>
+    </form>
+  </div>
+</div>
+
 <!-- MODAL: CAMBIA EMAIL (solo account con email e password) -->
 <div class="modal-overlay" id="modalCambiaEmail" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalCambiaEmail')">
   <div class="modal">
@@ -702,7 +718,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title">Vuoi uscire?</div><button class="link-btn" onclick="closeModal('modalEsci')">Annulla</button></div>
     <p class="note-text" style="margin-top:0">I tuoi profili, farmaci, terapie e documenti restano salvati: li ritrovi quando rientri.</p>
     <p class="note-text" id="esciAccesso"></p>
-    <p class="note-text" id="esciPromemoria" style="display:none">Finché non rientri, su questo telefono non riceverai i promemoria delle terapie.</p>
+    <p class="note-text" id="esciPromemoria" style="display:none">Finché non rientri, su questo dispositivo non riceverai i promemoria delle terapie.</p>
     <div class="modal-actions">
       <button class="btn btn-primary btn-full" id="btnEsciConferma" onclick="confermaEsci()">Esci</button>
       <button class="btn btn-plain btn-full" onclick="closeModal('modalEsci')">Resta nell'account</button>
@@ -780,7 +796,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         <button id="pTipoPersona" class="on" onclick="setTipoProfilo('persona')">Persona</button>
         <button id="pTipoAnimale" onclick="setTipoProfilo('animale')">Animale</button>
       </div>
-      <div class="field"><label for="pNome">Nome</label><input type="text" id="pNome" placeholder="Es. Mamma, Papà, Marco"/></div>
+      <div class="field"><label for="pNome">Nome</label><input type="text" id="pNome" placeholder="Es. Mamma, Papà, Marco" maxlength="60"/></div>
       <div class="field" id="pSpecieWrap" style="display:none">
         <span class="label">Specie</span>
         <div class="specie-grid" id="pSpecie"></div>
@@ -799,7 +815,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: MEDICINALE -->
 <div class="modal-overlay" id="modalMed" style="display:none" onclick="closeModalOutside(event,'modalMed')">
   <div class="modal">
-    <div class="modal-head"><div class="modal-title">Aggiungi farmaco</div><button class="link-btn" onclick="closeModal('modalMed')">Annulla</button></div>
+    <div class="modal-head"><div class="modal-title" id="mTitolo">Aggiungi farmaco</div><button class="link-btn" onclick="closeModal('modalMed')">Annulla</button></div>
     <div class="form-col" id="addScelta">
       <button class="scan-cta" onclick="avviaScansione()">
         <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span>
@@ -842,7 +858,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <label class="check-row" for="mRicetta" style="justify-content:space-between"><span><span style="display:block">Serve la ricetta</span><small style="display:block;font-size:13px;color:var(--muted)">Quando sta per finire ti ricordo di chiederla al medico</small></span><input type="checkbox" class="switch" id="mRicetta"/></label>
       <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" placeholder="Facoltative"/></div>
       <div class="modal-actions" style="margin-top:6px">
-        <button class="btn btn-primary btn-full" onclick="salvaMedicinale()">Salva nell'armadietto</button>
+        <button class="btn btn-primary btn-full" id="mSalva" onclick="salvaMedicinale()">Salva nell'armadietto</button>
       </div>
     </div>
   </div>
@@ -1019,7 +1035,8 @@ import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './bl
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
-  GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail } = fbAuth;
+  GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail,
+  linkWithCredential, sendEmailVerification } = fbAuth;
 import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
 import { scansiona, cambiaDiagnostica } from './scanner.js';
 import * as calc from './calcoli.js';
@@ -1033,8 +1050,9 @@ import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizz
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
 import { CONFIG_ABBONAMENTI, acquistiDisponibili, plusVisibile, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
-// Nelle app iOS e Android il login si fa nella pagina locale, non nel browser.
-if (isNative) {
+// Il login si fa sempre in login.html (nelle app è la pagina locale). Questo riquadro resta solo
+// come ripiego, per un attimo, mentre si apre la pagina di accesso.
+{
   document.getElementById('notLogged').innerHTML = `
     <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
     <h2>Cerottino</h2>
@@ -1263,16 +1281,19 @@ onAuthStateChanged(auth, user => {
     setStatus('connected', 'Sincronizzato');
     verificaConsenso().then(ok => { if (ok) avviaApp(); });
   } else {
-    if (isNative) { window.location.replace('login.html'); return; }
+    // Sito e app: chi non ha fatto l'accesso va alla pagina di accesso (prima il sito mostrava
+    // un vecchio messaggio "accedi da Chrome"). Se arrivava da plus.html, dopo l'accesso apriamo Plus.
+    if (!isNative && new URLSearchParams(location.search).has('plus')) sessionStorage.setItem('farm_apri_plus', '1');
     uid = null;
-    document.getElementById('notLogged').style.display = 'flex';
-    setStatus('', '—');
     stopListeners();
+    document.getElementById('notLogged').style.display = 'flex';
+    window.location.replace('login.html');
   }
 });
 
 // Dal sito (plus.html → index.html?plus=1) si apre subito la schermata Plus.
-const apriPlusAllAvvio = !isNative && new URLSearchParams(location.search).has('plus');
+const apriPlusAllAvvio = !isNative && (new URLSearchParams(location.search).has('plus') || sessionStorage.getItem('farm_apri_plus') === '1');
+sessionStorage.removeItem('farm_apri_plus');
 function avviaApp() {
   if (unsubProfili) return;
   initProfili();
@@ -1437,6 +1458,10 @@ function mostraAccount(user) {
       righe.push(`<div class="row" style="cursor:default"><span class="row-main"><span class="row-title" style="display:block">${esc(nomeMetodo(m))}</span><span class="row-sub" style="display:block;white-space:normal">Email e password si gestiscono dal tuo account ${esc(nomeMetodo(m))}</span></span></div>`);
     }
   }
+  // Chi entra solo con Apple (o solo con Google) può aggiungere una password: così entra anche
+  // dal sito e dall'app Android, dove "Accedi con Apple" non c'è.
+  if (!metodi.includes('password') && user.email)
+    righe.push(`<button class="row" onclick="apriAggiungiPassword()"><span class="row-main"><span class="row-title" style="display:block">Accedi anche con email e password</span><span class="row-sub" style="display:block;white-space:normal">Per entrare dal computer o da Android con ${esc(user.email)}</span></span>${CHEVRON}</button>`);
   document.getElementById('accountAccesso').innerHTML = righe.join('');
   document.getElementById('nota2fa').textContent = haPassword(user) && metodi.length === 1
     ? 'Usa una password che non usi altrove e attiva il blocco dell\'app (Face ID o impronta): i tuoi dati sanitari restano protetti anche se qualcuno prende il telefono.'
@@ -1490,6 +1515,37 @@ window.inviaLinkPassword = async () => {
   } catch (e) { console.error(e); document.getElementById('cpErr').textContent = messaggioErrore(e); }
 };
 
+window.apriAggiungiPassword = () => {
+  document.getElementById('apNuova').value = '';
+  document.getElementById('apUtente').value = auth.currentUser?.email || '';
+  document.getElementById('apEmail').textContent = auth.currentUser?.email || '';
+  document.getElementById('apErr').textContent = '';
+  aggiornaForza('apNuova','apMeter','apRegole');
+  openModal('modalAggiungiPassword');
+};
+window.salvaNuovaPassword = async () => {
+  const user = auth.currentUser; if (!user?.email) return;
+  const err = t => document.getElementById('apErr').textContent = t;
+  const pw = document.getElementById('apNuova').value;
+  const problemi = problemiPassword(pw, user.email);
+  if (problemi.length) { err('La password non va bene: ' + problemi[0].toLowerCase() + '.'); return; }
+  const btn = document.getElementById('apSalva'); btn.disabled = true; err('');
+  try {
+    await linkWithCredential(user, EmailAuthProvider.credential(user.email, pw));
+    if (!user.emailVerified) await sendEmailVerification(user, impostazioniLink());
+    await user.reload();
+    mostraAccount(auth.currentUser);
+    closeModal('modalAggiungiPassword');
+    showToast(user.emailVerified ? 'Ora puoi accedere anche con email e password' : 'Conferma l\'email dal link che ti abbiamo mandato');
+  } catch (e) {
+    console.error(e);
+    err(e?.code === 'auth/requires-recent-login' ? 'Per sicurezza esci e rientra, poi riprova.'
+      : e?.code === 'auth/email-already-in-use' || e?.code === 'auth/credential-already-in-use' ? 'Esiste già un altro account Cerottino con questa email.'
+      : messaggioErrore(e));
+  }
+  btn.disabled = false;
+};
+
 window.apriCambiaEmail = () => {
   ['ceNuova','cePassword'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('ceErr').textContent = '';
@@ -1541,7 +1597,7 @@ async function chiudiSessione() {
       if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
     } catch (e) { console.error(e); }
     try { await FirebaseAuthentication.signOut(); } catch (e) { console.error(e); }
-  }
+  } else await inviaSveglieWeb([]);
 }
 
 // Conferma prima di uscire (dalla pagina Account). esciDalBlocco esce senza chiedere.
@@ -1550,7 +1606,7 @@ window.chiediEsci = () => {
   const m = user ? metodoPerConferma(user.providerData, metodoIngresso) : null;
   const come = m === 'password' ? 'la tua email e la password' : m === 'apple.com' ? 'di nuovo Accedi con Apple' : m ? 'di nuovo Accedi con Google' : '';
   document.getElementById('esciAccesso').textContent = come ? 'Per rientrare userai ' + come + (m === 'password' && user?.email ? ' (' + user.email + ').' : '.') : '';
-  document.getElementById('esciPromemoria').style.display = isNative ? '' : 'none';
+  document.getElementById('esciPromemoria').style.display = '';
   document.getElementById('btnEsciConferma').disabled = false;
   closeModal('modalImpostazioni');
   openModal('modalEsci');
@@ -1749,10 +1805,14 @@ window.setTipoProfilo = t => { profiloForm.tipo = t; renderTipoProfilo(); };
 window.setSpecie = sp => { profiloForm.specie = profiloForm.specie === sp ? '' : sp; renderTipoProfilo(); };
 
 window.salvaProfiloNuovo = async () => {
-  const nome = document.getElementById('pNome').value.trim();
+  const nome = document.getElementById('pNome').value.trim().slice(0, 60);
   if (!nome || !uid) { shake(document.querySelector('#modalNuovoProfilo .modal')); return; }
   const animale = profiloForm.tipo === 'animale';
   const dati = { nome, colore: selectedColor, tipo: profiloForm.tipo, specie: animale ? profiloForm.specie : '' };
+  // Il pulsante resta spento mentre salviamo: un doppio tocco creava due transazioni sul contatore dei profili.
+  const btn = document.getElementById('pSalva');
+  if (btn.disabled) return;
+  btn.disabled = true;
   try {
     if (profiloForm.id) await updateDoc(doc(db, 'users', uid, 'profili', profiloForm.id), dati);
     else {
@@ -1761,9 +1821,13 @@ window.salvaProfiloNuovo = async () => {
     }
   } catch (e) {
     console.error(e);
-    if (e?.code === 'permission-denied' && !profiloForm.id) { closeModal('modalNuovoProfilo'); apriSpazio('profili'); return; }
+    // La schermata Plus solo se il limite è davvero raggiunto (secondo il contatore che controllano le regole).
+    if (e?.code === 'permission-denied' && !profiloForm.id) {
+      const n = (await getDoc(profiliRef()).catch(() => null))?.data()?.n ?? profili.length;
+      if (!puoCreareProfilo(n, piano)) { closeModal('modalNuovoProfilo'); apriSpazio('profili'); return; }
+    }
     showToast('Salvataggio non riuscito, riprova'); return;
-  }
+  } finally { btn.disabled = false; }
   showToast(profiloForm.id ? 'Profilo aggiornato' : 'Profilo creato');
   closeModal('modalNuovoProfilo');
   document.getElementById('pNome').value = '';
@@ -1836,6 +1900,7 @@ async function requestNotifPerm() {
   }
   if (!('Notification' in window)) return;
   if (Notification.permission === 'default') await Notification.requestPermission();
+  riprogrammaNotificheNative();
 }
 // Notifiche anonime: sulla schermata bloccata chiunque può leggerle, quindi di base
 // non mostrano il nome del farmaco né del familiare. Chi vuole i dettagli li attiva in Account
@@ -1849,13 +1914,16 @@ window.setNotificheDettagliate = on => {
   showToast(on ? 'Le notifiche mostreranno il nome del farmaco' : 'Le notifiche non mostreranno il nome del farmaco');
 };
 
-async function scheduleAlarm(nome, time, dettaglio) {
-  if (isNative) return; // nelle app iOS e Android ci pensa riprogrammaNotificheNative()
-  if (!notificheDettagliate()) { nome = NOTIF_ANONIME.titolo; dettaglio = NOTIF_ANONIME.dose; }
-  if ('serviceWorker' in navigator) {
+// Sul sito i promemoria li suona il service worker, finché il browser lo tiene acceso.
+// Gli mandiamo ogni volta l'elenco completo: sostituisce quello di prima, così una terapia
+// messa in pausa, archiviata o eliminata smette di suonare e dopo una ricarica i promemoria ripartono.
+async function inviaSveglieWeb(sveglie) {
+  if (!('serviceWorker' in navigator)) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') sveglie = [];
+  try {
     const reg = await navigator.serviceWorker.ready;
-    if (reg.active) reg.active.postMessage({ type:'SCHEDULE_ALARM', nome, time, dettaglio });
-  }
+    reg.active?.postMessage({ type: 'SET_ALARMS', sveglie });
+  } catch (e) { console.error('Promemoria web:', e); }
 }
 
 // ---- NOTIFICHE NATIVE (app iOS e Android) ----
@@ -1903,8 +1971,9 @@ async function chiediSveglieUnaVolta() {
   }
 }
 let riprogrammaTimer = null;
+// Nome storico: vale anche per il sito (vedi inviaSveglieWeb).
 function riprogrammaNotificheNative() {
-  if (!isNative || !uid) return;
+  if (!uid) return;
   clearTimeout(riprogrammaTimer);
   riprogrammaTimer = setTimeout(async () => {
     try {
@@ -1918,7 +1987,7 @@ function riprogrammaNotificheNative() {
         const snap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'terapie'));
         // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
         const terP = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (terP.some(t => t.attiva)) {
+        if (isNative && terP.some(t => t.attiva && !t.archiviata)) {
           const medSnap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'medicinali'));
           medSnap.forEach(d => {
             const med = { id: d.id, ...d.data() };
@@ -1937,7 +2006,7 @@ function riprogrammaNotificheNative() {
         }
         snap.forEach(d => {
           const t = d.data();
-          if (!t.attiva) return;
+          if (!t.attiva || t.archiviata) return;
           if (!t.cronica && t.fine && t.fine < oggi) return;
           (t.medicinali || []).forEach(m => (m.alarms || []).forEach(orario => {
             const [hour, minute] = String(orario).split(':').map(Number);
@@ -1958,6 +2027,11 @@ function riprogrammaNotificheNative() {
             });
           }));
         });
+      }
+      if (!isNative) {
+        await inviaSveglieWeb(notifiche.map(n => ({ titolo: n.title, testo: n.body,
+          ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}` })));
+        return;
       }
       const pending = await LocalNotifications.getPending();
       if (pending.notifications.length) {
@@ -1989,7 +2063,8 @@ function jsArg(v){ return esc(JSON.stringify(v??'')); }
 function safeColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'')?c:COLORS[0]; }
 function setStatus(cls,txt){ const el=document.getElementById('dbStatus');el.className='db-status '+cls;document.getElementById('dbStatusText').textContent=txt; }
 function showToast(msg){ const t=document.getElementById('syncToast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200); }
-function getScadStatus(s){ if(!s)return 'ok';const[y,m]=s.split('-').map(Number);const d=(new Date(y,m,0)-new Date())/86400000;return d<0?'exp':d<=90?'warn':'ok'; }
+// Un farmaco con scadenza "01/2027" si può usare per tutto gennaio: scade alla mezzanotte del 1° febbraio.
+function getScadStatus(s){ if(!s)return 'ok';const[y,m]=s.split('-').map(Number);const d=(new Date(y,m,1)-new Date())/86400000;return d<0?'exp':d<=90?'warn':'ok'; }
 function fmtDate(s){ if(!s)return '—';const[y,m]=s.split('-');return['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'][+m-1]+' '+y; }
 function fmtDateFull(s){ if(!s)return '—';const[y,m,d]=s.split('-');return`${d}/${m}/${y}`; }
 function iniziale(n){ return (String(n||'?').trim()[0]||'?').toUpperCase(); }
@@ -2161,7 +2236,9 @@ function renderDettaglio(){
   const g=giorniScorte(m);
   const ter=terapieAttiveDi(m.id);
   const righe=[];
-  righe.push(['Scadenza', `${pillScadenza(m)} <span class="row-value">${esc(fmtDate(m.scadenza))}</span>`]);
+  // La pillola mostra già il mese quando mancano più di 31 giorni: non lo ripetiamo accanto.
+  const pill=pillScadenza(m);
+  righe.push(['Scadenza', pill.includes(esc(fmtDate(m.scadenza)))?pill:`${pill} <span class="row-value">${esc(fmtDate(m.scadenza))}</span>`]);
   if(reali!==null) righe.push([consumo?'Rimaste':'Quantità', `<span class="row-value">${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}</span>`]);
   if(consumo) righe.push(['Consumo', `<span class="row-value">${fmtNum(consumo)} ${esc(unitaTxt(consumo,m.unita))} al giorno</span>`]);
   if(consumo&&reali!==null) righe.push(['Avvisami', `<span class="row-value">${sogliaMed(m)} giorni prima</span>`]);
@@ -2191,6 +2268,7 @@ function renderDettaglio(){
     (chiedere&&ricettaChiesta(m)?`<p class="note-text" style="text-align:center;margin:0">Ricetta chiesta il ${esc(fmtDateFull(m.ricettaChiesta))}. Quando compri il farmaco, aggiorna le scorte.</p>`:'')+
     (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">Aggiorna scorte</button>`:'')+
     `<button class="btn btn-plain btn-full" onclick="scriviPerFarmaco(${jsArg(m.id)},'farmacia')">${ic('chat','sm')}Scrivi alla farmacia o al ${isAnimale(profiloAttivo())?'veterinario':'medico'}</button>`+
+    `<button class="btn btn-plain btn-full" onclick="apriModificaMed(${jsArg(m.id)})">${ic('edit','sm')}Modifica</button>`+
     `<button class="btn btn-danger-soft btn-full" onclick="eliminaMed(${jsArg(m.id)})">Elimina farmaco</button>`;
 }
 
@@ -2986,7 +3064,17 @@ async function salvaOCondividi(bytes, nomeFile, tipo, titolo){
     return;
   }
   const file=new File([bytes],nomeFile,{type:tipo});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({ files:[file], title:titolo }); return; }
+  // Sul sito il menu Condividi serve solo su telefono e tablet. Sul computer (Chrome per Mac dice di
+  // saper condividere ma poi rifiuta) e quando il browser lo nega, per esempio perché il clic è
+  // "scaduto" mentre raccoglievamo i dati, si scarica il file.
+  if(schermoTouch()&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({ files:[file], title:titolo }); return; }
+    catch(e){ if(e?.name==='AbortError') throw e; console.warn('Condivisione non riuscita, scarico il file:',e); }
+  }
+  scaricaFile(file,nomeFile);
+}
+function schermoTouch(){ return !!window.matchMedia?.('(pointer:coarse)').matches; }
+function scaricaFile(file,nomeFile){
   const url=URL.createObjectURL(file);
   const a=document.createElement('a'); a.href=url; a.download=nomeFile; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),10000);
@@ -3051,20 +3139,8 @@ window.esportaPdf = async () => {
     }else bytes=creaRapportoPdf({ profilo:p, terapie, medicinali, giorni:storicoGiorni });
     const nomeFile=`Cerottino-${tutti?'famiglia':(normRicerca(p?.nome||'profilo').replace(/ /g,'-')||'profilo')}-${oggiLocale()}.pdf`;
     const titolo=tutti?'Riepilogo terapie di più profili':`Riepilogo terapie di ${p?.nome||''}`;
-    if(isNative&&Filesystem&&Share){
-      // Nell'app iOS: salviamo il file nella cache e apriamo il menu Condividi (Mail, WhatsApp, Stampa, File...).
-      const { uri } = await Filesystem.writeFile({ path:nomeFile, data:base64Da(bytes), directory:'CACHE' });
-      await Share.share({ title:titolo, url:uri, dialogTitle:titolo });
-      return;
-    }
-    const file=new File([bytes],nomeFile,{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      await navigator.share({ files:[file], title:titolo });
-      return;
-    }
-    const url=URL.createObjectURL(file);
-    const a=document.createElement('a'); a.href=url; a.download=nomeFile; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    // Nelle app: menu Condividi (Mail, WhatsApp, Stampa, File...). Sul sito: condividi o scarica.
+    await salvaOCondividi(bytes,nomeFile,'application/pdf',titolo);
   }catch(e){
     if(e?.name!=='AbortError'&&!/cancel/i.test(e?.message||'')){ console.error(e); showToast('PDF non creato, riprova'); }
   }finally{ btn.disabled=false; }
@@ -3244,7 +3320,33 @@ function mostraPasso(p){
   document.querySelector('#modalMed .modal').scrollTop=0;
 }
 
+// Farmaco che si sta modificando (null = se ne aggiunge uno nuovo).
+let medInModifica = null;
+function titoliModuloMed() {
+  document.getElementById('mTitolo').textContent = medInModifica ? 'Modifica farmaco' : 'Aggiungi farmaco';
+  document.getElementById('mSalva').textContent = medInModifica ? 'Salva le modifiche' : 'Salva nell\'armadietto';
+}
+window.apriModificaMed = id => {
+  const m = medicinali.find(x => x.id === id); if (!m) return;
+  medInModifica = id;
+  addStato = { voce: null, lettura: null };
+  const set = (k, v) => { document.getElementById(k).value = v ?? ''; };
+  set('mNome', m.nome); set('mScadenza', m.scadenza); set('mQuantita', m.quantita ?? ''); set('mNote', m.note); set('mLotto', m.lotto);
+  set('mSoglia', m.soglia || 7);
+  document.getElementById('mCategoria').value = m.categoria || 'Altro';
+  document.getElementById('mUnita').value = m.unita || 'compresse';
+  document.getElementById('mRicetta').checked = !!m.ricetta;
+  document.getElementById('mLottoWrap').style.display = 'flex';
+  document.getElementById('addFonte').innerHTML = '';
+  titoliModuloMed();
+  closeModal('modalDettaglio');
+  mostraPasso('modulo');
+  openModal('modalMed');
+};
+
 window.apriAggiungi = () => {
+  medInModifica = null;
+  titoliModuloMed();
   addStato = { voce: null, lettura: null };
   gruppoAperto = null;
   CAMPI_MED.forEach(id=>document.getElementById(id).value='');
@@ -3368,8 +3470,28 @@ window.avviaScansione = async () => {
 window.salvaMedicinale = async () => {
   const nome=document.getElementById('mNome').value.trim();
   if(!nome||!uid||!currentProfiloId){shake(document.querySelector('#modalMed .modal'));return;}
+  // Quantità: vuota = non la seguo; 0 è valida (confezione finita); negativa no.
+  const qTxt=document.getElementById('mQuantita').value.trim();
+  const quantita=qTxt===''?null:parseFloat(qTxt.replace(',','.'));
+  if(quantita!==null&&(!Number.isFinite(quantita)||quantita<0)){shake(document.querySelector('#modalMed .modal'));showToast('La quantità non può essere negativa');return;}
+  const sTxt=parseInt(document.getElementById('mSoglia').value,10);
+  const soglia=Number.isFinite(sTxt)?Math.min(60,Math.max(1,sTxt)):7;
+  const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia,ricetta:document.getElementById('mRicetta').checked,createdAt:Date.now()};
+  if(medInModifica){
+    const prima=medicinali.find(x=>x.id===medInModifica);
+    const { createdAt, ...modifiche }=dati;
+    modifiche.lotto=document.getElementById('mLotto').value.trim().slice(0,500);
+    // Quantità cambiata a mano: è la scorta di oggi, il calcolo dei consumi riparte da qui.
+    if(prima&&prima.quantita!==quantita) modifiche.dataAggiornaScorte=oggiLocale();
+    setStatus('syncing','Salvo...');
+    try{
+      await updateDoc(doc(db,profiloPath(),'medicinali',medInModifica),modifiche);
+      setStatus('connected','Sincronizzato');showToast('Farmaco aggiornato');closeModal('modalMed');
+      medInModifica=null;
+    }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
+    return;
+  }
   setStatus('syncing','Salvo...');
-  const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita:parseFloat(document.getElementById('mQuantita').value)||null,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia:parseInt(document.getElementById('mSoglia').value)||7,ricetta:document.getElementById('mRicetta').checked,createdAt:Date.now()};
   // Dati dal catalogo AIFA e dal codice letto (solo quelli presenti).
   const {voce,lettura}=addStato;
   const extra={
@@ -3384,7 +3506,34 @@ window.salvaMedicinale = async () => {
     addStato={voce:null,lettura:null};
   }catch(e){console.error(e);setStatus('','Errore');}
 };
-window.eliminaMed = async id => { if(!uid||!currentProfiloId)return;const m=medicinali.find(x=>x.id===id);if(!confirm(`Eliminare ${m?m.nome:'questo farmaco'} dall'armadietto?`))return;await deleteDoc(doc(db,profiloPath(),'medicinali',id));closeModal('modalDettaglio');showToast('Farmaco eliminato'); };
+// Eliminando un farmaco lo togliamo anche dalle terapie in corso (una terapia che resta senza farmaci
+// va in archivio) e dai documenti collegati. Le terapie già in archivio restano com'erano: lo storico
+// conserva il nome del farmaco.
+window.eliminaMed = async id => {
+  if(!uid||!currentProfiloId)return;
+  const m=medicinali.find(x=>x.id===id);
+  const oggi=oggiLocale();
+  const terUsate=terapie.filter(t=>!A.terapiaInArchivio(t,oggi)&&(t.medicinali||[]).some(x=>x.medId===id));
+  const docUsati=documenti.filter(d=>(d.medicinaliIds||[]).includes(id));
+  const extra=[terUsate.length&&`Lo tolgo anche da ${terUsate.length===1?'1 terapia':terUsate.length+' terapie'} (${terUsate.map(t=>t.nome).join(', ')})`,
+    docUsati.length&&`e lo scollego da ${docUsati.length===1?'1 documento':docUsati.length+' documenti'}`].filter(Boolean).join(' ');
+  if(!confirm(`Eliminare ${m?m.nome:'questo farmaco'} dall'armadietto?`+(extra?`\n\n${extra}.`:'')))return;
+  setStatus('syncing','Elimino...');
+  try{
+    const batch=writeBatch(db);
+    terUsate.forEach(t=>{
+      const resto=(t.medicinali||[]).filter(x=>x.medId!==id);
+      const ref=doc(db,profiloPath(),'terapie',t.id);
+      if(resto.length) batch.update(ref,{medicinali:resto});
+      else batch.update(ref,{ archiviata:oggi, attiva:false, ...(t.attiva?{pausaDal:oggi}:{}) });
+    });
+    docUsati.forEach(d=>batch.update(doc(db,profiloPath(),'documenti',d.id),{medicinaliIds:(d.medicinaliIds||[]).filter(x=>x!==id)}));
+    batch.delete(doc(db,profiloPath(),'medicinali',id));
+    await batch.commit();
+    setStatus('connected','Sincronizzato');
+    closeModal('modalDettaglio');showToast('Farmaco eliminato');
+  }catch(e){console.error(e);setStatus('','Errore');showToast('Eliminazione non riuscita, riprova');}
+};
 
 let aggiornaScorteMedId = null;
 window.apriAggiornaScorte = id => {
@@ -3419,7 +3568,7 @@ window.salvaAggiornaScorte = async () => {
     // così il calcolo dinamico riparte da oggi con la nuova scorta
     await updateDoc(doc(db,profiloPath(),'medicinali',aggiornaScorteMedId),{
       quantita: nuovaQta,
-      dataAggiornaScorte: new Date().toISOString().split('T')[0],
+      dataAggiornaScorte: oggiLocale(),
       ricettaChiesta: null
     });
     setStatus('connected','Sincronizzato');
@@ -3484,11 +3633,11 @@ window.salvaTerapia = async () => {
   const cronica=document.getElementById('tCronica').checked;
   const inizio=cronica?document.getElementById('tInizioCronica').value:document.getElementById('tInizio').value;
   const fine=cronica?null:document.getElementById('tFine').value;
+  if(fine&&inizio&&fine<inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('La fine non può essere prima dell\'inizio');return;}
   const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>({medId,nome:data.nome,posDosi:data.dosi||1,posQxDose:data.qxDose||1,posIstr:data.istr||'',alarms:data.alarms||[]}));
   setStatus('syncing','Salvo...');
   try{
     await addDoc(terCol(),{nome,note:document.getElementById('tNote').value.trim(),cronica,inizio,fine,attiva:true,medicinali:medicinaliTerapia,createdAt:Date.now()});
-    medicinaliTerapia.forEach(m=>(m.alarms||[]).forEach(t=>scheduleAlarm(m.nome,t,`${m.posDosi}× ${m.posQxDose}${m.posIstr?' — '+m.posIstr:''}`)));
     setStatus('connected','Sincronizzato');showToast('Terapia salvata');closeModal('modalTerapia');
   }catch(e){console.error(e);setStatus('','Errore: '+e.message);}
 };
@@ -3548,7 +3697,11 @@ window.eliminaProfilo=eliminaProfilo;
 // ---- CONTATTI: la mia farmacia, il mio medico, scheda di emergenza, farmacie vicine ----
 // Contatti e scheda stanno nel documento del profilo (campi `contatti` e `emergenza`), quindi
 // valgono per persona o animale e si cancellano insieme al profilo. Logica in contatti.js e farmacie.js.
-const suIOS = isNative ? !isAndroid : /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+// iPad recenti si presentano come "Macintosh": li distinguiamo dal Mac perché hanno lo schermo touch.
+const uaIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const suIOS = isNative ? !isAndroid : uaIOS;
+// Sito aperto dal computer: le istruzioni del telefono le diamo sia per iPhone sia per Android.
+const suComputer = !isNative && !uaIOS && !/Android/i.test(navigator.userAgent);
 function contattoDi(chi, p = profiloAttivo()) { return p?.contatti?.[chi] || null; }
 function nomeMedico(p = profiloAttivo()) { return isAnimale(p) ? 'veterinario' : 'medico'; }
 function etichettaChi(chi, p) { return chi === 'farmacia' ? 'La mia farmacia' : C.etichettaMedico(isAnimale(p)); }
@@ -3778,10 +3931,12 @@ window.mostraSos = (soloGuida = false) => {
   const guida = `<div class="sos-r"><b>Anche a telefono bloccato</b>
     <span style="font-size:17px;display:block;margin-top:4px">Con il telefono bloccato Cerottino non si può aprire. Due modi per avere queste informazioni sempre a portata di mano:</span></div>
     <div class="ct-card" style="background:#F5F6F4"><div class="ct-nome">1. Sfondo della schermata di blocco</div>
-      <div class="ct-info">Crea un'immagine con la scheda e impostala come sfondo: ${suIOS ? 'apri Foto, scegli l\'immagine, tocca Condividi › Usa come sfondo.' : 'apri Galleria, scegli l\'immagine, tocca ⋮ › Imposta come sfondo › Schermata di blocco.'} Attenzione: la vede chiunque prenda in mano il telefono.</div>
+      <div class="ct-info">Crea un'immagine con la scheda e impostala come sfondo: ${suComputer ? 'mandala al telefono; su iPhone apri Foto, scegli l\'immagine, tocca Condividi › Usa come sfondo; su Android apri Galleria, scegli l\'immagine, tocca ⋮ › Imposta come sfondo › Schermata di blocco.' : suIOS ? 'apri Foto, scegli l\'immagine, tocca Condividi › Usa come sfondo.' : 'apri Galleria, scegli l\'immagine, tocca ⋮ › Imposta come sfondo › Schermata di blocco.'} Attenzione: la vede chiunque prenda in mano il telefono.</div>
       <button class="btn btn-primary btn-sm" onclick="condividiScheda('sfondo')">${ic('image', 'sm')}Crea lo sfondo</button></div>
-    <div class="ct-card" style="background:#F5F6F4"><div class="ct-nome">2. ${suIOS ? 'Cartella clinica di iPhone' : 'Informazioni di emergenza di Android'}</div>
-      <div class="ct-info">${suIOS
+    <div class="ct-card" style="background:#F5F6F4"><div class="ct-nome">2. ${suComputer ? 'Cartella clinica (iPhone) o Informazioni di emergenza (Android)' : suIOS ? 'Cartella clinica di iPhone' : 'Informazioni di emergenza di Android'}</div>
+      <div class="ct-info">${suComputer
+        ? 'Sul telefono. iPhone: app Salute › la tua foto in alto › Cartella clinica, poi attiva «Mostra quando bloccato». Android: Impostazioni › Sicurezza ed emergenza › Informazioni mediche. Copia allergie, patologie e farmaci da qui: i soccorritori li vedono toccando Emergenza dalla schermata di blocco.'
+        : suIOS
         ? 'Apri l\'app Salute › la tua foto in alto › Cartella clinica › Inizia (o Modifica). Copia allergie, patologie e farmaci da qui e attiva «Mostra quando bloccato». I soccorritori la vedono da Emergenza › Cartella clinica.'
         : 'Apri Impostazioni › Sicurezza ed emergenza › Informazioni mediche (su alcuni telefoni: Impostazioni › Informazioni telefono › Informazioni di emergenza). Copia qui allergie, patologie e farmaci: si vedono dalla schermata di blocco toccando Emergenza.'} Cerottino non può scriverci da solo: lo decidono Apple e Google.</div></div>`;
   document.getElementById('sosBody').innerHTML = soloGuida ? guida :
