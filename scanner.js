@@ -8,7 +8,7 @@
 import { leggiCodice, scadenzaDaTesti, lottoDaTesti, nreDa, aicDaTesti } from './codici.js';
 
 // Compare nei dettagli della scansione: serve a capire se sul telefono c'è la versione giusta.
-export const VERSIONE_LETTORE = 'lettore 4';
+export const VERSIONE_LETTORE = 'lettore 5';
 
 const FORMATI = ['DataMatrix', 'Code39', 'EAN-13', 'EAN-8', 'UPC-A', 'Code128', 'QRCode'];
 const OPZIONI = { formats: FORMATI, tryHarder: true, textMode: 'HRI', maxNumberOfSymbols: 4 };
@@ -63,6 +63,8 @@ async function leggiFoto(zx, file) {
 
 const ICONA_FOTO = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 
+const meseAnnoLeggibile = s => s.slice(5, 7) + '/' + s.slice(0, 4);
+
 const ATTESA_DATAMATRIX = 2000;   // web: dopo il codice AIC aspettiamo un po' un Data Matrix con la scadenza
 const ATTESA_PARZIALE = 4000;     // scadenza letta ma farmaco non riconosciuto: poi ci si ferma lo stesso
 
@@ -109,7 +111,11 @@ export class Sessione {
       l.grezzo = l.grezzo ? l.grezzo + ' ' + c : c;
     }
     if (this.testi.size) {
-      if (!l.scadenza) { const s = scadenzaDaTesti([...this.testi]); if (s) { l.scadenza = s; l.scadenzaDaTesto = true; } }
+      // Prima l'inquadratura attuale (se l'utente ri-inquadra una data letta male, vince quella nuova), poi tutto.
+      if (!l.scadenza || l.scadenzaDaTesto) {
+        const s = scadenzaDaTesti(testi) || scadenzaDaTesti([...this.testi]);
+        if (s) { l.scadenza = s; l.scadenzaDaTesto = true; }
+      }
       if (!l.lotto) l.lotto = lottoDaTesti([...this.testi]);
     }
 
@@ -124,7 +130,12 @@ export class Sessione {
     if (!voce && !l.aic && this.aicVisti.length) l.aic = this.aicVisti[0];
     const haCodice = !!(l.aic || l.gtin);
     const t = k => (this.daQuando[k] ??= this.ora(), this.ora() - this.daQuando[k]);
-    if (voce && l.scadenza) return { fine: this.risultato() };
+    // Scadenza dal Data Matrix: sicura, si chiude da soli. Dal testo stampato: la si fa confermare.
+    if (voce && l.scadenza && !l.scadenzaDaTesto) return { fine: this.risultato() };
+    if (voce && l.scadenza) return {
+      suggerimento: `${voce.nome}: scadenza ${meseAnnoLeggibile(l.scadenza)}. Se è giusta tocca il pulsante, altrimenti inquadra di nuovo la data`,
+      salta: `Conferma scadenza ${meseAnnoLeggibile(l.scadenza)}`
+    };
     if (voce) {
       if (!this.testo && t('voce') > ATTESA_DATAMATRIX) return { fine: this.risultato() };
       return {
@@ -137,7 +148,7 @@ export class Sessione {
     if (haCodice || l.scadenza) {
       // Ci si ferma da soli solo con scadenza letta e nessun codice AIC (dispositivi medici, molti veterinari):
       // un codice a 9 cifre non riconosciuto (es. il numero progressivo del bollino) non basta mai.
-      if (l.scadenza && !this.aicVisti.length && t('parziale') > ATTESA_PARZIALE) return { fine: this.risultato() };
+      if (l.scadenza && !l.scadenzaDaTesto && !this.aicVisti.length && t('parziale') > ATTESA_PARZIALE) return { fine: this.risultato() };
       return {
         suggerimento: (l.scadenza ? 'Ho letto la scadenza. ' : 'Ho letto il codice. ') +
           'Per riconoscere il farmaco inquadra anche il codice a barre lungo della scatola (codice AIC)',
@@ -152,7 +163,9 @@ export class Sessione {
   // Riga di dettagli a schermo: cosa è arrivato davvero dal lettore (per capire i casi che non vanno).
   dettagli() {
     const c = this.grezzi.map(g => `${g.formato || '?'}: ${g.testo.replace(/[\x00-\x1f]/g, '·').slice(0, 40)}`);
-    const t = [...this.testi].slice(-3).map(x => x.replace(/\s+/g, ' ').slice(0, 30));
+    // Testi letti: prima quelli con delle cifre (dove di solito c'è la data), gli ultimi 4.
+    const tutti = [...this.testi].map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const t = [...tutti.filter(x => !/\d/.test(x)), ...tutti.filter(x => /\d/.test(x))].slice(-4).map(x => x.slice(0, 40));
     return [VERSIONE_LETTORE, c.length ? 'Codici → ' + c.join(' | ') : 'Nessun codice', t.length ? 'Testo → ' + t.join(' | ') : ''].filter(Boolean).join('\n');
   }
 

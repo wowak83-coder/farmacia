@@ -170,8 +170,9 @@ export function migliore(letture) {
 
 const MESI = { GEN: 1, JAN: 1, FEB: 2, MAR: 3, APR: 4, MAG: 5, MAY: 5, GIU: 6, JUN: 6, LUG: 7, JUL: 7, AGO: 8, AUG: 8,
   SET: 9, SEP: 9, OTT: 10, OCT: 10, NOV: 11, DIC: 12, DEC: 12 };
-const PAROLA_SCAD = /\b(?:SCAD(?:ENZA)?|SCAD\.|EXP(?:IRY)?|EXP\.|EX|USE\s*BY|UTILIZZARE\s*ENTRO|DA\s*CONSUMARSI|VAL(?:IDO)?)\b\.?/;
-const PAROLA_PROD = /\b(?:PROD|MFG|MFD|FAB|PRODUZIONE|DATA\s*DI\s*PRODUZIONE|PRODOTTO)\b/;
+const PAROLA_SCAD = /(?:^|[^A-Z])(?:SCAD(?:ENZA)?|EXP(?:IRY|IRES)?|EX|USE\s*BY|UTILIZZARE\s*ENTRO|DA\s*CONSUMARSI|VAL(?:IDO)?|VALID\s*UNTIL|BEST\s*BEFORE)(?![A-Z])\.?/;
+const PAROLA_PROD = /\b(?:PROD|MFG|MFD|FAB|PRODUZIONE|DATA\s*DI\s*PRODUZIONE|PRODOTTO|MANUFACTURED)\b/;
+const PREZZO = /€|EUR\b|PREZZO|\d,\d{2}\b/;
 
 function annoPieno(a) { a = +a; return a < 100 ? 2000 + a : a; }
 function meseAnno(m, a) {
@@ -180,31 +181,56 @@ function meseAnno(m, a) {
   return `${a}-${String(m).padStart(2, '0')}`;
 }
 
-// Prima data riconoscibile in un pezzo di testo: "10/2027", "10.2027", "10 2027", "2027-10", "31/10/27", "OTT 2027", "10/27".
-export function dataDaTesto(s) {
-  s = String(s || '').toUpperCase();
+// L'OCR sulle date impresse a rilievo scambia spesso lettere e cifre (2O27, O3/2027, l0/2027).
+// Correggiamo solo dentro i "pezzi" che sono quasi tutti cifre, così le parole restano come sono.
+export function correggiOcr(s) {
+  return String(s || '').toUpperCase().replace(/[0-9OQDILISBZ]+(?:\s*[\/\-.]\s*[0-9OQDILISBZ]+)*/g, t => {
+    const cifre = (t.match(/\d/g) || []).length, lettere = (t.match(/[A-Z]/g) || []).length;
+    if (cifre < 2 || lettere > cifre / 2) return t;
+    return t.replace(/[OQD]/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+  });
+}
+
+// Mese e anno da un pezzo di testo (dopo SCAD/EXP o una riga con solo la data).
+// conParola: true se il testo segue SCAD/EXP, e allora si accettano anche forme più ambigue ("03 27", "032027").
+export function dataDaTesto(s, conParola = false) {
+  s = correggiOcr(s);
   let m;
-  if ((m = s.match(/\b(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4}|\d{2})\b/))) return meseAnno(m[2], m[3]);
-  if ((m = s.match(/\b(20\d{2})\s*[\/\-.]\s*(\d{1,2})\b/))) return meseAnno(m[2], m[1]);
-  if ((m = s.match(/\b(\d{1,2})\s*[\/\-. ]\s*(20\d{2})\b/))) return meseAnno(m[1], m[2]);
-  if ((m = s.match(/\b(GEN|JAN|FEB|MAR|APR|MAG|MAY|GIU|JUN|LUG|JUL|AGO|AUG|SET|SEP|OTT|OCT|NOV|DIC|DEC)[A-Z]*\.?\s*[\/\-. ]?\s*(20\d{2}|\d{2})\b/))) return meseAnno(MESI[m[1]], m[2]);
-  if ((m = s.match(/\b(\d{1,2})\s*[\/\-.]\s*(\d{2})\b/))) return meseAnno(m[1], m[2]);
+  if ((m = s.match(/(?<!\d)(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4}|\d{2})(?!\d)/))) return meseAnno(m[2], m[3]);
+  if ((m = s.match(/(?<!\d)(20[1-4]\d)\s*[\/\-. ]\s*(\d{1,2})(?!\d)/))) return meseAnno(m[2], m[1]);
+  if ((m = s.match(/(?<!\d)(\d{1,2})\s*[\/\-. ]\s*(20[1-4]\d)(?!\d)/))) return meseAnno(m[1], m[2]);
+  if ((m = s.match(/(GEN|JAN|FEB|MAR|APR|MAG|MAY|GIU|JUN|LUG|JUL|AGO|AUG|SET|SEP|OTT|OCT|NOV|DIC|DEC)[A-Z]*\.?\s*[\/\-. ]?\s*(20\d{2}|\d{2})(?!\d)/))) return meseAnno(MESI[m[1]], m[2]);
+  if ((m = s.match(/(?<!\d)(\d{1,2})\s*[\/\-.]\s*(\d{2})(?!\d)/))) return meseAnno(m[1], m[2]);
+  if (conParola) {
+    if ((m = s.match(/^\W*(\d{1,2})\s+(\d{2})(?!\d)/))) return meseAnno(m[1], m[2]);            // SCAD 03 27
+    if ((m = s.match(/^\W*(0[1-9]|1[0-2])(20[1-4]\d)(?!\d)/))) return meseAnno(m[1], m[2]);      // SCAD 032027
+    if ((m = s.match(/^\W*(20[1-4]\d)(0[1-9]|1[0-2])(?!\d)/))) return meseAnno(m[2], m[1]);      // EXP 202703
+  }
   return '';
 }
 
-// Scadenza dai testi letti. Vince una data vicino a "SCAD"/"EXP"; altrimenti una riga che è solo una data
-// (se ce n'è più d'una si prende la più lontana: la scadenza viene dopo la data di produzione).
+// Scadenza dai testi letti. Vince una data vicino a "SCAD"/"EXP"; altrimenti una data con l'anno a 4 cifre
+// trovata in una riga senza "PROD" né prezzi (se ce n'è più d'una si prende la più lontana:
+// la scadenza viene dopo la data di produzione). Un blocco di testo può contenere più righe.
 export function scadenzaDaTesti(testi) {
-  const righe = [...new Set((testi || []).map(t => String(t || '').toUpperCase().replace(/\s+/g, ' ').trim()).filter(Boolean))];
+  const righe = [...new Set((testi || []).flatMap(t => String(t || '').toUpperCase().split(/[\r\n]+/))
+    .map(r => r.replace(/\s+/g, ' ').trim()).filter(Boolean))];
   for (const r of righe) {
     const k = r.match(PAROLA_SCAD);
     if (!k) continue;
-    const d = dataDaTesto(r.slice(k.index + k[0].length, k.index + k[0].length + 24));
+    const d = dataDaTesto(r.slice(k.index + k[0].length, k.index + k[0].length + 24), true);
     if (d) return d;
   }
-  // "EXP" da una parte e la data su un'altra riga: succede quando sono stampate su due righe.
-  const sole = righe.filter(r => !PAROLA_PROD.test(r) && /^[\s\d\/\-.A-Z]{4,14}$/.test(r) && /\d{2}/.test(r)).map(dataDaTesto).filter(Boolean);
-  return sole.length ? sole.sort().pop() : '';
+  const date = [];
+  for (const r of righe) {
+    if (PAROLA_PROD.test(r) || PREZZO.test(r)) continue;
+    const c = correggiOcr(r);
+    // riga corta con solo la data ("10 2027", "03/27"), oppure una data con l'anno a 4 cifre ovunque nella riga
+    if (/^[\s\d\/\-.A-Z]{4,14}$/.test(r) && /\d{2}/.test(c)) { const d = dataDaTesto(r); if (d) { date.push(d); continue; } }
+    const m = c.match(/(?<!\d)(\d{1,2})\s*[\/\-.]\s*(20[1-4]\d)(?!\d)|(?<!\d)(20[1-4]\d)\s*[\/\-.]\s*(\d{1,2})(?!\d)/);
+    if (m) { const d = m[1] ? meseAnno(m[1], m[2]) : meseAnno(m[4], m[3]); if (d) date.push(d); }
+  }
+  return date.length ? date.sort().pop() : '';
 }
 
 export function lottoDaTesti(testi) {
