@@ -214,12 +214,11 @@ I revisori devono poter entrare senza il tuo ID Apple.
 Servono solo quelli **iPhone 6,9"** (1320 × 2868 o 1290 × 2796), da 3 a 10. L'app è solo per iPhone, niente iPad.
 Te li posso preparare io con dati di esempio e una frase sopra ogni schermata, come i post Instagram.
 
-### 6g. Prima di premere "Invia per la revisione": decidere su Plus
-Oggi la schermata Plus nell'app dice che l'abbonamento "arriva a breve". Apple tende a rifiutare app con funzioni
-"in arrivo" (linea guida 2.1). Due strade:
-- **Accendere Plus** con gli acquisti in-app (serve l'accordo **Paid Apps**, conto bancario e moduli fiscali in
-  App Store Connect, RevenueCat, e prima il parere del commercialista: vedi ABBONAMENTI.md);
-- oppure **nascondere Plus su iPhone** per la prima versione (lo faccio io: 10 minuti), lasciando i limiti gratuiti.
+### 6g. Plus nella prima versione
+Deciso il 13/12/2026: su iPhone la versione 1.0 **non mostra Plus** (PR 28), così non ci sono funzioni "in arrivo"
+(linea guida 2.1). Restano i limiti gratuiti (100 MB di documenti, 3 profili). Plus arriverà in un aggiornamento con
+gli acquisti in-app (accordo **Paid Apps**, conto bancario e moduli fiscali in App Store Connect, RevenueCat,
+parere del commercialista: vedi ABBONAMENTI.md). Nei testi dello store non citare Plus né prezzi.
 
 Nota: Apple chiede che le app nel campo sanitario siano pubblicate da chi offre il servizio (linea guida 5.1.1(ix)).
 Cerottino non offre prestazioni sanitarie (è un promemoria personale), quindi come sviluppatore individuale va bene,
