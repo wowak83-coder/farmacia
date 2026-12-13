@@ -225,3 +225,17 @@ export function nreDa(codici, testi) {
   for (const a of inizio) for (const b of fine) { const n = normalizzaNre(a + b); if (n) return n; }
   return trovaNre((testi || []).join('\n'));
 }
+
+// Codici AIC scritti in chiaro (sul bollino sotto le barre: "A004763330"). Servono quando la fotocamera
+// legge il testo ma non le barre. L'OCR può scambiare O/0 e I/l/1: li correggiamo solo dentro il numero.
+export function aicDaTesti(testi) {
+  const out = [];
+  for (const t of testi || []) {
+    const s = String(t || '').toUpperCase();
+    for (const m of s.matchAll(/\bA\s*([0-9OIL][0-9OIL\s]{8,12})/g)) {
+      const d = m[1].replace(/\s/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+      if (/^\d{9}/.test(d) && !out.includes(d.slice(0, 9))) out.push(d.slice(0, 9));
+    }
+  }
+  return out;
+}

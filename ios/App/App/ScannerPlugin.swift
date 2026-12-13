@@ -70,10 +70,11 @@ public class ScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func aggiorna(_ call: CAPPluginCall) {
         let suggerimento = call.getString("suggerimento")
         let salta = call.getString("salta")
+        let dettagli = call.getString("dettagli")
         DispatchQueue.main.async {
             if #available(iOS 16.0, *) {
                 if let s = self.schermata as? SchermataScanner {
-                    s.aggiorna(suggerimento: suggerimento, salta: salta)
+                    s.aggiorna(suggerimento: suggerimento, salta: salta, dettagli: dettagli)
                 }
             }
             call.resolve()
@@ -105,6 +106,7 @@ final class SchermataScanner: UIViewController, DataScannerViewControllerDelegat
 
     private let scanner: DataScannerViewController
     private let etichetta = UILabel()
+    private let dettagli = UILabel()   // cosa è arrivato davvero dal lettore: serve per capire i casi che non vanno
     private var bottoneSalta: UIButton!
     private var finito = false
     private var ultimoInvio = Date.distantPast
@@ -164,7 +166,14 @@ final class SchermataScanner: UIViewController, DataScannerViewControllerDelegat
         etichetta.layer.shadowRadius = 3
         etichetta.layer.shadowOffset = .zero
 
-        let sotto = UIStackView(arrangedSubviews: [etichetta, bottoneSalta])
+        dettagli.textColor = UIColor(white: 1, alpha: 0.8)
+        dettagli.font = UIFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        dettagli.numberOfLines = 0
+        dettagli.textAlignment = .left
+        dettagli.backgroundColor = UIColor(white: 0, alpha: 0.45)
+        dettagli.isHidden = true
+
+        let sotto = UIStackView(arrangedSubviews: [etichetta, bottoneSalta, dettagli])
         sotto.axis = .vertical
         sotto.alignment = .center
         sotto.spacing = 14
@@ -203,7 +212,11 @@ final class SchermataScanner: UIViewController, DataScannerViewControllerDelegat
         return c
     }
 
-    func aggiorna(suggerimento: String?, salta: String?) {
+    func aggiorna(suggerimento: String?, salta: String?, dettagli testoDettagli: String?) {
+        if let d = testoDettagli {
+            dettagli.text = d
+            dettagli.isHidden = d.isEmpty
+        }
         if let s = suggerimento, !s.isEmpty { etichetta.text = s }
         if let s = salta {
             bottoneSalta.configuration?.title = s
