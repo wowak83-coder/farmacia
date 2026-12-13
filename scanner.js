@@ -142,18 +142,24 @@ const SUGGERIMENTO = {
 };
 
 // ---- Lettore nativo (app iPhone, iOS 16+) ----
-let pluginNativo;
+// ATTENZIONE: il plugin di Capacitor è un Proxy che risponde a qualsiasi proprietà, anche "then".
+// Non va MAI restituito da una funzione async né passato a resolve(): JavaScript lo scambierebbe
+// per una promessa, chiamerebbe S.then(...) sul nativo e resterebbe in attesa per sempre
+// (è quello che bloccava il pulsante "Scansiona"). Per questo lo teniamo dentro un oggetto { S }.
+let nativo;   // undefined = non ancora controllato; { S } oppure null
+const entro = (ms, p) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(new Error('timeout')), ms))]);
+
 async function lettoreNativo() {
-  if (pluginNativo !== undefined) return pluginNativo;
-  pluginNativo = null;
+  if (nativo !== undefined) return nativo;
+  nativo = null;
   try {
     if (!window.Capacitor?.isNativePlatform?.() || window.Capacitor.getPlatform?.() !== 'ios') return null;
     const { registerPlugin } = await import('./vendor/capacitor-core.js');
     const S = registerPlugin('Scanner');
-    const { disponibile } = await S.disponibile();
-    if (disponibile) pluginNativo = S;
+    const r = await entro(3000, S.disponibile());
+    if (r?.disponibile) nativo = { S };
   } catch (e) { console.warn('Lettore nativo non disponibile', e); }
-  return pluginNativo;
+  return nativo;
 }
 
 function scansionaNativo(S, opz) {
@@ -175,17 +181,25 @@ function scansionaNativo(S, opz) {
       if (ora !== ultimo) { ultimo = ora; S.aggiorna({ suggerimento: st.suggerimento || SUGGERIMENTO[opz.modo], salta: st.salta || '' }).catch(() => {}); }
     };
     (async () => {
-      h1 = await S.addListener('letture', d => gestisci(sess.aggiungi((d.codici || []).map(c => c.testo), d.testi || [])));
-      h2 = await S.addListener('chiuso', d => {
-        if (finito) return;
-        finito = true; clearInterval(timer); h1?.remove(); h2?.remove();
-        // "salta": l'utente tiene quello che c'è; "errore": la fotocamera nativa non va, si prova quella web.
-        resolve(d?.motivo === 'salta' ? sess.risultato() : d?.motivo === 'errore' ? { errore: 'errore' } : null);
-      });
       try {
-        await S.avvia({ testo: true, suggerimento: SUGGERIMENTO[opz.modo] });
+        h1 = await entro(3000, S.addListener('letture', d => gestisci(sess.aggiungi((d.codici || []).map(c => c.testo), d.testi || []))));
+        h2 = await entro(3000, S.addListener('chiuso', d => {
+          if (finito) return;
+          finito = true; clearInterval(timer); h1?.remove(); h2?.remove();
+          // "salta": l'utente tiene quello che c'è; "errore": la fotocamera nativa non va, si prova quella web.
+          resolve(d?.motivo === 'salta' ? sess.risultato() : d?.motivo === 'errore' ? { errore: 'errore' } : null);
+        }));
+      } catch (e) {
+        console.error(e);
+        finito = true; h1?.remove?.(); h2?.remove?.();
+        return resolve({ errore: 'errore' });
+      }
+      try {
+        // Se la fotocamera nativa non si apre entro pochi secondi si passa a quella web.
+        await entro(30000, S.avvia({ testo: true, suggerimento: SUGGERIMENTO[opz.modo] }));
         timer = setInterval(() => gestisci(sess.aggiungi()), 500);
       } catch (e) {
+        S.chiudi().catch(() => {});
         console.error(e);
         finito = true; h1?.remove(); h2?.remove();
         resolve({ errore: e?.code === 'PERMESSO' ? 'permesso' : 'errore' });
@@ -199,11 +213,12 @@ function scansionaNativo(S, opz) {
 // per una ricetta { nre }; null se l'utente annulla; { errore: 'permesso' } se manca il permesso della fotocamera.
 export async function scansiona(opz = {}) {
   opz = { modo: 'farmaco', ...opz };
-  const S = await lettoreNativo();
-  if (S) {
-    const r = await scansionaNativo(S, opz);
+  const n = await lettoreNativo();
+  if (n) {
+    const r = await scansionaNativo(n.S, opz);
     if (!r?.errore || r.errore === 'permesso') return r;
-    // Se il lettore nativo non parte si prova con quello web.
+    // Se il lettore nativo non parte si prova con quello web, e per il resto della sessione si usa quello.
+    nativo = null;
   }
   return scansionaWeb(opz);
 }
