@@ -1,8 +1,11 @@
-// Scansione dei codici sulla confezione con la fotocamera.
-// Usa zxing-wasm (MIT, in lib/zxing/): funziona uguale nella web app e nell'app iOS, senza plugin nativi.
-// Se la fotocamera "dal vivo" non è disponibile si può scattare una foto e leggere il codice da lì.
+// Scansione dei codici sulla confezione (e del codice NRE della ricetta) con la fotocamera.
+// - Nell'app iPhone usa il lettore nativo di Apple (plugin "Scanner", ios/App/App/ScannerPlugin.swift):
+//   legge meglio i Data Matrix piccoli e riconosce anche il testo stampato, quindi la scadenza "EXP 10/2027".
+// - Altrove (web, Android, iPhone vecchi) usa zxing-wasm (MIT, in lib/zxing/), con "Scatta una foto" di riserva.
+// La decisione su quando fermarsi è in Sessione: unisce i codici visti in più inquadrature
+// (es. il codice AIC del bollino per sapere che farmaco è + il Data Matrix per scadenza e lotto).
 
-import { leggiCodice, migliore } from './codici.js';
+import { leggiCodice, scadenzaDaTesti, lottoDaTesti, nreDa } from './codici.js';
 
 const FORMATI = ['DataMatrix', 'Code39', 'EAN-13', 'EAN-8', 'UPC-A', 'Code128', 'QRCode'];
 const OPZIONI = { formats: FORMATI, tryHarder: true, textMode: 'HRI', maxNumberOfSymbols: 4 };
@@ -27,9 +30,10 @@ function caricaZxing() {
   return zxingPronto;
 }
 
+// Testi grezzi dei codici trovati in un'immagine.
 async function leggiImmagine(zx, imageData) {
   const r = await zx.readBarcodesFromImageData(imageData, OPZIONI);
-  return r.filter(x => x.isValid !== false && x.text).map(x => ({ ...leggiCodice(x.text), formato: x.format }));
+  return r.filter(x => x.isValid !== false && x.text).map(x => x.text);
 }
 
 // Disegna un'immagine o un frame su un canvas, rimpicciolendo se serve.
@@ -48,19 +52,165 @@ async function leggiFoto(zx, file) {
     const img = new Image();
     img.src = url;
     await img.decode();
-    let letture = await leggiImmagine(zx, pixel(img, img.naturalWidth, img.naturalHeight, 2600));
-    if (!letture.some(l => l.tipo !== 'sconosciuto'))
-      letture = letture.concat(await leggiImmagine(zx, pixel(img, img.naturalWidth, img.naturalHeight, 1400)));
-    return letture;
+    const a = await leggiImmagine(zx, pixel(img, img.naturalWidth, img.naturalHeight, 2600));
+    const b = await leggiImmagine(zx, pixel(img, img.naturalWidth, img.naturalHeight, 1400));
+    return [...new Set(a.concat(b))];
   } finally { URL.revokeObjectURL(url); }
 }
 
 const ICONA_FOTO = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 
-// Apre la fotocamera a tutto schermo. Restituisce la lettura migliore, oppure null se l'utente annulla.
-// Una lettura è { tipo: 'gs1'|'aic'|'ean'|'sconosciuto', aic, gtin, scadenza, lotto, seriale, grezzo }.
-export function scansiona() {
+const ATTESA_DATAMATRIX = 2000;   // web: dopo il codice AIC aspettiamo un po' un Data Matrix con la scadenza
+const ATTESA_PARZIALE = 4000;     // scadenza letta ma farmaco non riconosciuto: poi ci si ferma lo stesso
+
+// Decide, inquadratura dopo inquadratura, quando la lettura è completa.
+// opz.modo: 'farmaco' | 'nre'; opz.riconosci(lettura) -> { nome } se il farmaco è nel catalogo;
+// opz.testo: true se arrivano anche i testi stampati (lettore nativo).
+export class Sessione {
+  constructor({ modo = 'farmaco', riconosci = () => null, testo = false, ora = () => Date.now() } = {}) {
+    Object.assign(this, { modo, riconosci, testo, ora });
+    this.codici = new Set(); this.testi = new Set();
+    this.l = { tipo: 'sconosciuto', aic: '', gtin: '', scadenza: '', lotto: '', seriale: '', grezzo: '', scadenzaDaTesto: false };
+    this.daQuando = {}; this.sconosciutoDa = null;
+  }
+
+  // Aggiunge quello che si vede ora; restituisce { fine, suggerimento, salta }.
+  aggiungi(codici = [], testi = []) {
+    for (const t of testi) if (t) this.testi.add(String(t));
+    const nuovi = codici.filter(c => c && !this.codici.has(c));
+    nuovi.forEach(c => this.codici.add(c));
+    if (this.modo === 'nre') {
+      const nre = nreDa([...this.codici], [...this.testi]);
+      if (nre) return { fine: { nre } };
+      return { suggerimento: this.codici.size ? 'Inquadra il codice a barre NRE (in alto sul promemoria), anche tutte e due le parti' : '' };
+    }
+
+    const l = this.l;
+    for (const c of nuovi) {
+      const x = leggiCodice(c);
+      if (x.tipo === 'sconosciuto') { this.sconosciutoDa ??= this.ora(); continue; }
+      if (!l.aic && x.aic) l.aic = x.aic;
+      if (!l.gtin && x.gtin) l.gtin = x.gtin;
+      if (x.scadenza && (!l.scadenza || l.scadenzaDaTesto)) { l.scadenza = x.scadenza; l.scadenzaDaTesto = false; }
+      if (!l.lotto && x.lotto) l.lotto = x.lotto;
+      if (!l.seriale && x.seriale) l.seriale = x.seriale;
+      if (l.tipo === 'sconosciuto' || x.tipo === 'gs1') l.tipo = x.tipo;
+      l.grezzo = l.grezzo ? l.grezzo + ' ' + c : c;
+    }
+    if (this.testi.size) {
+      if (!l.scadenza) { const s = scadenzaDaTesti([...this.testi]); if (s) { l.scadenza = s; l.scadenzaDaTesto = true; } }
+      if (!l.lotto) l.lotto = lottoDaTesti([...this.testi]);
+    }
+
+    const haCodice = !!(l.aic || l.gtin);
+    const voce = haCodice ? this.riconosci({ ...l }) : null;
+    const t = k => (this.daQuando[k] ??= this.ora(), this.ora() - this.daQuando[k]);
+    if (voce && l.scadenza) return { fine: this.risultato() };
+    if (voce) {
+      if (!this.testo && t('voce') > ATTESA_DATAMATRIX) return { fine: this.risultato() };
+      return {
+        suggerimento: this.testo
+          ? `Trovato: ${voce.nome}. Ora inquadra la data di scadenza (SCAD o EXP)`
+          : `Trovato: ${voce.nome}. Se la scatola ha il Data Matrix (il quadratino), inquadralo per leggere la scadenza`,
+        salta: 'Continua senza scadenza'
+      };
+    }
+    if (haCodice || l.scadenza) {
+      if (t('parziale') > ATTESA_PARZIALE) return { fine: this.risultato() };
+      return {
+        suggerimento: (l.scadenza ? 'Ho letto la scadenza. ' : 'Ho letto il codice. ') +
+          'Per riconoscere il farmaco inquadra anche il codice a barre lungo della scatola (codice AIC)',
+        salta: 'Continua così'
+      };
+    }
+    if (this.sconosciutoDa !== null && this.ora() - this.sconosciutoDa > 1500)
+      return { suggerimento: 'Questo codice non contiene i dati del farmaco. Prova con il codice sulla scatola o col bollino.' };
+    return {};
+  }
+
+  // Quello che si è letto finora (null se niente).
+  risultato() {
+    if (this.modo === 'nre') { const nre = nreDa([...this.codici], [...this.testi]); return nre ? { nre } : null; }
+    const l = this.l;
+    return (l.aic || l.gtin || l.scadenza) ? { ...l } : null;
+  }
+}
+
+const SUGGERIMENTO = {
+  farmaco: 'Inquadra il codice a barre o il Data Matrix (il quadratino) della scatola',
+  nre: 'Inquadra il codice a barre NRE in alto sul promemoria della ricetta'
+};
+
+// ---- Lettore nativo (app iPhone, iOS 16+) ----
+let pluginNativo;
+async function lettoreNativo() {
+  if (pluginNativo !== undefined) return pluginNativo;
+  pluginNativo = null;
+  try {
+    if (!window.Capacitor?.isNativePlatform?.() || window.Capacitor.getPlatform?.() !== 'ios') return null;
+    const { registerPlugin } = await import('./vendor/capacitor-core.js');
+    const S = registerPlugin('Scanner');
+    const { disponibile } = await S.disponibile();
+    if (disponibile) pluginNativo = S;
+  } catch (e) { console.warn('Lettore nativo non disponibile', e); }
+  return pluginNativo;
+}
+
+function scansionaNativo(S, opz) {
   return new Promise(resolve => {
+    const sess = new Sessione({ ...opz, testo: true });
+    let finito = false, ultimo = '', h1 = null, h2 = null, timer = null;
+    const fine = r => {
+      if (finito) return;
+      finito = true;
+      clearInterval(timer);
+      h1?.remove(); h2?.remove();
+      S.chiudi().catch(() => {});
+      resolve(r);
+    };
+    const gestisci = st => {
+      if (finito) return;
+      if (st.fine) return fine(st.fine);
+      const ora = JSON.stringify([st.suggerimento || SUGGERIMENTO[opz.modo], st.salta || '']);
+      if (ora !== ultimo) { ultimo = ora; S.aggiorna({ suggerimento: st.suggerimento || SUGGERIMENTO[opz.modo], salta: st.salta || '' }).catch(() => {}); }
+    };
+    (async () => {
+      h1 = await S.addListener('letture', d => gestisci(sess.aggiungi((d.codici || []).map(c => c.testo), d.testi || [])));
+      h2 = await S.addListener('chiuso', d => {
+        if (finito) return;
+        finito = true; clearInterval(timer); h1?.remove(); h2?.remove();
+        // "salta": l'utente tiene quello che c'è; "errore": la fotocamera nativa non va, si prova quella web.
+        resolve(d?.motivo === 'salta' ? sess.risultato() : d?.motivo === 'errore' ? { errore: 'errore' } : null);
+      });
+      try {
+        await S.avvia({ testo: true, suggerimento: SUGGERIMENTO[opz.modo] });
+        timer = setInterval(() => gestisci(sess.aggiungi()), 500);
+      } catch (e) {
+        console.error(e);
+        finito = true; h1?.remove(); h2?.remove();
+        resolve({ errore: e?.code === 'PERMESSO' ? 'permesso' : 'errore' });
+      }
+    })();
+  });
+}
+
+// Apre la fotocamera. opz: { modo: 'farmaco' | 'nre', riconosci(lettura) -> { nome } | null }.
+// Restituisce, per un farmaco, { tipo, aic, gtin, scadenza, lotto, seriale, grezzo, scadenzaDaTesto };
+// per una ricetta { nre }; null se l'utente annulla; { errore: 'permesso' } se manca il permesso della fotocamera.
+export async function scansiona(opz = {}) {
+  opz = { modo: 'farmaco', ...opz };
+  const S = await lettoreNativo();
+  if (S) {
+    const r = await scansionaNativo(S, opz);
+    if (!r?.errore || r.errore === 'permesso') return r;
+    // Se il lettore nativo non parte si prova con quello web.
+  }
+  return scansionaWeb(opz);
+}
+
+function scansionaWeb(opz) {
+  return new Promise(resolve => {
+    const sess = new Sessione({ ...opz, testo: false });
     const ov = document.createElement('div');
     ov.className = 'scan-overlay';
     ov.innerHTML = `
@@ -68,13 +218,14 @@ export function scansiona() {
       <div class="scan-frame"><span></span></div>
       <div class="scan-top"><button class="scan-btn" data-a="annulla">Annulla</button></div>
       <div class="scan-bottom">
-        <div class="scan-hint">Inquadra il Data Matrix (il quadratino) o il codice a barre della scatola</div>
+        <div class="scan-hint">${SUGGERIMENTO[opz.modo]}</div>
+        <button class="scan-btn" data-a="salta" hidden></button>
         <label class="scan-btn scan-foto">${ICONA_FOTO}Scatta una foto
           <input type="file" accept="image/*" capture="environment" hidden></label>
       </div>`;
     document.body.appendChild(ov);
-    const video = ov.querySelector('video'), hint = ov.querySelector('.scan-hint');
-    let stream = null, finito = false, timer = null, sconosciutiDa = 0;
+    const video = ov.querySelector('video'), hint = ov.querySelector('.scan-hint'), salta = ov.querySelector('[data-a=salta]');
+    let stream = null, finito = false, timer = null, giri = 0;
 
     const chiudi = risultato => {
       if (finito) return;
@@ -86,8 +237,16 @@ export function scansiona() {
       resolve(risultato);
     };
     const dici = t => { hint.textContent = t; };
+    const gestisci = st => {
+      if (st.fine) return chiudi(st.fine), true;
+      if (st.suggerimento) dici(st.suggerimento);
+      salta.hidden = !st.salta;
+      if (st.salta) salta.textContent = st.salta;
+      return false;
+    };
 
     ov.querySelector('[data-a=annulla]').onclick = () => chiudi(null);
+    salta.onclick = () => chiudi(sess.risultato());
 
     ov.querySelector('input').onchange = async e => {
       const file = e.target.files?.[0];
@@ -95,11 +254,13 @@ export function scansiona() {
       dici('Leggo la foto…');
       try {
         const zx = await caricaZxing();
-        const letture = await leggiFoto(zx, file);
-        const l = migliore(letture);
-        if (l && l.tipo !== 'sconosciuto') return chiudi(l);
-        dici(letture.length
-          ? 'Questo codice non contiene i dati del farmaco. Prova con il codice sulla scatola.'
+        const codici = await leggiFoto(zx, file);
+        if (gestisci(sess.aggiungi(codici))) return;
+        // Da una foto non arriva altro: si tiene quello che c'è.
+        const r = sess.risultato();
+        if (r) return chiudi(r);
+        dici(codici.length
+          ? (opz.modo === 'nre' ? 'Non trovo il codice NRE in questa foto. Riprova più vicino.' : 'Questo codice non contiene i dati del farmaco. Prova con il codice sulla scatola.')
           : 'Non trovo nessun codice nella foto. Avvicinati un po\' e riprova.');
       } catch (err) { console.error(err); dici('Non riesco a leggere la foto.'); }
       e.target.value = '';
@@ -123,28 +284,32 @@ export function scansiona() {
       if (finito) { stream.getTracks().forEach(t => t.stop()); return; }
       video.srcObject = stream;
       try { await video.play(); } catch {}
-      try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch {}
+      const traccia = stream.getVideoTracks()[0];
+      try { await traccia.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch {}
+      // Un po' di zoom: i codici piccoli si leggono tenendo il telefono più lontano, dove mette a fuoco.
+      try {
+        const z = traccia.getCapabilities?.().zoom;
+        if (z && z.max >= 1.5) await traccia.applyConstraints({ advanced: [{ zoom: Math.min(2, z.max) }] });
+      } catch {}
 
       const giro = async () => {
         if (finito) return;
         if (video.videoWidth) {
           try {
-            // Si legge la parte centrale dell'inquadratura, dove c'è il riquadro: più veloce e più preciso.
-            const vw = video.videoWidth, vh = video.videoHeight, lato = Math.min(vw, vh) * 0.8;
+            const vw = video.videoWidth, vh = video.videoHeight;
+            // Un giro sì e uno no: la parte centrale a piena risoluzione (codici piccoli) o tutta l'inquadratura.
+            const lato = giri++ % 2 === 0 ? Math.min(vw, vh) * 0.8 : Math.max(vw, vh);
+            const sw = Math.min(vw, lato), sh = Math.min(vh, lato);
+            const k = Math.min(1, 1280 / Math.max(sw, sh));
             const c = document.createElement('canvas');
-            c.width = c.height = Math.min(1000, Math.round(lato));
+            c.width = Math.round(sw * k); c.height = Math.round(sh * k);
             const ctx = c.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(video, (vw - lato) / 2, (vh - lato) / 2, lato, lato, 0, 0, c.width, c.height);
-            const letture = await leggiImmagine(zx, ctx.getImageData(0, 0, c.width, c.height));
-            const l = migliore(letture);
-            if (l && l.tipo !== 'sconosciuto') return chiudi(l);
-            if (letture.length) {
-              sconosciutiDa ||= Date.now();
-              if (Date.now() - sconosciutiDa > 1500) dici('Questo codice non contiene i dati del farmaco. Prova con il codice sulla scatola o col bollino.');
-            }
+            ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+            const codici = await leggiImmagine(zx, ctx.getImageData(0, 0, c.width, c.height));
+            if (gestisci(sess.aggiungi(codici))) return;
           } catch (err) { console.error(err); }
         }
-        timer = setTimeout(giro, 150);
+        timer = setTimeout(giro, 120);
       };
       giro();
     })();

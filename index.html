@@ -888,7 +888,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         </div>
       </div>
       <div class="field"><label for="docTipo">Tipo</label><select id="docTipo" onchange="aggiornaCampoNre()"></select></div>
-      <div class="field" id="docNreWrap"><label for="docNre">Codice NRE della ricetta elettronica</label><input type="text" id="docNre" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facoltativo, es. 1200A1234567890"/></div>
+      <div class="field" id="docNreWrap"><label for="docNre">Codice NRE della ricetta elettronica</label><div style="display:flex;gap:8px"><input type="text" id="docNre" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facoltativo, es. 1200A1234567890" style="flex:1;min-width:0"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="scansionaNre()" aria-label="Scansiona il codice NRE"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scansiona</button></div></div>
       <div class="field"><label for="docTitolo">Titolo</label><input type="text" id="docTitolo" maxlength="200" placeholder="Es. Esami del sangue, Ricetta Eutirox"/></div>
       <div class="form-row">
         <div class="field"><label for="docData">Data</label><input type="date" id="docData"/></div>
@@ -3309,7 +3309,8 @@ function apriModulo(voce, lettura){
   document.getElementById('mRicetta').checked = voce ? /^[RH]/i.test(voce.fornitura||'') : !!giaVisto?.ricetta;
   document.getElementById('mLottoWrap').style.display=document.getElementById('mLotto').value?'flex':'none';
 
-  const lettoTxt=lettura?[lettura.scadenza&&`scadenza ${fmtDate(lettura.scadenza)}`,lettura.lotto&&`lotto ${lettura.lotto}`].filter(Boolean).join(', '):'';
+  // La scadenza letta dal testo stampato (non dal codice) va ricontrollata: lo diciamo.
+  const lettoTxt=lettura?[lettura.scadenza&&`scadenza ${fmtDate(lettura.scadenza)}${lettura.scadenzaDaTesto?' (letta dal testo: controllala)':''}`,lettura.lotto&&`lotto ${lettura.lotto}`].filter(Boolean).join(', '):'';
   let card='';
   if(voce){
     const fonte=lettura?'Riconosciuto dal codice':voce.veterinario?'Farmaco veterinario':'Dal catalogo AIFA';
@@ -3332,23 +3333,25 @@ function apriModulo(voce, lettura){
   if(!document.getElementById('mNome').value) setTimeout(()=>document.getElementById('mNome').focus(),300);
 }
 
-window.avviaScansione = async () => {
-  const l=await scansiona();
-  if(!l) return;
-  if(l.aic){
-    try{ await caricaCatalogo(); }catch(e){}
-    const v=trovaAic(l.aic);
-    if(v) return apriModulo(v,l);
-  }
-  // Molti veterinari hanno solo il GTIN nel Data Matrix: lo cerchiamo nei codici pubblicati dal Ministero.
+// Che farmaco è, dai codici letti: AIC (bollino o Data Matrix italiano), oppure GTIN.
+// Molti veterinari hanno solo il GTIN nel Data Matrix: lo cerchiamo nei codici pubblicati dal Ministero
+// e tra i farmaci già salvati (stessa scatola già abbinata a un farmaco del catalogo).
+function riconosciLettura(l){
+  if(l.aic){ const v=trovaAic(l.aic); if(v) return v; }
   if(l.gtin){
-    try{ await caricaCatalogo(); }catch(e){}
-    // Se la stessa scatola è già stata abbinata a un farmaco del catalogo, la riconosciamo da lì.
     const prima=medicinali.find(m=>m.gtin===l.gtin&&m.aic);
     const v=trovaGtin(l.gtin)||(prima&&trovaAic(prima.aic));
-    if(v) return apriModulo(v,l);
+    if(v) return v;
   }
-  apriModulo(null,l);
+  return null;
+}
+
+window.avviaScansione = async () => {
+  try{ await caricaCatalogo(); }catch(e){}
+  const l=await scansiona({ modo:'farmaco', riconosci: x => { const v=riconosciLettura(x); return v?{ nome: titoloCase(v.nome) }:null; } });
+  if(!l) return;
+  if(l.errore){ showToast(l.errore==='permesso'?'Consenti la fotocamera in Impostazioni › Cerottino':'Fotocamera non disponibile'); return; }
+  apriModulo(riconosciLettura(l),l);
 };
 
 // ---- MEDICINALE ----
@@ -3694,6 +3697,13 @@ window.inviaRicetta = id => {
   const d = documenti.find(x => x.id === id); if (!d) return;
   const farmaci = (d.medicinaliIds || []).map(i => medicinali.find(m => m.id === i)?.nome).filter(Boolean);
   apriMessaggio({ a: 'farmacia', scopo: 'ricetta', farmaci, nre: d.nre || C.trovaNre(d.note) });
+};
+// Codice NRE dal promemoria cartaceo della ricetta (codici a barre in alto) o dal testo stampato.
+window.scansionaNre = async () => {
+  const r = await scansiona({ modo: 'nre' });
+  if (!r) return;
+  if (r.errore) { showToast(r.errore === 'permesso' ? 'Consenti la fotocamera in Impostazioni › Cerottino' : 'Fotocamera non disponibile'); return; }
+  if (r.nre) { document.getElementById('docNre').value = r.nre; showToast('Codice NRE letto'); }
 };
 window.aggiornaCampoNre = () => {
   const w = document.getElementById('docNreWrap');
