@@ -7,16 +7,22 @@ const catalogo = { '041273018': 'Yellox', '104293042': 'Interceptor Flavor' };
 const riconosci = l => catalogo[l.aic] ? { nome: catalogo[l.aic] } : null;
 const orologio = () => { let t = 0; const f = () => t; f.avanti = ms => { t += ms; }; return f; };
 
-test('bollino AIC + testo EXP (lettore nativo): finisce con nome e scadenza', () => {
+test('bollino AIC + testo EXP (lettore nativo): la scadenza letta dal testo si conferma col pulsante', () => {
   const s = new Sessione({ riconosci, testo: true });
   let st = s.aggiungi(['A041273018']);
   assert.equal(st.fine, undefined);
   assert.match(st.suggerimento, /scadenza/);
   assert.equal(st.salta, 'Continua senza scadenza');
   st = s.aggiungi([], ['EXP 10.2027']);
-  assert.equal(st.fine.aic, '041273018');
-  assert.equal(st.fine.scadenza, '2027-10');
-  assert.equal(st.fine.scadenzaDaTesto, true);
+  assert.equal(st.fine, undefined);
+  assert.equal(st.salta, 'Conferma scadenza 10/2027');
+  // data letta male? si ri-inquadra e vince la nuova
+  st = s.aggiungi([], ['EXP 11.2027']);
+  assert.equal(st.salta, 'Conferma scadenza 11/2027');
+  const r = s.risultato();   // quello che si ottiene toccando il pulsante
+  assert.equal(r.aic, '041273018');
+  assert.equal(r.scadenza, '2027-11');
+  assert.equal(r.scadenzaDaTesto, true);
 });
 
 test('veterinario: Data Matrix (solo GTIN) + codice AIC della scatola vengono uniti', () => {
@@ -67,8 +73,9 @@ test('bollino con più codici: vince il codice AIC che il catalogo conosce, senz
   st = s.aggiungi(['04KCQ2']);
   assert.match(st.suggerimento, /Aspirina C/);
   st = s.aggiungi([], ['Scad. 05/2028']);
-  assert.equal(st.fine.aic, '004763330');
-  assert.equal(st.fine.scadenza, '2028-05');
+  assert.equal(st.salta, 'Conferma scadenza 05/2028');
+  assert.equal(s.risultato().aic, '004763330');
+  assert.equal(s.risultato().scadenza, '2028-05');
 });
 
 test('bollino con barre illeggibili: AIC preso dal testo stampato "A004763330"', () => {
@@ -78,5 +85,13 @@ test('bollino con barre illeggibili: AIC preso dal testo stampato "A004763330"',
   assert.match(st.suggerimento, /Aspirina C/);
   assert.match(s.dettagli(), /DataMatrix: XK29-ABC/);
   st = s.aggiungi([], ['Scad. 05/2028']);
-  assert.equal(st.fine.aic, '004763330');
+  assert.equal(s.risultato().aic, '004763330');
+});
+
+test('Data Matrix con scadenza dopo una data letta dal testo: chiude da solo con quella del Data Matrix', () => {
+  const s = new Sessione({ riconosci, testo: true });
+  s.aggiungi(['A104293042'], ['EXP 01/2026']);
+  const st = s.aggiungi(['(01)05420036924678(17)271000(10)LE2096981']);
+  assert.equal(st.fine.scadenza, '2027-10');
+  assert.equal(st.fine.scadenzaDaTesto, false);
 });

@@ -63,6 +63,25 @@ test('scadenza dal testo stampato', () => {
   assert.equal(scadenzaDaTesti(['Prezzo al pubblico: € 48,50']), '');
 });
 
+test('scadenza dal testo: formati delle scatole italiane ed errori di lettura', () => {
+  assert.equal(scadenzaDaTesti(['SCAD.03/2027']), '2027-03');
+  assert.equal(scadenzaDaTesti(['SCAD03/2027']), '2027-03');               // senza spazio
+  assert.equal(scadenzaDaTesti(['EXP2027-03']), '2027-03');
+  assert.equal(scadenzaDaTesti(['EXP 2027 03']), '2027-03');               // anno prima del mese, spazio
+  assert.equal(scadenzaDaTesti(['Scad. 03 27']), '2027-03');
+  assert.equal(scadenzaDaTesti(['EXP 032027']), '2027-03');
+  assert.equal(scadenzaDaTesti(['Scad./Exp. 03/2027']), '2027-03');
+  assert.equal(scadenzaDaTesti(['SCAD. O3/2O27']), '2027-03');             // O al posto di 0 (rilievo)
+  assert.equal(scadenzaDaTesti(['l0/2027']), '2027-10');
+  assert.equal(scadenzaDaTesti(['LOTTO 23A456\n03 2027']), '2027-03');     // blocco su due righe, senza parola
+  assert.equal(scadenzaDaTesti(['L 23A456 03/2027']), '2027-03');          // data in rilievo senza parola
+  assert.equal(scadenzaDaTesti(['PROD 01/2024 L 12345', 'L 12345 01/2027']), '2027-01');
+  assert.equal(scadenzaDaTesti(['SCAD DIC 2027']), '2027-12');
+  assert.equal(scadenzaDaTesti(['EXPIRES 2028-05']), '2028-05');
+  assert.equal(scadenzaDaTesti(['EXPECTORANT 10 ml']), '');
+  assert.equal(scadenzaDaTesti(['20 compresse 500 mg']), '');
+});
+
 test('lotto dal testo stampato', () => {
   assert.equal(lottoDaTesti(['Lot.: LE2096981', 'Exp.: 10/2027']), 'LE2096981');
   assert.equal(lottoDaTesti(['20 compresse']), '');
