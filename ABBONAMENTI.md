@@ -52,6 +52,8 @@ Non serve nessuna Cloud Function per il limite: costa zero in più.
 
 Su iPhone e Android gli abbonamenti **devono** passare dagli acquisti in-app degli store (Apple: regola 3.1.1; Google: norme sui pagamenti di Google Play). Tutto passa da **RevenueCat** (gratis fino a 2.500 $ di incassi al mese), che controlla le ricevute e mette sull'account Firebase il segno `revenueCatEntitlements: ["plus"]` letto dalle regole. L'app è pronta ma spenta (`abbonamento.js`, `attivi: false`).
 
+**Prima versione su iPhone: Plus nascosto** (scelta del 13/12/2026). Con `mostraPlusSuIos: false` l'app per iPhone non nomina mai Plus: niente prezzi, niente "in arrivo", niente badge o inviti. Restano i limiti gratuiti (100 MB, 3 profili, PDF fino a 90 giorni) con messaggi neutri. Così Apple non rifiuta l'app per funzioni "in arrivo" o acquisti non attivi. Web e Android restano come sono. Chi ha Plus regalato dalla console lo vede anche su iPhone.
+
 **Gli stessi ID ovunque** (entitlement `plus` per tutti):
 
 | Piano | ID prodotto | Google Play: piano base |
@@ -93,7 +95,7 @@ Se un giorno vorrai vendere anche dal sito: RevenueCat Web Billing (con Stripe, 
 
 ### 6. Nell'app
 1. `npm i @revenuecat/purchases-capacitor`, poi `npx cap sync`.
-2. In `abbonamento.js`: `attivi: true`, `revenueCatChiaveIos` e `revenueCatChiaveAndroid`.
+2. In `abbonamento.js`: `attivi: true`, `revenueCatChiaveIos` e `revenueCatChiaveAndroid`, e per iPhone anche `mostraPlusSuIos: true`.
 3. Prova con gli account **Sandbox** (Apple) e con i **tester con licenza** (Google Play), poi su TestFlight e sul canale di test interno: acquisto, "Ripristina acquisti", annullamento, rinnovo, Plus che compare anche sul web con lo stesso account.
 
 ## Prima di vendere: tasse e partita IVA (da verificare con un commercialista)

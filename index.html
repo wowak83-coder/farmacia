@@ -638,7 +638,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: SPAZIO E CEROTTINO PLUS -->
 <div class="modal-overlay" id="modalPlus" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalPlus')">
   <div class="modal">
-    <div class="modal-head"><div class="modal-title">Spazio e Plus</div><button class="link-btn" id="plusChiudi" onclick="closeModal('modalPlus')">Fine</button></div>
+    <div class="modal-head"><div class="modal-title" id="plusTitolo">Spazio e Plus</div><button class="link-btn" id="plusChiudi" onclick="closeModal('modalPlus')">Fine</button></div>
     <div class="group" style="padding:14px 16px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="row-title" id="plusPiano">Piano gratuito</span><span class="row-sub" id="plusUso">—</span></div>
       <div class="progress" style="margin-top:10px"><div id="plusBarra" style="width:0"></div></div>
@@ -995,7 +995,7 @@ import { creaZip, fileEsportazione, nomeSicuro } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
-import { CONFIG_ABBONAMENTI, acquistiDisponibili, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
+import { CONFIG_ABBONAMENTI, acquistiDisponibili, plusVisibile, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
 // Nelle app iOS e Android il login si fa nella pagina locale, non nel browser.
 if (isNative) {
@@ -1651,8 +1651,9 @@ function updateProfileHeader() {
 function renderProfileList() {
   const list = document.getElementById('profileList');
   const lim = document.getElementById('profiliLimite');
-  if (lim) lim.textContent = piano.id === 'plus' ? '' :
-    `Piano gratuito: ${Math.min(profili.length, 99)} di ${PIANI.gratuito.profili} profili, animali compresi. Con Plus sono illimitati.`;
+  if (lim) lim.textContent = piano.id === 'plus' ? '' : !plusInVista()
+    ? `Puoi avere fino a ${PIANI.gratuito.profili} profili, animali compresi (ora ${Math.min(profili.length, 99)}).`
+    : `Piano gratuito: ${Math.min(profili.length, 99)} di ${PIANI.gratuito.profili} profili, animali compresi. Con Plus sono illimitati.`;
   list.innerHTML = profili.map(p => `
     <div class="row profile-row ${p.id === currentProfiloId ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)})">
       <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
@@ -2506,6 +2507,8 @@ window.eliminaDocumento=async id=>{
 // dalle regole: l'app li usa per mostrare lo spazio e avvisare prima, ma il limite vero è sul server.
 let uso={byte:0,file:0}, piano=PIANI.gratuito, unsubUso=null, livelloPrecedente=null, regaloPlus=null;
 let riallineato=false, listaOfferte=null, opzionePlus=null, motivoPlus=null;
+// Su iPhone, nella prima versione, Plus è nascosto: si vede solo a chi ce l'ha già (regalo da console).
+function plusInVista(){ return plusVisibile()||piano.id==='plus'; }
 const usoRef=()=>doc(db,'users',uid,'spazio','uso');
 const prenRef=id=>doc(db,'users',uid,'allegati',id);
 
@@ -2647,9 +2650,11 @@ function renderSpazio(){
   const perc=percentuale(st);
   const cls='progress'+(st.livello==='pieno'?' full':st.livello==='avviso'?' warn':'');
   const testo=(id,t)=>{ const el=document.getElementById(id); if(el) el.textContent=t; };
-  testo('accountPiano', piano.nome);
+  testo('accountPiano', plusInVista()?piano.nome:'Il tuo spazio');
   testo('accountSpazio', `${testoUso(st)} usati per foto e PDF`);
-  testo('accountLimite', piano.id==='plus'
+  testo('accountLimite', !plusInVista()
+    ? `Hai ${fmtSpazio(PIANI.gratuito.byte)} per le foto e i PDF di ricette e referti.`
+    : piano.id==='plus'
     ? `Con Plus hai ${fmtSpazio(PIANI.plus.byte)} per i documenti.`
     : `La versione gratuita include ${fmtSpazio(PIANI.gratuito.byte)}. Con Cerottino Plus arrivi a ${fmtSpazio(PIANI.plus.byte)}.`);
   const barra=document.getElementById('accountSpazioBarra');
@@ -2658,11 +2663,11 @@ function renderSpazio(){
   if(av){
     if(st.livello==='ok'){ av.style.display='none'; av.innerHTML=''; }
     else{
-      const plus=piano.id==='plus';
+      const plus=piano.id==='plus', invito=!plus&&plusInVista();
       av.style.display='';
       av.innerHTML=`<div class="spazio-avviso"><span style="flex:1">${st.livello==='pieno'
-        ?`<b>Spazio finito</b> (${testoUso(st)}). I documenti salvati restano tutti; per aggiungere foto o PDF ${plus?'elimina qualche file che non ti serve più':'passa a Plus o elimina qualche file'}.`
-        :`<b>Spazio quasi pieno:</b> hai usato ${testoUso(st)}.`}</span>${plus?'':`<button class="btn btn-soft btn-sm" onclick="apriSpazio()">Scopri Plus</button>`}</div>`;
+        ?`<b>Spazio finito</b> (${testoUso(st)}). I documenti salvati restano tutti; per aggiungere foto o PDF ${invito?'passa a Plus o elimina qualche file':'elimina qualche file che non ti serve più'}.`
+        :`<b>Spazio quasi pieno:</b> hai usato ${testoUso(st)}.`}</span>${invito?`<button class="btn btn-soft btn-sm" onclick="apriSpazio()">Scopri Plus</button>`:''}</div>`;
     }
   }
   // Avviso una volta sola, quando si supera la soglia mentre si usa l'app.
@@ -2677,6 +2682,11 @@ const NOTE_MOTIVO={
   profili:`Con il piano gratuito puoi avere ${PIANI.gratuito.profili} profili, animali compresi. Con Plus non hai limiti. I profili che hai già restano tutti.`,
   report:'I report su 6 o 12 mesi e quelli con più profili insieme fanno parte di Plus. Il PDF fino a 90 giorni resta gratis.',
 };
+// Stessi casi senza nominare Plus (iPhone, prima versione).
+const NOTE_SENZA_PLUS={
+  pieno:'Questi file non ci stanno nello spazio disponibile. Per aggiungerli elimina qualche documento che non ti serve più.',
+  profili:`Puoi avere fino a ${PIANI.gratuito.profili} profili, animali compresi. I profili che hai già restano tutti.`,
+};
 function renderPlus(){
   const st=statoSpazio(uso,piano);
   const plus=piano.id==='plus';
@@ -2687,6 +2697,14 @@ function renderPlus(){
   barra.style.width=percentuale(st)+'%';
   barra.parentElement.className='progress'+(st.livello==='pieno'?' full':st.livello==='avviso'?' warn':'');
   const nProf=profili.length;
+  document.getElementById('plusTitolo').textContent=plusInVista()?'Spazio e Plus':'Spazio';
+  if(!plusInVista()){
+    document.getElementById('plusPiano').textContent='Il tuo spazio';
+    document.getElementById('plusNota').textContent=(motivoPlus&&NOTE_SENZA_PLUS[motivoPlus])
+      || `Hai ${fmtSpazio(PIANI.gratuito.byte)} per foto e PDF (circa 250 pagine) e fino a ${PIANI.gratuito.profili} profili, animali compresi. Ne usi ${Math.min(nProf,99)} di ${PIANI.gratuito.profili}.`;
+    document.getElementById('plusCorpo').innerHTML=`<p class="note-text">Per liberare spazio elimina i documenti che non ti servono più, dalla scheda Documenti. Quelli che tieni restano al sicuro.</p>`;
+    return;
+  }
   document.getElementById('plusNota').textContent=(motivoPlus&&!plus&&NOTE_MOTIVO[motivoPlus])
     || (plus ? `Hai ${fmtSpazio(PIANI.plus.byte)} per foto e PDF e profili illimitati (ora ${nProf}).`
              : `Gratis: ${fmtSpazio(PIANI.gratuito.byte)} per foto e PDF (circa 250 pagine) e ${PIANI.gratuito.profili} profili. Ne usi ${Math.min(nProf,99)} di ${PIANI.gratuito.profili}.`);
@@ -2871,7 +2889,8 @@ window.cambiaPdfTutti = el => {
 function renderStorico(){
   document.querySelectorAll('#storicoPeriodo button,#storicoPeriodoPlus button').forEach(b=>b.classList.toggle('on',+b.dataset.g===storicoGiorni));
   document.querySelectorAll('#modalStorico .badge-plus').forEach(b=>b.style.display=piano.id==='plus'?'none':'');
-  document.getElementById('rigaPdfTutti').style.display=profili.length>1?'':'none';
+  document.getElementById('storicoPeriodoPlus').style.display=plusInVista()?'':'none';
+  document.getElementById('rigaPdfTutti').style.display=profili.length>1&&plusInVista()?'':'none';
   if(piano.id!=='plus'){ document.getElementById('chkPdfTutti').checked=false; if(storicoGiorni>90) storicoGiorni=30; }
   const animale=isAnimale(profiloAttivo());
   document.getElementById('btnPdf').innerHTML=`${ic('share','sm')}Esporta PDF per il ${animale?'veterinario':'medico'}`;

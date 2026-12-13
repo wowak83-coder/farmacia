@@ -19,6 +19,10 @@
 
 export const CONFIG_ABBONAMENTI = {
   attivi: false,
+  // Prima versione per l'App Store (scelta di Fabrizio, 13/12/2026): su iPhone Plus non si vede
+  // per niente (niente prezzi, niente "in arrivo", niente inviti a passare a Plus). I limiti
+  // gratuiti restano. Metti true quando gli acquisti su iOS sono pronti.
+  mostraPlusSuIos: false,
   revenueCatChiaveIos: '',            // "appl_..." da RevenueCat → Project settings → API keys
   revenueCatChiaveAndroid: '',        // "goog_..."
   offerta: 'default',                 // offering di RevenueCat (se vuoto usa quella "current")
@@ -42,9 +46,14 @@ function chiave() {
   return p === 'ios' ? CONFIG_ABBONAMENTI.revenueCatChiaveIos : p === 'android' ? CONFIG_ABBONAMENTI.revenueCatChiaveAndroid : '';
 }
 
+// Se l'app deve parlare di Plus (pannello, prezzi, badge, inviti). Su web e Android sempre.
+export function plusVisibile() {
+  return piattaforma() !== 'ios' || !!CONFIG_ABBONAMENTI.mostraPlusSuIos;
+}
+
 // Acquisti nell'app (StoreKit o Google Play Billing).
 export function acquistiDisponibili() {
-  return !!(CONFIG_ABBONAMENTI.attivi && piattaforma() !== 'web' && chiave());
+  return !!(CONFIG_ABBONAMENTI.attivi && piattaforma() !== 'web' && chiave() && plusVisibile());
 }
 
 // Testi che cambiano tra App Store e Google Play.
