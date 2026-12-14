@@ -18,3 +18,5 @@ android/app/google-services.json
 android/keystore.properties
 *.jks
 *.keystore
+# Ultimo numero di versione caricato sul Play Store (lo aggiorna npm run android:release).
+android/versione-play.properties
