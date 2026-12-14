@@ -35,8 +35,12 @@ export function problemiPassword(password, email = '') {
   if (/^\s|\s$/.test(p)) problemi.push('Niente spazi all\'inizio o alla fine');
   const minuscola = p.toLowerCase();
   if (COMUNI.has(minuscola) || /^(.)\1+$/.test(p)) problemi.push('È una password troppo comune');
-  const nome = normalizzaEmail(email).split('@')[0];
-  if (nome.length >= 4 && minuscola.includes(nome)) problemi.push('Non usare il tuo indirizzo email');
+  // mario.rossi+cerottino@ → anche "mariorossi" e "mario.rossi" non vanno bene come parte della password.
+  const nome = normalizzaEmail(email).split('@')[0].split('+')[0];
+  const soloLettere = s => s.replace(/[^\p{L}\p{N}]/gu, '');
+  const nomePulito = soloLettere(nome);
+  if ((nome.length >= 4 && minuscola.includes(nome)) || (nomePulito.length >= 4 && soloLettere(minuscola).includes(nomePulito)))
+    problemi.push('Non usare il tuo indirizzo email');
   return problemi;
 }
 

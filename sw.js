@@ -1,10 +1,12 @@
-const CACHE = 'farmacia-v29';
+const CACHE = 'farmacia-v30';
 const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js',
   './codici.js', './catalogo.js', './scanner.js', './documenti.js',
   './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js', './contatti.js', './farmacie.js'];
 
-// Alarms store: { key: "{nome}-{time}", nome, time, dettaglio }
-let scheduledAlarms = {};
+// Promemoria del sito: l'app manda ogni volta l'elenco completo (SET_ALARMS), che sostituisce il precedente.
+// timers: gli id dei setTimeout/setInterval attivi, per poterli fermare.
+let timers = [];
+function fermaTutto() { timers.forEach(id => { clearTimeout(id); clearInterval(id); }); timers = []; }
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
@@ -21,6 +23,15 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
+  // Le librerie di Firebase hanno la versione nell'indirizzo e non cambiano mai: le teniamo in cache,
+  // così il sito si apre anche senza rete (i dati arrivano quando torna la connessione).
+  if (/^https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\//.test(e.request.url)) {
+    e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
+      if (res.ok) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); }
+      return res;
+    })));
+    return;
+  }
   if (e.request.url.includes('googleapis.com') ||
       e.request.url.includes('gstatic.com') ||
       e.request.url.includes('accounts.google.com') ||
@@ -45,18 +56,20 @@ self.addEventListener('fetch', e => {
   );
 });
 
-// Ricevi messaggi dall'app per programmare sveglie
+// Ricevi messaggi dall'app per programmare i promemoria
 self.addEventListener('message', e => {
-  if (e.data?.type === 'SCHEDULE_ALARM') {
-    const { nome, time, dettaglio } = e.data;
-    const key = `${nome}-${time}`;
-    if (scheduledAlarms[key]) return; // già programmato
-    scheduledAlarms[key] = true;
-    scheduleDaily(nome, time, dettaglio);
+  if (e.data?.type === 'SET_ALARMS') {
+    fermaTutto();
+    const visti = new Set();
+    for (const { titolo, testo, ora } of e.data.sveglie || []) {
+      if (!/^\d{2}:\d{2}$/.test(ora || '')) continue; // un orario vuoto non deve suonare subito
+      const chiave = `${titolo}|${testo}|${ora}`;
+      if (visti.has(chiave)) continue;
+      visti.add(chiave);
+      scheduleDaily(titolo, ora, testo);
+    }
   }
-  if (e.data?.type === 'CLEAR_ALARMS') {
-    scheduledAlarms = {};
-  }
+  if (e.data?.type === 'CLEAR_ALARMS') fermaTutto();
 });
 
 function scheduleDaily(nome, time, dettaglio) {
@@ -67,11 +80,11 @@ function scheduleDaily(nome, time, dettaglio) {
   if (next <= now) next.setDate(next.getDate() + 1);
   const delay = next - now;
 
-  setTimeout(() => {
+  timers.push(setTimeout(() => {
     fireNotification(nome, dettaglio);
     // Ripeti ogni 24h
-    setInterval(() => fireNotification(nome, dettaglio), 24 * 60 * 60 * 1000);
-  }, delay);
+    timers.push(setInterval(() => fireNotification(nome, dettaglio), 24 * 60 * 60 * 1000));
+  }, delay));
 }
 
 function fireNotification(nome, dettaglio) {

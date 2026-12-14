@@ -83,3 +83,9 @@ test('link nelle email: modalità note, ritorno solo verso Cerottino', () => {
   assert.equal(leggiAzione('?mode=verifyEmail'), null);
   assert.equal(leggiAzione(''), null);
 });
+
+test('la password non può contenere il nome dell\'email anche senza punti', () => {
+  assert.ok(problemiPassword('mariorossi1', 'mario.rossi@example.com').includes('Non usare il tuo indirizzo email'));
+  assert.ok(problemiPassword('Mario.Rossi!9', 'mario.rossi+test@example.com').includes('Non usare il tuo indirizzo email'));
+  assert.ok(!problemiPassword('Girasole#42', 'mario.rossi@example.com').includes('Non usare il tuo indirizzo email'));
+});

@@ -69,7 +69,7 @@ export function testiStore() {
     elimina: 'eliminare l\'account non annulla l\'abbonamento con Apple. Annullalo da Impostazioni → il tuo nome → Abbonamenti, altrimenti continua a rinnovarsi.',
   };
   return {
-    pagamento: 'Si acquista nell\'app per iPhone o Android',
+    pagamento: 'Si acquista nelle app di Cerottino',
     annulla: 'lo store dove l\'hai acquistato (App Store o Google Play)',
     elimina: 'eliminare l\'account non annulla l\'abbonamento: annullalo nello store dove l\'hai acquistato (App Store o Google Play), altrimenti continua a rinnovarsi.',
   };

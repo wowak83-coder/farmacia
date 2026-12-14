@@ -92,3 +92,19 @@ test('report avanzati: settimane, mesi e PDF con più profili', () => {
     assert.ok(s.includes('Riepilogo terapie') && s.includes('Fido') && s.includes('Una barra per settimana'));
   }
 });
+
+test('scorte: la pausa e l\'archivio non restituiscono le dosi già prese', async () => {
+  const { scorteReali } = await import('../calcoli.js');
+  const m = { id: 'm1', quantita: 20 };
+  const t = { ...terapia, fine: '2027-01-30' };
+  // dall'8 al 10 dicembre: 3 giorni × 2 = 6 → 14
+  assert.equal(scorteReali(m, [t], adesso), 14);
+  // In pausa dal 10: contano 8 e 9 → 16 (prima tornava a 20)
+  assert.equal(scorteReali(m, [{ ...t, attiva: false, pausaDal: '2026-12-10' }], adesso), 16);
+  // Archiviata il 10: come sopra
+  assert.equal(scorteReali(m, [{ ...t, attiva: false, archiviata: '2026-12-10', pausaDal: '2026-12-10' }], adesso), 16);
+  // Ripresa dopo una pausa 9-10: il 9 non conta → 8 e 10 → 16
+  assert.equal(scorteReali(m, [{ ...t, pause: [{ dal: '2026-12-09', al: '2026-12-10' }] }], adesso), 16);
+  // Quantità 0 è una quantità vera, non "non la seguo"
+  assert.equal(scorteReali({ id: 'm1', quantita: 0 }, [], adesso), 0);
+});

@@ -44,3 +44,16 @@ test('confezione veterinaria dal GTIN del Data Matrix', () => {
   assert.equal(C.trovaGtin(gtin).aic, aic);
   assert.equal(C.trovaGtin('05420036924678'), null);   // Interceptor: il Ministero non riporta il GTIN
 });
+
+test('categoria dal principio attivo per i farmaci per uso umano', () => {
+  const v = (principio, forma = 'Compressa', descrizione = '') => ({ principio, forma, descrizione });
+  assert.equal(C.categoriaDa(v('PARACETAMOLO')), 'Analgesico');
+  assert.equal(C.categoriaDa(v('IBUPROFENE')), 'Antinfiammatorio');
+  assert.equal(C.categoriaDa(v('AMOXICILLINA TRIIDRATO/ACIDO CLAVULANICO')), 'Antibiotico');
+  assert.equal(C.categoriaDa(v('CEFIXIMA')), 'Antibiotico');
+  assert.equal(C.categoriaDa(v('CETIRIZINA DICLORIDRATO')), 'Antiistaminico');
+  assert.equal(C.categoriaDa(v('PANTOPRAZOLO SODICO SESQUIIDRATO')), 'Gastrointestinale');
+  assert.equal(C.categoriaDa(v('COLECALCIFEROLO')), 'Vitamina/Integratore');
+  assert.equal(C.categoriaDa(v('TETRIZOLINA', 'Collirio, soluzione')), 'Collirio/Nasale');
+  assert.equal(C.categoriaDa(v('ATORVASTATINA')), '');
+});

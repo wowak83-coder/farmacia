@@ -46,25 +46,29 @@ export function consumoGiornaliero(medId, terapie, adesso = new Date()) {
   });
   return tot;
 }
-// Unità consumate dall'inizio della terapia (o dall'ultimo aggiornamento delle scorte) a oggi.
+// Unità consumate dall'inizio della terapia (o dall'ultimo aggiornamento delle scorte) a ieri compreso.
+// Contano solo i giorni in cui la terapia era davvero in corso: niente consumo nei giorni di pausa,
+// dopo la fine o dopo l'archiviazione, ma quello che è già stato preso prima resta consumato
+// (prima le scorte "tornavano indietro" mettendo in pausa o archiviando una terapia).
 export function unitaConsumateFinora(med, terapie, adesso = new Date()) {
-  const oggiStr = isoUtc(adesso);
+  const ieri = aggiungiGiorni(isoLocale(adesso), -1);
   let tot = 0;
   terapie.forEach(t => {
-    if (!terapiaInCorso(t, oggiStr)) return;
     if (!t.inizio) return;
-    const dataRef = med?.dataAggiornaScorte && med.dataAggiornaScorte > t.inizio
-      ? new Date(med.dataAggiornaScorte) : new Date(t.inizio);
-    if (dataRef > adesso) return;
-    const giorniTrascorsi = Math.floor((adesso - dataRef) / 86400000);
-    (t.medicinali || []).forEach(m => {
-      if (m.medId === med.id) tot += (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0) * giorniTrascorsi;
-    });
+    const alGiorno = (t.medicinali || []).filter(m => m.medId === med.id)
+      .reduce((s, m) => s + (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0), 0);
+    if (!alGiorno) return;
+    const dal = med?.dataAggiornaScorte && med.dataAggiornaScorte > t.inizio ? med.dataAggiornaScorte : t.inizio;
+    // La data di creazione non conta qui: chi scrive un inizio nel passato ha già preso quelle dosi.
+    const tt = { ...t, createdAt: undefined };
+    let giorni = 0;
+    for (let g = dal; g <= ieri; g = aggiungiGiorni(g, 1)) if (terapiaPrevistaIl(tt, g)) giorni++;
+    tot += alGiorno * giorni;
   });
   return tot;
 }
 export function scorteReali(med, terapie, adesso = new Date()) {
-  if (!med.quantita) return null;
+  if (med.quantita === null || med.quantita === undefined || med.quantita === '') return null;
   return Math.max(0, parseFloat(med.quantita) - unitaConsumateFinora(med, terapie, adesso));
 }
 export function giorniScorte(med, terapie, adesso = new Date()) {

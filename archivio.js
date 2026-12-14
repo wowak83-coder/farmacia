@@ -36,8 +36,11 @@ export function inizioTerapia(t) {
 export function fineEffettiva(t) {
   const fine = !t?.cronica && t?.fine ? t.fine : null;
   if (terapiaArchiviata(t)) {
-    const prima = aggiungiGiorni(t.archiviata, -1);
-    return fine && fine < prima ? fine : prima;
+    // Archiviata dopo aver segnato una dose quel giorno: anche quel giorno fa parte della terapia
+    // (altrimenti la dose presa sparirebbe dall'archivio).
+    const presaQuelGiorno = (t.prese?.[t.archiviata] || []).length > 0;
+    const ultimo = presaQuelGiorno ? t.archiviata : aggiungiGiorni(t.archiviata, -1);
+    return fine && fine < ultimo ? fine : ultimo;
   }
   return fine;
 }
