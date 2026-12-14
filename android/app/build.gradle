@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Firma della versione per il Play Store ("chiave di caricamento").
+// I dati stanno in android/keystore.properties (creato da `npm run android:chiave`, mai su GitHub);
+// la chiave vera e propria sta fuori dal progetto. Senza il file la release resta non firmata.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace = "com.wowak83.farmaciadicasa"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +16,10 @@ android {
         applicationId "com.wowak83.farmaciadicasa"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Numero e nome della versione: `npm run android:release` li passa da sé (un numero in più a ogni
+        // caricamento sul Play Store); da Android Studio restano 1 e "1.0".
+        versionCode((project.findProperty('cerottinoVersionCode') ?: '1') as Integer)
+        versionName((project.findProperty('cerottinoVersionName') ?: '1.0') as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +27,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (keystoreProps['storeFile']) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystoreProps['storeFile']) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

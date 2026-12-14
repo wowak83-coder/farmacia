@@ -12,6 +12,7 @@ on:
       - 'package-lock.json'
       - 'capacitor.config.json'
       - 'scripts/build-www.mjs'
+      - 'scripts/android-release.mjs'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -54,6 +55,18 @@ jobs:
       - name: Compila (debug)
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Compila la versione per il Play Store (firmata con una chiave usa e getta)
+        working-directory: android
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/prova.jks" -storetype PKCS12 -alias prova -keyalg RSA \
+            -keysize 2048 -validity 1 -storepass provaprova -keypass provaprova -dname "CN=Prova"
+          printf 'storeFile=%s\nstorePassword=provaprova\nkeyAlias=prova\nkeyPassword=provaprova\n' "$RUNNER_TEMP/prova.jks" > keystore.properties
+          ./gradlew bundleRelease -PcerottinoVersionCode=42 -PcerottinoVersionName=9.9 --no-daemon --stacktrace
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB" | grep -q "jar verified"
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > /dev/null
+          echo "Release firmata e con versione 42: OK"
+          rm keystore.properties
       - uses: actions/upload-artifact@v4
         if: env.VERO == '1'
         with:
