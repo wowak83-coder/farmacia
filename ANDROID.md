@@ -218,8 +218,8 @@ Play Console → **Crea app**:
   (oppure fai le tue sull'emulatore, dopo aver spento "Proteggi lo schermo" in Account)
 
 **Dettagli di contatto** (Presenza nello Store → Impostazioni dello Store)
-- Categoria: **Medicina** · Tag: Promemoria farmaci, Salute
-- Email: `fabrizio.seghi@cerottino.it` (è pubblica) · Sito web: `https://www.cerottino.it`
+- Categoria: **Medicina** · Tag: Medicina, Salute e fitness
+- Email: `info@cerottino.it` (è pubblica, la stessa della privacy) · Sito web: `https://www.cerottino.it`
 
 ### Contenuti dell'app (Monitora e migliora → Norme → Contenuti dell'app)
 - **Norme sulla privacy**: `https://www.cerottino.it/privacy.html`
