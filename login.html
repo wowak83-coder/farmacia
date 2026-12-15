@@ -11,6 +11,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-itunes-app" content="app-id=6846639026">
 <meta name="theme-color" content="#F5F6F4">
 <meta name="color-scheme" content="light">
 <style>
@@ -67,6 +68,7 @@
   <div class="app-mark"><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="rotate(-45 512 512)"><rect x="132" y="357" width="760" height="310" rx="155" fill="#FFFFFF"/><rect x="377" y="387" width="270" height="250" rx="52" fill="#CFE6DC"/><g fill="#D5E4DD"><circle cx="226" cy="468" r="15"/><circle cx="226" cy="556" r="15"/><circle cx="298" cy="512" r="15"/><circle cx="798" cy="468" r="15"/><circle cx="798" cy="556" r="15"/><circle cx="726" cy="512" r="15"/></g></g><g fill="#17201C"><ellipse cx="482" cy="486" rx="20" ry="23"/><ellipse cx="542" cy="486" rx="20" ry="23"/></g><path d="M474 538 Q512 576 550 538" fill="none" stroke="#17201C" stroke-width="19" stroke-linecap="round"/></svg></div>
   <h2>Cerottino</h2>
   <p id="msg">Accedi una volta sola, poi potrai usare l'app installata sulla home screen.</p>
+  <a class="btn-primary" id="btnAppStore" href="https://apps.apple.com/it/app/cerottino/id6846639026" style="display:none;text-decoration:none;max-width:320px;width:100%;align-items:center;justify-content:center">Scarica Cerottino dall'App Store</a>
   <button class="btn-google" id="btnLogin" onclick="doLogin()">
     <svg viewBox="0 0 48 48">
       <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.8-6.8C35.8 2.5 30.2 0 24 0 14.8 0 6.9 5.4 3 13.3l7.9 6.1C12.7 13.2 17.9 9.5 24 9.5z"/>
@@ -122,6 +124,8 @@
     <p class="success">Accesso effettuato</p>
     <div class="steps" style="margin-top:1rem;">
       <h3>Ora installa l'app</h3>
+      <a class="btn-primary" href="https://apps.apple.com/it/app/cerottino/id6846639026" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:12px">Scarica dall'App Store</a>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:10px">Oppure aggiungi la versione web alla Home:</p>
       <div class="step"><div class="step-num">1</div><span>Tocca il pulsante <strong>Condividi</strong> in basso</span></div>
       <div class="step"><div class="step-num">2</div><span>Seleziona <strong>"Aggiungi a schermata Home"</strong></span></div>
       <div class="step"><div class="step-num">3</div><span>Tocca <strong>Aggiungi</strong></span></div>
@@ -147,6 +151,11 @@ if (!isNative) document.getElementById('linkPlus').style.display = '';
 const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Su iPhone in Safari proponiamo prima l'app vera dell'App Store.
+if (!isNative && iosBrowser && !standalone) {
+  document.getElementById('btnAppStore').style.display = 'flex';
+  document.getElementById('msg').textContent = 'Su iPhone scarica l\'app gratis, oppure accedi alla versione web.';
+}
 
 const msg = t => { const el = document.getElementById('msg'); el.style.display = 'block'; el.textContent = t; };
 const btns = () => document.querySelectorAll('.btn-google, .btn-primary');
@@ -332,7 +341,7 @@ window.doLoginApple = async () => {
 
 function showSuccess(){
   if (isNative || !iosBrowser || standalone) { window.location.replace('index.html'); return; }
-  ['btnLogin', 'btnEmail', 'oppure', 'emailBox', 'legal', 'msg', 'verifica'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  ['btnAppStore', 'btnLogin', 'btnEmail', 'oppure', 'emailBox', 'legal', 'msg', 'verifica'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
   document.getElementById('postLogin').style.display = 'block';
 }
 </script>
