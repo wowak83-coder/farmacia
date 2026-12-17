@@ -294,6 +294,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .thumb.add{border-style:dashed;color:var(--accent);font-weight:600;font-size:13px;}
 .link-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;}
 .link-chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:none;cursor:pointer;}
+.scan-btn[hidden]{display:none!important;}
 .visore{position:fixed;inset:0;z-index:1000;background:#000;display:flex;flex-direction:column;}
 .visore-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;color:#fff;}
 .visore-top .t{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -1708,6 +1709,8 @@ async function initProfili() {
     query(collection(db, 'users', uid, 'profili'), orderBy('createdAt', 'asc')),
     async snap => {
       profili = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // Eliminazione finita quando il profilo sparisce dall'elenco (prima la riga tornava normale per un attimo).
+      if (profiloInEliminazione && !profili.some(p => p.id === profiloInEliminazione)) profiloInEliminazione = null;
       // Elenco Profili aperto: si aggiorna subito dopo una modifica o una creazione.
       if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
       riprogrammaNotificheNative();
@@ -1857,7 +1860,8 @@ window.eliminaProfilo = async id => {
     console.error(e);
     setStatus('', 'Errore');
     showToast('Eliminazione non riuscita, riprova');
-  } finally { profiloInEliminazione = null; if (document.getElementById('modalProfili').style.display === 'flex') renderProfileList(); }
+    profiloInEliminazione = null; if (document.getElementById('modalProfili').style.display === 'flex') renderProfileList();
+  }
 };
 
 // Firestore non cancella da solo le sottocollezioni: eliminiamo prima

@@ -21,10 +21,26 @@ export function segnaApprossimate(righe) {
     if (!gruppi.has(k)) gruppi.set(k, new Set());
     gruppi.get(k).add(String(r[2]).toLowerCase().replace(/[^a-z0-9]/g, ''));
   }
+  // Altre posizioni sbagliate non sono condivise ma sono lontane dalle farmacie con lo stesso CAP
+  // (es. una farmacia della periferia ovest di Milano messa in centro). Per ogni CAP con almeno
+  // 3 farmacie prendiamo il punto mediano e la distanza tipica: chi è oltre max(2 km, 3 volte
+  // la distanza tipica) è approssimativa.
+  const mediana = a => { const v = [...a].sort((x, y) => x - y); return v[v.length >> 1]; };
+  const perCap = new Map();
+  const condivisa = r => gruppi.get(r[6] + ',' + r[7]).size >= 2;
+  for (const r of righe) if (r[6] && !condivisa(r) && /^\d{5}$/.test(r[3])) { if (!perCap.has(r[3])) perCap.set(r[3], []); perCap.get(r[3]).push(r); }
+  const lontane = new Set();
+  for (const g of perCap.values()) {
+    if (g.length < 3) continue;
+    const cLat = mediana(g.map(r => r[6])), cLon = mediana(g.map(r => r[7]));
+    const d = g.map(r => distanzaKm(cLat, cLon, r[6], r[7]));
+    const soglia = Math.max(2, 3 * mediana(d));
+    g.forEach((r, i) => { if (d[i] > soglia) lontane.add(r); });
+  }
   let n = 0;
   for (const r of righe) {
     r.length = 9;
-    if (r[6] && gruppi.get(r[6] + ',' + r[7]).size >= 2) { r[9] = 1; n++; }
+    if (r[6] && (gruppi.get(r[6] + ',' + r[7]).size >= 2 || lontane.has(r))) { r[9] = 1; n++; }
   }
   return n;
 }
