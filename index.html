@@ -555,6 +555,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="scegliImport()" id="btnImportaDati"><span class="row-main"><span class="row-title" style="display:block">Importa i dati da una copia</span><span class="row-sub" style="display:block;white-space:normal" id="importaStato">Rimette lo ZIP di "Esporta tutti i miei dati", anche in un account nuovo</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <input type="file" id="fileImport" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="importaDati(this)"/>
       <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="row" href="mailto:info@cerottino.it?subject=Assistenza%20Cerottino"><span class="row-main"><span class="row-title" style="display:block">Scrivi all'assistenza</span><span class="row-sub" style="display:block;white-space:normal">info@cerottino.it · non mandarci dati sanitari</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
@@ -762,7 +764,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <p class="note-text" id="eliminaNotaPlus" style="display:none"></p>
     <div class="group-label">Prima di eliminare</div>
     <div class="group">
-      <button class="row" onclick="esportaDati('btnEsportaPrima','esportaStatoPrima')" id="btnEsportaPrima"><span class="row-main"><span class="row-title" style="display:block">Scarica una copia dei tuoi dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStatoPrima">File ZIP con profili, farmaci, terapie, documenti e allegati. Dopo l'eliminazione non sarà più possibile.</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="esportaDati('btnEsportaPrima','esportaStatoPrima')" id="btnEsportaPrima"><span class="row-main"><span class="row-title" style="display:block">Scarica una copia dei tuoi dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStatoPrima">File ZIP con profili, farmaci, terapie, documenti e allegati. Dopo l'eliminazione non potrai più scaricarla, ma potrai reimportarla in un account nuovo.</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <label class="check-row" for="chkElimina" style="margin-top:16px"><input type="checkbox" id="chkElimina" onchange="document.getElementById('btnEliminaAccount').disabled=!this.checked"/>Ho capito, voglio eliminare tutto</label>
     <div class="modal-actions">
@@ -1073,7 +1075,7 @@ import * as A from './archivio.js';
 import * as C from './contatti.js';
 import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
-import { creaZip, fileEsportazione, nomeSicuro } from './esporta.js';
+import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
@@ -3263,19 +3265,14 @@ window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
       dati.push({ profilo:{ id:p.id, ...profilo }, medicinali, terapie, documenti });
     }
     const u=auth.currentUser;
-    const { file, cartellaDi }=fileEsportazione(dati,{ account:{ email:u?.email||'', accesso:(u?.providerData||[]).map(p=>p.providerId) } });
-    // Allegati: uno per uno, nella cartella documenti/ del profilo.
-    const allegati=dati.flatMap(d=>d.documenti.flatMap(doc=>(doc.allegati||[]).map((a,i)=>({ a, doc, dir:cartellaDi[d.profilo.id] }))));
-    const usati=new Set();
-    for(const [n,{a,doc,dir}] of allegati.entries()){
-      if(!a?.path) continue;
+    const { file, allegati }=fileEsportazione(dati,{ account:{ email:u?.email||'', accesso:(u?.providerData||[]).map(p=>p.providerId) } });
+    // Allegati: uno per uno, nella cartella documenti/ del profilo (il nome è già scritto nel JSON,
+    // così l'importazione li ritrova; se uno non si scarica manca solo lui).
+    for(const [n,{allegato:a,nome}] of allegati.entries()){
       stato.textContent=`Scarico i file allegati (${n+1} di ${allegati.length})…`;
       try{
         const blob=await getBlob(sRef(storage,a.path));
-        let nome=`${dir}/documenti/${doc.data||'senza-data'}-${nomeSicuro(doc.titolo,'documento')}`;
-        let k=1, finale=nome; while(usati.has(finale)) finale=`${nome}-${++k}`;
-        usati.add(finale);
-        file.push({ nome:`${finale}.${a.tipo==='pdf'?'pdf':'jpg'}`, dati:new Uint8Array(await blob.arrayBuffer()) });
+        file.push({ nome, dati:new Uint8Array(await blob.arrayBuffer()) });
       }catch(e){ console.error('Allegato non scaricato:',e); }
     }
     stato.textContent='Preparo il file…';
@@ -3286,6 +3283,106 @@ window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
     if(e?.name!=='AbortError'&&!/cancel/i.test(e?.message||'')){ console.error(e); showToast('Esportazione non riuscita, riprova'); }
     stato.textContent=testoPrima;
   }finally{ btn.disabled=false; }
+};
+
+// ---- IMPORTAZIONE (F-01): rimette in un account lo ZIP fatto con "Esporta tutti i miei dati" ----
+// I profili del file si AGGIUNGONO a quelli che ci sono (nulla viene cancellato o sovrascritto).
+// Farmaci, terapie e documenti tengono il loro id dentro il profilo nuovo, così i collegamenti
+// (terapia → farmaco, documento → farmaci e terapie) restano giusti. I file allegati si ricaricano
+// prenotando lo spazio come in salvaDocumento, quindi valgono i limiti del piano.
+window.scegliImport = () => document.getElementById('fileImport').click();
+window.importaDati = async (input) => {
+  const f = input.files?.[0];
+  input.value = '';
+  if (!f || !uid) return;
+  const btn = document.getElementById('btnImportaDati');
+  const stato = document.getElementById('importaStato');
+  const testoPrima = stato.textContent;
+  btn.disabled = true;
+  try {
+    if (navigator.onLine === false) throw new Error('serve la connessione a internet');
+    stato.textContent = 'Leggo il file…';
+    const e = leggiEsportazione(await leggiZip(new Uint8Array(await f.arrayBuffer())));
+    if (!e.profili.length) throw new Error('nel file non ci sono profili');
+    // Il profilo "Io" vuoto che nasce col primo accesso si riempie col primo profilo del file.
+    const vuoto = profili.length === 1 && profili[0].id === currentProfiloId && profili[0].nome === 'Io'
+      && !medicinali.length && !terapie.length && !documenti.length ? profili[0] : null;
+    let posti = 0;
+    while (posti < e.profili.length && (posti === 0 && vuoto || puoCreareProfilo(profili.length + posti - (vuoto ? 1 : 0), piano))) posti++;
+    const daFare = e.profili.slice(0, posti), esclusi = e.profili.slice(posti);
+    if (!daFare.length) throw new Error(`hai già ${profili.length} profili, il massimo del tuo piano`);
+    const r = riepilogoImport(daFare);
+    const quando = e.creato ? ` del ${new Date(e.creato).toLocaleDateString('it-IT')}` : '';
+    const ok = confirm(`Importo la copia${quando}:\n\n`
+      + `${r.profili} ${r.profili === 1 ? 'profilo' : 'profili'} (${daFare.map(p => p.profilo.nome).join(', ')}), `
+      + `${r.farmaci} farmaci, ${r.terapie} terapie, ${r.documenti} documenti con ${r.file} file.\n\n`
+      + (esclusi.length ? `Non entrano nel limite del piano: ${esclusi.map(p => p.profilo.nome).join(', ')}.\n\n` : '')
+      + (vuoto ? 'Il profilo "Io" vuoto prende il posto del primo. ' : '')
+      + 'I dati che hai già restano come sono.');
+    if (!ok) { stato.textContent = testoPrima; return; }
+    let mancanti = 0, spazioFinito = 0, errori = 0, primo = null;
+    for (const [n, p] of daFare.entries()) {
+      stato.textContent = `Importo "${p.profilo.nome}" (${n + 1} di ${daFare.length})…`;
+      const { id: vecchioId, contato, ...campi } = puliscoDati(p.profilo);
+      campi.nome = String(campi.nome).trim().slice(0, 60);
+      let ref;
+      if (n === 0 && vuoto) { ref = doc(db, 'users', uid, 'profili', vuoto.id); await setDocFS(ref, { ...campi, contato: true }); }
+      else ref = await creaProfiloContato({ ...campi, createdAt: campi.createdAt || Date.now() });
+      primo = primo || ref.id;
+      const scriviTutti = async (sub, lista) => {
+        for (let i = 0; i < lista.length; i += 20) {
+          const esiti = await Promise.allSettled(lista.slice(i, i + 20).map(({ id, ...d }) =>
+            setDocFS(doc(db, 'users', uid, 'profili', ref.id, sub, id), puliscoDati(d))));
+          esiti.forEach(x => { if (x.status === 'rejected') { errori++; console.error('Import ' + sub + ':', x.reason); } });
+        }
+      };
+      await scriviTutti('medicinali', p.medicinali);
+      await scriviTutti('terapie', p.terapie);
+      for (const [k, d] of p.documenti.entries()) {
+        const { id, allegati = [], ...campiDoc } = d;
+        const nuovi = [];
+        for (const [i, a] of allegati.entries()) {
+          const bytes = e.fileAllegato(vecchioId, id, i);
+          if (!bytes) { mancanti++; continue; }
+          if (spazioFinito || !ciStanno(uso, piano, [bytes.length])) { spazioFinito++; continue; }
+          stato.textContent = `Importo "${p.profilo.nome}": documento ${k + 1} di ${p.documenti.length}…`;
+          const nuovoId = idCasuale();
+          const tipo = a.tipo === 'pdf' ? 'pdf' : 'img';
+          let path = null;
+          try {
+            path = percorsoAllegato(uid, ref.id, id, nuovoId, tipo);
+            await prenotaSpazio(nuovoId, path, bytes.length);
+            await uploadBytes(sRef(storage, path), new Blob([bytes]), { contentType: tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
+            nuovi.push({ id: nuovoId, path, tipo, nome: a.nome || '', dimensione: bytes.length });
+          } catch (err) {
+            console.error('Import allegato:', err);
+            if (path) { try { await rilasciaSpazio(nuovoId); } catch (_) {} }
+            if (err?.code === 'permission-denied') spazioFinito++; else errori++;
+          }
+        }
+        try {
+          await setDocFS(doc(db, 'users', uid, 'profili', ref.id, 'documenti', id), { ...puliscoDati(campiDoc), allegati: nuovi });
+        } catch (err) {
+          errori++; console.error('Import documento:', err);
+          for (const a of nuovi) { try { await deleteObject(sRef(storage, a.path)); await rilasciaSpazio(a.id); } catch (_) {} }
+        }
+      }
+    }
+    stato.textContent = testoPrima;
+    if (primo) switchProfilo(primo);
+    const note = [
+      esclusi.length ? `Profili non importati per il limite del piano: ${esclusi.map(p => p.profilo.nome).join(', ')}.` : '',
+      spazioFinito ? `${spazioFinito} file non caricati: spazio per i documenti esaurito.` : '',
+      mancanti ? `${mancanti} file non erano nella copia.` : '',
+      errori ? `${errori} elementi non importati per un errore.` : '',
+    ].filter(Boolean);
+    if (note.length) alert('Importazione finita.\n\n' + note.join('\n'));
+    else showToast('Dati importati');
+  } catch (err) {
+    console.error(err);
+    stato.textContent = testoPrima;
+    alert('Importazione non riuscita: ' + (err?.message || err) + '.');
+  } finally { btn.disabled = false; }
 };
 
 window.esportaPdf = async () => {

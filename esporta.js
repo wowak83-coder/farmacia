@@ -71,19 +71,54 @@ export function nomeSicuro(s, riserva = 'senza-nome') {
   return n || riserva;
 }
 
-// profili: [{ profilo, medicinali, terapie, documenti }] → [{ nome, dati }] (senza gli allegati)
-export function fileEsportazione(profili, { account = {}, adesso = new Date() } = {}) {
-  const file = [];
+// Nome della cartella di ogni profilo nello ZIP (unico, nello stesso ordine dei profili).
+export function cartelleProfili(profili) {
   const usati = new Set();
-  const cartella = p => {
+  return profili.map(p => {
     let base = nomeSicuro(p.nome, 'profilo'), n = base, i = 2;
     while (usati.has(n)) n = `${base}-${i++}`;
     usati.add(n);
     return n;
-  };
+  });
+}
+
+// Nome nello ZIP di ogni file allegato: <cartella>/documenti/<data>-<titolo>[-2].<pdf|jpg>.
+// esiste (facoltativo) serve solo per leggere le esportazioni di prima del 18/12/2026, che non
+// scrivevano il nome nel JSON e saltavano i file non scaricati senza "consumare" il nome.
+export function nomiAllegati(profili, esiste = null) {
+  const dirs = cartelleProfili(profili.map(p => p.profilo));
+  const usati = new Set();
+  const out = [];
+  profili.forEach(({ profilo, documenti = [] }, i) => {
+    for (const doc of documenti) {
+      (doc.allegati || []).forEach((a, indice) => {
+        if (!a?.path && !a?.file) return;
+        const base = `${dirs[i]}/documenti/${doc.data || 'senza-data'}-${nomeSicuro(doc.titolo, 'documento')}`;
+        const ext = a.tipo === 'pdf' ? 'pdf' : 'jpg';
+        let k = 1, finale = base;
+        while (usati.has(finale)) finale = `${base}-${++k}`;
+        const nome = `${finale}.${ext}`;
+        if (esiste && !esiste(nome)) return;
+        usati.add(finale);
+        out.push({ profiloId: profilo.id, docId: doc.id, indice, allegato: a, nome });
+      });
+    }
+  });
+  return out;
+}
+
+// profili: [{ profilo, medicinali, terapie, documenti }] → [{ nome, dati }] (senza gli allegati)
+// allegati: dove mettere ogni file allegato nello ZIP (il JSON lo riporta in allegati[].file).
+export function fileEsportazione(profili, { account = {}, adesso = new Date() } = {}) {
+  const file = [];
+  const dirs = cartelleProfili(profili.map(p => p.profilo));
+  const allegati = nomiAllegati(profili);
+  const nomeDi = new Map(allegati.map(x => [`${x.profiloId}/${x.docId}/${x.indice}`, x.nome]));
+  profili = profili.map(p => ({ ...p, documenti: (p.documenti || []).map(d => ({ ...d,
+    allegati: (d.allegati || []).map((a, i) => { const n = nomeDi.get(`${p.profilo.id}/${d.id}/${i}`); return n ? { ...a, file: n } : a; }) })) }));
   const indice = [];
-  for (const { profilo, medicinali = [], terapie = [], documenti = [] } of profili) {
-    const dir = cartella(profilo);
+  for (const [i, { profilo, medicinali = [], terapie = [], documenti = [] }] of profili.entries()) {
+    const dir = dirs[i];
     indice.push({ dir, profilo });
     file.push({ nome: `${dir}/farmaci.csv`, dati: csv(medicinali, [['nome', 'Nome'], ['principio', 'Principio attivo'], ['confezione', 'Confezione'],
       ['aic', 'AIC'], ['quantita', 'Quantità'], ['unita', 'Unità'], ['scadenza', 'Scadenza'], ['lotto', 'Lotto'], ['ricetta', 'Con ricetta'], ['note', 'Note']]) });
@@ -107,5 +142,94 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
     'I file .csv si aprono con Excel, Numbers o Fogli Google.',
     'Attenzione: questo file contiene dati sanitari. Conservalo in un posto sicuro.',
   ].join('\r\n') });
-  return { file, cartellaDi: Object.fromEntries(indice.map(({ dir, profilo }) => [profilo.id, dir])) };
+  return { file, allegati, cartellaDi: Object.fromEntries(indice.map(({ dir, profilo }) => [profilo.id, dir])) };
+}
+
+// ---- IMPORTAZIONE ----
+
+// Legge uno ZIP: quelli fatti da Cerottino (senza compressione) e quelli ricompressi da
+// Finder, Esplora risorse o Android (deflate). → Map nome → Uint8Array
+export async function leggiZip(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let fine = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (v.getUint32(i, true) === 0x06054b50) { fine = i; break; }
+  }
+  if (fine < 0) throw new Error('non è un file ZIP');
+  const quanti = v.getUint16(fine + 10, true);
+  let p = v.getUint32(fine + 16, true);
+  const dec = new TextDecoder();
+  const out = new Map();
+  for (let n = 0; n < quanti; n++) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP danneggiato');
+    const metodo = v.getUint16(p + 10, true);
+    const compresso = v.getUint32(p + 20, true);
+    const lNome = v.getUint16(p + 28, true), lExtra = v.getUint16(p + 30, true), lComm = v.getUint16(p + 32, true);
+    const offset = v.getUint32(p + 42, true);
+    const nome = dec.decode(bytes.subarray(p + 46, p + 46 + lNome));
+    p += 46 + lNome + lExtra + lComm;
+    if (nome.endsWith('/') || nome.startsWith('__MACOSX/')) continue;
+    const inizio = offset + 30 + v.getUint16(offset + 26, true) + v.getUint16(offset + 28, true);
+    const dati = bytes.subarray(inizio, inizio + compresso);
+    if (metodo === 0) out.set(nome, dati);
+    else if (metodo === 8) out.set(nome, await sgonfia(dati));
+    else throw new Error('compressione ZIP non supportata');
+  }
+  return out;
+}
+async function sgonfia(dati) {
+  const s = new Blob([dati]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+// Cerca cerottino-dati.json (anche dentro una cartella, se lo ZIP è stato rifatto) e lo controlla.
+// → { profili: [{ profilo, medicinali, terapie, documenti }], fileAllegato(profiloId, docId, indice) → Uint8Array|null }
+export function leggiEsportazione(mappa) {
+  const nomeJson = [...mappa.keys()].find(n => n === 'cerottino-dati.json' || n.endsWith('/cerottino-dati.json'));
+  if (!nomeJson) throw new Error('nel file non c\'è cerottino-dati.json: scegli lo ZIP creato da "Esporta tutti i miei dati"');
+  const radice = nomeJson.slice(0, nomeJson.length - 'cerottino-dati.json'.length);
+  let j;
+  try { j = JSON.parse(new TextDecoder().decode(mappa.get(nomeJson))); } catch { throw new Error('cerottino-dati.json non è leggibile'); }
+  if (j?.formato !== 'cerottino-esportazione') throw new Error('il file non è un\'esportazione di Cerottino');
+  if (!(j.versione >= 1 && j.versione <= 1)) throw new Error('esportazione di una versione più nuova: aggiorna l\'app');
+  const profili = (Array.isArray(j.profili) ? j.profili : []).map(p => {
+    const { medicinali = [], terapie = [], documenti = [], ...profilo } = p || {};
+    return { profilo, medicinali: lista(medicinali), terapie: lista(terapie), documenti: lista(documenti) };
+  }).filter(p => typeof p.profilo.nome === 'string' && p.profilo.nome.trim());
+  const nuovo = profili.some(p => p.documenti.some(d => (d.allegati || []).some(a => a?.file)));
+  const elenco = nomiAllegati(profili, nuovo ? null : n => mappa.has(radice + n));
+  const perChiave = new Map(elenco.map(x => [`${x.profiloId}/${x.docId}/${x.indice}`, x.allegato?.file || x.nome]));
+  return {
+    creato: j.creato || '',
+    profili,
+    fileAllegato(profiloId, docId, indice) {
+      const n = perChiave.get(`${profiloId}/${docId}/${indice}`);
+      return n ? mappa.get(radice + n) || null : null;
+    },
+  };
+}
+const lista = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id && !x.id.includes('/'));
+
+// Riepilogo per la conferma prima di importare.
+export function riepilogoImport(profili) {
+  const somma = f => profili.reduce((s, p) => s + f(p), 0);
+  return {
+    profili: profili.length,
+    farmaci: somma(p => p.medicinali.length),
+    terapie: somma(p => p.terapie.length),
+    documenti: somma(p => p.documenti.length),
+    file: somma(p => p.documenti.reduce((s, d) => s + (d.allegati || []).length, 0)),
+  };
+}
+
+// I numeri del JSON tornano numeri; i Timestamp di Firestore esportati come { seconds, nanoseconds }
+// diventano millisecondi (l'app usa già Date.now() per createdAt e updatedAt).
+export function puliscoDati(o) {
+  if (Array.isArray(o)) return o.map(puliscoDati);
+  if (o && typeof o === 'object') {
+    const k = Object.keys(o);
+    if (k.length === 2 && typeof o.seconds === 'number' && typeof o.nanoseconds === 'number') return o.seconds * 1000 + Math.round(o.nanoseconds / 1e6);
+    return Object.fromEntries(k.map(x => [x, puliscoDati(o[x])]));
+  }
+  return o;
 }
