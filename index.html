@@ -1707,11 +1707,19 @@ async function confermaIdentita(user) {
     return null;
   }
   if (p === 'apple.com') {
-    if (!isNative) { await reauthenticateWithPopup(user, new OAuthProvider('apple.com')); return null; }
-    const r = await senzaSfocatura(() => FirebaseAuthentication.signInWithApple());
+    if (!isNative) {
+      // Sul sito il popup di Apple restituisce un token di accesso, che serve per la revoca.
+      const res = await reauthenticateWithPopup(user, new OAuthProvider('apple.com'));
+      const token = OAuthProvider.credentialFromResult(res)?.accessToken;
+      return token ? { token, nativo: false } : null;
+    }
+    // Nell'app l'accesso si fa anche nel Firebase nativo (skipNativeAuth: false): solo il SDK iOS può
+    // revocare un codice che Apple ha emesso per l'app (il SDK web lo manda col Services ID del sito e Apple lo rifiuta).
+    const r = await senzaSfocatura(() => FirebaseAuthentication.signInWithApple({ skipNativeAuth: false }));
     const cred = new OAuthProvider('apple.com').credential({ idToken: r.credential?.idToken, rawNonce: r.credential?.nonce });
     await reauthenticateWithCredential(user, cred);
-    return r.credential?.authorizationCode || null;
+    const codice = r.credential?.authorizationCode;
+    return codice ? { token: codice, nativo: true } : null;
   }
   if (isNative) {
     const r = await senzaSfocatura(() => FirebaseAuthentication.signInWithGoogle());
@@ -1720,6 +1728,18 @@ async function confermaIdentita(user) {
     await reauthenticateWithPopup(user, new GoogleAuthProvider());
   }
   return null;
+}
+
+// Revoca il collegamento "Accedi con Apple" (linea guida Apple 5.1.1(v)). Restituisce true se è riuscita.
+async function revocaApple({ token, nativo }) {
+  try {
+    if (nativo) await FirebaseAuthentication.revokeAccessToken({ token });
+    else await fbAuth.revokeAccessToken(auth, token);
+    return true;
+  } catch (e) {
+    console.error('Revoca Apple:', e);
+    return false;
+  }
 }
 
 window.eliminaAccount = async () => {
@@ -1746,18 +1766,19 @@ window.eliminaAccount = async () => {
     await azzeraSpazio();
     await deleteDoc(doc(db, 'users', uid));
     // Apple chiede di revocare anche il collegamento "Accedi con Apple".
-    if (codiceApple && fbAuth.revokeAccessToken) {
-      try { await fbAuth.revokeAccessToken(auth, codiceApple); } catch (e) { console.error('Revoca Apple:', e); }
-    }
+    const appleRevocato = codiceApple ? await revocaApple(codiceApple) : true;
     stato('Elimino l\'account…');
     await chiudiSessione();
     await deleteUser(user);
     await svuotaCopiaLocale();
     Object.keys(localStorage).filter(k => k.startsWith('farm_')).forEach(k => localStorage.removeItem(k));
-    alert('Account eliminato. Tutti i tuoi dati sono stati cancellati.');
+    alert('Account eliminato. Tutti i tuoi dati sono stati cancellati.' + (appleRevocato ? '' :
+      '\n\nPer togliere Cerottino anche dal tuo ID Apple: Impostazioni › il tuo nome › Accedi con Apple › Cerottino › Interrompi l\'uso.'));
     window.location.replace(isNative ? 'login.html' : 'index.html');
   } catch (e) {
     console.error(e);
+    // L'accesso nativo fatto solo per la revoca Apple non deve restare aperto.
+    if (isNative) FirebaseAuthentication.signOut().catch(() => {});
     const annullato = /cancel|closed|popup-closed|12501|1001/i.test(String(e?.code || e?.message || e));
     stato(annullato ? 'Operazione annullata: non è stato cancellato nulla.' : 'Eliminazione non riuscita: ' + (e?.message || e) + '. Riprova.');
     btn.disabled = false;
