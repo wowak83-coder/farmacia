@@ -520,8 +520,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div class="modal">
     <div class="modal-head"><div class="modal-title">Profili</div><button class="link-btn" onclick="closeModal('modalProfili')">Fine</button></div>
     <div class="group" id="profileList"></div>
+    <div id="profiliCondivisiWrap"></div>
     <div class="modal-actions">
       <button class="btn btn-soft btn-full" onclick="closeModal('modalProfili');apriProfilo(null)">Nuovo profilo</button>
+      <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" onclick="apriCodice()">Ho un codice di invito</button>
       <p class="note-text" id="profiliLimite" style="text-align:center;margin-top:0"></p>
     </div>
   </div>
@@ -814,8 +816,53 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         <div class="color-grid" id="colorGrid"></div>
       </div>
     </div>
+    <div id="pFamiglia" style="display:none">
+      <div class="group-label">Condiviso in famiglia</div>
+      <div class="group" id="pMembri"></div>
+      <button class="btn btn-plain btn-full btn-sm" style="margin-top:4px" onclick="apriInvito()">Invita un familiare</button>
+      <p class="note-text">Chi inviti vede questo profilo sul suo telefono, con il suo account. I dati restano nel tuo account e puoi toglierlo quando vuoi.</p>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-primary btn-full" id="pSalva" onclick="salvaProfiloNuovo()">Crea profilo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: INVITA UN FAMILIARE -->
+<div class="modal-overlay" id="modalInvito" style="display:none" onclick="closeModalOutside(event,'modalInvito')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="invTitolo">Invita un familiare</div><button class="link-btn" onclick="closeModal('modalInvito')">Fine</button></div>
+    <div class="form-col">
+      <p class="note-text" style="margin:0 4px 12px" id="invSpiega"></p>
+      <div class="seg" role="group" aria-label="Cosa può fare">
+        <button id="invModifica" class="on" onclick="setRuoloInvito('modifica')">Può modificare</button>
+        <button id="invLettura" onclick="setRuoloInvito('lettura')">Solo da vedere</button>
+      </div>
+      <p class="note-text" style="margin:8px 4px 12px" id="invRuolo"></p>
+      <div id="invCodiceWrap" style="display:none;text-align:center">
+        <div style="font-size:30px;font-weight:700;letter-spacing:4px;margin:8px 0" id="invCodice"></div>
+        <p class="note-text" style="margin:0 4px 12px">Vale 7 giorni e si usa una volta sola. Chi lo riceve apre Cerottino → Profili → "Ho un codice di invito".</p>
+      </div>
+      <p class="note-text" style="color:var(--danger,#c0392b);margin:0 4px" id="invErr"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="invCrea" onclick="creaInvito()">Crea il codice di invito</button>
+      <button class="btn btn-primary btn-full" id="invCondividi" style="display:none" onclick="condividiInvito()">Manda l'invito</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CODICE DI INVITO -->
+<div class="modal-overlay" id="modalCodice" style="display:none" onclick="closeModalOutside(event,'modalCodice')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Codice di invito</div><button class="link-btn" onclick="closeModal('modalCodice')">Annulla</button></div>
+    <div class="form-col">
+      <div class="field"><label for="codInput">Codice</label><input type="text" id="codInput" placeholder="Es. ABCD2345" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="codiceCambiato()"/></div>
+      <p class="note-text" style="margin:0 4px 12px" id="codRiepilogo">Scrivi il codice che ti ha mandato un familiare: vedrai il suo profilo insieme ai tuoi.</p>
+      <p class="note-text" style="color:var(--danger,#c0392b);margin:0 4px" id="codErr"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="codContinua" onclick="continuaCodice()">Continua</button>
     </div>
   </div>
 </div>
@@ -1034,7 +1081,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp,
+import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp, deleteField, where, Timestamp,
   terminate, clearIndexedDbPersistence, waitForPendingWrites }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
@@ -1056,12 +1103,24 @@ function scrivi(p) {
     ok();
   }, attesa))]);
 }
-const updateDoc = (...a) => scrivi(updateDocFS(...a));
-const deleteDoc = (...a) => scrivi(deleteDocFS(...a));
-const setDoc = (...a) => scrivi(setDocFS(...a));
+// Profilo condiviso "solo da vedere": niente scritture (le regole le rifiuterebbero comunque, ma
+// sul telefono la modifica comparirebbe per un attimo e poi sparirebbe).
+let bloccoLetturaIl = 0;
+function controllaLettura(ref) {
+  if (soloLettura() && String(ref?.path || '').startsWith(profiloPath())) {
+    bloccoLetturaIl = Date.now();
+    mostraToast('Questo profilo è solo da vedere');
+    throw Object.assign(new Error('Profilo in sola lettura'), { code: 'sola-lettura' });
+  }
+}
+const updateDoc = (r, ...a) => { controllaLettura(r); return scrivi(updateDocFS(r, ...a)); };
+const deleteDoc = r => { controllaLettura(r); return scrivi(deleteDocFS(r)); };
+const setDoc = (r, ...a) => { controllaLettura(r); return scrivi(setDocFS(r, ...a)); };
 // addDoc: l'identificativo nasce sul telefono, così non serve aspettare il server per averlo.
-const addDoc = async (col, dati) => { const ref = doc(col); await scrivi(setDocFS(ref, dati)); return ref; };
-const writeBatch = d => { const b = writeBatchFS(d); const commit = b.commit.bind(b); b.commit = () => scrivi(commit()); return b; };
+const addDoc = async (col, dati) => { const ref = doc(col); controllaLettura(ref); await scrivi(setDocFS(ref, dati)); return ref; };
+const writeBatch = d => { const b = writeBatchFS(d); const commit = b.commit.bind(b); b.commit = () => scrivi(commit());
+  for (const m of ['set', 'update', 'delete']) { const f = b[m].bind(b); b[m] = (r, ...a) => { controllaLettura(r); return f(r, ...a); }; }
+  return b; };
 import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
@@ -1075,6 +1134,7 @@ import * as A from './archivio.js';
 import * as C from './contatti.js';
 import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
+import * as FAM from './famiglia.js';
 import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
@@ -1290,6 +1350,9 @@ let armQuery = '';
 let terapiaForm = { selectedMeds: {} };
 let selectedColor = COLORS[0];
 let unsubMed = null, unsubTer = null, unsubProfili = null, unsubDoc = null;
+// Profili che altri hanno condiviso con me (F-02): i dati restano sotto users/{proprietario}.
+let profiliCondivisi = [], puntatoriCondivisi = [], currentOwner = null, unsubCondivisi = null, ripristinoCondiviso = null;
+const unsubProfiloCondiviso = new Map();
 let documenti = [];
 let docFiltro = 'tutti', docQuery = '';
 let terQuery = '';
@@ -1298,9 +1361,12 @@ let terQuery = '';
 // Tutti i dati del profilo corrente vivono sotto:
 // users/{uid}/profili/{profiloId}/medicinali
 // users/{uid}/profili/{profiloId}/terapie
+function proprietario() { return currentOwner || uid; }
 function profiloPath() {
-  return `users/${uid}/profili/${currentProfiloId}`;
+  return `users/${proprietario()}/profili/${currentProfiloId}`;
 }
+function eCondiviso(p) { return !!p?._owner && p._owner !== uid; }
+function soloLettura() { const p = profiloAttivo(); return eCondiviso(p) && p._ruolo !== 'modifica'; }
 function medCol() { return collection(db, profiloPath(), 'medicinali'); }
 function terCol() { return collection(db, profiloPath(), 'terapie'); }
 function docCol() { return collection(db, profiloPath(), 'documenti'); }
@@ -1337,6 +1403,8 @@ sessionStorage.removeItem('farm_apri_plus');
 function avviaApp() {
   if (unsubProfili) return;
   initProfili();
+  initCondivisi();
+  apriInvitoDaLink();
   requestNotifPerm();
   avviaSpazio();
   if (apriPlusAllAvvio) setTimeout(() => apriSpazio(), 800);
@@ -1633,6 +1701,7 @@ async function chiudiSessione() {
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
   stopListeners();
+  fermaCondivisi();
   fermaSpazio();
   await chiudiAcquisti();
   if (unsubProfili) { unsubProfili(); unsubProfili = null; }
@@ -1759,6 +1828,8 @@ window.eliminaAccount = async () => {
     stopListeners();
     fermaSpazio();
     if (unsubProfili) { unsubProfili(); unsubProfili = null; }
+    await pulisciFamiglia();
+    fermaCondivisi();
     const profiliSnap = await getDocs(collection(db, 'users', uid, 'profili'));
     for (const p of profiliSnap.docs) await eliminaProfiloCompleto(p.id);
     // Rete di sicurezza: cancella ogni file rimasto nella cartella dell'utente in Storage,
@@ -1801,6 +1872,7 @@ async function initProfili() {
       if (profiloInEliminazione && !profili.some(p => p.id === profiloInEliminazione)) profiloInEliminazione = null;
       // Elenco Profili aperto: si aggiorna subito dopo una modifica o una creazione.
       if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
+      if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
       renderContatti();
       if (!snap.metadata.fromCache) adottaProfili();
@@ -1815,13 +1887,18 @@ async function initProfili() {
         return; // il listener si riattiva
       }
 
-      // Ripristina ultimo profilo usato
+      // Si sta guardando un profilo condiviso da un familiare: i propri cambiano solo l'elenco.
+      if (currentOwner && currentOwner !== uid) { updateProfileHeader(); return; }
+      // Ripristina ultimo profilo usato (se era di un familiare, lo riapre initCondivisi quando arriva)
       const lastId = localStorage.getItem('farm_profilo_' + uid);
+      const lastOwner = localStorage.getItem('farm_profilo_owner_' + uid);
+      if (!currentProfiloId && lastOwner && lastOwner !== uid && lastId) ripristinoCondiviso = FAM.chiaveCondiviso(lastOwner, lastId);
       const exists = profili.find(p => p.id === lastId);
       const target = exists ? lastId : profili[0].id;
 
       if (target !== currentProfiloId) {
         currentProfiloId = target;
+        currentOwner = uid;
         updateProfileHeader();
         startListeners();
       } else {
@@ -1831,10 +1908,12 @@ async function initProfili() {
   );
 }
 
-function switchProfilo(id) {
-  if (id === currentProfiloId) { closeModal('modalProfili'); return; }
+function switchProfilo(id, owner = uid, silenzioso = false) {
+  if (id === currentProfiloId && owner === proprietario()) { closeModal('modalProfili'); return; }
   stopListeners();
   currentProfiloId = id;
+  currentOwner = owner;
+  localStorage.setItem('farm_profilo_owner_' + uid, owner);
   azzeraRicercaArmadietto();
   azzeraRicercaDocumenti();
   azzeraRicercaTerapie();
@@ -1844,11 +1923,12 @@ function switchProfilo(id) {
   startListeners();
   renderContatti();
   closeModal('modalProfili');
-  showToast('Profilo cambiato');
+  if (!silenzioso) showToast('Profilo cambiato');
 }
 
 function updateProfileHeader() {
-  const p = profili.find(x => x.id === currentProfiloId);
+  const p = profiloAttivo();
+  document.body.classList.toggle('sola-lettura', soloLettura());
   if (!p) return;
   const avatar = document.getElementById('headerAvatar');
   avatar.innerHTML = avatarDi(p);
@@ -1866,16 +1946,272 @@ function renderProfileList() {
   list.innerHTML = profili.map(p => `
     <div class="row profile-row ${p.id === currentProfiloId ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)})">
       <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
-      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${p.id === profiloInEliminazione ? `<span class="row-sub" style="display:block">Eliminazione in corso…</span>` : isAnimale(p) && p.specie ? `<span class="row-sub" style="display:block">${esc(p.specie)}</span>` : ''}</span>
-      ${p.id === currentProfiloId ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
+      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${p.id === profiloInEliminazione ? `<span class="row-sub" style="display:block">Eliminazione in corso…</span>` : `<span class="row-sub" style="display:block">${esc([isAnimale(p) ? p.specie : '', condivisoCon(p)].filter(Boolean).join(' · '))}</span>`}</span>
+      ${p.id === currentProfiloId && proprietario() === uid ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
       <button class="btn-x" aria-label="Modifica profilo" onclick="event.stopPropagation();apriProfilo(${jsArg(p.id)})">${ic('edit','sm')}</button>
-      ${profili.length > 1 && p.id !== currentProfiloId && !profiloInEliminazione ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
+      ${profili.length > 1 && !(p.id === currentProfiloId && proprietario() === uid) && !profiloInEliminazione ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
     </div>`).join('');
+  renderProfiliCondivisi();
+}
+
+// ---- FAMIGLIA (F-02) ----
+// Chi riceve un invito segue il profilo di un familiare: lo vede nell'elenco "Condivisi con te",
+// con i dati che restano nell'account del proprietario (users/{proprietario}/profili/{id}).
+function condivisoCon(p) {
+  const n = Object.keys(p?.membri || {}).length;
+  return n ? `Condiviso con ${n === 1 ? (Object.values(p.membriNomi || {})[0] || '1 familiare') : n + ' familiari'}` : '';
+}
+function renderProfiliCondivisi() {
+  const w = document.getElementById('profiliCondivisiWrap');
+  if (!w) return;
+  w.innerHTML = !profiliCondivisi.length ? '' : `<div class="group-label">Condivisi con te</div><div class="group">` +
+    profiliCondivisi.map(p => {
+      const attivo = p.id === currentProfiloId && p._owner === proprietario();
+      return `<div class="row profile-row ${attivo ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)},${jsArg(p._owner)})">
+      <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
+      <span class="row-main"><span class="row-title">${esc(p.nome)}</span><span class="row-sub" style="display:block">di ${esc(p._daNome || 'un familiare')} · ${esc(FAM.RUOLI[p._ruolo]?.nome || '')}</span></span>
+      ${attivo ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
+      <button class="btn-x" aria-label="Smetti di seguire" onclick="event.stopPropagation();lasciaCondiviso(${jsArg(p._chiave)})">${ic('trash', 'sm')}</button>
+    </div>`;
+    }).join('') + `</div>`;
+}
+function aggiornaCondivisi() {
+  if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
+  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); }
+}
+function initCondivisi() {
+  fermaCondivisi();
+  unsubCondivisi = onSnapshot(collection(db, 'users', uid, 'condivisi'), snap => {
+    puntatoriCondivisi = snap.docs.map(d => ({ _chiave: d.id, ...d.data() }));
+    const chiavi = new Set(puntatoriCondivisi.map(c => c._chiave));
+    for (const k of [...unsubProfiloCondiviso.keys()]) if (!chiavi.has(k)) togliCondiviso(k);
+    for (const c of puntatoriCondivisi) {
+      if (unsubProfiloCondiviso.has(c._chiave) || typeof c.owner !== 'string' || typeof c.profiloId !== 'string') continue;
+      unsubProfiloCondiviso.set(c._chiave, onSnapshot(doc(db, 'users', c.owner, 'profili', c.profiloId), s => {
+        const d = s.data();
+        if (!s.exists() || !(d.membri || {})[uid]) { if (!s.metadata.fromCache) profiloPerso(c); return; }
+        const p = { ...d, id: s.id, _owner: c.owner, _ruolo: d.membri[uid], _daNome: c.daNome, _chiave: c._chiave };
+        const i = profiliCondivisi.findIndex(x => x._chiave === c._chiave);
+        if (i < 0) profiliCondivisi.push(p); else profiliCondivisi[i] = p;
+        if (ripristinoCondiviso === c._chiave) { ripristinoCondiviso = null; switchProfilo(c.profiloId, c.owner, true); }
+        aggiornaCondivisi();
+      }, e => {
+        // Il proprietario ci ha tolti o ha eliminato il profilo: le regole non lo fanno più leggere.
+        if (e?.code === 'permission-denied') profiloPerso(c); else console.error('Profilo condiviso:', e);
+      }));
+    }
+    aggiornaCondivisi();
+  }, e => console.error('Condivisi:', e));
+}
+function togliCondiviso(chiave) {
+  const u = unsubProfiloCondiviso.get(chiave);
+  if (u) { u(); unsubProfiloCondiviso.delete(chiave); }
+  const p = profiliCondivisi.find(x => x._chiave === chiave);
+  profiliCondivisi = profiliCondivisi.filter(x => x._chiave !== chiave);
+  if (p && p.id === currentProfiloId && p._owner === proprietario() && profili.length) {
+    switchProfilo(profili[0].id, uid, true);
+    showToast(`Non segui più ${p.nome}`);
+  }
+  aggiornaCondivisi();
+}
+function profiloPerso(c) {
+  togliCondiviso(c._chiave);
+  deleteDocFS(doc(db, 'users', uid, 'condivisi', c._chiave)).catch(e => console.error(e));
+}
+function fermaCondivisi() {
+  if (unsubCondivisi) { unsubCondivisi(); unsubCondivisi = null; }
+  for (const u of unsubProfiloCondiviso.values()) u();
+  unsubProfiloCondiviso.clear();
+  profiliCondivisi = []; puntatoriCondivisi = []; currentOwner = null; ripristinoCondiviso = null;
+}
+
+// Proprietario: chi segue il profilo, e "Togli".
+function renderFamigliaProfilo() {
+  const w = document.getElementById('pFamiglia');
+  const p = profiloForm.id ? profili.find(x => x.id === profiloForm.id) : null;
+  if (!p) { w.style.display = 'none'; return; }
+  w.style.display = '';
+  const m = FAM.elencoMembri(p);
+  document.getElementById('pMembri').innerHTML = m.length
+    ? m.map(x => `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(x.nome)}</span><span class="row-sub" style="display:block">${esc(FAM.RUOLI[x.ruolo]?.nome || x.ruolo)}</span></span><button class="link-btn" onclick="togliMembro(${jsArg(p.id)},${jsArg(x.uid)})">Togli</button></div>`).join('')
+    : `<div class="row"><span class="row-main row-sub" style="white-space:normal">Per ora lo vedi solo tu.</span></div>`;
+}
+window.togliMembro = async (profiloId, membro) => {
+  const p = profili.find(x => x.id === profiloId); if (!p) return;
+  const nome = (p.membriNomi || {})[membro] || 'questo familiare';
+  if (!confirm(`Togliere ${nome} da "${p.nome}"? Non vedrà più farmaci, terapie e documenti di questo profilo.`)) return;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'profili', profiloId), { [`membri.${membro}`]: deleteField(), [`membriNomi.${membro}`]: deleteField() });
+    if (!FAM.restaMembro(profili, membro, profiloId)) await deleteDoc(doc(db, 'users', uid, 'membri', membro)).catch(e => console.error(e));
+    showToast(`${nome} tolto dal profilo`);
+  } catch (e) { console.error(e); showToast('Non riuscito, riprova'); }
+};
+
+// Proprietario: crea il codice di invito e lo manda.
+let invitoForm = { profiloId: null, ruolo: 'modifica', codice: null };
+window.apriInvito = () => {
+  const p = profili.find(x => x.id === profiloForm.id); if (!p) return;
+  invitoForm = { profiloId: p.id, ruolo: 'modifica', codice: null };
+  document.getElementById('invErr').textContent = '';
+  closeModal('modalNuovoProfilo');
+  renderInvito();
+  openModal('modalInvito');
+};
+function renderInvito() {
+  const p = profili.find(x => x.id === invitoForm.profiloId);
+  document.getElementById('invTitolo').textContent = `Invita a seguire ${p?.nome || 'il profilo'}`;
+  document.getElementById('invSpiega').textContent = `Un familiare potrà vedere ${p?.nome ? `"${p.nome}"` : 'questo profilo'} dal suo telefono, con il suo account Cerottino. Gli altri tuoi profili restano privati.`;
+  document.getElementById('invModifica').classList.toggle('on', invitoForm.ruolo === 'modifica');
+  document.getElementById('invLettura').classList.toggle('on', invitoForm.ruolo === 'lettura');
+  document.getElementById('invRuolo').textContent = 'Potrà: ' + FAM.RUOLI[invitoForm.ruolo].descrizione + '.';
+  const fatto = !!invitoForm.codice;
+  document.getElementById('invCodiceWrap').style.display = fatto ? '' : 'none';
+  document.getElementById('invCodice').textContent = fatto ? invitoForm.codice.slice(0, 4) + ' ' + invitoForm.codice.slice(4) : '';
+  document.getElementById('invCrea').style.display = fatto ? 'none' : '';
+  document.getElementById('invCondividi').style.display = fatto ? '' : 'none';
+  document.querySelectorAll('#modalInvito .seg button').forEach(b => b.disabled = fatto);
+}
+window.setRuoloInvito = r => { if (invitoForm.codice || !FAM.RUOLI[r]) return; invitoForm.ruolo = r; renderInvito(); };
+window.creaInvito = async () => {
+  const p = profili.find(x => x.id === invitoForm.profiloId); if (!p || !uid) return;
+  const btn = document.getElementById('invCrea'); if (btn.disabled) return;
+  const err = document.getElementById('invErr'); err.textContent = '';
+  if (navigator.onLine === false) { err.textContent = 'Serve la connessione per creare un invito.'; return; }
+  btn.disabled = true; btn.textContent = 'Creo il codice…';
+  try {
+    for (let tentativo = 0; ; tentativo++) {
+      const codice = FAM.nuovoCodice();
+      try {
+        // setDoc senza attesa sul telefono: il codice deve esistere sul server prima di mandarlo.
+        await setDocFS(doc(db, 'inviti', codice), {
+          owner: uid, profiloId: p.id, ruolo: invitoForm.ruolo, usato: false,
+          scade: Timestamp.fromMillis(Date.now() + FAM.GIORNI_INVITO * 86400000),
+          daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: String(p.nome || '').slice(0, 60),
+        });
+        invitoForm.codice = codice; break;
+      } catch (e) { if (tentativo >= 2) throw e; }   // codice già esistente (rarissimo): se ne prova un altro
+    }
+    renderInvito();
+  } catch (e) { console.error(e); err.textContent = 'Codice non creato. Controlla la connessione e riprova.'; }
+  finally { btn.disabled = false; btn.textContent = 'Crea il codice di invito'; }
+};
+window.condividiInvito = async () => {
+  const p = profili.find(x => x.id === invitoForm.profiloId); if (!p || !invitoForm.codice) return;
+  const testo = FAM.testoInvito({ daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: p.nome, codice: invitoForm.codice, ruolo: invitoForm.ruolo });
+  try {
+    if (isNative && Share) await Share.share({ title: 'Invito a Cerottino', text: testo, dialogTitle: 'Manda l\'invito' });
+    else if (navigator.share) await navigator.share({ title: 'Invito a Cerottino', text: testo });
+    else { await navigator.clipboard.writeText(testo); showToast('Invito copiato: incollalo in un messaggio'); }
+  } catch (e) {
+    if (e?.name === 'AbortError' || /cancel/i.test(e?.message || '')) return;
+    try { await navigator.clipboard.writeText(testo); showToast('Invito copiato: incollalo in un messaggio'); }
+    catch (_) { showToast('Scrivi il codice nel messaggio: ' + invitoForm.codice); }
+  }
+};
+
+// Familiare: scrive il codice, vede chi lo invita e a cosa, poi entra.
+let invitoTrovato = null;
+window.apriCodice = (codice = '') => {
+  closeModal('modalProfili');
+  invitoTrovato = null;
+  document.getElementById('codInput').value = codice;
+  document.getElementById('codErr').textContent = '';
+  document.getElementById('codRiepilogo').textContent = 'Scrivi il codice che ti ha mandato un familiare: vedrai il suo profilo insieme ai tuoi.';
+  document.getElementById('codContinua').textContent = 'Continua';
+  openModal('modalCodice');
+  if (!codice) setTimeout(() => document.getElementById('codInput').focus(), 50);
+};
+window.codiceCambiato = () => {
+  if (!invitoTrovato) return;
+  invitoTrovato = null;
+  document.getElementById('codContinua').textContent = 'Continua';
+  document.getElementById('codRiepilogo').textContent = '';
+};
+window.continuaCodice = async () => {
+  const btn = document.getElementById('codContinua'); if (btn.disabled || !uid) return;
+  const err = document.getElementById('codErr'); err.textContent = '';
+  if (!invitoTrovato) {
+    const codice = FAM.normalizzaCodice(document.getElementById('codInput').value);
+    if (!codice) { err.textContent = 'Il codice ha 8 tra lettere e numeri, es. ABCD 2345.'; shake(document.getElementById('codInput')); return; }
+    btn.disabled = true;
+    try {
+      const s = await getDoc(doc(db, 'inviti', codice));
+      const inv = s.exists() ? s.data() : null;
+      const st = FAM.statoInvito(inv, { uid, condivisi: puntatoriCondivisi });
+      if (st !== 'ok') { err.textContent = FAM.MESSAGGI_INVITO[st]; return; }
+      invitoTrovato = { ...inv, codice };
+      document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita a seguire il profilo <b>${esc(inv.nomeProfilo || '')}</b>: ${esc(FAM.RUOLI[inv.ruolo]?.descrizione || '')}. Lo troverai in Profili, sotto "Condivisi con te".`;
+      btn.textContent = `Segui ${inv.nomeProfilo || 'il profilo'}`;
+    } catch (e) { console.error(e); err.textContent = 'Non riesco a controllare il codice. Controlla la connessione e riprova.'; }
+    finally { btn.disabled = false; }
+    return;
+  }
+  const { codice, owner, profiloId, ruolo, daNome, nomeProfilo } = invitoTrovato;
+  btn.disabled = true;
+  try {
+    const b = writeBatchFS(db);
+    b.update(doc(db, 'inviti', codice), { usato: true, usatoDa: uid });
+    b.update(doc(db, 'users', owner, 'profili', profiloId), { [`membri.${uid}`]: ruolo, [`membriNomi.${uid}`]: FAM.nomeVisibile(auth.currentUser), invito: codice });
+    b.set(doc(db, 'users', owner, 'membri', uid), { invito: codice });
+    b.set(doc(db, 'users', uid, 'condivisi', FAM.chiaveCondiviso(owner, profiloId)), { owner, profiloId, ruolo, daNome: String(daNome || '').slice(0, 80), aggiunto: Date.now() });
+    // Il profilo può arrivare dall'ascolto dei condivisi prima che il server confermi: lo apriamo appena c'è.
+    const chiave = FAM.chiaveCondiviso(owner, profiloId);
+    ripristinoCondiviso = chiave;
+    try { await b.commit(); } catch (e) { if (ripristinoCondiviso === chiave) ripristinoCondiviso = null; throw e; }
+    if (ripristinoCondiviso === chiave && profiliCondivisi.some(x => x._chiave === chiave)) { ripristinoCondiviso = null; switchProfilo(profiloId, owner, true); }
+    closeModal('modalCodice');
+    showToast(`Ora segui ${nomeProfilo || 'il profilo'}`);
+  } catch (e) {
+    console.error(e);
+    err.textContent = 'Non è stato possibile seguire il profilo: il codice potrebbe essere scaduto o già usato. Chiedi un invito nuovo.';
+    invitoTrovato = null; btn.textContent = 'Continua';
+  } finally { btn.disabled = false; }
+};
+
+// Familiare: smette di seguire un profilo.
+async function esciDaCondiviso(c) {
+  await updateDocFS(doc(db, 'users', c.owner, 'profili', c.profiloId), { [`membri.${uid}`]: deleteField(), [`membriNomi.${uid}`]: deleteField() })
+    .catch(e => { if (e?.code !== 'permission-denied' && e?.code !== 'not-found') throw e; });
+  const altri = puntatoriCondivisi.some(x => x.owner === c.owner && x._chiave !== c._chiave);
+  if (!altri) await deleteDocFS(doc(db, 'users', c.owner, 'membri', uid)).catch(() => {});
+  await deleteDocFS(doc(db, 'users', uid, 'condivisi', c._chiave));
+}
+window.lasciaCondiviso = async chiave => {
+  const c = puntatoriCondivisi.find(x => x._chiave === chiave); if (!c) return;
+  const p = profiliCondivisi.find(x => x._chiave === chiave);
+  if (!confirm(`Smettere di seguire "${p?.nome || 'questo profilo'}"? I dati restano a ${c.daNome || 'chi te l\'ha condiviso'}; per rivederli servirà un invito nuovo.`)) return;
+  try { await esciDaCondiviso(c); togliCondiviso(chiave); showToast('Non segui più ' + (p?.nome || 'il profilo')); }
+  catch (e) { console.error(e); showToast('Non riuscito, riprova'); }
+};
+// Elimina account: esce dai profili che segue, cancella i propri inviti e i segni dei familiari.
+async function pulisciFamiglia() {
+  for (const c of [...puntatoriCondivisi]) await esciDaCondiviso(c).catch(e => console.error(e));
+  const inv = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid))).catch(() => null);
+  for (const d of inv?.docs || []) await deleteDocFS(d.ref).catch(() => {});
+  for (const sub of ['membri', 'condivisi']) {
+    const s = await getDocs(collection(db, 'users', uid, sub)).catch(() => null);
+    for (const d of s?.docs || []) await deleteDocFS(d.ref).catch(() => {});
+  }
+}
+// Link https://www.cerottino.it/?invito=CODICE: lo teniamo anche se prima serve l'accesso.
+const invitoDaLink = FAM.codiceDaUrl(location.search);
+if (invitoDaLink) {
+  sessionStorage.setItem('farm_invito', invitoDaLink);
+  history.replaceState(null, '', location.pathname);
+}
+function apriInvitoDaLink() {
+  const c = sessionStorage.getItem('farm_invito');
+  if (!c) return;
+  sessionStorage.removeItem('farm_invito');
+  setTimeout(() => apriCodice(c), 600);
 }
 
 // Un profilo può essere una persona (default, anche per i profili creati prima) o un animale domestico.
 function isAnimale(p) { return p?.tipo === 'animale'; }
-function profiloAttivo() { return profili.find(x => x.id === currentProfiloId); }
+function profiloAttivo() {
+  const o = proprietario();
+  return o === uid ? profili.find(x => x.id === currentProfiloId) : profiliCondivisi.find(x => x._owner === o && x.id === currentProfiloId);
+}
 function avatarDi(p) { return isAnimale(p) ? ic('paw') : esc(iniziale(p.nome)); }
 
 let profiloForm = { id: null, tipo: 'persona', specie: '' };
@@ -1890,6 +2226,7 @@ window.apriProfilo = id => {
   document.getElementById('pSalva').textContent = p ? 'Salva' : 'Crea profilo';
   renderColorPicker();
   renderTipoProfilo();
+  renderFamigliaProfilo();
   openModal('modalNuovoProfilo');
 };
 function renderTipoProfilo() {
@@ -1968,6 +2305,11 @@ async function eliminaProfiloCompleto(id) {
     refs.slice(i, i + 450).forEach(r => batch.delete(r));
     await batch.commit();
   }
+  // Famiglia: inviti ancora aperti e segni dei familiari che seguivano solo questo profilo.
+  const inviti = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid), where('profiloId', '==', id))).catch(() => null);
+  for (const d of inviti?.docs || []) await deleteDocFS(d.ref).catch(() => {});
+  for (const m of Object.keys(profili.find(x => x.id === id)?.membri || {}))
+    if (!FAM.restaMembro(profili, m, id)) await deleteDocFS(doc(db, 'users', uid, 'membri', m)).catch(() => {});
   // Il profilo si cancella per ultimo: se qualcosa fallisce sopra,
   // il profilo resta visibile e l'utente può riprovare.
   await eliminaDocProfilo(id);
@@ -2196,7 +2538,8 @@ function jsArg(v){ return esc(JSON.stringify(v??'')); }
 // Il colore del profilo finisce in uno style: accettiamo solo #RRGGBB.
 function safeColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'')?c:COLORS[0]; }
 function setStatus(cls,txt){ const el=document.getElementById('dbStatus');el.className='db-status '+cls;document.getElementById('dbStatusText').textContent=txt; }
-function showToast(msg){ const t=document.getElementById('syncToast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200); }
+function showToast(msg){ if(Date.now()-bloccoLetturaIl<1500) return; mostraToast(msg); }
+function mostraToast(msg){ const t=document.getElementById('syncToast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200); }
 // Un farmaco con scadenza "01/2027" si può usare per tutto gennaio: scade alla mezzanotte del 1° febbraio.
 function getScadStatus(s){ if(!s)return 'ok';const[y,m]=s.split('-').map(Number);const d=(new Date(y,m,1)-new Date())/86400000;return d<0?'exp':d<=90?'warn':'ok'; }
 function fmtDate(s){ if(!s)return '—';const[y,m]=s.split('-');return['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'][+m-1]+' '+y; }
@@ -2271,7 +2614,8 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
+const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza'];
+window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -2669,7 +3013,7 @@ window.aggiungiFileDoc=async input=>{
       if(tipo==='img'){ stato.textContent='Preparo la foto…'; blob=await preparaFoto(f); }
       if(blob.size>MAX_BYTES){ showToast(`${f.name||'Il file'} supera i 15 MB`); continue; }
       const giaInAttesa=docForm.allegati.filter(a=>a.blob).map(a=>a.dimensione);
-      if(!ciStanno(uso,piano,[...giaInAttesa,blob.size])){ stato.textContent=''; apriSpazio('pieno'); break; }
+      if(!eCondiviso(profiloAttivo())&&!ciStanno(uso,piano,[...giaInAttesa,blob.size])){ stato.textContent=''; apriSpazio('pieno'); break; }
       docForm.allegati.push({ id:idCasuale(), tipo, nome:tipo==='pdf'?(f.name||'Documento.pdf').slice(0,120):'', dimensione:blob.size,
         blob, anteprima:tipo==='img'?URL.createObjectURL(blob):null });
     }catch(e){ console.error(e); showToast('Non riesco a leggere questo file'); }
@@ -2702,12 +3046,14 @@ async function eliminaFileAllegati(allegati){
     catch(e){ if(e?.code!=='storage/object-not-found') throw e; }
     const u=urlAllegati.get(a.path); if(u){ URL.revokeObjectURL(u); urlAllegati.delete(a.path); }
     // Lo spazio si libera dopo aver cancellato il file. Se non riesce, ci pensa riallineaSpazio().
-    try{ await rilasciaSpazio(idDaPercorso(a.path)); }catch(e){ console.error('Spazio non liberato:',e); }
+    try{ await rilasciaSpazio(idDaPercorso(a.path), a.path.split('/')[1]); }catch(e){ console.error('Spazio non liberato:',e); }
   }
 }
 
 window.salvaDocumento=async()=>{
   if(!uid||!currentProfiloId||docForm.salvataggio) return;
+  if(soloLettura()){ showToast('Questo profilo è solo da vedere'); return; }
+  const condiviso=eCondiviso(profiloAttivo());
   const dati={
     tipo:document.getElementById('docTipo').value,
     titolo:document.getElementById('docTitolo').value.trim(),
@@ -2729,10 +3075,10 @@ window.salvaDocumento=async()=>{
   const caricati=[];
   try{
     const nuovi=docForm.allegati.filter(a=>a.blob);
-    if(nuovi.length&&!ciStanno(uso,piano,nuovi.map(a=>a.blob.size))) throw Object.assign(new Error('Spazio esaurito'),{code:'spazio-esaurito'});
+    if(nuovi.length&&!condiviso&&!ciStanno(uso,piano,nuovi.map(a=>a.blob.size))) throw Object.assign(new Error('Spazio esaurito'),{code:'spazio-esaurito'});
     for(const [n,a] of nuovi.entries()){
       stato.textContent=`Carico ${nuovi.length>1?`${n+1} di ${nuovi.length}`:'il file'}…`;
-      a.path=percorsoAllegato(uid,currentProfiloId,docRef.id,a.id,a.tipo);
+      a.path=percorsoAllegato(proprietario(),currentProfiloId,docRef.id,a.id,a.tipo);
       a.dimensione=a.blob.size;
       // Prima si prenota lo spazio (le regole controllano il limite del piano), poi si carica.
       await prenotaSpazio(a.id,a.path,a.dimensione);
@@ -2759,6 +3105,11 @@ window.salvaDocumento=async()=>{
     // Se il documento non è stato salvato, non lasciamo file orfani in Storage.
     try{ await eliminaFileAllegati(caricati.map(a=>({path:a.path}))); }catch(_){}
     docForm.allegati.forEach(a=>{ if(a.blob) delete a.path; });
+    if(condiviso&&e?.code==='permission-denied'){
+      stato.textContent=`Non salvato: lo spazio per i documenti di ${profiloAttivo()?._daNome||'chi ti ha invitato'} potrebbe essere finito, oppure il profilo non è più condiviso con te.`;
+      btn.disabled=false; document.getElementById('docAnnulla').disabled=false;
+      return;
+    }
     if(e?.code==='spazio-esaurito'||(e?.code==='permission-denied'&&!ciStanno(uso,piano,docForm.allegati.filter(a=>a.blob).map(a=>a.blob.size)))){
       stato.textContent='Lo spazio per i documenti è finito.';
       btn.disabled=false; document.getElementById('docAnnulla').disabled=false;
@@ -2805,8 +3156,9 @@ let uso={byte:0,file:0}, piano=PIANI.gratuito, unsubUso=null, livelloPrecedente=
 let riallineato=false, listaOfferte=null, opzionePlus=null, motivoPlus=null;
 // Su iPhone, nella prima versione, Plus è nascosto: si vede solo a chi ce l'ha già (regalo da console).
 function plusInVista(){ return plusVisibile()||piano.id==='plus'; }
-const usoRef=()=>doc(db,'users',uid,'spazio','uso');
-const prenRef=id=>doc(db,'users',uid,'allegati',id);
+// Per i profili condivisi lo spazio è quello del proprietario: il primo pezzo del percorso del file.
+const usoRef=(o=uid)=>doc(db,'users',o,'spazio','uso');
+const prenRef=(id,o=uid)=>doc(db,'users',o,'allegati',id);
 
 async function aggiornaPiano(forzaToken=false){
   if(!auth.currentUser) return;
@@ -2839,23 +3191,27 @@ function fermaSpazio(){ if(unsubUso){ unsubUso(); unsubUso=null; } }
 // Prenota lo spazio per un file: contatore e prenotazione nella stessa transazione.
 // Se si supera il limite del piano le regole rifiutano (permission-denied).
 async function prenotaSpazio(id,path,byte){
-  const c=await getDoc(usoRef());
-  if(!c.exists()) await setDocFS(usoRef(),{byte:0,file:0});
+  const o=String(path).split('/')[1]||uid;
+  const c=await getDoc(usoRef(o));
+  if(!c.exists()){
+    if(o!==uid) throw Object.assign(new Error('Spazio del proprietario non trovato'),{code:'permission-denied'});
+    await setDocFS(usoRef(),{byte:0,file:0});
+  }
   await runTransaction(db, async tx=>{
-    const s=await tx.get(usoRef());
-    tx.set(usoRef(), contatoreDopo(s.data(), id, byte, +1));
-    tx.set(prenRef(id), { byte, path, creato: serverTimestamp() });
+    const s=await tx.get(usoRef(o));
+    tx.set(usoRef(o), contatoreDopo(s.data(), id, byte, +1));
+    tx.set(prenRef(id,o), { byte, path, creato: serverTimestamp() });
   });
 }
 // Libera lo spazio di un file già cancellato da Storage (o mai caricato).
-async function rilasciaSpazio(id){
+async function rilasciaSpazio(id,o=uid){
   if(!id) return;
   await runTransaction(db, async tx=>{
-    const s=await tx.get(usoRef());
-    const p=await tx.get(prenRef(id));
+    const s=await tx.get(usoRef(o));
+    const p=await tx.get(prenRef(id,o));
     if(!s.exists()||!p.exists()) return;
-    tx.set(usoRef(), contatoreDopo(s.data(), id, p.data().byte, -1));
-    tx.delete(prenRef(id));
+    tx.set(usoRef(o), contatoreDopo(s.data(), id, p.data().byte, -1));
+    tx.delete(prenRef(id,o));
   });
 }
 // Solo per "Elimina account": libera tutte le prenotazioni rimaste, poi cancella il contatore.
@@ -4095,7 +4451,7 @@ function renderContatti() {
   const body = document.getElementById('contattiBody');
   const p = profiloAttivo();
   if (!body || !p) return;
-  document.getElementById('contattiSub').textContent = profili.indexOf(p) > 0 ? `Per ${p.nome}` : '';
+  document.getElementById('contattiSub').textContent = profili.indexOf(p) !== 0 ? `Per ${p.nome}` : '';
   body.innerHTML =
     cardEmergenza(p) +
     `<div class="section-title" style="margin:4px 0 -8px">Farmacia e ${nomeMedico(p)}</div>` +
@@ -4133,14 +4489,14 @@ window.salvaContatto = async () => {
   const errori = C.problemiContatto(grezzo);
   if (errori.length) { document.getElementById('ctErr').textContent = errori.join('. '); shake(document.querySelector('#modalContatto .modal')); return; }
   const contatti = { ...(p.contatti || {}), [contattoChi]: C.pulisciContatto(grezzo) };
-  try { await updateDoc(doc(db, 'users', uid, 'profili', p.id), { contatti }); closeModal('modalContatto'); showToast('Salvato'); }
+  try { await updateDoc(doc(db, profiloPath()), { contatti }); closeModal('modalContatto'); showToast('Salvato'); }
   catch (e) { console.error(e); document.getElementById('ctErr').textContent = 'Non salvato, riprova.'; }
 };
 window.rimuoviContatto = async () => {
   const p = profiloAttivo(); if (!p || !uid) return;
   if (!confirm(`Rimuovere ${etichettaChi(contattoChi, p).toLowerCase()}?`)) return;
   const contatti = { ...(p.contatti || {}) }; delete contatti[contattoChi];
-  try { await updateDoc(doc(db, 'users', uid, 'profili', p.id), { contatti }); closeModal('modalContatto'); }
+  try { await updateDoc(doc(db, profiloPath()), { contatti }); closeModal('modalContatto'); }
   catch (e) { console.error(e); showToast('Non salvato, riprova'); }
 };
 
@@ -4267,7 +4623,7 @@ window.salvaEmergenza = async () => {
     donatore: document.getElementById('emDonatore').checked,
     contatti: emContatti,
   });
-  try { await updateDoc(doc(db, 'users', uid, 'profili', p.id), { emergenza }); closeModal('modalEmergenza'); showToast('Scheda salvata'); }
+  try { await updateDoc(doc(db, profiloPath()), { emergenza }); closeModal('modalEmergenza'); showToast('Scheda salvata'); }
   catch (e) { console.error(e); document.getElementById('emErr').textContent = 'Non salvata, riprova.'; }
 };
 function datiScheda() {

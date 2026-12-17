@@ -6,7 +6,9 @@ rules_version = '2';
 //   users/{uid}/profili/{profiloId}/medicinali/{medId}
 //   users/{uid}/profili/{profiloId}/terapie/{terapiaId}
 //   users/{uid}/profili/{profiloId}/documenti/{docId}
-// Ogni utente autenticato può leggere e scrivere SOLO sotto users/{suo uid}.
+// Ogni utente autenticato può leggere e scrivere SOLO sotto users/{suo uid}, tranne i profili
+// che il proprietario condivide in famiglia (F-02): chi è in profili/{p}.membri li vede
+// ('lettura') o li modifica anche ('modifica'). Si entra solo con un codice di invito (inviti/{codice}).
 // Tutto il resto del database è chiuso.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -47,7 +49,8 @@ service cloud.firestore {
       // I profili creati prima del limite non hanno il segno: restano tutti, e l'app li "adotta"
       // nel contatore (senza controllare il limite) così da contarli da lì in poi.
       match /profili/{profiloId} {
-        allow read: if isOwner(userId);
+        allow read: if isOwner(userId)
+          || (request.auth != null && emailOk() && request.auth.uid in resource.data.get('membri', {}));
         allow delete: if isOwner(userId)
           && (resource.data.get('contato', false) != true
               || profiloScontato(userId, profiloId));
@@ -59,10 +62,13 @@ service cloud.firestore {
               || (resource.data.get('contato', false) != true
                   && request.resource.data.contato == true
                   && profiloContato(userId, profiloId)));
+        // Famiglia: entrare con un invito, uscire da soli, modificare i dati del profilo (ruolo 'modifica').
+        allow update: if entraConInvito(userId, profiloId) || esceDaSolo() || modificaDaMembro();
 
         match /medicinali/{medId} {
-          allow read, delete: if isOwner(userId);
-          allow create, update: if isOwner(userId) && sizeOk()
+          allow read: if puoLeggere(userId, profiloId);
+          allow delete: if puoScrivere(userId, profiloId);
+          allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
             && request.resource.data.nome is string
             && request.resource.data.nome.size() > 0
             && request.resource.data.nome.size() <= 200
@@ -71,8 +77,9 @@ service cloud.firestore {
         }
 
         match /terapie/{terapiaId} {
-          allow read, delete: if isOwner(userId);
-          allow create, update: if isOwner(userId) && sizeOk()
+          allow read: if puoLeggere(userId, profiloId);
+          allow delete: if puoScrivere(userId, profiloId);
+          allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
             && request.resource.data.nome is string
             && request.resource.data.nome.size() > 0
             && request.resource.data.nome.size() <= 200
@@ -85,8 +92,9 @@ service cloud.firestore {
         // Ricette, referti e altri documenti. I file allegati stanno in Cloud Storage
         // (vedi storage.rules); qui solo i dati e i percorsi dei file.
         match /documenti/{docId} {
-          allow read, delete: if isOwner(userId);
-          allow create, update: if isOwner(userId) && sizeOk()
+          allow read: if puoLeggere(userId, profiloId);
+          allow delete: if puoScrivere(userId, profiloId);
+          allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
             && request.resource.data.tipo in ['ricetta', 'referto', 'piano', 'certificato', 'altro']
             && request.resource.data.titolo is string
             && request.resource.data.titolo.size() > 0
@@ -147,6 +155,57 @@ service cloud.firestore {
         && dopo.file == prima.file - 1;
     }
 
+    // ---- FAMIGLIA (F-02) ----
+    function membriProfilo(userId, profiloId) {
+      return get(percorsoProfilo(userId, profiloId)).data.get('membri', {});
+    }
+    function puoLeggere(userId, profiloId) {
+      return isOwner(userId)
+        || (request.auth != null && emailOk() && request.auth.uid in membriProfilo(userId, profiloId));
+    }
+    function puoScrivere(userId, profiloId) {
+      return isOwner(userId)
+        || (request.auth != null && emailOk() && membriProfilo(userId, profiloId).get(request.auth.uid, '') == 'modifica');
+    }
+    // Chi è membro di almeno un profilo di questo proprietario (users/{uid}/membri/{membro}):
+    // serve per leggere e aggiornare il contatore dello spazio quando carica un documento.
+    function membroDi(userId) {
+      return request.auth != null && emailOk()
+        && exists(/databases/$(database)/documents/users/$(userId)/membri/$(request.auth.uid));
+    }
+    function invito(codice) {
+      return /databases/$(database)/documents/inviti/$(codice);
+    }
+    // Entra con un invito valido: aggiunge solo se stesso a membri (col ruolo dell'invito) e a
+    // membriNomi, e nello stesso batch segna l'invito come usato da sé.
+    function entraConInvito(userId, profiloId) {
+      let prima = resource.data.get('membri', {});
+      let dopo = request.resource.data.get('membri', {});
+      let i = get(invito(request.resource.data.invito)).data;
+      return request.auth != null && emailOk() && request.auth.uid != userId
+        && !(request.auth.uid in prima)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membri', 'membriNomi', 'invito'])
+        && dopo.diff(prima).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.get('membriNomi', {}).diff(resource.data.get('membriNomi', {})).affectedKeys().hasOnly([request.auth.uid])
+        && dopo[request.auth.uid] == i.ruolo
+        && i.owner == userId && i.profiloId == profiloId && i.scade > request.time && i.usato == false
+        && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid;
+    }
+    function esceDaSolo() {
+      return request.auth != null && request.auth.uid in resource.data.get('membri', {})
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membri', 'membriNomi'])
+        && request.resource.data.get('membri', {}).diff(resource.data.get('membri', {})).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.get('membriNomi', {}).diff(resource.data.get('membriNomi', {})).affectedKeys().hasOnly([request.auth.uid])
+        && !(request.auth.uid in request.resource.data.get('membri', {}))
+        && !(request.auth.uid in request.resource.data.get('membriNomi', {}));
+    }
+    function modificaDaMembro() {
+      return request.auth != null && emailOk()
+        && resource.data.get('membri', {}).get(request.auth.uid, '') == 'modifica'
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['membri', 'membriNomi', 'contato', 'invito', 'createdAt'])
+        && profiloValido();
+    }
+
     function profiloValido() {
       return request.resource.data.size() <= 50
         && request.resource.data.nome is string
@@ -183,7 +242,7 @@ service cloud.firestore {
     }
 
     match /users/{userId}/spazio/{voce} {
-      allow read: if isOwner(userId);
+      allow read: if isOwner(userId) || (voce == 'uso' && membroDi(userId));
       // Si crea vuoto, si cancella solo vuoto (altrimenti si potrebbe "azzerare" il conteggio).
       allow create: if isOwner(userId)
         && ((voce == 'uso'
@@ -201,7 +260,7 @@ service cloud.firestore {
         && request.resource.data.ultimo is string
         && request.resource.data.ultimo.size() <= 40
         && profiliValidi(userId, resource.data, request.resource.data);
-      allow update: if isOwner(userId) && voce == 'uso'
+      allow update: if (isOwner(userId) || membroDi(userId)) && voce == 'uso'
         && request.resource.data.keys().hasOnly(['byte', 'file', 'ultimo'])
         && request.resource.data.byte is int && request.resource.data.file is int
         && request.resource.data.ultimo is string
@@ -210,8 +269,10 @@ service cloud.firestore {
     }
 
     match /users/{userId}/allegati/{fileId} {
-      allow read: if isOwner(userId);
-      allow create: if isOwner(userId)
+      allow read: if isOwner(userId) || membroDi(userId);
+      allow create: if (isOwner(userId)
+            || (membroDi(userId) && request.resource.data.path is string
+                && puoScrivere(userId, request.resource.data.path.split('/')[3])))
         && fileId.matches('^[0-9a-f]{20}$')
         && request.resource.data.keys().hasOnly(['byte', 'path', 'creato'])
         && request.resource.data.byte is int
@@ -222,10 +283,52 @@ service cloud.firestore {
         && request.resource.data.path.matches('^users/' + userId + '/profili/[A-Za-z0-9_-]+/documenti/[A-Za-z0-9_-]+/' + fileId + '[.](jpg|pdf)$')
         && getAfter(contatore(userId)).data.ultimo == fileId
         && getAfter(contatore(userId)).data.byte == get(contatore(userId)).data.byte + request.resource.data.byte;
-      allow delete: if isOwner(userId)
+      allow delete: if (isOwner(userId) || (membroDi(userId) && puoScrivere(userId, resource.data.path.split('/')[3])))
         && getAfter(contatore(userId)).data.ultimo == fileId
         && getAfter(contatore(userId)).data.byte == get(contatore(userId)).data.byte - resource.data.byte;
       allow update: if false;
+    }
+
+    // ---- FAMIGLIA (F-02) ----
+    // Invito a un profilo: codice di 8 caratteri, vale 7 giorni e una volta sola.
+    // Chi ha il codice può leggerlo (get, non list) e "usarlo" una volta.
+    match /inviti/{codice} {
+      allow get: if request.auth != null && emailOk();
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if request.auth != null && isOwner(request.resource.data.owner)
+        && codice.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'scade', 'usato', 'daNome', 'nomeProfilo'])
+        && request.resource.data.ruolo in ['modifica', 'lettura']
+        && request.resource.data.usato == false
+        && request.resource.data.scade is timestamp
+        && request.resource.data.scade <= request.time + duration.value(8, 'd')
+        && request.resource.data.daNome is string && request.resource.data.daNome.size() <= 80
+        && request.resource.data.nomeProfilo is string && request.resource.data.nomeProfilo.size() <= 60
+        && request.resource.data.profiloId is string
+        && exists(percorsoProfilo(request.resource.data.owner, request.resource.data.profiloId));
+      allow update: if request.auth != null && emailOk() && request.auth.uid != resource.data.owner
+        && resource.data.usato == false && resource.data.scade > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usato', 'usatoDa'])
+        && request.resource.data.usato == true && request.resource.data.usatoDa == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+
+    // Chi segue almeno un profilo del proprietario: lo scrive il membro entrando con un invito.
+    match /users/{userId}/membri/{membroId} {
+      allow read: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
+      allow create, update: if request.auth != null && emailOk() && request.auth.uid == membroId
+        && request.resource.data.keys().hasOnly(['invito'])
+        && get(invito(request.resource.data.invito)).data.owner == userId
+        && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid;
+      allow delete: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
+    }
+
+    // I profili che altri hanno condiviso con me (solo puntatori: i dati restano del proprietario).
+    match /users/{userId}/condivisi/{id} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'daNome', 'aggiunto'])
+        && request.resource.data.owner is string && request.resource.data.profiloId is string;
     }
 
     // Abbonamento regalato o attivato a mano (es. tester): lo scrive solo Fabrizio dalla
