@@ -58,3 +58,39 @@ test('link per mappe e ricerche', () => {
   const c = F.comeContatto({ ...f, codice: 7, cap: '00100', sigla: 'RM' });
   assert.deepEqual(c, { nome: 'Farmacia Rossi', indirizzo: 'Via Roma 1, 00100 Roma (RM)', codice: 7, lat: 41.9, lon: 12.5 });
 });
+
+test('posizioni approssimative: segnate, senza distanza e dopo le altre (BUG-37)', async () => {
+  const F = await import('../farmacie.js');
+  const righe = [
+    [1, 'A', 'Via Roma 1', '20100', 'MILANO', '', 45.46662, 9.19062, 0],
+    [2, 'B', 'Via Verdi 2', '20100', 'MILANO', '', 45.46662, 9.19062, 0],
+    [3, 'C', 'Corso Como 3', '20100', 'MILANO', '', 45.48, 9.19, 0],
+    [4, 'D', 'Via Roma 1', '20100', 'MILANO', '', 45.47, 9.2, 0],
+    [5, 'E', 'Via Roma 1', '20100', 'MILANO', '', 45.47, 9.2, 0]
+  ];
+  assert.equal(F.segnaApprossimate(righe), 2);
+  const f = righe.map(r => F.daRiga(r, 'MI'));
+  assert.deepEqual(f.map(x => x.approssimata), [true, true, false, false, false]);
+  const v = F.piuVicine(f, 45.4642, 9.19, 10);
+  assert.deepEqual(v.map(x => x.codice).slice(-2).sort(), [1, 2]);
+  assert.ok(v.slice(-2).every(x => x.km === null));
+  assert.ok(v.slice(0, 3).every(x => x.km > 0));
+  assert.match(F.linkIndicazioni(f[0]), /Via%20Roma/);
+});
+
+test('ricerca per nome della farmacia', async () => {
+  const F = await import('../farmacie.js');
+  const f = [
+    [1, 'FARMACIA CENTRALE SNC', 'Piazza Duomo 1', '20100', 'MILANO', '', 45.4642, 9.19, 0],
+    [2, 'FARMACIA DEL CENTRO', 'Via Roma 2', '00100', 'ROMA', '', 41.9, 12.49, 0],
+    [3, 'ROSSI MARIO', 'Via Centrale 5', '20100', 'MILANO', '', 45.48, 9.2, 0],
+    [4, 'FARMACIA CENTRALE', 'Via Po 1', '10100', 'TORINO', '', 45.07, 7.68, 0]
+  ].map(r => F.daRiga(r));
+  assert.deepEqual(F.cercaPerNome(f, 'centrale').map(x => x.codice).slice(0, 2).sort(), [1, 4]);
+  assert.deepEqual(F.cercaPerNome(f, 'centrale').map(x => x.codice)[2], 3);
+  assert.deepEqual(F.cercaPerNome(f, 'centrale milano').map(x => x.codice), [1, 3]);
+  const v = F.cercaPerNome(f, 'centrale', { pos: { lat: 45.07, lon: 7.68 } });
+  assert.equal(v[0].codice, 4);
+  assert.ok(v[0].km < 1);
+  assert.deepEqual(F.cercaPerNome(f, ''), []);
+});

@@ -294,6 +294,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .thumb.add{border-style:dashed;color:var(--accent);font-weight:600;font-size:13px;}
 .link-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;}
 .link-chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:none;cursor:pointer;}
+.scan-btn[hidden]{display:none!important;}
 .visore{position:fixed;inset:0;z-index:1000;background:#000;display:flex;flex-direction:column;}
 .visore-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;color:#fff;}
 .visore-top .t{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -636,7 +637,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <button class="btn btn-soft btn-full" id="frPosizione" onclick="farmacieDaPosizione()"></button>
     <div class="search-box" style="margin-top:12px">
       <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-      <input type="search" id="frCerca" placeholder="Oppure scrivi il comune o il CAP" aria-label="Comune o CAP" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaFarmacie()"/>
+      <input type="search" id="frCerca" placeholder="Oppure comune, CAP o nome della farmacia" aria-label="Comune, CAP o nome della farmacia" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaFarmacie()"/>
     </div>
     <div id="frBody" style="display:flex;flex-direction:column;gap:12px;margin-top:14px"></div>
     <p class="note-text">Elenco delle farmacie del Ministero della Salute (open data, licenza IODL 2.0), aggiornato al <span id="frVersione">—</span>. Telefono e orari non sono pubblicati. La tua posizione resta sul telefono: serve solo a calcolare le distanze.</p>
@@ -1030,11 +1031,33 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch, runTransaction, serverTimestamp }
+import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 import { auth, db, storage, isNative, isAndroid, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
+// Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
+// la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
+// arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
+let avvisoCodaMostrato = 0;
+function scrivi(p) {
+  const attesa = navigator.onLine === false ? 0 : 8000;
+  let finito = false;
+  p.then(() => { finito = true; }, e => { finito = true; console.error('Scrittura:', e); });
+  return Promise.race([p, new Promise(ok => setTimeout(() => {
+    if (!finito && Date.now() - avvisoCodaMostrato > 5000) {
+      avvisoCodaMostrato = Date.now();
+      setTimeout(() => showToast('Salvato sul telefono: si sincronizza quando torna la rete'), 2300);
+    }
+    ok();
+  }, attesa))]);
+}
+const updateDoc = (...a) => scrivi(updateDocFS(...a));
+const deleteDoc = (...a) => scrivi(deleteDocFS(...a));
+const setDoc = (...a) => scrivi(setDocFS(...a));
+// addDoc: l'identificativo nasce sul telefono, così non serve aspettare il server per averlo.
+const addDoc = async (col, dati) => { const ref = doc(col); await scrivi(setDocFS(ref, dati)); return ref; };
+const writeBatch = d => { const b = writeBatchFS(d); const commit = b.commit.bind(b); b.commit = () => scrivi(commit()); return b; };
 import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
@@ -1708,6 +1731,8 @@ async function initProfili() {
     query(collection(db, 'users', uid, 'profili'), orderBy('createdAt', 'asc')),
     async snap => {
       profili = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // Eliminazione finita quando il profilo sparisce dall'elenco (prima la riga tornava normale per un attimo).
+      if (profiloInEliminazione && !profili.some(p => p.id === profiloInEliminazione)) profiloInEliminazione = null;
       // Elenco Profili aperto: si aggiorna subito dopo una modifica o una creazione.
       if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
       riprogrammaNotificheNative();
@@ -1765,6 +1790,7 @@ function updateProfileHeader() {
   document.getElementById('headerProfileName').textContent = p.nome;
 }
 
+let profiloInEliminazione = null;
 function renderProfileList() {
   const list = document.getElementById('profileList');
   const lim = document.getElementById('profiliLimite');
@@ -1774,10 +1800,10 @@ function renderProfileList() {
   list.innerHTML = profili.map(p => `
     <div class="row profile-row ${p.id === currentProfiloId ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)})">
       <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
-      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${isAnimale(p) && p.specie ? `<span class="row-sub" style="display:block">${esc(p.specie)}</span>` : ''}</span>
+      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${p.id === profiloInEliminazione ? `<span class="row-sub" style="display:block">Eliminazione in corso…</span>` : isAnimale(p) && p.specie ? `<span class="row-sub" style="display:block">${esc(p.specie)}</span>` : ''}</span>
       ${p.id === currentProfiloId ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
       <button class="btn-x" aria-label="Modifica profilo" onclick="event.stopPropagation();apriProfilo(${jsArg(p.id)})">${ic('edit','sm')}</button>
-      ${profili.length > 1 && p.id !== currentProfiloId ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
+      ${profili.length > 1 && p.id !== currentProfiloId && !profiloInEliminazione ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
     </div>`).join('');
 }
 
@@ -1847,6 +1873,7 @@ window.eliminaProfilo = async id => {
   if (id === currentProfiloId) { showToast('Non puoi eliminare il profilo attivo'); return; }
   if (!confirm('Eliminare questo profilo e tutti i suoi dati?')) return;
   setStatus('syncing', 'Elimino...');
+  profiloInEliminazione = id; renderProfileList();
   try {
     await eliminaProfiloCompleto(id);
     setStatus('connected', 'Sincronizzato');
@@ -1855,6 +1882,7 @@ window.eliminaProfilo = async id => {
     console.error(e);
     setStatus('', 'Errore');
     showToast('Eliminazione non riuscita, riprova');
+    profiloInEliminazione = null; if (document.getElementById('modalProfili').style.display === 'flex') renderProfileList();
   }
 };
 
@@ -1863,13 +1891,12 @@ window.eliminaProfilo = async id => {
 // I batch hanno un limite di 500 operazioni, quindi lavoriamo a blocchi.
 async function eliminaProfiloCompleto(id) {
   const base = ['users', uid, 'profili', id];
-  const docSnap = await getDocs(collection(db, ...base, 'documenti'));
+  // Letture in parallelo: una alla volta, con la rete lenta del telefono, si sommavano i tempi.
+  const [medSnap, terSnap, docSnap] = await Promise.all(['medicinali', 'terapie', 'documenti'].map(sub => getDocs(collection(db, ...base, sub))));
+  // I file uno alla volta: ognuno aggiorna lo stesso contatore dello spazio.
   for (const d of docSnap.docs) await eliminaFileAllegati(d.data().allegati);
   const refs = [];
-  for (const sub of ['medicinali', 'terapie', 'documenti']) {
-    const snap = await getDocs(collection(db, ...base, sub));
-    snap.forEach(d => refs.push(d.ref));
-  }
+  [medSnap, terSnap, docSnap].forEach(snap => snap.forEach(d => refs.push(d.ref)));
   for (let i = 0; i < refs.length; i += 450) {
     const batch = writeBatch(db);
     refs.slice(i, i + 450).forEach(r => batch.delete(r));
@@ -2427,12 +2454,22 @@ function caricaMiniature(contenitore, allegati){
   });
 }
 
+// Ora e batteria bianche sopra le schermate scure (visore, scheda SOS), scure altrove.
+let barreDiSistema=null;
+async function barraDiStatoChiara(chiara){
+  if(!isNative) return;
+  try{
+    if(!barreDiSistema){ const { registerPlugin }=await import('./vendor/capacitor-core.js'); barreDiSistema=registerPlugin('SystemBars'); }
+    await barreDiSistema.setStyle({ style: chiara?'DARK':'LIGHT' });
+  }catch(e){ console.error('Barra di stato:',e); }
+}
 // --- Visore ---
 async function mostraNelVisore(nome, tipo, caricaUrl){
   const body=document.getElementById('visoreBody');
   document.getElementById('visoreNome').textContent=nome||'';
   body.innerHTML='<div class="visore-msg">Caricamento…</div>';
   document.getElementById('visore').style.display='flex';
+  barraDiStatoChiara(true);
   try{
     const url=await caricaUrl();
     if(tipo==='pdf'&&isNative){
@@ -2450,7 +2487,7 @@ async function mostraNelVisore(nome, tipo, caricaUrl){
     body.innerHTML='<div class="visore-msg">Non riesco ad aprire il file. Controlla la connessione e riprova.</div>';
   }
 }
-window.chiudiVisore=()=>{ document.getElementById('visore').style.display='none'; const b=document.getElementById('visoreBody'); b.innerHTML=''; b.classList.remove('pdf'); };
+window.chiudiVisore=()=>{ barraDiStatoChiara(false); document.getElementById('visore').style.display='none'; const b=document.getElementById('visoreBody'); b.innerHTML=''; b.classList.remove('pdf'); };
 // Foglietto illustrativo AIFA: il sito lo manda come file da scaricare, e nell'app iPhone Safari
 // chiedeva di scaricarlo. Nelle app lo scarichiamo noi e lo mostriamo nel visore; se non riesce
 // (connessione, sito AIFA giù) lo apriamo nel browser come prima.
@@ -2737,7 +2774,7 @@ function fermaSpazio(){ if(unsubUso){ unsubUso(); unsubUso=null; } }
 // Se si supera il limite del piano le regole rifiutano (permission-denied).
 async function prenotaSpazio(id,path,byte){
   const c=await getDoc(usoRef());
-  if(!c.exists()) await setDoc(usoRef(),{byte:0,file:0});
+  if(!c.exists()) await setDocFS(usoRef(),{byte:0,file:0});
   await runTransaction(db, async tx=>{
     const s=await tx.get(usoRef());
     tx.set(usoRef(), contatoreDopo(s.data(), id, byte, +1));
@@ -2760,18 +2797,22 @@ async function azzeraSpazio(){
   const pren=await getDocs(collection(db,'users',uid,'allegati'));
   for(const p of pren.docs) await rilasciaSpazio(p.id);
   const c=await getDoc(usoRef());
-  if(c.exists()) await deleteDoc(usoRef());
+  if(c.exists()) await deleteDocFS(usoRef());
   const cp=await getDoc(profiliRef());
-  if(cp.exists()&&cp.data().n===0) await deleteDoc(profiliRef());
+  if(cp.exists()&&cp.data().n===0) await deleteDocFS(profiliRef());
 }
 
 // ---- PROFILI CONTATI (3 gratis, illimitati con Plus) ----
 // Ogni profilo nuovo nasce con contato: true e nella stessa transazione alza users/{uid}/spazio/profili:
 // le regole lo controllano. I profili di prima del limite si "adottano" nel contatore (senza limite).
 const profiliRef=()=>doc(db,'users',uid,'spazio','profili');
+// Il contatore, una volta visto, esiste: non serve rileggerlo dal server a ogni nuovo profilo.
+let contatoreProfiliVisto=null;
 async function assicuraContatoreProfili(){
+  if(contatoreProfiliVisto===uid) return;
   const c=await getDoc(profiliRef());
-  if(!c.exists()) await setDoc(profiliRef(),{n:0});
+  if(!c.exists()) await setDocFS(profiliRef(),{n:0});
+  contatoreProfiliVisto=uid;
 }
 async function creaProfiloContato(dati){
   await assicuraContatoreProfili();
@@ -4090,9 +4131,10 @@ window.mostraSos = (soloGuida = false) => {
     righe.map(r => `<div class="sos-r ${r.forte ? 'forte' : ''}"><b>${esc(r.k)}</b><span>${r.tel ? `<a href="tel:${esc(r.tel)}">${esc(r.v)}</a>` : esc(r.v)}</span></div>`).join('') +
     `<div class="ct-azioni"><button class="btn btn-plain btn-sm" onclick="condividiScheda('scheda')">${ic('share', 'sm')}Condividi immagine</button><button class="btn btn-plain btn-sm" onclick="mostraSos(true)">${ic('lock', 'sm')}A telefono bloccato</button></div>`;
   document.getElementById('sosVista').style.display = 'block';
+  barraDiStatoChiara(true);
   document.getElementById('sosVista').scrollTop = 0;
 };
-window.chiudiSos = () => { document.getElementById('sosVista').style.display = 'none'; };
+window.chiudiSos = () => { barraDiStatoChiara(false); document.getElementById('sosVista').style.display = 'none'; };
 // Immagine della scheda: "scheda" (da condividere) o "sfondo" (per la schermata di blocco: la parte alta
 // resta libera per l'orologio, quella bassa per i comandi).
 function righeTesto(ctx, testo, larg) {
@@ -4229,34 +4271,56 @@ window.farmacieDaPosizione = async () => {
 };
 let timerFr = null;
 window.cercaFarmacie = () => { clearTimeout(timerFr); timerFr = setTimeout(suggerisciComuni, 150); };
+let ricercaFr = 0;
 async function suggerisciComuni() {
   const q = document.getElementById('frCerca').value, body = document.getElementById('frBody');
+  const mia = ++ricercaFr;
   if (!q.trim()) { frStato.lista.length ? renderFarmacie() : body.innerHTML = ''; return; }
-  const idx = await caricaIndiceFarmacie().catch(() => null); if (!idx) return;
-  const trovati = F.cercaComuni(idx, q);
+  const idx = await caricaIndiceFarmacie().catch(() => null); if (!idx || mia !== ricercaFr) return;
+  const trovati = F.cercaComuni(idx, q, 5);
   if (/^\d{5}$/.test(q.trim()) && trovati.length === 1) { scegliComune(trovati[0]); return; }
-  body.innerHTML = trovati.length
-    ? `<div class="group">${trovati.map(t => `<button class="row" onclick='scegliComune(${esc(JSON.stringify(t))})'><span class="row-main row-title">${esc(t.cap ? 'CAP ' + t.cap : F.titolo(t.comune))}</span><span class="row-value">${esc(t.sigla)}</span></button>`).join('')}</div>`
-    : (q.trim().length >= 2 ? `<p class="note-text">Nessun comune trovato. Controlla come l'hai scritto.</p>` : '');
+  const htmlComuni = trovati.length
+    ? `<div><div class="day-label" style="margin:0 4px 6px"><span>Comuni</span></div><div class="group">${trovati.map(t => `<button class="row" onclick='scegliComune(${esc(JSON.stringify(t))})'><span class="row-main row-title">${esc(t.cap ? 'CAP ' + t.cap : F.titolo(t.comune))}</span><span class="row-value">${esc(t.sigla)}</span></button>`).join('')}</div></div>`
+    : '';
+  // Ricerca per nome della farmacia: vicino a te se sappiamo dove sei, altrimenti in tutta Italia.
+  if (q.trim().length >= 3 && !/^\d+$/.test(q.trim())) {
+    body.innerHTML = htmlComuni + `<p class="note-text">Cerco le farmacie…</p>`;
+    try {
+      const sigle = frStato.pos ? F.provinceVicine(idx, frStato.pos.lat, frStato.pos.lon, 40) : idx.p.map(p => p[0]);
+      const tutte = (await Promise.all(sigle.map(s => caricaProvincia(s).catch(() => [])))).flat();
+      if (mia !== ricercaFr) return;
+      const nomi = F.cercaPerNome(tutte, q, { quante: 20, pos: frStato.pos });
+      if (nomi.length) {
+        frStato.lista = nomi; frStato.aperta = null;
+        frStato.titolo = (frStato.pos ? `Farmacie "${q.trim()}" vicino a te` : `Farmacie "${q.trim()}"`) + (nomi.length >= 20 ? ' · aggiungi il comune per restringere' : '');
+        renderFarmacie(htmlComuni);
+        return;
+      }
+    } catch (e) { console.error(e); }
+  }
+  body.innerHTML = htmlComuni || (q.trim().length >= 2 ? `<p class="note-text">Nessun comune o farmacia trovati. Controlla come l'hai scritto.</p>` : '');
 }
 window.scegliComune = async t => {
   try {
     const tutte = await caricaProvincia(t.sigla);
     let lista = F.nelComune(tutte, t);
-    if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
+    if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat && !f.approssimata ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
     else lista = [...lista].sort((a, b) => F.nomeFarmacia(a).localeCompare(F.nomeFarmacia(b)));
     frStato.lista = lista; frStato.aperta = null;
     frStato.titolo = t.cap ? `CAP ${t.cap}` : `${F.titolo(t.comune)} (${t.sigla})`;
-    renderFarmacie();
+    renderFarmacie('');
   } catch (e) { console.error(e); showToast('Elenco non disponibile, riprova'); }
 };
 window.apriFarmacia = codice => { frStato.aperta = frStato.aperta === codice ? null : codice; renderFarmacie(); };
-function renderFarmacie() {
+// sopra: HTML da mettere prima dell'elenco (i comuni trovati durante una ricerca).
+let frSopra = '';
+function renderFarmacie(sopra) {
+  if (sopra !== undefined) frSopra = sopra; else if (!document.getElementById('frCerca').value.trim()) frSopra = '';
   const body = document.getElementById('frBody');
   const l = frStato.lista;
-  if (!l.length) { body.innerHTML = `<p class="note-text">Nessuna farmacia trovata${frStato.titolo ? ' qui' : ''}.</p>`; return; }
+  if (!l.length) { body.innerHTML = frSopra + `<p class="note-text">Nessuna farmacia trovata${frStato.titolo ? ' qui' : ''}.</p>`; return; }
   const mia = contattoDi('farmacia');
-  body.innerHTML = `<div class="day-label" style="margin:0 4px"><span>${esc(frStato.titolo)}</span><span>${l.length}</span></div>` +
+  body.innerHTML = frSopra + `<div class="day-label" style="margin:0 4px"><span>${esc(frStato.titolo)}</span><span>${l.length}</span></div>` +
     l.map(f => {
       const aperta = frStato.aperta === f.codice, salvata = mia?.codice && mia.codice === f.codice;
       return `<div class="fr-item"><button class="row" onclick="apriFarmacia(${Number(f.codice)})" aria-expanded="${aperta}">

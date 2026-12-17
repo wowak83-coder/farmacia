@@ -157,6 +157,8 @@ if (!isNative && iosBrowser && !standalone) {
   document.getElementById('msg').textContent = 'Su iPhone scarica l\'app gratis, oppure accedi alla versione web.';
 }
 
+// Accedi con Apple sul sito: acceso dopo aver configurato Services ID e chiave in Firebase (17/12).
+const APPLE_SUL_WEB = true;
 const msg = t => { const el = document.getElementById('msg'); el.style.display = 'block'; el.textContent = t; };
 const btns = () => document.querySelectorAll('.btn-google, .btn-primary');
 const busy = on => btns().forEach(b => b.disabled = on);
@@ -170,6 +172,8 @@ if (isNative) {
   msg('Accedi per ritrovare i tuoi medicinali su tutti i dispositivi.');
   onAuthStateChanged(auth, user => { if (user) dopoAccesso(user); });
 } else {
+  // Sul sito "Accedi con Apple" usa il Services ID configurato in Firebase (vedi TESTFLIGHT.md).
+  if (APPLE_SUL_WEB) document.getElementById('btnApple').style.display = 'flex';
   onAuthStateChanged(auth, user => { if (user) dopoAccesso(user); });
   getRedirectResult(auth).then(r => { if (r?.user) dopoAccesso(r.user); }).catch(console.error);
 }
@@ -323,6 +327,23 @@ window.doLogin = async () => {
 
 window.doLoginApple = async () => {
   busy(true); msg('Accesso in corso...');
+  if (!isNative) {
+    const provider = new OAuthProvider('apple.com');
+    provider.addScope('email'); provider.addScope('name');
+    provider.setCustomParameters({ locale: 'it_IT' });
+    try { await signInWithPopup(auth, provider); showSuccess(); }
+    catch (e) {
+      console.error(e);
+      if (e.code === 'auth/popup-blocked') { msg('Reindirizzamento...'); await signInWithRedirect(auth, provider); return; }
+      msg(e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request'
+        ? 'Accedi per ritrovare i tuoi medicinali su tutti i dispositivi.'
+        : e.code === 'auth/account-exists-with-different-credential'
+          ? 'Con questa email hai già un account Google o email: accedi con quello, poi da Account puoi aggiungere altri modi di accesso.'
+          : 'Accesso con Apple non riuscito. Riprova, oppure usa Google o la tua email.');
+      busy(false);
+    }
+    return;
+  }
   try {
     const r = await FirebaseAuthentication.signInWithApple();
     const cred = new OAuthProvider('apple.com').credential({

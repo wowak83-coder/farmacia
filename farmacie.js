@@ -7,8 +7,44 @@ export const TIPI = ['Farmacia', 'Dispensario farmaceutico', 'Dispensario stagio
 
 export function daRiga(r, sigla = '') {
   return { codice: r[0], nomeRaw: r[1], indirizzo: r[2], cap: r[3], comune: r[4], frazione: r[5],
-    lat: r[6] || 0, lon: r[7] || 0, tipo: r[8] || 0, sigla };
+    lat: r[6] || 0, lon: r[7] || 0, tipo: r[8] || 0, approssimata: r[9] === 1, sigla };
 }
+
+// Il Ministero dà a molte farmacie la stessa posizione (spesso il centro del comune): se due o più
+// farmacie con indirizzi diversi hanno identiche coordinate, la posizione non è affidabile e la
+// segniamo come approssimativa (10° campo = 1): l'app non mostra la distanza e le mette dopo le altre.
+export function segnaApprossimate(righe) {
+  const gruppi = new Map();
+  for (const r of righe) {
+    if (!r[6]) continue;
+    const k = r[6] + ',' + r[7];
+    if (!gruppi.has(k)) gruppi.set(k, new Set());
+    gruppi.get(k).add(String(r[2]).toLowerCase().replace(/[^a-z0-9]/g, ''));
+  }
+  // Altre posizioni sbagliate non sono condivise ma sono lontane dalle farmacie con lo stesso CAP
+  // (es. una farmacia della periferia ovest di Milano messa in centro). Per ogni CAP con almeno
+  // 3 farmacie prendiamo il punto mediano e la distanza tipica: chi è oltre max(2 km, 3 volte
+  // la distanza tipica) è approssimativa.
+  const mediana = a => { const v = [...a].sort((x, y) => x - y); return v[v.length >> 1]; };
+  const perCap = new Map();
+  const condivisa = r => gruppi.get(r[6] + ',' + r[7]).size >= 2;
+  for (const r of righe) if (r[6] && !condivisa(r) && /^\d{5}$/.test(r[3])) { if (!perCap.has(r[3])) perCap.set(r[3], []); perCap.get(r[3]).push(r); }
+  const lontane = new Set();
+  for (const g of perCap.values()) {
+    if (g.length < 3) continue;
+    const cLat = mediana(g.map(r => r[6])), cLon = mediana(g.map(r => r[7]));
+    const d = g.map(r => distanzaKm(cLat, cLon, r[6], r[7]));
+    const soglia = Math.max(2, 3 * mediana(d));
+    g.forEach((r, i) => { if (d[i] > soglia) lontane.add(r); });
+  }
+  let n = 0;
+  for (const r of righe) {
+    r.length = 9;
+    if (r[6] && (gruppi.get(r[6] + ',' + r[7]).size >= 2 || lontane.has(r))) { r[9] = 1; n++; }
+  }
+  return n;
+}
+
 
 // Distanza in km tra due punti (formula dell'emisenoverso).
 export function distanzaKm(lat1, lon1, lat2, lon2) {
@@ -31,12 +67,16 @@ export function provinceVicine(indice, lat, lon, margineKm = 15) {
 }
 
 // Le più vicine, con la distanza, entro maxKm. Le farmacie senza posizione restano fuori.
+// Quelle con posizione approssimativa vengono dopo le altre (e solo se ne mancano) e senza distanza:
+// la loro distanza vera può essere molto diversa.
 export function piuVicine(farmacie, lat, lon, quante = 20, maxKm = 30) {
-  return farmacie.filter(f => f.lat && f.lon)
+  const conKm = farmacie.filter(f => f.lat && f.lon)
     .map(f => ({ ...f, km: distanzaKm(lat, lon, f.lat, f.lon) }))
     .filter(f => f.km <= maxKm)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, quante);
+    .sort((a, b) => a.km - b.km);
+  const precise = conKm.filter(f => !f.approssimata);
+  const altre = conKm.filter(f => f.approssimata).map(f => ({ ...f, km: null }));
+  return [...precise, ...altre].slice(0, quante);
 }
 
 export function normalizza(s) {
@@ -93,6 +133,25 @@ export function nelComune(farmacie, scelta) {
   return farmacie.filter(f => normalizza(f.comune) === c);
 }
 // Filtra per nome o indirizzo dentro un elenco già caricato.
+// Ricerca per nome (anche con indirizzo o comune: "centrale milano", "comunale 3 via roma").
+// Tutte le parole devono comparire; prima quelle in cui il nome contiene la ricerca intera.
+// Con `pos` le altre si ordinano per distanza (posizione approssimativa = in fondo).
+export function cercaPerNome(farmacie, testo, { quante = 20, pos = null } = {}) {
+  const q = normalizza(testo);
+  const parole = q.split(' ').filter(Boolean);
+  if (!parole.length) return [];
+  const trovate = [];
+  for (const f of farmacie) {
+    const nome = normalizza(`${f.nomeRaw} ${nomeFarmacia(f)}`);
+    const tutto = `${nome} ${normalizza(`${f.indirizzo} ${f.frazione} ${f.comune}`)}`;
+    if (!parole.every(p => tutto.includes(p))) continue;
+    const km = pos && f.lat && f.lon && !f.approssimata ? distanzaKm(pos.lat, pos.lon, f.lat, f.lon) : null;
+    trovate.push({ ...f, km, _p: nome.includes(q) ? 0 : 1 });
+  }
+  trovate.sort((a, b) => a._p - b._p || (a.km ?? 1e9) - (b.km ?? 1e9) || nomeFarmacia(a).localeCompare(nomeFarmacia(b)));
+  return trovate.slice(0, quante).map(({ _p, ...f }) => f);
+}
+
 export function filtra(farmacie, testo) {
   const parole = normalizza(testo).split(' ').filter(Boolean);
   if (!parole.length) return farmacie;
@@ -101,7 +160,8 @@ export function filtra(farmacie, testo) {
 
 // Link per le indicazioni stradali: Apple Mappe su iPhone, Google Maps altrove.
 export function linkIndicazioni(f, ios = false) {
-  const dove = f.lat && f.lon ? `${f.lat},${f.lon}` : indirizzoCompleto(f);
+  // Con una posizione approssimativa è meglio far cercare l'indirizzo alle mappe.
+  const dove = f.lat && f.lon && !f.approssimata ? `${f.lat},${f.lon}` : indirizzoCompleto(f);
   if (ios) return `https://maps.apple.com/?daddr=${encodeURIComponent(dove)}&q=${encodeURIComponent(nomeFarmacia(f))}`;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dove)}`;
 }

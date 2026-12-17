@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, initializeAuth, indexedDBLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, initializeFirestore, persistentLocalCache } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { getStorage } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -24,7 +24,12 @@ export const auth = isNative
 // Email di Firebase (conferma indirizzo, nuova password, cambio email) in italiano.
 auth.languageCode = 'it';
 
-export const db = getFirestore(app);
+// Nelle app: i dati restano anche sul telefono (si aprono senza rete) e la connessione usa il
+// "long polling", più affidabile nel WebView di iOS dove lo streaming a volte resta appeso
+// per decine di secondi prima di ripiegare (creare o eliminare un profilo era lentissimo).
+export const db = isNative
+  ? initializeFirestore(app, { localCache: persistentLocalCache(), experimentalForceLongPolling: true })
+  : getFirestore(app);
 
 // Allegati dei documenti (foto e PDF): Cloud Storage nella stessa regione UE del database.
 export const storage = getStorage(app);
