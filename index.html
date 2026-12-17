@@ -1488,7 +1488,7 @@ function mostraAccount(user) {
     }
   }
   // Chi entra solo con Apple (o solo con Google) può aggiungere una password: così entra anche
-  // dal sito e dall'app Android, dove "Accedi con Apple" non c'è.
+  // dall'app Android, dove "Accedi con Apple" non c'è.
   if (!metodi.includes('password') && user.email)
     righe.push(`<button class="row" onclick="apriAggiungiPassword()"><span class="row-main"><span class="row-title" style="display:block">Accedi anche con email e password</span><span class="row-sub" style="display:block;white-space:normal">Per entrare dal computer o da Android con ${esc(user.email)}</span></span>${CHEVRON}</button>`);
   document.getElementById('accountAccesso').innerHTML = righe.join('');
