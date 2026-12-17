@@ -1628,6 +1628,8 @@ async function chiudiSessione() {
   // Il blocco con Face ID vale per chi è entrato: uscendo si spegne, chi rientra lo riattiva da Account.
   localStorage.removeItem('farm_blocco');
   blocco.attivo = false;
+  // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
+  if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
   stopListeners();
   fermaSpazio();
   await chiudiAcquisti();
@@ -1687,6 +1689,14 @@ window.esci = async ({ forza = false } = {}) => {
 
 // Chiede di nuovo l'accesso (Firebase lo pretende prima di cancellare un account).
 // Per Apple restituisce anche il codice che serve a revocare l'accesso all'app.
+// Con la protezione dello schermo attiva, iOS mette la sfocatura sopra il foglio di accesso di Google o Apple
+// (l'app diventa "inattiva" mentre si apre) e a volte non la toglie più: la spegniamo per quel momento.
+async function senzaSfocatura(fn) {
+  if (!isNative || !PrivacyScreen) return fn();
+  await PrivacyScreen.disable().catch(() => {});
+  try { return await fn(); } finally { applicaProtezioneSchermo(); }
+}
+
 async function confermaIdentita(user) {
   const p = metodoPerConferma(user.providerData, metodoIngresso);
   if (p === 'password') {
@@ -1698,13 +1708,13 @@ async function confermaIdentita(user) {
   }
   if (p === 'apple.com') {
     if (!isNative) { await reauthenticateWithPopup(user, new OAuthProvider('apple.com')); return null; }
-    const r = await FirebaseAuthentication.signInWithApple();
+    const r = await senzaSfocatura(() => FirebaseAuthentication.signInWithApple());
     const cred = new OAuthProvider('apple.com').credential({ idToken: r.credential?.idToken, rawNonce: r.credential?.nonce });
     await reauthenticateWithCredential(user, cred);
     return r.credential?.authorizationCode || null;
   }
   if (isNative) {
-    const r = await FirebaseAuthentication.signInWithGoogle();
+    const r = await senzaSfocatura(() => FirebaseAuthentication.signInWithGoogle());
     await reauthenticateWithCredential(user, GoogleAuthProvider.credential(r.credential?.idToken));
   } else {
     await reauthenticateWithPopup(user, new GoogleAuthProvider());
