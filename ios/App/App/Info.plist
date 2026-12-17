@@ -70,6 +70,8 @@
 	<string>La fotocamera serve per leggere il codice sulla confezione del farmaco e per fotografare ricette e referti da conservare nell'app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>La posizione serve solo a mostrarti le farmacie più vicine: resta sul telefono e non viene salvata né inviata.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Cerottino usa la posizione solo mentre la stai usando, per mostrarti le farmacie più vicine: resta sul telefono e non viene salvata né inviata.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Per salvare nelle Foto la tua scheda di emergenza, per esempio da usare come sfondo della schermata di blocco.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
