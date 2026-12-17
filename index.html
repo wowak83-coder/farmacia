@@ -1031,11 +1031,33 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs, getDoc, setDoc, writeBatch, runTransaction, serverTimestamp }
+import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 import { auth, db, storage, isNative, isAndroid, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
+// Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
+// la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
+// arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
+let avvisoCodaMostrato = 0;
+function scrivi(p) {
+  const attesa = navigator.onLine === false ? 0 : 8000;
+  let finito = false;
+  p.then(() => { finito = true; }, e => { finito = true; console.error('Scrittura:', e); });
+  return Promise.race([p, new Promise(ok => setTimeout(() => {
+    if (!finito && Date.now() - avvisoCodaMostrato > 5000) {
+      avvisoCodaMostrato = Date.now();
+      setTimeout(() => showToast('Salvato sul telefono: si sincronizza quando torna la rete'), 2300);
+    }
+    ok();
+  }, attesa))]);
+}
+const updateDoc = (...a) => scrivi(updateDocFS(...a));
+const deleteDoc = (...a) => scrivi(deleteDocFS(...a));
+const setDoc = (...a) => scrivi(setDocFS(...a));
+// addDoc: l'identificativo nasce sul telefono, così non serve aspettare il server per averlo.
+const addDoc = async (col, dati) => { const ref = doc(col); await scrivi(setDocFS(ref, dati)); return ref; };
+const writeBatch = d => { const b = writeBatchFS(d); const commit = b.commit.bind(b); b.commit = () => scrivi(commit()); return b; };
 import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
@@ -2752,7 +2774,7 @@ function fermaSpazio(){ if(unsubUso){ unsubUso(); unsubUso=null; } }
 // Se si supera il limite del piano le regole rifiutano (permission-denied).
 async function prenotaSpazio(id,path,byte){
   const c=await getDoc(usoRef());
-  if(!c.exists()) await setDoc(usoRef(),{byte:0,file:0});
+  if(!c.exists()) await setDocFS(usoRef(),{byte:0,file:0});
   await runTransaction(db, async tx=>{
     const s=await tx.get(usoRef());
     tx.set(usoRef(), contatoreDopo(s.data(), id, byte, +1));
@@ -2775,9 +2797,9 @@ async function azzeraSpazio(){
   const pren=await getDocs(collection(db,'users',uid,'allegati'));
   for(const p of pren.docs) await rilasciaSpazio(p.id);
   const c=await getDoc(usoRef());
-  if(c.exists()) await deleteDoc(usoRef());
+  if(c.exists()) await deleteDocFS(usoRef());
   const cp=await getDoc(profiliRef());
-  if(cp.exists()&&cp.data().n===0) await deleteDoc(profiliRef());
+  if(cp.exists()&&cp.data().n===0) await deleteDocFS(profiliRef());
 }
 
 // ---- PROFILI CONTATI (3 gratis, illimitati con Plus) ----
@@ -2789,7 +2811,7 @@ let contatoreProfiliVisto=null;
 async function assicuraContatoreProfili(){
   if(contatoreProfiliVisto===uid) return;
   const c=await getDoc(profiliRef());
-  if(!c.exists()) await setDoc(profiliRef(),{n:0});
+  if(!c.exists()) await setDocFS(profiliRef(),{n:0});
   contatoreProfiliVisto=uid;
 }
 async function creaProfiloContato(dati){
