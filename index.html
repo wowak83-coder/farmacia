@@ -1031,7 +1031,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp }
+import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp,
+  terminate, clearIndexedDbPersistence, waitForPendingWrites }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
@@ -1125,7 +1126,7 @@ window.sbloccaApp = async () => {
 window.esciDalBlocco = async () => {
   localStorage.removeItem('farm_blocco');
   blocco.attivo = false;
-  await window.esci();
+  await window.esci({ forza: true });
 };
 
 // Protezione dello schermo. iOS: sfocatura nell'elenco delle app aperte (sempre).
@@ -1149,7 +1150,9 @@ if (isNative) {
   // I promemoria sono programmati dose per dose sui prossimi giorni: a ogni ritorno nell'app li rinnoviamo.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof riprogrammaNotificheNative === 'function') riprogrammaNotificheNative(); });
   applicaProtezioneSchermo();
-  if (blocco.attivo) { mostraBlocco(true); sbloccaApp(); }
+  // Copriamo subito i dati, ma chiediamo Face ID solo quando sappiamo che c'è un utente
+  // (vedi onAuthStateChanged): senza accesso non c'è niente da sbloccare.
+  if (blocco.attivo) mostraBlocco(true);
   document.addEventListener('visibilitychange', () => {
     if (blocco.inVerifica || !blocco.attivo) return;
     if (document.visibilityState === 'hidden') { blocco.nascostaDa = Date.now(); return; }
@@ -1305,6 +1308,7 @@ onAuthStateChanged(auth, user => {
     // Registrato con email ma non ancora confermata: si torna alla pagina di accesso.
     if (serveVerifica(user)) { window.location.replace('login.html'); return; }
     uid = user.uid;
+    if (blocco.attivo && !blocco.chiestoAllAvvio) { blocco.chiestoAllAvvio = true; sbloccaApp(); }
     document.getElementById('notLogged').style.display = 'none';
     mostraAccount(user);
     setStatus('connected', 'Sincronizzato');
@@ -1314,6 +1318,10 @@ onAuthStateChanged(auth, user => {
     // un vecchio messaggio "accedi da Chrome"). Se arrivava da plus.html, dopo l'accesso apriamo Plus.
     if (!isNative && new URLSearchParams(location.search).has('plus')) sessionStorage.setItem('farm_apri_plus', '1');
     uid = null;
+    // Nessun utente: il blocco Face ID non serve (e non va chiesto).
+    blocco.attivo = false;
+    localStorage.removeItem('farm_blocco');
+    mostraBlocco(false);
     stopListeners();
     document.getElementById('notLogged').style.display = 'flex';
     window.location.replace('login.html');
@@ -1616,6 +1624,9 @@ window.rispostaPassword = v => {
 };
 
 async function chiudiSessione() {
+  // Il blocco con Face ID vale per chi è entrato: uscendo si spegne, chi rientra lo riattiva da Account.
+  localStorage.removeItem('farm_blocco');
+  blocco.attivo = false;
   stopListeners();
   fermaSpazio();
   await chiudiAcquisti();
@@ -1643,12 +1654,32 @@ window.chiediEsci = () => {
 window.confermaEsci = async () => {
   document.getElementById('btnEsciConferma').disabled = true;
   try { await window.esci(); }
-  catch (e) { console.error(e); document.getElementById('btnEsciConferma').disabled = false; showToast('Uscita non riuscita, riprova'); }
+  catch (e) {
+    console.error(e);
+    document.getElementById('btnEsciConferma').disabled = false;
+    showToast(e?.nonSincronizzate ? 'Hai modifiche non ancora sincronizzate: collegati a internet e riprova' : 'Uscita non riuscita, riprova');
+  }
 };
 
-window.esci = async () => {
+// Nelle app i dati restano sul telefono per l'uso senza rete: uscendo li cancelliamo.
+async function svuotaCopiaLocale() {
+  if (!isNative) return;
+  try { await terminate(db); await clearIndexedDbPersistence(db); }
+  catch (e) { console.error('Copia locale:', e); }
+}
+// Le modifiche fatte senza rete sono già arrivate al server? (aspetta al massimo 5 secondi)
+function modificheSincronizzate(ms = 5000) {
+  if (!isNative) return Promise.resolve(true);
+  return Promise.race([waitForPendingWrites(db).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), ms))]);
+}
+
+window.esci = async ({ forza = false } = {}) => {
+  if (!forza && !(await modificheSincronizzate())) {
+    const err = new Error('Modifiche non sincronizzate'); err.nonSincronizzate = true; throw err;
+  }
   await chiudiSessione();
   await signOut(auth);
+  await svuotaCopiaLocale();
   if (isNative) window.location.replace('login.html');
   else window.location.reload();
 };
@@ -1710,6 +1741,7 @@ window.eliminaAccount = async () => {
     stato('Elimino l\'account…');
     await chiudiSessione();
     await deleteUser(user);
+    await svuotaCopiaLocale();
     Object.keys(localStorage).filter(k => k.startsWith('farm_')).forEach(k => localStorage.removeItem(k));
     alert('Account eliminato. Tutti i tuoi dati sono stati cancellati.');
     window.location.replace(isNative ? 'login.html' : 'index.html');
