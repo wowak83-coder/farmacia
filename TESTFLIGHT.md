@@ -68,7 +68,7 @@ Serve sia per entrare con Apple sia per **revocare** il collegamento quando qual
 ### 2b. In Firebase
 Progetto **farmacia-di-casa-eu** → **Authentication → Metodo di accesso → Aggiungi nuovo provider → Apple**.
 1. **Attiva**.
-2. *ID servizio*: lascialo **vuoto** (serve solo per l'accesso Apple da sito web, che non usiamo).
+2. *ID servizio*: `com.wowak83.farmaciadicasa.web`, il Services ID creato su developer.apple.com (Identifiers → Services IDs) con dominio `farmacia-di-casa-eu.firebaseapp.com` e return URL `https://farmacia-di-casa-eu.firebaseapp.com/__/auth/handler`. Serve per "Accedi con Apple" sul sito; l'app iOS funziona comunque.
 3. Sezione **Configurazione del flusso di codice OAuth**:
    - ID team Apple: il Team ID del punto 2a.4
    - ID chiave: il Key ID del punto 2a.3
