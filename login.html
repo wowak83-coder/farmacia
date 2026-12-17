@@ -140,7 +140,10 @@ import { GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect,
   getRedirectResult, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { auth, isNative, isIOS, isAndroid, FirebaseAuthentication, App } from './firebase-init.js';
+import { auth, isNative, isIOS, isAndroid, FirebaseAuthentication, App, PrivacyScreen } from './firebase-init.js';
+// Nella pagina di accesso non ci sono dati da nascondere: la sfocatura dell'elenco app resta spenta,
+// altrimenti iOS può lasciarla sopra lo schermo dopo il foglio di accesso di Google o Apple.
+if (isNative && PrivacyScreen) PrivacyScreen.disable().catch(() => {});
 import { normalizzaEmail, emailValida, problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore,
   serveVerifica, impostazioniLink } from './credenziali.js';
 
