@@ -1,5 +1,5 @@
 // Copia i file della web app in www/, la cartella che Capacitor mette dentro l'app iOS.
-import { rmSync, mkdirSync, copyFileSync, cpSync } from 'node:fs';
+import { rmSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 
 const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', 'blocco.js', 'firebase-config.js', 'firebase-init.js',
   'codici.js', 'catalogo.js', 'scanner.js', 'documenti.js', 'calcoli.js', 'archivio.js', 'pdf.js', 'rapporto.js', 'spazio.js', 'abbonamento.js', 'credenziali.js', 'esporta.js', 'contatti.js', 'farmacie.js', 'visorepdf.js',
@@ -17,4 +17,18 @@ cpSync('lib/pdfjs', 'www/lib/pdfjs', { recursive: true });
 cpSync('catalogo', 'www/catalogo', { recursive: true });
 // Elenco delle farmacie del Ministero (una per provincia): le farmacie vicine funzionano anche offline.
 cpSync('farmacie', 'www/farmacie', { recursive: true });
-console.log('www/ pronta:', files.length + 1, 'file');
+// Firebase dentro l'app (stessa versione del sito, copiata in lib/firebase): così l'app si apre
+// anche senza rete, con i dati già scaricati, invece di restare bianca aspettando gstatic.com.
+const CDN = 'https://www.gstatic.com/firebasejs/10.12.0/';
+mkdirSync('www/vendor/firebase', { recursive: true });
+for (const f of readdirSync('lib/firebase')) {
+  writeFileSync(`www/vendor/firebase/${f}`, readFileSync(`lib/firebase/${f}`, 'utf8').replaceAll(CDN, './'));
+}
+let riscritti = 0;
+for (const f of files.filter(f => /\.(html|js)$/.test(f))) {
+  const s = readFileSync(`www/${f}`, 'utf8');
+  if (s.includes(CDN)) { writeFileSync(`www/${f}`, s.replaceAll(CDN, './vendor/firebase/')); riscritti++; }
+}
+const resto = files.filter(f => /\.(html|js)$/.test(f)).filter(f => readFileSync(`www/${f}`, 'utf8').includes('gstatic.com/firebasejs'));
+if (resto.length) throw new Error('Firebase da gstatic con un\'altra versione in: ' + resto.join(', '));
+console.log('www/ pronta:', files.length + 1, 'file;', riscritti, 'usano Firebase incluso nell\'app');

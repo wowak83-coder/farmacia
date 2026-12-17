@@ -36,8 +36,12 @@ public class ScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func avvia(_ call: CAPPluginCall) {
         let testo = call.getBool("testo") ?? false
         let suggerimento = call.getString("suggerimento") ?? ""
-        AVCaptureDevice.requestAccess(for: .video) { concesso in
+        AVCaptureDevice.requestAccess(for: .video) { [weak self] concesso in
             DispatchQueue.main.async {
+                guard let self else {
+                    call.reject("Lettore non disponibile", "ERRORE")
+                    return
+                }
                 guard concesso else {
                     call.reject("Permesso fotocamera negato", "PERMESSO")
                     return

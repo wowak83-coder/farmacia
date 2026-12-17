@@ -7,8 +7,28 @@ export const TIPI = ['Farmacia', 'Dispensario farmaceutico', 'Dispensario stagio
 
 export function daRiga(r, sigla = '') {
   return { codice: r[0], nomeRaw: r[1], indirizzo: r[2], cap: r[3], comune: r[4], frazione: r[5],
-    lat: r[6] || 0, lon: r[7] || 0, tipo: r[8] || 0, sigla };
+    lat: r[6] || 0, lon: r[7] || 0, tipo: r[8] || 0, approssimata: r[9] === 1, sigla };
 }
+
+// Il Ministero dà a molte farmacie la stessa posizione (spesso il centro del comune): se due o più
+// farmacie con indirizzi diversi hanno identiche coordinate, la posizione non è affidabile e la
+// segniamo come approssimativa (10° campo = 1): l'app non mostra la distanza e le mette dopo le altre.
+export function segnaApprossimate(righe) {
+  const gruppi = new Map();
+  for (const r of righe) {
+    if (!r[6]) continue;
+    const k = r[6] + ',' + r[7];
+    if (!gruppi.has(k)) gruppi.set(k, new Set());
+    gruppi.get(k).add(String(r[2]).toLowerCase().replace(/[^a-z0-9]/g, ''));
+  }
+  let n = 0;
+  for (const r of righe) {
+    r.length = 9;
+    if (r[6] && gruppi.get(r[6] + ',' + r[7]).size >= 2) { r[9] = 1; n++; }
+  }
+  return n;
+}
+
 
 // Distanza in km tra due punti (formula dell'emisenoverso).
 export function distanzaKm(lat1, lon1, lat2, lon2) {
@@ -31,12 +51,16 @@ export function provinceVicine(indice, lat, lon, margineKm = 15) {
 }
 
 // Le più vicine, con la distanza, entro maxKm. Le farmacie senza posizione restano fuori.
+// Quelle con posizione approssimativa vengono dopo le altre (e solo se ne mancano) e senza distanza:
+// la loro distanza vera può essere molto diversa.
 export function piuVicine(farmacie, lat, lon, quante = 20, maxKm = 30) {
-  return farmacie.filter(f => f.lat && f.lon)
+  const conKm = farmacie.filter(f => f.lat && f.lon)
     .map(f => ({ ...f, km: distanzaKm(lat, lon, f.lat, f.lon) }))
     .filter(f => f.km <= maxKm)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, quante);
+    .sort((a, b) => a.km - b.km);
+  const precise = conKm.filter(f => !f.approssimata);
+  const altre = conKm.filter(f => f.approssimata).map(f => ({ ...f, km: null }));
+  return [...precise, ...altre].slice(0, quante);
 }
 
 export function normalizza(s) {
@@ -101,7 +125,8 @@ export function filtra(farmacie, testo) {
 
 // Link per le indicazioni stradali: Apple Mappe su iPhone, Google Maps altrove.
 export function linkIndicazioni(f, ios = false) {
-  const dove = f.lat && f.lon ? `${f.lat},${f.lon}` : indirizzoCompleto(f);
+  // Con una posizione approssimativa è meglio far cercare l'indirizzo alle mappe.
+  const dove = f.lat && f.lon && !f.approssimata ? `${f.lat},${f.lon}` : indirizzoCompleto(f);
   if (ios) return `https://maps.apple.com/?daddr=${encodeURIComponent(dove)}&q=${encodeURIComponent(nomeFarmacia(f))}`;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dove)}`;
 }

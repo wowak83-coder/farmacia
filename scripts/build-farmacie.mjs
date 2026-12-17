@@ -6,9 +6,10 @@
 // Il Ministero pubblica indirizzo e posizione di ogni farmacia, ma non telefono, email o orari.
 // Teniamo solo le farmacie ancora aperte (data_fine_validita = "-") e scriviamo:
 //   farmacie/indice.json  { v, p: [[sigla, nome, regione, minLat, minLon, maxLat, maxLon, n]], c: [[comune, sigla]], k: {cap: [sigle]} }
-//   farmacie/XX.json      [[id, nome, indirizzo, cap, comune, frazione, lat, lon, tipo], ...]  (una per provincia)
+//   farmacie/XX.json      [[id, nome, indirizzo, cap, comune, frazione, lat, lon, tipo, approssimata?], ...]  (una per provincia)
 // tipo: 0 farmacia, 1 dispensario, 2 dispensario stagionale, 3 succursale. lat/lon 0 = posizione non nota.
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { segnaApprossimate } from '../farmacie.js';
 
 const PAGINA = 'https://www.dati.salute.gov.it/it/dataset/farmacie/';
 const OUT = 'farmacie';
@@ -86,6 +87,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 const prov = [];
 for (const [sigla, p] of [...perProv].sort()) {
+  segnaApprossimate(p.righe);
   p.righe.sort((a, b) => a[4].localeCompare(b[4]) || a[2].localeCompare(b[2]));
   // Riquadro della provincia, senza le posizioni sbagliate (oltre 120 km dalla mediana).
   const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };

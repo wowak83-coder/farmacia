@@ -1765,6 +1765,7 @@ function updateProfileHeader() {
   document.getElementById('headerProfileName').textContent = p.nome;
 }
 
+let profiloInEliminazione = null;
 function renderProfileList() {
   const list = document.getElementById('profileList');
   const lim = document.getElementById('profiliLimite');
@@ -1774,10 +1775,10 @@ function renderProfileList() {
   list.innerHTML = profili.map(p => `
     <div class="row profile-row ${p.id === currentProfiloId ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)})">
       <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
-      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${isAnimale(p) && p.specie ? `<span class="row-sub" style="display:block">${esc(p.specie)}</span>` : ''}</span>
+      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${p.id === profiloInEliminazione ? `<span class="row-sub" style="display:block">Eliminazione in corso…</span>` : isAnimale(p) && p.specie ? `<span class="row-sub" style="display:block">${esc(p.specie)}</span>` : ''}</span>
       ${p.id === currentProfiloId ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
       <button class="btn-x" aria-label="Modifica profilo" onclick="event.stopPropagation();apriProfilo(${jsArg(p.id)})">${ic('edit','sm')}</button>
-      ${profili.length > 1 && p.id !== currentProfiloId ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
+      ${profili.length > 1 && p.id !== currentProfiloId && !profiloInEliminazione ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
     </div>`).join('');
 }
 
@@ -1847,6 +1848,7 @@ window.eliminaProfilo = async id => {
   if (id === currentProfiloId) { showToast('Non puoi eliminare il profilo attivo'); return; }
   if (!confirm('Eliminare questo profilo e tutti i suoi dati?')) return;
   setStatus('syncing', 'Elimino...');
+  profiloInEliminazione = id; renderProfileList();
   try {
     await eliminaProfiloCompleto(id);
     setStatus('connected', 'Sincronizzato');
@@ -1855,7 +1857,7 @@ window.eliminaProfilo = async id => {
     console.error(e);
     setStatus('', 'Errore');
     showToast('Eliminazione non riuscita, riprova');
-  }
+  } finally { profiloInEliminazione = null; if (document.getElementById('modalProfili').style.display === 'flex') renderProfileList(); }
 };
 
 // Firestore non cancella da solo le sottocollezioni: eliminiamo prima
@@ -1863,13 +1865,12 @@ window.eliminaProfilo = async id => {
 // I batch hanno un limite di 500 operazioni, quindi lavoriamo a blocchi.
 async function eliminaProfiloCompleto(id) {
   const base = ['users', uid, 'profili', id];
-  const docSnap = await getDocs(collection(db, ...base, 'documenti'));
+  // Letture in parallelo: una alla volta, con la rete lenta del telefono, si sommavano i tempi.
+  const [medSnap, terSnap, docSnap] = await Promise.all(['medicinali', 'terapie', 'documenti'].map(sub => getDocs(collection(db, ...base, sub))));
+  // I file uno alla volta: ognuno aggiorna lo stesso contatore dello spazio.
   for (const d of docSnap.docs) await eliminaFileAllegati(d.data().allegati);
   const refs = [];
-  for (const sub of ['medicinali', 'terapie', 'documenti']) {
-    const snap = await getDocs(collection(db, ...base, sub));
-    snap.forEach(d => refs.push(d.ref));
-  }
+  [medSnap, terSnap, docSnap].forEach(snap => snap.forEach(d => refs.push(d.ref)));
   for (let i = 0; i < refs.length; i += 450) {
     const batch = writeBatch(db);
     refs.slice(i, i + 450).forEach(r => batch.delete(r));
@@ -2427,12 +2428,22 @@ function caricaMiniature(contenitore, allegati){
   });
 }
 
+// Ora e batteria bianche sopra le schermate scure (visore, scheda SOS), scure altrove.
+let barreDiSistema=null;
+async function barraDiStatoChiara(chiara){
+  if(!isNative) return;
+  try{
+    if(!barreDiSistema){ const { registerPlugin }=await import('./vendor/capacitor-core.js'); barreDiSistema=registerPlugin('SystemBars'); }
+    await barreDiSistema.setStyle({ style: chiara?'DARK':'LIGHT' });
+  }catch(e){ console.error('Barra di stato:',e); }
+}
 // --- Visore ---
 async function mostraNelVisore(nome, tipo, caricaUrl){
   const body=document.getElementById('visoreBody');
   document.getElementById('visoreNome').textContent=nome||'';
   body.innerHTML='<div class="visore-msg">Caricamento…</div>';
   document.getElementById('visore').style.display='flex';
+  barraDiStatoChiara(true);
   try{
     const url=await caricaUrl();
     if(tipo==='pdf'&&isNative){
@@ -2450,7 +2461,7 @@ async function mostraNelVisore(nome, tipo, caricaUrl){
     body.innerHTML='<div class="visore-msg">Non riesco ad aprire il file. Controlla la connessione e riprova.</div>';
   }
 }
-window.chiudiVisore=()=>{ document.getElementById('visore').style.display='none'; const b=document.getElementById('visoreBody'); b.innerHTML=''; b.classList.remove('pdf'); };
+window.chiudiVisore=()=>{ barraDiStatoChiara(false); document.getElementById('visore').style.display='none'; const b=document.getElementById('visoreBody'); b.innerHTML=''; b.classList.remove('pdf'); };
 // Foglietto illustrativo AIFA: il sito lo manda come file da scaricare, e nell'app iPhone Safari
 // chiedeva di scaricarlo. Nelle app lo scarichiamo noi e lo mostriamo nel visore; se non riesce
 // (connessione, sito AIFA giù) lo apriamo nel browser come prima.
@@ -2769,9 +2780,13 @@ async function azzeraSpazio(){
 // Ogni profilo nuovo nasce con contato: true e nella stessa transazione alza users/{uid}/spazio/profili:
 // le regole lo controllano. I profili di prima del limite si "adottano" nel contatore (senza limite).
 const profiliRef=()=>doc(db,'users',uid,'spazio','profili');
+// Il contatore, una volta visto, esiste: non serve rileggerlo dal server a ogni nuovo profilo.
+let contatoreProfiliVisto=null;
 async function assicuraContatoreProfili(){
+  if(contatoreProfiliVisto===uid) return;
   const c=await getDoc(profiliRef());
   if(!c.exists()) await setDoc(profiliRef(),{n:0});
+  contatoreProfiliVisto=uid;
 }
 async function creaProfiloContato(dati){
   await assicuraContatoreProfili();
@@ -4090,9 +4105,10 @@ window.mostraSos = (soloGuida = false) => {
     righe.map(r => `<div class="sos-r ${r.forte ? 'forte' : ''}"><b>${esc(r.k)}</b><span>${r.tel ? `<a href="tel:${esc(r.tel)}">${esc(r.v)}</a>` : esc(r.v)}</span></div>`).join('') +
     `<div class="ct-azioni"><button class="btn btn-plain btn-sm" onclick="condividiScheda('scheda')">${ic('share', 'sm')}Condividi immagine</button><button class="btn btn-plain btn-sm" onclick="mostraSos(true)">${ic('lock', 'sm')}A telefono bloccato</button></div>`;
   document.getElementById('sosVista').style.display = 'block';
+  barraDiStatoChiara(true);
   document.getElementById('sosVista').scrollTop = 0;
 };
-window.chiudiSos = () => { document.getElementById('sosVista').style.display = 'none'; };
+window.chiudiSos = () => { barraDiStatoChiara(false); document.getElementById('sosVista').style.display = 'none'; };
 // Immagine della scheda: "scheda" (da condividere) o "sfondo" (per la schermata di blocco: la parte alta
 // resta libera per l'orologio, quella bassa per i comandi).
 function righeTesto(ctx, testo, larg) {
@@ -4243,7 +4259,7 @@ window.scegliComune = async t => {
   try {
     const tutte = await caricaProvincia(t.sigla);
     let lista = F.nelComune(tutte, t);
-    if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
+    if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat && !f.approssimata ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
     else lista = [...lista].sort((a, b) => F.nomeFarmacia(a).localeCompare(F.nomeFarmacia(b)));
     frStato.lista = lista; frStato.aperta = null;
     frStato.titolo = t.cap ? `CAP ${t.cap}` : `${F.titolo(t.comune)} (${t.sigla})`;
