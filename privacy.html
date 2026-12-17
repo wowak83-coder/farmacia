@@ -2,10 +2,10 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <!-- Nell'app (iPhone/Android) la pagina non si ingrandisce con doppio tocco o pizzico: è un'app, non un sito.
      Nel browser resta lo zoom normale. Il doppio tocco è tolto ovunque con touch-action: manipulation. -->
-<script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');</script>
+<script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');</script>
 <style>html{touch-action:manipulation;}</style>
 <title>Informativa sulla privacy — Cerottino</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -29,6 +29,13 @@
   li+li{margin-top:4px;}
   a{color:var(--accent);}
 </style>
+<script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.documentElement.classList.add('senza-plus');</script>
+<style>html.senza-plus .solo-plus{display:none!important}</style>
+<script type="module">
+// Nelle app i paragrafi su Plus si vedono solo quando Plus è attivo lì (abbonamento.js).
+import { plusVisibile } from './abbonamento.js';
+document.documentElement.classList.toggle('senza-plus', !plusVisibile());
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -90,7 +97,7 @@
       <li>l'accesso (Firebase Authentication) può comportare trasferimenti verso gli Stati Uniti, coperti dall'EU-US Data Privacy Framework e dalle clausole contrattuali standard.</li>
     </ul>
     <p>Per far valere il limite di spazio del piano gratuito, nel database teniamo il totale dei byte usati dal tuo account e, per ogni file, solo la sua dimensione e il suo percorso con nome casuale: nessun contenuto.</p>
-    <p><strong>Se acquisti Cerottino Plus</strong>, il pagamento avviene con Apple (App Store) o Google (Google Play), che sono i venditori. Non riceviamo i dati della tua carta. Per verificare l'abbonamento usiamo <strong>RevenueCat, Inc.</strong> (Stati Uniti, responsabile del trattamento, trasferimento coperto dalle clausole contrattuali standard), che riceve l'identificativo casuale del tuo account Cerottino e i dati dell'acquisto (prodotto, date, stato del rinnovo). Nessun dato sanitario viene mai inviato a RevenueCat, Apple o Google.</p>
+    <p class="solo-plus"><strong>Se acquisti Cerottino Plus</strong>, il pagamento avviene con Apple (App Store) o Google (Google Play), che sono i venditori. Non riceviamo i dati della tua carta. Per verificare l'abbonamento usiamo <strong>RevenueCat, Inc.</strong> (Stati Uniti, responsabile del trattamento, trasferimento coperto dalle clausole contrattuali standard), che riceve l'identificativo casuale del tuo account Cerottino e i dati dell'acquisto (prodotto, date, stato del rinnovo). Nessun dato sanitario viene mai inviato a RevenueCat, Apple o Google.</p>
     <p>Per far valere il limite di profili del piano gratuito, nel database teniamo anche il numero dei tuoi profili.</p>
     <p>I dati viaggiano cifrati (HTTPS) e le regole del database e dell'archivio dei file consentono a ciascun account di leggere e scrivere solo i propri dati. I file si aprono solo dall'app con il tuo account: non esistono link pubblici per scaricarli. Nessun altro, nemmeno altri utenti dell'app, può vederli.</p>
     <p>Se effettui l'accesso con Google o Apple, si applicano anche le loro informative per la parte di accesso. Se usi email e password, le email di servizio (conferma dell'indirizzo, nuova password, cambio email) le invia Firebase per nostro conto: non mandiamo email pubblicitarie.</p>
@@ -125,7 +132,7 @@
       <li>Tocca <strong>Account</strong> (in alto a destra), poi <strong>Elimina account</strong>, e conferma la tua identità.</li>
       <li>Cancelliamo subito tutti i profili, i farmaci, le terapie, lo storico delle dosi, i documenti con i file allegati e l'account di accesso. Non resta nulla di consultabile; le copie di sicurezza del fornitore si sovrascrivono entro qualche settimana.</li>
     </ol>
-    <p>Se non riesci più ad accedere, scrivi a <a href="mailto:info@cerottino.it?subject=Eliminazione%20account%20Cerottino">info@cerottino.it</a> dall'indirizzo email del tuo account: eliminiamo tutto entro 30 giorni e ti confermiamo l'avvenuta cancellazione. Eliminare l'account non annulla un abbonamento Cerottino Plus: va annullato a parte, dalle impostazioni del negozio in cui l'hai comprato.</p>
+    <p>Se non riesci più ad accedere, scrivi a <a href="mailto:info@cerottino.it?subject=Eliminazione%20account%20Cerottino">info@cerottino.it</a> dall'indirizzo email del tuo account: eliminiamo tutto entro 30 giorni e ti confermiamo l'avvenuta cancellazione.<span class="solo-plus"> Eliminare l'account non annulla un abbonamento Cerottino Plus: va annullato a parte, dalle impostazioni del negozio in cui l'hai comprato.</span></p>
   </section>
 
   <section id="elimina-dati">

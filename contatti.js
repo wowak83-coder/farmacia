@@ -207,11 +207,15 @@ export function terapieInCorso(terapie, medicinali, oggiIso) {
   }
   return out;
 }
+export function senzaAllergie(testo) {
+  return /^\s*(nessun[ao]?|niente|no|non (ne )?ho|nessuna (allergia )?nota|nessuna conosciuta)\s*[.!]?\s*$/i.test(String(testo || ''));
+}
 // Righe della scheda (per lo schermo, l'immagine e lo sfondo), nell'ordine in cui le leggono i soccorritori.
 export function righeEmergenza(profilo, e, terapie = []) {
   const r = [];
   const anni = eta(e?.nascita);
-  if (e?.allergie) r.push({ k: 'Allergie', v: e.allergie, forte: true });
+  // "Nessuna" non è un'allergia: si mostra, ma non in rosso.
+  if (e?.allergie) r.push({ k: 'Allergie', v: e.allergie, forte: !senzaAllergie(e.allergie) });
   if (e?.gruppo) r.push({ k: 'Gruppo sanguigno', v: e.gruppo });
   if (e?.patologie) r.push({ k: 'Patologie', v: e.patologie });
   if (e?.terapie !== false && terapie.length) r.push({ k: 'Terapie in corso', v: terapie.map(t => t.dettaglio ? `${t.nome} (${t.dettaglio})` : t.nome).join('\n') });

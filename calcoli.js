@@ -192,3 +192,38 @@ export function aggiornaPrese(preseAttuali, giorno, chiave, oggi) {
   if (lista.size) prese[giorno] = [...lista]; else delete prese[giorno];
   return prese;
 }
+
+// ---- PROMEMORIA DELLE DOSI (app iOS e Android) ----
+// Le notifiche giornaliere "ripetute" del telefono non sanno nulla di inizio, fine, pause e dosi
+// già segnate: suonavano prima dell'inizio, dopo la fine e anche per una dose già presa.
+// Programmiamo invece una notifica per ogni dose dei prossimi giorni, solo quando la terapia è
+// prevista e la dose non è ancora segnata. `voci` = [{ terapia, profilo }].
+// Restituisce le dosi in ordine di tempo: { quando: Date, giorno, ora, terapia, profilo, m }.
+export function prossimeDosi(voci, adesso = new Date(), { giorni = 14, max = 64 } = {}) {
+  const oggi = isoLocale(adesso);
+  const out = [];
+  for (let i = 0; i < giorni; i++) {
+    const g = aggiungiGiorni(oggi, i);
+    for (const { terapia: t, profilo } of voci) {
+      if (t.archiviata && g >= t.archiviata) continue;
+      if (!terapiaPrevistaIl(t, g)) continue;
+      const prese = (t.prese && t.prese[g]) || [];
+      const viste = new Set();
+      for (const m of t.medicinali || []) {
+        for (const ora of m.alarms || []) {
+          const [h, mi] = String(ora).split(':').map(Number);
+          if (!Number.isInteger(h) || !Number.isInteger(mi)) continue;
+          const chiave = `${m.medId}@${ora}`;
+          if (viste.has(chiave) || prese.includes(chiave)) continue;
+          viste.add(chiave);
+          const [y, mo, d] = g.split('-').map(Number);
+          const quando = new Date(y, mo - 1, d, h, mi, 0, 0);
+          if (quando <= adesso) continue;
+          out.push({ quando, giorno: g, ora, terapia: t, profilo, m });
+        }
+      }
+    }
+  }
+  out.sort((a, b) => a.quando - b.quando);
+  return out.slice(0, max);
+}

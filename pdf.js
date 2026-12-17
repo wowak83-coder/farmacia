@@ -22,6 +22,8 @@ function codice(ch) {
   const c = ch.codePointAt(0);
   if (c >= 32 && c <= 126) return c;
   if (c >= 0xA0 && c <= 0xFF) return c;
+  // Emoji, simboli e caratteri "invisibili" che il font del PDF non ha: si saltano (prima uscivano come "?").
+  if (c >= 0x1F000 || (c >= 0x2190 && c <= 0x2BFF) || (c >= 0xFE00 && c <= 0xFE0F) || c === 0x200D || c === 0x20E3) return 0;
   return 63; // "?"
 }
 function baseLatina(c) {
@@ -35,6 +37,7 @@ export function larghezzaTesto(testo, size, bold = false) {
   let w = 0;
   for (const ch of String(testo)) {
     let c = codice(ch);
+    if (c === 0) continue;
     if (c > 126) c = baseLatina(c);
     w += tab[c - 32] ?? 556;
   }
@@ -44,6 +47,7 @@ function stringaPdf(testo) {
   let out = '';
   for (const ch of String(testo)) {
     const c = codice(ch);
+    if (c === 0) continue;
     if (c === 40 || c === 41 || c === 92) out += '\\' + String.fromCharCode(c);
     else if (c < 128) out += String.fromCharCode(c);
     else out += '\\' + c.toString(8).padStart(3, '0');

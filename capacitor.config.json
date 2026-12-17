@@ -3,7 +3,7 @@
   "appName": "Cerottino",
   "webDir": "www",
   "ios": {
-    "contentInset": "automatic"
+    "contentInset": "never"
   },
   "android": {
     "backgroundColor": "#F5F6F4",

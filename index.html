@@ -2,10 +2,10 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <!-- Nell'app (iPhone/Android) la pagina non si ingrandisce con doppio tocco o pizzico: è un'app, non un sito.
      Nel browser resta lo zoom normale. Il doppio tocco è tolto ovunque con touch-action: manipulation. -->
-<script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');</script>
+<script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');</script>
 <style>html{touch-action:manipulation;}</style>
 <title>Cerottino</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -300,6 +300,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .visore-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;-webkit-overflow-scrolling:touch;}
 .visore-body img{max-width:100%;max-height:100%;object-fit:contain;}
 .visore-body iframe{width:100%;height:100%;border:none;background:#fff;}
+.visore-body.pdf{display:block;background:#3a3a3a;}
+.visore-pagine{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 8px calc(16px + env(safe-area-inset-bottom));}
+.visore-pagine canvas{background:#fff;display:block;max-width:100%;}
 .visore-msg{color:#fff;font-size:15px;padding:24px;text-align:center;line-height:1.45;}
 .upload-stato{font-size:14px;color:var(--muted);text-align:center;}
 
@@ -851,7 +854,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
           <select id="mUnita">
             <option value="compresse">Compresse</option><option value="capsule">Capsule</option>
             <option value="bustine">Bustine</option><option value="ml">ml</option>
-            <option value="fiale">Fiale</option><option value="cerotti">Cerotti</option><option value="pezzi">Pezzi</option>
+            <option value="fiale">Fiale</option><option value="cerotti">Cerotti</option><option value="erogazioni">Erogazioni (spruzzi)</option><option value="pezzi">Pezzi</option>
           </select>
         </div>
       </div>
@@ -990,7 +993,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: TERAPIA -->
 <div class="modal-overlay" id="modalTerapia" style="display:none" onclick="closeModalOutside(event,'modalTerapia')">
   <div class="modal">
-    <div class="modal-head"><div class="modal-title">Nuova terapia</div><button class="link-btn" onclick="closeModal('modalTerapia')">Annulla</button></div>
+    <div class="modal-head"><div class="modal-title" id="tTitolo">Nuova terapia</div><button class="link-btn" onclick="closeModal('modalTerapia')">Annulla</button></div>
     <div class="form-col">
       <div class="field"><label for="tNome">Nome della terapia</label><input type="text" id="tNome" placeholder="Es. Antibiotico dopo l'intervento"/></div>
       <div class="field"><label for="tNote">Indicazioni del medico</label><textarea id="tNote" rows="2" placeholder="Es. Prendere a stomaco pieno"></textarea></div>
@@ -1007,7 +1010,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div id="tMedDetails"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary btn-full" onclick="salvaTerapia()">Salva terapia</button>
+      <button class="btn btn-primary btn-full" id="tSalva" onclick="salvaTerapia()">Salva terapia</button>
     </div>
   </div>
 </div>
@@ -1120,6 +1123,8 @@ window.setProteggiSchermo = on => {
 };
 
 if (isNative) {
+  // I promemoria sono programmati dose per dose sui prossimi giorni: a ogni ritorno nell'app li rinnoviamo.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof riprogrammaNotificheNative === 'function') riprogrammaNotificheNative(); });
   applicaProtezioneSchermo();
   if (blocco.attivo) { mostraBlocco(true); sbloccaApp(); }
   document.addEventListener('visibilitychange', () => {
@@ -1703,6 +1708,8 @@ async function initProfili() {
     query(collection(db, 'users', uid, 'profili'), orderBy('createdAt', 'asc')),
     async snap => {
       profili = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // Elenco Profili aperto: si aggiorna subito dopo una modifica o una creazione.
+      if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
       riprogrammaNotificheNative();
       renderContatti();
       if (!snap.metadata.fromCache) adottaProfili();
@@ -1807,13 +1814,15 @@ window.setSpecie = sp => { profiloForm.specie = profiloForm.specie === sp ? '' :
 
 window.salvaProfiloNuovo = async () => {
   const nome = document.getElementById('pNome').value.trim().slice(0, 60);
-  if (!nome || !uid) { shake(document.querySelector('#modalNuovoProfilo .modal')); return; }
+  if (!nome || !uid) { shake(document.querySelector('#modalNuovoProfilo .modal')); if (!nome) showToast('Scrivi un nome per il profilo'); return; }
   const animale = profiloForm.tipo === 'animale';
   const dati = { nome, colore: selectedColor, tipo: profiloForm.tipo, specie: animale ? profiloForm.specie : '' };
   // Il pulsante resta spento mentre salviamo: un doppio tocco creava due transazioni sul contatore dei profili.
   const btn = document.getElementById('pSalva');
   if (btn.disabled) return;
   btn.disabled = true;
+  const testoBtn = btn.textContent;
+  btn.textContent = profiloForm.id ? 'Salvo…' : 'Creo il profilo…';
   try {
     if (profiloForm.id) await updateDoc(doc(db, 'users', uid, 'profili', profiloForm.id), dati);
     else {
@@ -1828,7 +1837,7 @@ window.salvaProfiloNuovo = async () => {
       if (!puoCreareProfilo(n, piano)) { closeModal('modalNuovoProfilo'); apriSpazio('profili'); return; }
     }
     showToast('Salvataggio non riuscito, riprova'); return;
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; btn.textContent = testoBtn; }
   showToast(profiloForm.id ? 'Profilo aggiornato' : 'Profilo creato');
   closeModal('modalNuovoProfilo');
   document.getElementById('pNome').value = '';
@@ -1978,9 +1987,10 @@ function riprogrammaNotificheNative() {
   clearTimeout(riprogrammaTimer);
   riprogrammaTimer = setTimeout(async () => {
     try {
-      const oggi = new Date().toISOString().split('T')[0];
+      const oggi = oggiLocale();
       const notifiche = [];
       const ricette = [];
+      const voci = [];   // terapie di tutti i profili, per i promemoria delle app
       const adesso = new Date();
       const dettagli = notificheDettagliate();
       const orariAnonimi = new Set();
@@ -2005,6 +2015,7 @@ function riprogrammaNotificheNative() {
             ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true } });
           });
         }
+        terP.forEach(t => voci.push({ terapia: t, profilo: p }));
         snap.forEach(d => {
           const t = d.data();
           if (!t.attiva || t.archiviata) return;
@@ -2038,9 +2049,38 @@ function riprogrammaNotificheNative() {
       if (pending.notifications.length) {
         await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
       }
-      // iOS tiene al massimo 64 notifiche: fino a 8 posti per le ricette, il resto alle dosi.
+      // iOS tiene al massimo 64 notifiche: fino a 8 posti per le ricette, 1 per "apri l'app",
+      // il resto alle singole dosi dei prossimi giorni (solo quelle previste e non ancora segnate).
       const ric = ricette.slice(0, 8).map((n, i) => ({ ...n, id: 1000 + i }));
-      let tutte = [...notifiche.slice(0, 64 - ric.length), ...ric];
+      const posti = 64 - ric.length - 1;
+      const dosi = calc.prossimeDosi(voci, adesso, { giorni: 14, max: 400 });
+      const dosiNotifiche = [];
+      const istantiAnonimi = new Set();
+      for (const d of dosi) {
+        if (dosiNotifiche.length >= posti) break;
+        if (!dettagli) {
+          // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci.
+          if (istantiAnonimi.has(+d.quando)) continue;
+          istantiAnonimi.add(+d.quando);
+        }
+        const m = d.m;
+        dosiNotifiche.push({
+          id: dosiNotifiche.length + 1,
+          ...(dettagli ? {
+            title: `${m.nome || 'Farmaco'}` + (profili.length > 1 ? ` · ${d.profilo.nome}` : ''),
+            body: `Dose delle ${d.ora}: ${fmtNum(parseFloat(m.posQxDose) || 1)}` + (m.posIstr ? ` · ${m.posIstr}` : '')
+          } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
+          schedule: { at: d.quando, allowWhileIdle: true }
+        });
+      }
+      // Se i posti non bastano per tutti i prossimi giorni, un avviso dopo l'ultima dose programmata
+      // ricorda di aprire l'app (all'apertura riprogrammiamo i giorni successivi).
+      const ultima = dosiNotifiche[dosiNotifiche.length - 1];
+      if (ultima && dosiNotifiche.length >= posti) {
+        dosiNotifiche.push({ id: 999, title: 'Cerottino', body: 'Apri Cerottino per continuare a ricevere i promemoria delle dosi.',
+          schedule: { at: new Date(+ultima.schedule.at + 60 * 1000), allowWhileIdle: true } });
+      }
+      let tutte = [...dosiNotifiche, ...ric];
       if (isAndroid && tutte.length) {
         await preparaCanaleAndroid();
         await chiediSveglieUnaVolta();
@@ -2079,7 +2119,7 @@ function isScorteBassa(med){ return calc.isScorteBassa(med,terapie); }
 function ricettaChiesta(med){ return calc.ricettaGiaChiesta(med,oggiLocale()); }
 
 function testoGiorniScorte(g){ return g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
-const SINGOLARE={compresse:'compressa',capsule:'capsula',bustine:'bustina',fiale:'fiala',cerotti:'cerotto',pezzi:'pezzo'};
+const SINGOLARE={compresse:'compressa',capsule:'capsula',bustine:'bustina',fiale:'fiala',cerotti:'cerotto',pezzi:'pezzo',erogazioni:'erogazione'};
 function unitaTxt(n,u){ u=u||''; return (parseFloat(n)===1&&SINGOLARE[u])?SINGOLARE[u]:u; }
 function fmtNum(n){ return String(Math.round((parseFloat(n)||0)*10)/10).replace('.',','); }
 // Giorni che mancano alla fine del mese di scadenza (negativo se già scaduto).
@@ -2138,7 +2178,7 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); document.getElementById(id).style.display='flex'; };
+window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -2212,14 +2252,14 @@ function renderArmadietto() {
     lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic(vuoto?'pill':'check')}</div><p>${vuoto?'L\'armadietto è vuoto':'Niente da segnalare'}</p><small>${vuoto?'Tocca + in alto per aggiungere un farmaco':'Nessun farmaco in questa lista'}</small></div>`;
     return;
   }
-  if(armFilter!=='tutti'){ lista.innerHTML=`<div class="group">${items.map(rigaMedicinale).join('')}</div>`; return; }
+  if(armFilter!=='tutti'){ lista.innerHTML=`<div class="group">${items.map(m=>rigaMedicinale(m)).join('')}</div>`; return; }
   const ordine={exp:0,warn:1,ok:2};
   const daControllare=items.filter(m=>getScadStatus(m.scadenza)!=='ok'||isScorteBassa(m))
     .sort((a,b)=>ordine[getScadStatus(a.scadenza)]-ordine[getScadStatus(b.scadenza)]);
   const inOrdine=items.filter(m=>!daControllare.includes(m));
   let html='';
-  if(daControllare.length) html+=`<div><div class="section-title" style="margin:0 0 8px">Da controllare</div><div class="group">${daControllare.map(rigaMedicinale).join('')}</div></div>`;
-  if(inOrdine.length) html+=`<div><div class="section-title" style="margin:0 0 8px">${daControllare.length?'In ordine':'Tutto in ordine'}</div><div class="group">${inOrdine.map(rigaMedicinale).join('')}</div></div>`;
+  if(daControllare.length) html+=`<div><div class="section-title" style="margin:0 0 8px">Da controllare</div><div class="group">${daControllare.map(m=>rigaMedicinale(m)).join('')}</div></div>`;
+  if(inOrdine.length) html+=`<div><div class="section-title" style="margin:0 0 8px">${daControllare.length?'In ordine':'Tutto in ordine'}</div><div class="group">${inOrdine.map(m=>rigaMedicinale(m)).join('')}</div></div>`;
   lista.innerHTML=html;
 }
 
@@ -2258,7 +2298,7 @@ function renderDettaglio(){
     `<div class="group">${righe.map(([k,v])=>`<div class="row" style="cursor:default"><span class="row-main">${k}</span>${v}</div>`).join('')}</div>`+
     stock+
     (m.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted)">${esc(m.note)}</div>`:'')+
-    (m.foglietto&&/^https:\/\/api\.aifa\.gov\.it\//.test(m.foglietto)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(m.foglietto)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
+    (m.foglietto&&/^https:\/\/api\.aifa\.gov\.it\//.test(m.foglietto)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(m.foglietto)}" target="_blank" rel="noopener" onclick="return apriFoglietto(event,${jsArg(m.foglietto)})"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
   const docs=ordinaDocumenti(documenti.filter(d=>(d.medicinaliIds||[]).includes(m.id)));
   document.getElementById('detBody').insertAdjacentHTML('beforeend',
     `<div><div class="section-title" style="margin:0 0 8px">Documenti</div><div class="group">${docs.map(rigaDocumento).join('')}
@@ -2395,6 +2435,13 @@ async function mostraNelVisore(nome, tipo, caricaUrl){
   document.getElementById('visore').style.display='flex';
   try{
     const url=await caricaUrl();
+    if(tipo==='pdf'&&isNative){
+      // Nelle app l'iframe mostra solo la prima pagina: le disegniamo tutte con pdf.js.
+      const { mostraPdf }=await import('./visorepdf.js');
+      body.classList.add('pdf');
+      await mostraPdf(body, typeof url==='string'?{url}:{data:url}, {nome});
+      return;
+    }
     body.innerHTML=tipo==='pdf'
       ? `<iframe src="${esc(url)}" title="${esc(nome||'PDF')}"></iframe>`
       : `<img src="${esc(url)}" alt="${esc(nome||'')}"/>`;
@@ -2403,7 +2450,21 @@ async function mostraNelVisore(nome, tipo, caricaUrl){
     body.innerHTML='<div class="visore-msg">Non riesco ad aprire il file. Controlla la connessione e riprova.</div>';
   }
 }
-window.chiudiVisore=()=>{ document.getElementById('visore').style.display='none'; document.getElementById('visoreBody').innerHTML=''; };
+window.chiudiVisore=()=>{ document.getElementById('visore').style.display='none'; const b=document.getElementById('visoreBody'); b.innerHTML=''; b.classList.remove('pdf'); };
+// Foglietto illustrativo AIFA: il sito lo manda come file da scaricare, e nell'app iPhone Safari
+// chiedeva di scaricarlo. Nelle app lo scarichiamo noi e lo mostriamo nel visore; se non riesce
+// (connessione, sito AIFA giù) lo apriamo nel browser come prima.
+window.apriFoglietto=async (ev,url)=>{
+  if(!isNative) return true;
+  ev?.preventDefault?.();
+  let fallito=false;
+  await mostraNelVisore('Foglietto illustrativo','pdf',async()=>{
+    try{ const { scaricaPdfNativo }=await import('./visorepdf.js'); return await scaricaPdfNativo(url); }
+    catch(e){ fallito=true; throw e; }
+  });
+  if(fallito){ chiudiVisore(); window.open(url,'_blank'); }
+  return false;
+};
 window.apriAllegato=(docId,i)=>{
   const d=documenti.find(x=>x.id===docId); const a=d?.allegati?.[i]; if(!a) return;
   mostraNelVisore(a.tipo==='pdf'?(a.nome||'PDF'):d.titolo, a.tipo, ()=>urlAllegato(a));
@@ -3179,6 +3240,7 @@ function cardTerapia(t){
       ${t.note?`<p class="t-note">${esc(t.note)}</p>`:''}
       ${meds||'<p class="t-note">Nessun farmaco.</p>'}
       <div class="t-actions">
+        <button class="btn btn-plain btn-sm" onclick="apriModificaTerapia(${jsArg(t.id)})">${ic('edit','xs')}Modifica</button>
         <button class="btn btn-plain btn-sm" onclick="toggleAttiva(${jsArg(t.id)},${t.attiva?'true':'false'})">${ic(t.attiva?'pause':'play','xs')}${t.attiva?'Metti in pausa':'Riprendi'}</button>
         <button class="btn btn-plain btn-sm" onclick="archiviaTerapia(${jsArg(t.id)})">${ic('archive','xs')}Archivia</button>
         <button class="btn btn-danger-soft btn-sm" onclick="eliminaTerapia(${jsArg(t.id)})">${ic('trash','xs')}Elimina</button>
@@ -3412,7 +3474,9 @@ function apriModulo(voce, lettura){
   const giaVisto=!voce&&lettura?.gtin ? medicinali.find(m=>m.gtin===lettura.gtin) : null;
   if(voce){
     set('mNome',nomeBreve(voce));
-    const q=quantitaDa(voce); set('mQuantita',q.quantita); set('mUnita',q.unita);
+    const q=quantitaDa(voce); set('mQuantita',q.quantita);
+    // Unità non riconosciuta: per spray, gocce, sciroppi e creme "ml" è più vicino di "Compresse".
+    set('mUnita',q.unita||(/SPRAY|GOCC|SCIROPP|SOLUZ|SOSPENS|CREMA|GEL|POMATA|COLLUTOR|LOZION/i.test(voce.descrizione||'')?'ml':'pezzi'));
     set('mCategoria',categoriaDa(voce));
   } else if(giaVisto){
     set('mNome',giaVisto.nome); set('mCategoria',giaVisto.categoria); set('mUnita',giaVisto.unita);
@@ -3433,7 +3497,7 @@ function apriModulo(voce, lettura){
       <span class="t">${esc(titoloCase(voce.nome))} – ${esc(descrizioneLeggibile(voce))}</span>
       <span class="s">${voce.principio?esc(titoloCase(voce.principio))+' · ':''}${voce.specie?'Per '+esc(voce.specie.toLowerCase())+' · ':''}AIC ${esc(voce.aic)}${lettoTxt?' · '+esc(lettoTxt):''}</span>
       ${avviso}
-      <span class="acts">${/^https:\/\//i.test(voce.foglietto||'')?`<a class="link-a" href="${esc(voce.foglietto)}" target="_blank" rel="noopener">${ic('doc','xs')}Foglietto illustrativo</a>`:''}<button class="link-a" onclick="tornaAllaRicerca()">Cambia</button></span></div>`;
+      <span class="acts">${/^https:\/\//i.test(voce.foglietto||'')?`<a class="link-a" href="${esc(voce.foglietto)}" target="_blank" rel="noopener" onclick="return apriFoglietto(event,${jsArg(voce.foglietto)})">${ic('doc','xs')}Foglietto illustrativo</a>`:''}<button class="link-a" onclick="tornaAllaRicerca()">Cambia</button></span></div>`;
   } else if(lettura){
     const s=giaVisto?'L\'hai già inserito in passato: ho ripreso il nome.'
       : lettura.aic?`Il codice AIC ${esc(lettura.aic)} non è nel catalogo aggiornato. Scrivi il nome qui sotto.`
@@ -3468,7 +3532,17 @@ window.avviaScansione = async () => {
 };
 
 // ---- MEDICINALE ----
-window.salvaMedicinale = async () => {
+// Un salvataggio alla volta: un doppio tocco su Salva non deve creare due farmaci o due terapie.
+const salvataggiInCorso = new Set();
+async function unSalvataggio(chiave, btnId, fn){
+  if(salvataggiInCorso.has(chiave)) return;
+  salvataggiInCorso.add(chiave);
+  const b=document.getElementById(btnId); if(b) b.disabled=true;
+  try{ return await fn(); }
+  finally{ salvataggiInCorso.delete(chiave); if(b) b.disabled=false; }
+}
+window.salvaMedicinale = () => unSalvataggio('med','mSalva',salvaMedicinaleOra);
+async function salvaMedicinaleOra() {
   const nome=document.getElementById('mNome').value.trim();
   if(!nome||!uid||!currentProfiloId){shake(document.querySelector('#modalMed .modal'));return;}
   // Quantità: vuota = non la seguo; 0 è valida (confezione finita); negativa no.
@@ -3477,6 +3551,7 @@ window.salvaMedicinale = async () => {
   if(quantita!==null&&(!Number.isFinite(quantita)||quantita<0)){shake(document.querySelector('#modalMed .modal'));showToast('La quantità non può essere negativa');return;}
   const sTxt=parseInt(document.getElementById('mSoglia').value,10);
   const soglia=Number.isFinite(sTxt)?Math.min(60,Math.max(1,sTxt)):7;
+  if(Number.isFinite(sTxt)&&sTxt!==soglia){ document.getElementById('mSoglia').value=soglia; shake(document.querySelector('#modalMed .modal')); showToast(`L'avviso scorte va da 1 a 60 giorni: ho messo ${soglia}`); return; }
   const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia,ricetta:document.getElementById('mRicetta').checked,createdAt:Date.now()};
   if(medInModifica){
     const prima=medicinali.find(x=>x.id===medInModifica);
@@ -3505,8 +3580,8 @@ window.salvaMedicinale = async () => {
     await addDoc(medCol(),dati);
     setStatus('connected','Sincronizzato');showToast('Farmaco aggiunto');closeModal('modalMed');
     addStato={voce:null,lettura:null};
-  }catch(e){console.error(e);setStatus('','Errore');}
-};
+  }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
+}
 // Eliminando un farmaco lo togliamo anche dalle terapie in corso (una terapia che resta senza farmaci
 // va in archivio) e dai documenti collegati. Le terapie già in archivio restano com'erano: lo storico
 // conserva il nome del farmaco.
@@ -3551,7 +3626,7 @@ window.apriAggiornaScorte = id => {
     const reali = scorteReali(med);
     const consumo = consumoGiornaliero(id);
     const info = reali!==null
-      ? `Scorte attuali calcolate: ${reali.toFixed(1)} ${unita}${consumo?` · consumo ${consumo} ${unita}/giorno`:''}`
+      ? `Scorte attuali calcolate: ${fmtNum(reali)} ${unita}${consumo?` · consumo ${consumo} ${unita}/giorno`:''}`
       : `Quantità originale inserita: ${qtaOriginale} ${unita}`;
     document.getElementById('scorteInfo').textContent = info;
   }
@@ -3578,12 +3653,52 @@ window.salvaAggiornaScorte = async () => {
   }catch(e){console.error(e);setStatus('','Errore');}
 };
 
+// iPhone: chiusa la tastiera il WebView a volte resta spostato (striscia bianca in basso, tocchi
+// che finiscono sul pulsante sbagliato). Quando nessun campo ha più il focus riallineiamo la pagina.
+if(isNative&&!isAndroid){
+  document.addEventListener('focusout',()=>{
+    setTimeout(()=>{
+      const a=document.activeElement;
+      if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      window.scrollTo(window.scrollX,window.scrollY);
+      document.documentElement.scrollTop=document.documentElement.scrollTop;
+    },60);
+  });
+}
+
 // ---- TERAPIA FORM ----
 window.apriNuovaTerapia = () => {
   if(!medicinali.length){showToast('Prima aggiungi un farmaco all\'armadietto');showPage('Armadietto');return;}
-  terapiaForm={selectedMeds:{}};
+  terapiaForm={selectedMeds:{}};terInModifica=null;
   ['tNome','tNote','tInizio','tFine','tInizioCronica'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  // L'inizio serve ai calcoli di scorte e dosi: di norma è oggi.
+  document.getElementById('tInizio').value=oggiLocale();document.getElementById('tInizioCronica').value=oggiLocale();
   document.getElementById('tCronica').checked=false;toggleCronica();
+  titoliModuloTerapia();
+  renderTMedSelector();renderTMedDetails();openModal('modalTerapia');
+};
+// Terapia che si sta modificando (null = nuova).
+let terInModifica=null;
+function titoliModuloTerapia(){
+  document.getElementById('tTitolo').textContent=terInModifica?'Modifica terapia':'Nuova terapia';
+  document.getElementById('tSalva').textContent=terInModifica?'Salva le modifiche':'Salva terapia';
+}
+window.apriModificaTerapia = id => {
+  const t=terapie.find(x=>x.id===id); if(!t) return;
+  terInModifica=id;
+  terapiaForm={selectedMeds:{}};
+  (t.medicinali||[]).forEach(m=>{
+    const info=medicinali.find(x=>x.id===m.medId);
+    terapiaForm.selectedMeds[m.medId]={nome:info?.nome||m.nome||'',dosi:m.posDosi||1,qxDose:m.posQxDose||1,istr:m.posIstr||'',alarms:[...(m.alarms||[])]};
+  });
+  document.getElementById('tNome').value=t.nome||'';
+  document.getElementById('tNote').value=t.note||'';
+  document.getElementById('tCronica').checked=!!t.cronica;
+  document.getElementById('tInizio').value=t.cronica?'':(t.inizio||'');
+  document.getElementById('tFine').value=t.cronica?'':(t.fine||'');
+  document.getElementById('tInizioCronica').value=t.cronica?(t.inizio||''):'';
+  toggleCronica();
+  titoliModuloTerapia();
   renderTMedSelector();renderTMedDetails();openModal('modalTerapia');
 };
 window.toggleCronica = () => { const c=document.getElementById('tCronica').checked;document.getElementById('tDateWrap').style.display=c?'none':'grid';document.getElementById('tInizioCronicaWrap').style.display=c?'block':'none'; };
@@ -3626,7 +3741,8 @@ window.updateFormAlarm=(medId,idx,value)=>{if(terapiaForm.selectedMeds[medId])te
 window.addFormAlarm=medId=>{if(terapiaForm.selectedMeds[medId]){terapiaForm.selectedMeds[medId].alarms.push('08:00');renderTMedDetails();}};
 window.removeFormAlarm=(medId,idx)=>{if(terapiaForm.selectedMeds[medId]){terapiaForm.selectedMeds[medId].alarms.splice(idx,1);renderTMedDetails();}};
 
-window.salvaTerapia = async () => {
+window.salvaTerapia = () => unSalvataggio('ter','tSalva',salvaTerapiaOra);
+async function salvaTerapiaOra() {
   const nome=document.getElementById('tNome').value.trim();
   if(!nome){shake(document.querySelector('#modalTerapia .modal'));showToast('Scrivi il nome della terapia');return;}
   if(!Object.keys(terapiaForm.selectedMeds).length){showToast('Scegli almeno un farmaco');return;}
@@ -3634,14 +3750,38 @@ window.salvaTerapia = async () => {
   const cronica=document.getElementById('tCronica').checked;
   const inizio=cronica?document.getElementById('tInizioCronica').value:document.getElementById('tInizio').value;
   const fine=cronica?null:document.getElementById('tFine').value;
+  if(!inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('Indica la data di inizio');return;}
   if(fine&&inizio&&fine<inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('La fine non può essere prima dell\'inizio');return;}
-  const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>({medId,nome:data.nome,posDosi:data.dosi||1,posQxDose:data.qxDose||1,posIstr:data.istr||'',alarms:data.alarms||[]}));
+  const dosiValide=v=>{const n=parseFloat(v);return Number.isFinite(n)&&n>0?n:1;};
+  const ordinaOrari=a=>[...new Set((a||[]).filter(Boolean))].sort();
+  const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>({medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)}));
+  const note=document.getElementById('tNote').value.trim();
   setStatus('syncing','Salvo...');
   try{
-    await addDoc(terCol(),{nome,note:document.getElementById('tNote').value.trim(),cronica,inizio,fine,attiva:true,medicinali:medicinaliTerapia,createdAt:Date.now()});
+    if(terInModifica){
+      const prima=terapie.find(x=>x.id===terInModifica);
+      const batch=writeBatch(db);
+      // Se cambia quanto si prende di un farmaco, le scorte di oggi restano quelle calcolate finora
+      // e il conteggio riparte da qui con le dosi nuove (come quando si aggiornano le scorte a mano).
+      const oggi=oggiLocale();
+      const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
+      const cPrima=consumo(prima), cDopo=consumo({medicinali:medicinaliTerapia});
+      const cambiati=new Set([...Object.keys(cPrima),...Object.keys(cDopo)].filter(id=>cPrima[id]!==cDopo[id]));
+      if(prima&&(prima.inizio!==inizio||(prima.fine||null)!==(fine||null))) Object.keys({...cPrima,...cDopo}).forEach(id=>cambiati.add(id));
+      cambiati.forEach(id=>{
+        const med=medicinali.find(x=>x.id===id);
+        if(med&&med.quantita!=null) batch.update(doc(db,profiloPath(),'medicinali',id),{quantita:scorteReali(med),dataAggiornaScorte:oggi});
+      });
+      batch.update(doc(db,profiloPath(),'terapie',terInModifica),{nome,note,cronica,inizio,fine,medicinali:medicinaliTerapia});
+      await batch.commit();
+      terInModifica=null;
+      setStatus('connected','Sincronizzato');showToast('Terapia aggiornata');closeModal('modalTerapia');
+      return;
+    }
+    await addDoc(terCol(),{nome,note,cronica,inizio,fine,attiva:true,medicinali:medicinaliTerapia,createdAt:Date.now()});
     setStatus('connected','Sincronizzato');showToast('Terapia salvata');closeModal('modalTerapia');
-  }catch(e){console.error(e);setStatus('','Errore: '+e.message);}
-};
+  }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
+}
 
 window.eliminaTerapia=async id=>{
   if(!uid||!currentProfiloId)return;
@@ -3882,6 +4022,11 @@ window.apriEmergenza = () => {
   document.getElementById('emSub').textContent = `Per ${p.nome}. Scrivi solo quello che vuoi far sapere a chi ti soccorre.`;
   document.getElementById('emGruppo').innerHTML = '<option value="">Non so</option>' + C.GRUPPI_SANGUIGNI.map(g => `<option ${g === e.gruppo ? 'selected' : ''}>${g}</option>`).join('');
   document.getElementById('emAllergie').value = e.allergie || '';
+  // Esempi adatti: per un animale niente pacemaker o lenti a contatto.
+  const animale = isAnimale(p);
+  document.getElementById('emAllergie').placeholder = animale ? 'Es. un antibiotico, un alimento. Scrivi «nessuna» se non ne ha' : 'Es. penicillina, arachidi. Scrivi «nessuna» se non ne hai';
+  document.getElementById('emPatologie').placeholder = animale ? 'Es. cardiopatia, epilessia, insufficienza renale' : 'Es. diabete tipo 1, asma';
+  document.getElementById('emNote').placeholder = animale ? 'Es. microchip, carattere, veterinario di fiducia' : 'Es. pacemaker, lenti a contatto, protesi';
   document.getElementById('emPatologie').value = e.patologie || '';
   document.getElementById('emNote').value = e.note || '';
   document.getElementById('emNascita').value = e.nascita || '';
@@ -4040,7 +4185,21 @@ window.apriFarmacie = () => {
   openModal('modalFarmacie');
   caricaIndiceFarmacie().catch(e => { console.error(e); document.getElementById('frBody').innerHTML = `<p class="note-text">Elenco delle farmacie non disponibile. Controlla la connessione e riprova.</p>`; });
 };
+// Nelle app usiamo il plugin nativo: con navigator.geolocation iOS chiedeva il permesso due volte,
+// la seconda a nome di "localhost".
+let geoNativo = null;
+async function posizioneNativa() {
+  if (!geoNativo) { const { registerPlugin } = await import('./vendor/capacitor-core.js'); geoNativo = registerPlugin('Geolocation'); }
+  const negato = () => Object.assign(new Error('negato'), { code: 1 });
+  let perm = await geoNativo.checkPermissions().catch(() => null);
+  if (perm?.location === 'denied') throw negato();
+  if (perm?.location !== 'granted') perm = await geoNativo.requestPermissions({ permissions: ['location'] }).catch(() => null);
+  if (perm && perm.location !== 'granted' && perm.coarseLocation !== 'granted') throw negato();
+  const p = await geoNativo.getCurrentPosition({ enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+  return p.coords;
+}
 function posizione() {
+  if (isNative) return posizioneNativa();
   return new Promise((ok, ko) => {
     if (!navigator.geolocation) { ko(new Error('nogeo')); return; }
     navigator.geolocation.getCurrentPosition(p => ok(p.coords), ko, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
