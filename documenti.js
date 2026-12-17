@@ -108,6 +108,7 @@ export function validaDocumento(d) {
   if (String(d.titolo).length > 200) return 'Il titolo è troppo lungo';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data || '')) return 'Indica la data del documento';
   if (d.validoFino && !/^\d{4}-\d{2}-\d{2}$/.test(d.validoFino)) return 'La data di validità non è valida';
+  if (d.validoFino && d.validoFino < d.data) return 'La validità non può finire prima della data del documento';
   if (String(d.note || '').length > 4000) return 'Le note sono troppo lunghe';
   if ((d.allegati || []).length > MAX_ALLEGATI) return `Puoi allegare al massimo ${MAX_ALLEGATI} file`;
   return null;

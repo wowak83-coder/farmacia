@@ -9,7 +9,7 @@ const ACCENTO = '#1F6F55', GRIGIO = '#5F6863', CHIARO = '#9AA19D', LINEA = '#E6E
 const ROSSO = '#B02A20', AMBRA = '#8A5300';
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const GIORNI_SETT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-const SINGOLARE = { compresse: 'compressa', capsule: 'capsula', bustine: 'bustina', fiale: 'fiala', cerotti: 'cerotto', pezzi: 'pezzo' };
+const SINGOLARE = { compresse: 'compressa', capsule: 'capsula', bustine: 'bustina', fiale: 'fiala', cerotti: 'cerotto', pezzi: 'pezzo', erogazioni: 'erogazione' };
 
 const num = n => String(Math.round((parseFloat(n) || 0) * 10) / 10).replace('.', ',');
 const unita = (n, u) => (parseFloat(n) === 1 && SINGOLARE[u]) ? SINGOLARE[u] : (u || '');
@@ -127,7 +127,7 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
       const nome = info?.nome || m.nome || 'Farmaco';
       const princ = info?.principio ? ` (${titolo(info.principio)})` : '';
       const dose = `${m.posDosi} ${parseFloat(m.posDosi) === 1 ? 'volta' : 'volte'} al giorno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)}`;
-      const orari = (m.alarms || []).length ? ` · ore ${(m.alarms || []).join(', ')}` : '';
+      const orari = (m.alarms || []).length ? ` · ore ${[...m.alarms].sort().join(', ')}` : '';
       const istr = m.posIstr ? ` · ${m.posIstr}` : '';
       doc.y += 2;
       doc.paragrafo(`• ${nome}${princ}`, { x: X + 10, larghezza: W - 10, size: 10, bold: true });
@@ -141,7 +141,7 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
   if (st.previste) {
     const pct = st.percentuale;
     doc.testo(X, doc.y + 26, `${pct}%`, { size: 28, bold: true, colore: pct >= 80 ? ACCENTO : pct >= 50 ? AMBRA : ROSSO });
-    doc.testo(X + 80, doc.y + 13, `${st.prese} dosi prese su ${st.previste} previste`, { size: 11, bold: true });
+    doc.testo(X + 80, doc.y + 13, `${st.prese} ${st.prese === 1 ? 'dose presa' : 'dosi prese'} su ${st.previste} ${st.previste === 1 ? 'prevista' : 'previste'}`, { size: 11, bold: true });
     doc.testo(X + 80, doc.y + 28, `${st.previste - st.prese} ${st.previste - st.prese === 1 ? 'dose saltata o non segnata' : 'dosi saltate o non segnate'}`, { size: 10, colore: GRIGIO });
     doc.y += 42;
     // Grafico: una barra per giorno (per settimana nei periodi lunghi) con la percentuale di dosi prese.

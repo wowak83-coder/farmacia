@@ -2,7 +2,7 @@
 import { rmSync, mkdirSync, copyFileSync, cpSync } from 'node:fs';
 
 const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', 'blocco.js', 'firebase-config.js', 'firebase-init.js',
-  'codici.js', 'catalogo.js', 'scanner.js', 'documenti.js', 'calcoli.js', 'archivio.js', 'pdf.js', 'rapporto.js', 'spazio.js', 'abbonamento.js', 'credenziali.js', 'esporta.js', 'contatti.js', 'farmacie.js',
+  'codici.js', 'catalogo.js', 'scanner.js', 'documenti.js', 'calcoli.js', 'archivio.js', 'pdf.js', 'rapporto.js', 'spazio.js', 'abbonamento.js', 'credenziali.js', 'esporta.js', 'contatti.js', 'farmacie.js', 'visorepdf.js',
   'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon.png'];
 
 rmSync('www', { recursive: true, force: true });
@@ -12,6 +12,8 @@ for (const f of files) copyFileSync(f, `www/${f}`);
 copyFileSync('node_modules/@capacitor/core/dist/index.js', 'www/vendor/capacitor-core.js');
 // Lettore di codici a barre / Data Matrix e catalogo AIFA (dentro l'app funzionano anche offline).
 cpSync('lib/zxing', 'www/lib/zxing', { recursive: true });
+// pdf.js: nelle app mostra tutte le pagine dei PDF (documenti allegati, foglietto illustrativo).
+cpSync('lib/pdfjs', 'www/lib/pdfjs', { recursive: true });
 cpSync('catalogo', 'www/catalogo', { recursive: true });
 // Elenco delle farmacie del Ministero (una per provincia): le farmacie vicine funzionano anche offline.
 cpSync('farmacie', 'www/farmacie', { recursive: true });

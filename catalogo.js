@@ -159,7 +159,7 @@ export function nomeBreve(v) {
 
 const UNITA = [
   [/COMPRESS|CPR\b/, 'compresse'], [/CAPSUL|CPS\b|PERLE/, 'capsule'], [/BUSTIN/, 'bustine'],
-  [/FIAL/, 'fiale'], [/CEROTT/, 'cerotti'], [/SUPPOST|OVUL|FLACONCIN|CONTENITOR|PASTIGL|CARAMELL/, 'pezzi']
+  [/FIAL/, 'fiale'], [/CEROTT/, 'cerotti'], [/EROGAZ|SPRUZZ|PUFF/, 'erogazioni'], [/SUPPOST|OVUL|FLACONCIN|CONTENITOR|PASTIGL|CARAMELL/, 'pezzi']
 ];
 
 // Quantità e unità dalla descrizione della confezione, es. "20 COMPRESSE" o "FLACONE DA 5 ML".
