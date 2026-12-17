@@ -117,6 +117,25 @@ export function nelComune(farmacie, scelta) {
   return farmacie.filter(f => normalizza(f.comune) === c);
 }
 // Filtra per nome o indirizzo dentro un elenco già caricato.
+// Ricerca per nome (anche con indirizzo o comune: "centrale milano", "comunale 3 via roma").
+// Tutte le parole devono comparire; prima quelle in cui il nome contiene la ricerca intera.
+// Con `pos` le altre si ordinano per distanza (posizione approssimativa = in fondo).
+export function cercaPerNome(farmacie, testo, { quante = 20, pos = null } = {}) {
+  const q = normalizza(testo);
+  const parole = q.split(' ').filter(Boolean);
+  if (!parole.length) return [];
+  const trovate = [];
+  for (const f of farmacie) {
+    const nome = normalizza(`${f.nomeRaw} ${nomeFarmacia(f)}`);
+    const tutto = `${nome} ${normalizza(`${f.indirizzo} ${f.frazione} ${f.comune}`)}`;
+    if (!parole.every(p => tutto.includes(p))) continue;
+    const km = pos && f.lat && f.lon && !f.approssimata ? distanzaKm(pos.lat, pos.lon, f.lat, f.lon) : null;
+    trovate.push({ ...f, km, _p: nome.includes(q) ? 0 : 1 });
+  }
+  trovate.sort((a, b) => a._p - b._p || (a.km ?? 1e9) - (b.km ?? 1e9) || nomeFarmacia(a).localeCompare(nomeFarmacia(b)));
+  return trovate.slice(0, quante).map(({ _p, ...f }) => f);
+}
+
 export function filtra(farmacie, testo) {
   const parole = normalizza(testo).split(' ').filter(Boolean);
   if (!parole.length) return farmacie;

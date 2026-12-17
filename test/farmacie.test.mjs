@@ -77,3 +77,20 @@ test('posizioni approssimative: segnate, senza distanza e dopo le altre (BUG-37)
   assert.ok(v.slice(0, 3).every(x => x.km > 0));
   assert.match(F.linkIndicazioni(f[0]), /Via%20Roma/);
 });
+
+test('ricerca per nome della farmacia', async () => {
+  const F = await import('../farmacie.js');
+  const f = [
+    [1, 'FARMACIA CENTRALE SNC', 'Piazza Duomo 1', '20100', 'MILANO', '', 45.4642, 9.19, 0],
+    [2, 'FARMACIA DEL CENTRO', 'Via Roma 2', '00100', 'ROMA', '', 41.9, 12.49, 0],
+    [3, 'ROSSI MARIO', 'Via Centrale 5', '20100', 'MILANO', '', 45.48, 9.2, 0],
+    [4, 'FARMACIA CENTRALE', 'Via Po 1', '10100', 'TORINO', '', 45.07, 7.68, 0]
+  ].map(r => F.daRiga(r));
+  assert.deepEqual(F.cercaPerNome(f, 'centrale').map(x => x.codice).slice(0, 2).sort(), [1, 4]);
+  assert.deepEqual(F.cercaPerNome(f, 'centrale').map(x => x.codice)[2], 3);
+  assert.deepEqual(F.cercaPerNome(f, 'centrale milano').map(x => x.codice), [1, 3]);
+  const v = F.cercaPerNome(f, 'centrale', { pos: { lat: 45.07, lon: 7.68 } });
+  assert.equal(v[0].codice, 4);
+  assert.ok(v[0].km < 1);
+  assert.deepEqual(F.cercaPerNome(f, ''), []);
+});
