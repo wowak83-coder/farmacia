@@ -829,6 +829,25 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: FARMACO AL BISOGNO (F-10) -->
+<div class="modal-overlay" id="modalBisogno" style="display:none" onclick="closeModalOutside(event,'modalBisogno')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="bsTitolo">Farmaco</div><button class="link-btn" onclick="closeModal('modalBisogno')">Annulla</button></div>
+    <div class="form-col">
+      <p class="note-text" style="margin:0 4px" id="bsDosaggio"></p>
+      <p class="note-text" style="margin:0 4px;font-weight:600" id="bsStato"></p>
+      <p class="note-text" style="margin:0 4px;color:var(--danger,#c0392b);font-weight:600" id="bsAvviso"></p>
+      <div class="field"><label for="bsMotivo">Perché (facoltativo)</label><input type="text" id="bsMotivo" maxlength="80" placeholder="Es. mal di testa, febbre 38,5"/></div>
+      <div class="specie-grid" id="bsMotivi"></div>
+      <div class="field"><label for="bsQuantita">Quantità</label><input type="text" inputmode="decimal" id="bsQuantita"/></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="bsSalva" onclick="salvaBisogno()">Segna come preso adesso</button>
+    </div>
+    <div id="bsUltime"></div>
+  </div>
+</div>
+
 <!-- MODAL: AVVISI IN FAMIGLIA -->
 <div class="modal-overlay" id="modalAvvisi" style="display:none" onclick="closeModalOutside(event,'modalAvvisi')">
   <div class="modal">
@@ -2751,7 +2770,7 @@ function sogliaMed(med){ return calc.sogliaMed(med); }
 function isScorteBassa(med){ return calc.isScorteBassa(med,terapie); }
 function ricettaChiesta(med){ return calc.ricettaGiaChiesta(med,oggiLocale()); }
 
-function testoGiorniScorte(g){ return g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
+function testoGiorniScorte(g){ return g===null?'sta finendo':g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
 const SINGOLARE={compresse:'compressa',capsule:'capsula',bustine:'bustina',fiale:'fiala',cerotti:'cerotto',pezzi:'pezzo',erogazioni:'erogazione'};
 function unitaTxt(n,u){ u=u||''; return (parseFloat(n)===1&&SINGOLARE[u])?SINGOLARE[u]:u; }
 function fmtNum(n){ return String(Math.round((parseFloat(n)||0)*10)/10).replace('.',','); }
@@ -2761,20 +2780,20 @@ function oggiLocale(){ const d=new Date();return `${d.getFullYear()}-${String(d.
 
 function renderScorteBanner(){
   const wrap=document.getElementById('scorteProattivoList');
-  const inEsaurimento=medicinali.filter(m=>isScorteBassa(m)).sort((a,b)=>giorniScorte(a)-giorniScorte(b));
+  const inEsaurimento=medicinali.filter(m=>isScorteBassa(m)).sort((a,b)=>(giorniScorte(a)??999)-(giorniScorte(b)??999));
   wrap.innerHTML=inEsaurimento.map(m=>{
     const g=giorniScorte(m);
     // Farmaci con ricetta: il primo passo è chiederla al medico, quindi l'avviso lo dice e apre la scheda.
     if(m.ricetta){
       const chiesta=ricettaChiesta(m);
       return `<button class="notice" onclick="apriDettaglio(${jsArg(m.id)})">
-      <span class="notice-icon ${g<=2&&!chiesta?'crit':''}">${ic(chiesta?'check':'rx','sm')}</span>
+      <span class="notice-icon ${g!==null&&g<=2&&!chiesta?'crit':''}">${ic(chiesta?'check':'rx','sm')}</span>
       <span class="row-main"><span class="notice-title" style="display:block">${chiesta?esc(m.nome)+' '+testoGiorniScorte(g):'Chiedi la ricetta per '+esc(m.nome)}</span><span class="notice-sub" style="display:block">${chiesta?'Ricetta chiesta il '+esc(fmtDateFull(m.ricettaChiesta))+' · aggiorna le scorte quando lo compri':testoGiorniScorte(g).replace(/^f/,'F')+' · calcolato dalle terapie'}</span></span>
       <span class="chev">${ic('chev','sm')}</span>
     </button>`;
     }
     return `<button class="notice" onclick="apriAggiornaScorte(${jsArg(m.id)})">
-      <span class="notice-icon ${g<=2?'crit':''}">${ic('box','sm')}</span>
+      <span class="notice-icon ${g!==null&&g<=2?'crit':''}">${ic('box','sm')}</span>
       <span class="row-main"><span class="notice-title" style="display:block">${esc(m.nome)} ${testoGiorniScorte(g)}</span><span class="notice-sub" style="display:block">Calcolato dalle terapie · tocca per aggiornare</span></span>
       <span class="chev">${ic('chev','sm')}</span>
     </button>`;
@@ -2811,7 +2830,7 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza'];
+const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno'];
 window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
@@ -2843,7 +2862,7 @@ function rigaMedicinale(m,conPrincipio){
   const s=getScadStatus(m.scadenza);
   const g=giorniScorte(m);
   let destra=pillScadenza(m);
-  if(!destra && isScorteBassa(m)) destra=`<span class="pill pill-warn">${g<=0?'Finito':g===1?'1 giorno':g+' giorni'}</span>`;
+  if(!destra && isScorteBassa(m)) destra=`<span class="pill pill-warn">${g===null?'Quasi finito':g<=0?'Finito':g===1?'1 giorno':g+' giorni'}</span>`;
   if(!destra) destra=`<span class="row-value">${m.scadenza?esc(fmtDate(m.scadenza)):''}</span>`;
   const reali=scorteReali(m);
   const qta=reali!==null?`${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}`:'';
@@ -3664,12 +3683,36 @@ function dettaglioDose(d){
 function dosiDiOggi(){
   return calc.dosiDelGiorno(terapie,medicinali,oggiLocale()).map(d=>({...d,dettaglio:dettaglioDose(d)}));
 }
+// Farmaci al bisogno delle terapie in corso (F-10): stato nelle ultime 24 ore e "Prendo ora".
+function vociBisogno(){
+  const oggi=oggiLocale(), out=[];
+  terapie.forEach(t=>{
+    if(!calc.terapiaPrevistaIl(t,oggi)) return;
+    (t.medicinali||[]).forEach(m=>{ if(m.bisogno) out.push({t,m,info:medicinali.find(x=>x.id===m.medId),st:calc.statoBisogno(t,m)}); });
+  });
+  return out;
+}
+function testoStatoBisogno(st){
+  const ore=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const quante=`${st.n24} di ${st.max} nelle ultime 24 ore`;
+  if(st.prossima) return `${quante} · di nuovo dalle ${ore(st.prossima)}${st.prossima.toDateString()!==new Date().toDateString()?' di domani':''}`;
+  return st.ultima?`${quante} · ultima alle ${ore(new Date(st.ultima.ts))}`:'Non ancora preso';
+}
+function htmlBisogno(){
+  const v=vociBisogno();
+  if(!v.length) return '';
+  return `<div class="section-title" style="margin:0">Al bisogno</div><div class="group">${v.map(({t,m,info,st})=>`<div class="dose">
+      <span class="dose-time" aria-hidden="true">${ic('plus','sm')}</span>
+      <span class="row-main"><span class="row-title" style="display:block">${esc(info?.nome||m.nome||'Farmaco')}</span><span class="row-sub" style="display:block;white-space:normal;${st.prossima?'color:var(--warn,#b4532a)':''}">${esc(testoStatoBisogno(st))}</span></span>
+      <button class="btn btn-soft btn-sm" style="height:40px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">Prendo ora</button>
+    </div>`).join('')}</div>`;
+}
 function renderOggi(){
   const wrap=document.getElementById('oggiWrap');
   const sub=document.getElementById('oggiSub');
   const dosi=dosiDiOggi();
   const data=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-  if(!dosi.length){ sub.textContent=`Oggi, ${data}`; wrap.innerHTML=''; return; }
+  if(!dosi.length){ sub.textContent=`Oggi, ${data}`; wrap.innerHTML=htmlBisogno(); return; }
   const prese=dosi.filter(d=>d.presa).length;
   sub.textContent=`Oggi, ${data} · ${prese} ${prese===1?'dose':'dosi'} su ${dosi.length}`;
   const adesso=new Date().toTimeString().slice(0,5);
@@ -3685,8 +3728,63 @@ function renderOggi(){
       ${next?'':`<button class="dose-check" aria-label="${d.presa?'Segna come non presa':'Segna come presa'}" onclick="segnaDose(${args})"><span>${d.presa?ic('check','xs'):''}</span></button>`}
       ${next?`<button class="btn btn-primary btn-sm dose-take" style="height:44px" onclick="segnaDose(${args})">Segna come presa</button>`:''}
     </div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>`+htmlBisogno();
 }
+
+// --- "Prendo ora" per un farmaco al bisogno ---
+let bisognoForm=null;
+window.apriBisogno=(terapiaId,medId)=>{
+  if(soloLettura()){ bloccoLetturaIl=Date.now(); mostraToast('Questo profilo è solo da vedere'); return; }
+  const t=terapie.find(x=>x.id===terapiaId); const m=(t?.medicinali||[]).find(x=>x.medId===medId&&x.bisogno);
+  if(!t||!m) return;
+  const info=medicinali.find(x=>x.id===medId);
+  const st=calc.statoBisogno(t,m);
+  bisognoForm={terapiaId,medId,forzato:false};
+  document.getElementById('bsTitolo').textContent=info?.nome||m.nome||'Farmaco';
+  document.getElementById('bsDosaggio').innerHTML=testoDosaggio(m,info);
+  document.getElementById('bsStato').textContent=testoStatoBisogno(st);
+  const avviso=st.superato?`Hai già raggiunto il massimo di ${st.max} in 24 ore indicato nella terapia.`
+    :st.troppoPresto?`Sono passate meno di ${fmtNum(st.intervallo)} ore dall'ultima volta.`:'';
+  const av=document.getElementById('bsAvviso');
+  av.textContent=avviso?avviso+' Se non sei sicuro, chiedi al medico o al farmacista prima di prenderlo.':'';
+  av.style.display=avviso?'':'none';
+  document.getElementById('bsQuantita').value=fmtNum(m.posQxDose||1).replace(',','.');
+  document.getElementById('bsMotivo').value='';
+  document.getElementById('bsMotivi').innerHTML=calc.motiviRecenti(terapie,medId).map(x=>`<button class="chip" onclick="document.getElementById('bsMotivo').value=${jsArg(x)}">${esc(x)}</button>`).join('');
+  const btn=document.getElementById('bsSalva');
+  btn.textContent=avviso?'Segna lo stesso':'Segna come preso adesso';
+  btn.className='btn btn-full '+(avviso?'btn-danger-soft':'btn-primary');
+  renderStoricoBisogno(t,medId);
+  openModal('modalBisogno');
+};
+function renderStoricoBisogno(t,medId){
+  const ultime=calc.preseAlBisogno(t,medId).slice(-5).reverse();
+  document.getElementById('bsUltime').innerHTML=ultime.length?`<div class="group-label">Ultime volte</div><div class="group">${ultime.map(x=>{
+    const d=new Date(x.ts);
+    return `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}))}, ${esc(d.toTimeString().slice(0,5))}</span><span class="row-sub" style="display:block">${esc([fmtNum(x.q),x.motivo].filter(Boolean).join(' · '))}</span></span><button class="btn-x" aria-label="Togli" onclick="togliPresaBisogno(${jsArg(t.id)},${jsArg(x.giorno)},${x.ts})">${ic('trash','sm')}</button></div>`;
+  }).join('')}</div>`:'';
+}
+window.salvaBisogno=async()=>{
+  if(!bisognoForm||!uid||!currentProfiloId) return;
+  const t=terapie.find(x=>x.id===bisognoForm.terapiaId); if(!t) return;
+  const q=parseFloat(String(document.getElementById('bsQuantita').value).replace(',','.'));
+  if(!(q>0)){ shake(document.getElementById('bsQuantita')); return; }
+  const adesso=new Date();
+  const bisogno=calc.aggiungiBisogno(t.bisogno,{giorno:oggiLocale(),m:bisognoForm.medId,q,ts:adesso.getTime(),motivo:document.getElementById('bsMotivo').value},oggiLocale());
+  const btn=document.getElementById('bsSalva'); btn.disabled=true;
+  try{ await updateDoc(doc(db,profiloPath(),'terapie',t.id),{bisogno}); closeModal('modalBisogno'); showToast(`Segnato alle ${adesso.toTimeString().slice(0,5)}`); }
+  catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+  finally{ btn.disabled=false; }
+};
+window.togliPresaBisogno=async(terapiaId,giorno,ts)=>{
+  const t=terapie.find(x=>x.id===terapiaId); if(!t) return;
+  if(!confirm('Togliere questa volta dall\'elenco?')) return;
+  try{
+    await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{bisogno:calc.togliBisogno(t.bisogno,giorno,ts)});
+    const t2={...t,bisogno:calc.togliBisogno(t.bisogno,giorno,ts)};
+    renderStoricoBisogno(t2,bisognoForm?.medId);
+  }catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+};
 // Segna o toglie una dose presa (oggi o, dallo storico, in un giorno passato).
 // Lo storico resta nella terapia per GIORNI_STORICO giorni.
 window.segnaDose = async (terapiaId, chiave, giorno) => {
@@ -3967,6 +4065,7 @@ const terapieAperte=new Set();
 window.cercaTerapie=()=>{ terQuery=document.getElementById('terCerca').value; renderTerapie(); };
 function azzeraRicercaTerapie(){ terQuery=''; const i=document.getElementById('terCerca'); if(i) i.value=''; }
 function testoDosaggio(m, medInfo){
+  if(m.bisogno) return `Al bisogno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))} per volta, al massimo ${esc(parseInt(m.maxGiorno)||calc.MAX_GIORNO_PREDEFINITO)} in 24 ore${parseFloat(m.intervalloOre)>0?` · almeno ${esc(fmtNum(m.intervalloOre))} ore tra una e l'altra`:''}${m.posIstr?' · '+esc(m.posIstr):''}`;
   return `${esc(m.posDosi)} ${parseFloat(m.posDosi)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}`;
 }
 function cardTerapia(t){
@@ -3980,7 +4079,7 @@ function cardTerapia(t){
       <div class="row-main">
         <div style="font-size:17px;font-weight:500">${esc(nome)}</div>
         <div class="row-sub">${testoDosaggio(m,medInfo)}</div>
-        <div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>
+        ${m.bisogno?`<button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">Prendo ora</button>`:`<div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>`}
       </div>
       <button class="btn-x" aria-label="Togli dalla terapia" onclick="removeMedFromTerapia(${jsArg(t.id)},${jsArg(m.medId)})">${ic('x','sm')}</button>
     </div>`;
@@ -4313,7 +4412,7 @@ async function salvaMedicinaleOra() {
     const { createdAt, ...modifiche }=dati;
     modifiche.lotto=document.getElementById('mLotto').value.trim().slice(0,500);
     // Quantità cambiata a mano: è la scorta di oggi, il calcolo dei consumi riparte da qui.
-    if(prima&&prima.quantita!==quantita) modifiche.dataAggiornaScorte=oggiLocale();
+    if(prima&&prima.quantita!==quantita){ modifiche.dataAggiornaScorte=oggiLocale(); modifiche.scorteTs=Date.now(); }
     setStatus('syncing','Salvo...');
     try{
       await updateDoc(doc(db,profiloPath(),'medicinali',medInModifica),modifiche);
@@ -4400,6 +4499,7 @@ window.salvaAggiornaScorte = async () => {
     await updateDoc(doc(db,profiloPath(),'medicinali',aggiornaScorteMedId),{
       quantita: nuovaQta,
       dataAggiornaScorte: oggiLocale(),
+      scorteTs: Date.now(),
       ricettaChiesta: null
     });
     setStatus('connected','Sincronizzato');
@@ -4444,7 +4544,8 @@ window.apriModificaTerapia = id => {
   terapiaForm={selectedMeds:{}};
   (t.medicinali||[]).forEach(m=>{
     const info=medicinali.find(x=>x.id===m.medId);
-    terapiaForm.selectedMeds[m.medId]={nome:info?.nome||m.nome||'',dosi:m.posDosi||1,qxDose:m.posQxDose||1,istr:m.posIstr||'',alarms:[...(m.alarms||[])]};
+    terapiaForm.selectedMeds[m.medId]={nome:info?.nome||m.nome||'',dosi:m.posDosi||1,qxDose:m.posQxDose||1,istr:m.posIstr||'',alarms:[...(m.alarms||[])],
+      bisogno:!!m.bisogno,maxGiorno:m.maxGiorno||calc.MAX_GIORNO_PREDEFINITO,intervalloOre:m.intervalloOre||''};
   });
   document.getElementById('tNome').value=t.nome||'';
   document.getElementById('tNote').value=t.note||'';
@@ -4463,7 +4564,7 @@ function renderTMedSelector(){
 window.toggleMedInForm = medId => {
   const medNome = medicinali.find(m=>m.id===medId)?.nome || '';
   if(terapiaForm.selectedMeds[medId]) delete terapiaForm.selectedMeds[medId];
-  else terapiaForm.selectedMeds[medId]={nome:medNome,dosi:1,qxDose:1,istr:'',alarms:[]};
+  else terapiaForm.selectedMeds[medId]={nome:medNome,dosi:1,qxDose:1,istr:'',alarms:[],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
   renderTMedDetails();
 };
 function renderTMedDetails(){
@@ -4474,9 +4575,25 @@ function renderTMedDetails(){
     selected.map(([medId,data])=>{
       const medInfo=medicinali.find(m=>m.id===medId);
       const alarmInputs=(data.alarms||[]).map((a,i)=>`<div class="alarm-input-row"><input type="time" value="${esc(a)}" onchange="updateFormAlarm(${jsArg(medId)},${i},this.value)"/><button class="btn-x" aria-label="Togli orario" onclick="removeFormAlarm(${jsArg(medId)},${i})">${ic('x','sm')}</button></div>`).join('');
+      const id=jsArg(medId);
+      const tipo=`<div class="seg" role="group" aria-label="Quando si prende" style="margin-bottom:4px">
+            <button class="${data.bisogno?'':'on'}" onclick="setBisognoForm(${id},false)">A orari fissi</button>
+            <button class="${data.bisogno?'on':''}" onclick="setBisognoForm(${id},true)">Al bisogno</button></div>`;
+      if(data.bisogno) return `<div class="med-detail-block">
+        <div class="med-detail-title">${esc(data.nome)}</div>
+        <div class="form-col">${tipo}
+          <div class="form-row">
+            <div class="field"><label>Massimo in 24 ore</label><input type="number" min="1" max="20" value="${esc(data.maxGiorno)}" onchange="updateFormField(${id},'maxGiorno',parseInt(this.value))"/></div>
+            <div class="field"><label>Quantità per volta</label><input type="number" min="0.5" step="0.5" value="${esc(data.qxDose)}" onchange="updateFormField(${id},'qxDose',parseFloat(this.value))"/></div>
+          </div>
+          <div class="field"><label>Ore minime tra due dosi (facoltativo)</label><input type="number" min="0" max="72" step="0.5" value="${esc(data.intervalloOre)}" placeholder="Es. 6" onchange="updateFormField(${id},'intervalloOre',this.value)"/></div>
+          <div class="field"><label>Istruzioni</label><input type="text" value="${esc(data.istr)}" placeholder="Es. se la febbre supera 38°" onchange="updateFormField(${id},'istr',this.value)"/></div>
+          <p class="note-text" style="margin:0">Niente promemoria: lo segni con "Prendo ora" quando lo prendi, e Cerottino ti avvisa se superi il massimo o se è troppo presto.</p>
+        </div>
+      </div>`;
       return `<div class="med-detail-block">
         <div class="med-detail-title">${esc(data.nome)}</div>
-        <div class="form-col">
+        <div class="form-col">${tipo}
           <div class="form-row">
             <div class="field"><label>Volte al giorno</label><input type="number" min="1" max="20" value="${esc(data.dosi)}" onchange="updateFormField(${jsArg(medId)},'dosi',parseFloat(this.value))"/></div>
             <div class="field"><label>Quantità per volta</label><input type="number" min="0.5" step="0.5" value="${esc(data.qxDose)}" onchange="updateFormField(${jsArg(medId)},'qxDose',parseFloat(this.value))"/></div>
@@ -4491,6 +4608,7 @@ function renderTMedDetails(){
       </div>`;
     }).join('');
 }
+window.setBisognoForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d.bisogno=!!on;renderTMedDetails();};
 window.updateFormField=(medId,field,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId][field]=value;};
 window.updateFormAlarm=(medId,idx,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId].alarms[idx]=value;};
 window.addFormAlarm=medId=>{if(terapiaForm.selectedMeds[medId]){terapiaForm.selectedMeds[medId].alarms.push('08:00');renderTMedDetails();}};
@@ -4509,7 +4627,12 @@ async function salvaTerapiaOra() {
   if(fine&&inizio&&fine<inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('La fine non può essere prima dell\'inizio');return;}
   const dosiValide=v=>{const n=parseFloat(v);return Number.isFinite(n)&&n>0?n:1;};
   const ordinaOrari=a=>[...new Set((a||[]).filter(Boolean))].sort();
-  const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>({medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)}));
+  const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>data.bisogno
+    // Al bisogno (F-10): niente orari, un massimo in 24 ore e, se serve, un intervallo minimo.
+    ? {medId,nome:data.nome,bisogno:true,posDosi:1,posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:[],
+       maxGiorno:Math.min(20,Math.max(1,parseInt(data.maxGiorno)||calc.MAX_GIORNO_PREDEFINITO)),
+       intervalloOre:Math.min(72,Math.max(0,parseFloat(String(data.intervalloOre).replace(',','.'))||0))}
+    : {medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)});
   const note=document.getElementById('tNote').value.trim();
   setStatus('syncing','Salvo...');
   try{
@@ -4519,13 +4642,13 @@ async function salvaTerapiaOra() {
       // Se cambia quanto si prende di un farmaco, le scorte di oggi restano quelle calcolate finora
       // e il conteggio riparte da qui con le dosi nuove (come quando si aggiornano le scorte a mano).
       const oggi=oggiLocale();
-      const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
+      const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=x.bisogno?'al bisogno':(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
       const cPrima=consumo(prima), cDopo=consumo({medicinali:medicinaliTerapia});
       const cambiati=new Set([...Object.keys(cPrima),...Object.keys(cDopo)].filter(id=>cPrima[id]!==cDopo[id]));
       if(prima&&(prima.inizio!==inizio||(prima.fine||null)!==(fine||null))) Object.keys({...cPrima,...cDopo}).forEach(id=>cambiati.add(id));
       cambiati.forEach(id=>{
         const med=medicinali.find(x=>x.id===id);
-        if(med&&med.quantita!=null) batch.update(doc(db,profiloPath(),'medicinali',id),{quantita:scorteReali(med),dataAggiornaScorte:oggi});
+        if(med&&med.quantita!=null) batch.update(doc(db,profiloPath(),'medicinali',id),{quantita:scorteReali(med),dataAggiornaScorte:oggi,scorteTs:Date.now()});
       });
       batch.update(doc(db,profiloPath(),'terapie',terInModifica),{nome,note,cronica,inizio,fine,medicinali:medicinaliTerapia});
       await batch.commit();

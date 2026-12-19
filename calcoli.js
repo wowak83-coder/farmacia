@@ -41,7 +41,7 @@ export function consumoGiornaliero(medId, terapie, adesso = new Date()) {
   terapie.forEach(t => {
     if (!terapiaInCorso(t, oggi)) return;
     (t.medicinali || []).forEach(m => {
-      if (m.medId === medId) tot += (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0);
+      if (m.medId === medId && !m.bisogno) tot += (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0);
     });
   });
   return tot;
@@ -55,7 +55,7 @@ export function unitaConsumateFinora(med, terapie, adesso = new Date()) {
   let tot = 0;
   terapie.forEach(t => {
     if (!t.inizio) return;
-    const alGiorno = (t.medicinali || []).filter(m => m.medId === med.id)
+    const alGiorno = (t.medicinali || []).filter(m => m.medId === med.id && !m.bisogno)
       .reduce((s, m) => s + (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0), 0);
     if (!alGiorno) return;
     const dal = med?.dataAggiornaScorte && med.dataAggiornaScorte > t.inizio ? med.dataAggiornaScorte : t.inizio;
@@ -65,11 +65,89 @@ export function unitaConsumateFinora(med, terapie, adesso = new Date()) {
     for (let g = dal; g <= ieri; g = aggiungiGiorni(g, 1)) if (terapiaPrevistaIl(tt, g)) giorni++;
     tot += alGiorno * giorni;
   });
-  return tot;
+  return tot + unitaBisognoFinora(med, terapie);
 }
 export function scorteReali(med, terapie, adesso = new Date()) {
   if (med.quantita === null || med.quantita === undefined || med.quantita === '') return null;
   return Math.max(0, parseFloat(med.quantita) - unitaConsumateFinora(med, terapie, adesso));
+}
+
+// ---- FARMACI AL BISOGNO (F-10) ----
+// Nella terapia, un farmaco con bisogno: true non ha orari: si prende quando serve, con un massimo
+// in 24 ore (maxGiorno) e un intervallo minimo (intervalloOre). Le volte in cui è stato preso stanno in
+//   bisogno: { "AAAA-MM-GG": [{ m: medId, q: quantità, ts: millisecondi, motivo: "mal di testa" }] }
+// Non contano nell'aderenza (non sono dosi previste) ma scalano le scorte.
+export const MAX_GIORNO_PREDEFINITO = 3;
+export function preseAlBisogno(t, medId = null) {
+  const out = [];
+  Object.entries(t?.bisogno || {}).forEach(([giorno, lista]) => (lista || []).forEach(x => {
+    if (x && (!medId || x.m === medId) && Number.isFinite(x.ts)) out.push({ ...x, giorno, terapiaId: t.id });
+  }));
+  return out.sort((a, b) => a.ts - b.ts);
+}
+// Unità prese al bisogno dopo l'ultimo aggiornamento delle scorte (scorteTs, o la data se è un dato di prima).
+export function unitaBisognoFinora(med, terapie) {
+  let tot = 0;
+  for (const t of terapie || []) for (const x of preseAlBisogno(t, med.id)) {
+    if (med.scorteTs ? x.ts <= med.scorteTs : (med.dataAggiornaScorte && x.giorno <= med.dataAggiornaScorte)) continue;
+    tot += parseFloat(x.q) || 0;
+  }
+  return tot;
+}
+// Stato di un farmaco al bisogno adesso: quante volte nelle ultime 24 ore, se si può prendere.
+export function statoBisogno(t, m, adesso = new Date()) {
+  const ora = adesso.getTime();
+  const max = Math.max(1, parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO);
+  const intervallo = Math.max(0, parseFloat(m.intervalloOre) || 0);
+  const prese = preseAlBisogno(t, m.medId).filter(x => x.ts <= ora);
+  const ultime24 = prese.filter(x => x.ts > ora - 86400000);
+  const ultima = prese.at(-1) || null;
+  // Si può riprendere quando è passato l'intervallo dall'ultima e quando la più vecchia delle ultime 24 ore esce dalla finestra.
+  let dalle = ultima && intervallo ? ultima.ts + intervallo * 3600000 : 0;
+  if (ultime24.length >= max) dalle = Math.max(dalle, ultime24[ultime24.length - max].ts + 86400000);
+  return {
+    max, intervallo, n24: ultime24.length, ultima,
+    troppoPresto: !!ultima && intervallo > 0 && ora < ultima.ts + intervallo * 3600000,
+    superato: ultime24.length >= max,
+    prossima: dalle > ora ? new Date(dalle) : null,
+  };
+}
+// Aggiunge una presa al bisogno e scarta i giorni più vecchi di GIORNI_STORICO.
+export function aggiungiBisogno(bisognoAttuale, { giorno, m, q, ts, motivo }, oggi) {
+  const limite = aggiungiGiorni(oggi, -GIORNI_STORICO);
+  const out = {};
+  Object.entries(bisognoAttuale || {}).forEach(([g, v]) => { if (g >= limite) out[g] = [...v]; });
+  const voce = { m, q: parseFloat(q) || 1, ts };
+  const mot = String(motivo || '').trim().slice(0, 80);
+  if (mot) voce.motivo = mot;
+  (out[giorno] || (out[giorno] = [])).push(voce);
+  return out;
+}
+export function togliBisogno(bisognoAttuale, giorno, ts) {
+  const out = { ...(bisognoAttuale || {}) };
+  const lista = (out[giorno] || []).filter(x => x.ts !== ts);
+  if (lista.length) out[giorno] = lista; else delete out[giorno];
+  return out;
+}
+// Motivi usati di recente per quel farmaco (i più frequenti prima): proposte rapide nel modulo.
+export function motiviRecenti(terapie, medId, max = 4) {
+  const conta = new Map();
+  for (const t of terapie || []) for (const x of preseAlBisogno(t, medId)) if (x.motivo) {
+    const k = x.motivo.trim(); conta.set(k, (conta.get(k) || 0) + 1);
+  }
+  return [...conta.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map(([k]) => k);
+}
+// Farmaco solo al bisogno: scorte basse quando non bastano per il massimo di un giorno.
+export function scorteBasseAlBisogno(med, terapie, adesso = new Date()) {
+  const s = scorteReali(med, terapie, adesso);
+  if (s === null) return false;
+  let soglia = 0;
+  for (const t of terapie || []) {
+    if (!terapiaInCorso(t, isoUtc(adesso))) continue;
+    for (const m of t.medicinali || []) if (m.medId === med.id && m.bisogno)
+      soglia = Math.max(soglia, (parseFloat(m.posQxDose) || 1) * (parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO));
+  }
+  return soglia > 0 && s <= soglia;
 }
 export function giorniScorte(med, terapie, adesso = new Date()) {
   const c = consumoGiornaliero(med.id, terapie, adesso);
@@ -80,7 +158,8 @@ export function giorniScorte(med, terapie, adesso = new Date()) {
 export function sogliaMed(med) { return med.soglia || 7; }
 export function isScorteBassa(med, terapie, adesso = new Date()) {
   const g = giorniScorte(med, terapie, adesso);
-  return g !== null && g <= sogliaMed(med);
+  if (g === null) return consumoGiornaliero(med.id, terapie, adesso) === 0 && scorteBasseAlBisogno(med, terapie, adesso);
+  return g <= sogliaMed(med);
 }
 
 // ---- RICETTA ----

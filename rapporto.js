@@ -3,7 +3,7 @@
 // Con Plus: periodi lunghi (6-12 mesi, grafico per settimana e tabella per mese)
 // e un solo PDF con più profili (creaRapportoFamigliaPdf).
 import { DocumentoPdf, larghezzaTesto, aCapo } from './pdf.js';
-import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero } from './calcoli.js';
+import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, MAX_GIORNO_PREDEFINITO } from './calcoli.js';
 
 const ACCENTO = '#1F6F55', GRIGIO = '#5F6863', CHIARO = '#9AA19D', LINEA = '#E6E8E5';
 const ROSSO = '#B02A20', AMBRA = '#8A5300';
@@ -126,7 +126,9 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
       const info = medicinali.find(x => x.id === m.medId);
       const nome = info?.nome || m.nome || 'Farmaco';
       const princ = info?.principio ? ` (${titolo(info.principio)})` : '';
-      const dose = `${m.posDosi} ${parseFloat(m.posDosi) === 1 ? 'volta' : 'volte'} al giorno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)}`;
+      const dose = m.bisogno
+        ? `Al bisogno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)} per volta, al massimo ${parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO} in 24 ore${parseFloat(m.intervalloOre) > 0 ? `, almeno ${num(m.intervalloOre)} ore tra una e l'altra` : ''}`
+        : `${m.posDosi} ${parseFloat(m.posDosi) === 1 ? 'volta' : 'volte'} al giorno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)}`;
       const orari = (m.alarms || []).length ? ` · ore ${[...m.alarms].sort().join(', ')}` : '';
       const istr = m.posIstr ? ` · ${m.posIstr}` : '';
       doc.y += 2;
@@ -186,6 +188,30 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
     });
   } else {
     doc.paragrafo('Nessuna dose con orario prevista nel periodo.', { colore: GRIGIO });
+  }
+
+  // Farmaci al bisogno (F-10): quante volte e perché, nel periodo. Non entrano nell'aderenza.
+  const alBisogno = [];
+  terapie.forEach(t => preseAlBisogno(t).forEach(x => { if (x.giorno >= dal && x.giorno <= oggi) alBisogno.push(x); }));
+  if (alBisogno.length) {
+    sezione('Farmaci presi al bisogno');
+    const perMed = new Map();
+    alBisogno.sort((a, b) => b.ts - a.ts).forEach(x => { if (!perMed.has(x.m)) perMed.set(x.m, []); perMed.get(x.m).push(x); });
+    perMed.forEach((lista, medId) => {
+      const info = medicinali.find(x => x.id === medId);
+      const giorniDistinti = new Set(lista.map(x => x.giorno)).size;
+      doc.spazio(30);
+      doc.paragrafo(`${info?.nome || 'Farmaco'}: ${lista.length} ${lista.length === 1 ? 'volta' : 'volte'} in ${giorniDistinti} ${giorniDistinti === 1 ? 'giorno' : 'giorni'}`, { size: 10, bold: true });
+      const motivi = new Map();
+      lista.forEach(x => { if (x.motivo) motivi.set(x.motivo, (motivi.get(x.motivo) || 0) + 1); });
+      if (motivi.size) doc.paragrafo('Motivi: ' + [...motivi.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} (${n})`).join(', '), { x: X + 10, larghezza: W - 10, size: 9, colore: GRIGIO });
+      if (!lungo) lista.slice(0, 20).forEach(x => {
+        const d = new Date(x.ts);
+        const ora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        doc.paragrafo(`${dataBreve(x.giorno)} ${ora} · ${num(x.q)} ${unita(x.q, info?.unita)}${x.motivo ? ' · ' + x.motivo : ''}`, { x: X + 10, larghezza: W - 10, size: 9, colore: GRIGIO });
+      });
+      doc.y += 6;
+    });
   }
 
   // Storico
