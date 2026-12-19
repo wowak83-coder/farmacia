@@ -1078,13 +1078,13 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="form-col">
       <div class="field"><label for="tNome">Nome della terapia</label><input type="text" id="tNome" placeholder="Es. Antibiotico dopo l'intervento"/></div>
       <div class="field"><label for="tNote">Indicazioni del medico</label><textarea id="tNote" rows="2" placeholder="Es. Prendere a stomaco pieno"></textarea></div>
-      <label class="check-row" for="tCronica"><input type="checkbox" id="tCronica" onchange="toggleCronica()"/>Terapia continuativa, senza data di fine</label>
+      <label class="check-row" for="tCronica"><input type="checkbox" id="tCronica" onchange="toggleCronica();aggiornaFasiForm()"/>Terapia continuativa, senza data di fine</label>
       <div class="form-row" id="tDateWrap">
-        <div class="field"><label for="tInizio">Inizio</label><input type="date" id="tInizio"/></div>
+        <div class="field"><label for="tInizio">Inizio</label><input type="date" id="tInizio" onchange="aggiornaFasiForm()"/></div>
         <div class="field"><label for="tFine">Fine</label><input type="date" id="tFine"/></div>
       </div>
       <div class="field" id="tInizioCronicaWrap" style="display:none">
-        <label for="tInizioCronica">Inizio</label><input type="date" id="tInizioCronica"/>
+        <label for="tInizioCronica">Inizio</label><input type="date" id="tInizioCronica" onchange="aggiornaFasiForm()"/>
       </div>
       <div class="section-title">Farmaci della terapia</div>
       <div id="tMedSelectorWrap"></div>
@@ -2672,7 +2672,7 @@ function riprogrammaNotificheNative() {
           const t = d.data();
           if (!t.attiva || t.archiviata) return;
           if (!t.cronica && t.fine && t.fine < oggi) return;
-          (t.medicinali || []).forEach(m => (m.alarms || []).forEach(orario => {
+          (t.medicinali || []).map(m0 => calc.medIl(t, m0, oggi)).forEach(m => (m.alarms || []).forEach(orario => {
             const [hour, minute] = String(orario).split(':').map(Number);
             if (!Number.isInteger(hour) || !Number.isInteger(minute)) return;
             if (!dettagli) {
@@ -4064,8 +4064,16 @@ window.esportaPdf = async () => {
 const terapieAperte=new Set();
 window.cercaTerapie=()=>{ terQuery=document.getElementById('terCerca').value; renderTerapie(); };
 function azzeraRicercaTerapie(){ terQuery=''; const i=document.getElementById('terCerca'); if(i) i.value=''; }
-function testoDosaggio(m, medInfo){
+function testoDosaggio(m, medInfo, t){
   if(m.bisogno) return `Al bisogno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))} per volta, al massimo ${esc(parseInt(m.maxGiorno)||calc.MAX_GIORNO_PREDEFINITO)} in 24 ore${parseFloat(m.intervalloOre)>0?` · almeno ${esc(fmtNum(m.intervalloOre))} ore tra una e l'altra`:''}${m.posIstr?' · '+esc(m.posIstr):''}`;
+  if(m.fasi?.length&&t){
+    const f=calc.faseIl(t,m,oggiLocale()), u=medInfo?.unita;
+    const scala=m.fasi.map(x=>fmtNum(x.q)).join(' → ');
+    const tot=m.fasi.reduce((s,x)=>s+(parseInt(x.giorni)||1),0);
+    const ora=!f||f.indice<0?'non ancora iniziata':!f.fase?'fasi concluse'
+      :`oggi fase ${f.indice+1} di ${m.fasi.length}, giorno ${f.giorno} di ${f.giorni}: ${fmtNum(f.fase.q)} ${unitaTxt(f.fase.q,u)}${(f.fase.orari||m.alarms||[]).length?' alle '+(f.fase.orari||m.alarms).join(', '):''}`;
+    return `A scalare · ${esc(scala)} ${esc(unitaTxt(2,u))} in ${tot} giorni · ${esc(ora)}${m.posIstr?' · '+esc(m.posIstr):''}`;
+  }
   return `${esc(m.posDosi)} ${parseFloat(m.posDosi)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}`;
 }
 function cardTerapia(t){
@@ -4078,7 +4086,7 @@ function cardTerapia(t){
     return `<div class="t-med-row">
       <div class="row-main">
         <div style="font-size:17px;font-weight:500">${esc(nome)}</div>
-        <div class="row-sub">${testoDosaggio(m,medInfo)}</div>
+        <div class="row-sub">${testoDosaggio(m,medInfo,t)}</div>
         ${m.bisogno?`<button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">Prendo ora</button>`:`<div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>`}
       </div>
       <button class="btn-x" aria-label="Togli dalla terapia" onclick="removeMedFromTerapia(${jsArg(t.id)},${jsArg(m.medId)})">${ic('x','sm')}</button>
@@ -4206,7 +4214,7 @@ function renderTerArchivio(){
     const orari=(m.alarms||[]).length?`Alle ${(m.alarms||[]).map(esc).join(', ')}`:'';
     return `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main">
       <span class="row-title" style="display:block;white-space:normal">${esc(info?.nome||m.nome||'Farmaco')}</span>
-      <span class="row-sub" style="display:block">${testoDosaggio(m,info)}</span>
+      <span class="row-sub" style="display:block">${testoDosaggio(m,info,t)}</span>
       ${orari?`<span class="row-sub" style="display:block">${orari}</span>`:''}
       ${info?'':'<span class="row-sub" style="display:block;color:var(--faint)">Non è più nell\'armadietto</span>'}
     </span></div>`;
@@ -4545,7 +4553,8 @@ window.apriModificaTerapia = id => {
   (t.medicinali||[]).forEach(m=>{
     const info=medicinali.find(x=>x.id===m.medId);
     terapiaForm.selectedMeds[m.medId]={nome:info?.nome||m.nome||'',dosi:m.posDosi||1,qxDose:m.posQxDose||1,istr:m.posIstr||'',alarms:[...(m.alarms||[])],
-      bisogno:!!m.bisogno,maxGiorno:m.maxGiorno||calc.MAX_GIORNO_PREDEFINITO,intervalloOre:m.intervalloOre||''};
+      bisogno:!!m.bisogno,maxGiorno:m.maxGiorno||calc.MAX_GIORNO_PREDEFINITO,intervalloOre:m.intervalloOre||'',
+      fasi:(m.fasi||[]).map(f=>({giorni:f.giorni,q:f.q,orari:Array.isArray(f.orari)?[...f.orari]:[...(m.alarms||[])]}))};
   });
   document.getElementById('tNome').value=t.nome||'';
   document.getElementById('tNote').value=t.note||'';
@@ -4594,7 +4603,7 @@ function renderTMedDetails(){
       return `<div class="med-detail-block">
         <div class="med-detail-title">${esc(data.nome)}</div>
         <div class="form-col">${tipo}
-          <div class="form-row">
+          <div class="form-row" style="${data.fasi?.length?'display:none':''}">
             <div class="field"><label>Volte al giorno</label><input type="number" min="1" max="20" value="${esc(data.dosi)}" onchange="updateFormField(${jsArg(medId)},'dosi',parseFloat(this.value))"/></div>
             <div class="field"><label>Quantità per volta</label><input type="number" min="0.5" step="0.5" value="${esc(data.qxDose)}" onchange="updateFormField(${jsArg(medId)},'qxDose',parseFloat(this.value))"/></div>
           </div>
@@ -4604,15 +4613,55 @@ function renderTMedDetails(){
             <div id="alarms-${esc(medId)}">${alarmInputs}</div>
             <button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="addFormAlarm(${jsArg(medId)})">${ic('plus','xs')}Aggiungi orario</button>
           </div>
+          ${htmlFasiForm(medId,data)}
         </div>
       </div>`;
     }).join('');
 }
+// Terapia a scalare (F-11): fasi una dopo l'altra dall'inizio della terapia, ognuna con giorni, quantità e orari.
+function htmlFasiForm(medId,data){
+  const id=jsArg(medId), fasi=data.fasi||[];
+  const sw=`<label class="toggle-row" style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" ${fasi.length?'checked':''} onchange="setScalareForm(${id},this.checked)"/><span><b>A scalare</b><span class="row-sub" style="display:block">La dose cambia a fasi (es. 2 compresse per 5 giorni, poi 1 per 5 giorni)</span></span></label>`;
+  if(!fasi.length) return `<div>${sw}</div>`;
+  const orari=[...(data.alarms||[])].filter(Boolean).sort();
+  let dal=document.getElementById('tCronica')?.checked?document.getElementById('tInizioCronica').value:document.getElementById('tInizio').value;
+  const righe=fasi.map((f,i)=>{
+    const inizioFase=dal?dal:'';
+    const n=Math.max(1,parseInt(f.giorni)||1);
+    if(dal) dal=calc.aggiungiGiorni(dal,n);
+    const chips=orari.length?orari.map(o=>`<button class="chip ${f.orari.includes(o)?'active':''}" aria-pressed="${f.orari.includes(o)}" onclick="toggleOrarioFase(${id},${i},${jsArg(o)})">${esc(o)}</button>`).join(''):'<span class="row-sub">Aggiungi prima gli orari qui sopra</span>';
+    return `<div class="group" style="padding:10px 12px;margin-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>Fase ${i+1}</b>${inizioFase?`<span class="row-sub">dal ${esc(fmtGiorno(inizioFase))}</span>`:''}${fasi.length>1?`<button class="btn-x" aria-label="Togli fase ${i+1}" onclick="togliFase(${id},${i})">${ic('x','sm')}</button>`:''}</div>
+      <div class="form-row">
+        <div class="field"><label>Giorni</label><input type="number" min="1" max="365" value="${esc(f.giorni)}" onchange="updateFase(${id},${i},'giorni',this.value)"/></div>
+        <div class="field"><label>Quantità per volta</label><input type="number" min="0.25" step="0.25" value="${esc(f.q)}" onchange="updateFase(${id},${i},'q',this.value)"/></div>
+      </div>
+      <div class="alarm-chips" style="margin-top:6px">${chips}</div>
+    </div>`;
+  }).join('');
+  const fine=calc.fineFasi(document.getElementById('tCronica')?.checked?document.getElementById('tInizioCronica').value:document.getElementById('tInizio').value,{fasi});
+  return `<div>${sw}${righe}
+    ${fasi.length<calc.MAX_FASI?`<button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="aggiungiFase(${id})">${ic('plus','xs')}Aggiungi fase</button>`:''}
+    <p class="note-text" style="margin:8px 0 0">${fine?`Ultima dose il ${esc(fmtGiorno(fine))}. `:''}Le fasi partono dall'inizio della terapia; le pause non le spostano.</p></div>`;
+}
+window.aggiornaFasiForm=()=>{if(Object.values(terapiaForm?.selectedMeds||{}).some(d=>d.fasi?.length))renderTMedDetails();};
+window.setScalareForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;
+  const tutti=[...(d.alarms||[])].filter(Boolean);
+  d.fasi=on?[{giorni:5,q:d.qxDose||1,orari:[...tutti]},{giorni:5,q:Math.max(0.25,(d.qxDose||1)/2),orari:[...tutti]}]:[];
+  renderTMedDetails();};
+window.aggiungiFase=medId=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;const u=d.fasi.at(-1);
+  d.fasi.push({giorni:u?.giorni||5,q:u?Math.max(0.25,u.q/2):1,orari:[...(u?.orari||d.alarms||[])]});renderTMedDetails();};
+window.togliFase=(medId,i)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d.fasi.splice(i,1);renderTMedDetails();};
+window.updateFase=(medId,i,campo,v)=>{const f=terapiaForm.selectedMeds[medId]?.fasi?.[i];if(!f)return;
+  const n=parseFloat(String(v).replace(',','.'));f[campo]=campo==='giorni'?Math.min(365,Math.max(1,Math.round(n)||1)):(n>0?n:f[campo]);renderTMedDetails();};
+window.toggleOrarioFase=(medId,i,o)=>{const f=terapiaForm.selectedMeds[medId]?.fasi?.[i];if(!f)return;
+  f.orari=f.orari.includes(o)?f.orari.filter(x=>x!==o):[...f.orari,o];renderTMedDetails();};
 window.setBisognoForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d.bisogno=!!on;renderTMedDetails();};
 window.updateFormField=(medId,field,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId][field]=value;};
-window.updateFormAlarm=(medId,idx,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId].alarms[idx]=value;};
-window.addFormAlarm=medId=>{if(terapiaForm.selectedMeds[medId]){terapiaForm.selectedMeds[medId].alarms.push('08:00');renderTMedDetails();}};
-window.removeFormAlarm=(medId,idx)=>{if(terapiaForm.selectedMeds[medId]){terapiaForm.selectedMeds[medId].alarms.splice(idx,1);renderTMedDetails();}};
+window.updateFormAlarm=(medId,idx,value)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;const prima=d.alarms[idx];d.alarms[idx]=value;
+  if(d.fasi?.length){d.fasi.forEach(f=>{f.orari=f.orari.map(o=>o===prima?value:o);});renderTMedDetails();}};
+window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d){d.alarms.push('08:00');(d.fasi||[]).forEach(f=>{if(!f.orari.includes('08:00'))f.orari.push('08:00');});renderTMedDetails();}};
+window.removeFormAlarm=(medId,idx)=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=d.alarms[idx];d.alarms.splice(idx,1);if(!d.alarms.includes(o))(d.fasi||[]).forEach(f=>{f.orari=f.orari.filter(x=>x!==o);});renderTMedDetails();}};
 
 window.salvaTerapia = () => unSalvataggio('ter','tSalva',salvaTerapiaOra);
 async function salvaTerapiaOra() {
@@ -4622,7 +4671,7 @@ async function salvaTerapiaOra() {
   if(!uid||!currentProfiloId)return;
   const cronica=document.getElementById('tCronica').checked;
   const inizio=cronica?document.getElementById('tInizioCronica').value:document.getElementById('tInizio').value;
-  const fine=cronica?null:document.getElementById('tFine').value;
+  let fine=cronica?null:document.getElementById('tFine').value;
   if(!inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('Indica la data di inizio');return;}
   if(fine&&inizio&&fine<inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('La fine non può essere prima dell\'inizio');return;}
   const dosiValide=v=>{const n=parseFloat(v);return Number.isFinite(n)&&n>0?n:1;};
@@ -4632,7 +4681,15 @@ async function salvaTerapiaOra() {
     ? {medId,nome:data.nome,bisogno:true,posDosi:1,posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:[],
        maxGiorno:Math.min(20,Math.max(1,parseInt(data.maxGiorno)||calc.MAX_GIORNO_PREDEFINITO)),
        intervalloOre:Math.min(72,Math.max(0,parseFloat(String(data.intervalloOre).replace(',','.'))||0))}
+    : data.fasi?.length
+    // A scalare (F-11): orari del farmaco, e per ogni fase giorni, quantità e quali orari valgono.
+    ? (()=>{const alarms=ordinaOrari(data.alarms);
+        const fasi=data.fasi.slice(0,calc.MAX_FASI).map(f=>({giorni:Math.min(365,Math.max(1,parseInt(f.giorni)||1)),q:dosiValide(f.q),orari:ordinaOrari(f.orari).filter(o=>alarms.includes(o))}));
+        return {medId,nome:data.nome,posDosi:fasi[0].orari.length,posQxDose:fasi[0].q,posIstr:data.istr||'',alarms,fasi};})()
     : {medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)});
+  if(medicinaliTerapia.some(m=>m.fasi&&!m.alarms.length)){shake(document.querySelector('#modalTerapia .modal'));showToast('Aggiungi almeno un orario al farmaco a scalare');return;}
+  // Senza una data di fine, una terapia solo a scalare finisce con l'ultima fase.
+  if(!cronica&&!fine&&medicinaliTerapia.length&&medicinaliTerapia.every(m=>m.fasi)) fine=medicinaliTerapia.map(m=>calc.fineFasi(inizio,m)).sort().at(-1);
   const note=document.getElementById('tNote').value.trim();
   setStatus('syncing','Salvo...');
   try{
@@ -4642,7 +4699,7 @@ async function salvaTerapiaOra() {
       // Se cambia quanto si prende di un farmaco, le scorte di oggi restano quelle calcolate finora
       // e il conteggio riparte da qui con le dosi nuove (come quando si aggiornano le scorte a mano).
       const oggi=oggiLocale();
-      const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=x.bisogno?'al bisogno':(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
+      const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=x.bisogno?'al bisogno':x.fasi?.length?JSON.stringify(x.fasi)+(x.alarms||[]).join():(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
       const cPrima=consumo(prima), cDopo=consumo({medicinali:medicinaliTerapia});
       const cambiati=new Set([...Object.keys(cPrima),...Object.keys(cDopo)].filter(id=>cPrima[id]!==cDopo[id]));
       if(prima&&(prima.inizio!==inizio||(prima.fine||null)!==(fine||null))) Object.keys({...cPrima,...cDopo}).forEach(id=>cambiati.add(id));

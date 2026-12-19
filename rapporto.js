@@ -126,7 +126,10 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
       const info = medicinali.find(x => x.id === m.medId);
       const nome = info?.nome || m.nome || 'Farmaco';
       const princ = info?.principio ? ` (${titolo(info.principio)})` : '';
-      const dose = m.bisogno
+      const giorniFasi = (m.fasi || []).reduce((a, f) => a + (parseInt(f.giorni) || 1), 0);
+      const dose = m.fasi?.length
+        ? `A scalare in ${giorniFasi} giorni: ` + m.fasi.map((f, i) => `fase ${i + 1} ${parseInt(f.giorni) || 1} gg, ${num(f.q)} ${unita(f.q, info?.unita)} ${(Array.isArray(f.orari) ? f.orari : m.alarms || []).length} ${(Array.isArray(f.orari) ? f.orari : m.alarms || []).length === 1 ? 'volta' : 'volte'} al giorno`).join('; ')
+        : m.bisogno
         ? `Al bisogno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)} per volta, al massimo ${parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO} in 24 ore${parseFloat(m.intervalloOre) > 0 ? `, almeno ${num(m.intervalloOre)} ore tra una e l'altra` : ''}`
         : `${m.posDosi} ${parseFloat(m.posDosi) === 1 ? 'volta' : 'volte'} al giorno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)}`;
       const orari = (m.alarms || []).length ? ` · ore ${[...m.alarms].sort().join(', ')}` : '';
