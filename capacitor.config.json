@@ -24,6 +24,12 @@
     "SystemBars": {
       "insetsHandling": "css",
       "style": "LIGHT"
+    },
+    "FirebaseMessaging": {
+      "presentationOptions": [
+        "alert",
+        "sound"
+      ]
     }
   },
   "experimental": {
@@ -32,6 +38,9 @@
         "swiftToolsVersion": "6.1",
         "packageOptions": {
           "@capacitor-firebase/authentication": {
+            "symlink": true
+          },
+          "@capacitor-firebase/messaging": {
             "symlink": true
           }
         },

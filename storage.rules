@@ -3,7 +3,8 @@ rules_version = '2';
 // Regole di sicurezza di Cloud Storage per Cerottino (allegati dei documenti sanitari).
 // Struttura dei file:
 //   users/{uid}/profili/{profiloId}/documenti/{docId}/{idCasuale}.jpg|.pdf
-// Ogni utente legge, carica e cancella SOLO i propri file.
+// Ogni utente legge, carica e cancella SOLO i propri file, più quelli dei profili che altri
+// condividono con lui (F-02): li legge se è membro, li carica e cancella se ha il ruolo 'modifica'.
 // Solo immagini e PDF, al massimo 15 MB ciascuno. I file non si sovrascrivono.
 // Ogni file deve essere "prenotato" prima in Firestore (users/{uid}/allegati/{id}): è così che
 // vale il limite di spazio del piano gratuito / Plus. Serve il permesso "Firestore da Storage"
@@ -30,11 +31,21 @@ service firebase.storage {
       return /databases/(default)/documents/users/$(userId)/allegati/$(fileId.split('[.]')[0]);
     }
 
+    function membri(userId, profiloId) {
+      return firestore.get(/databases/(default)/documents/users/$(userId)/profili/$(profiloId)).data.get('membri', {});
+    }
+    function puoLeggere(userId, profiloId) {
+      return isOwner(userId) || (request.auth != null && emailOk() && request.auth.uid in membri(userId, profiloId));
+    }
+    function puoScrivere(userId, profiloId) {
+      return isOwner(userId) || (request.auth != null && emailOk() && membri(userId, profiloId).get(request.auth.uid, '') == 'modifica');
+    }
+
     match /users/{userId}/profili/{profiloId}/documenti/{docId}/{fileId} {
-      allow delete: if isOwner(userId);
+      allow delete: if puoScrivere(userId, profiloId);
       // Si legge solo un file ancora "prenotato": liberare lo spazio senza cancellare il file non serve a nulla.
-      allow read: if isOwner(userId) && firestore.exists(prenotazione(userId, fileId));
-      allow create: if isOwner(userId)
+      allow read: if puoLeggere(userId, profiloId) && firestore.exists(prenotazione(userId, fileId));
+      allow create: if puoScrivere(userId, profiloId)
         && fileId.matches('^[0-9a-f]{20}[.](jpg|pdf)$')
         && request.resource.size > 0
         && request.resource.size <= 15 * 1024 * 1024

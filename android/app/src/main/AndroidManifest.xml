@@ -26,6 +26,10 @@
 
         </activity>
 
+        <!-- Notifiche push (avviso di dose saltata): stessa icona dei promemoria -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_cerottino" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/cerottino_notifica" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
