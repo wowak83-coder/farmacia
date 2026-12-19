@@ -38,11 +38,13 @@ export const storage = getStorage(app);
 // Filesystem e Share servono per salvare e condividere il PDF per il medico.
 // NativeBiometric: blocco con Face ID / Touch ID / impronta. PrivacyScreen: nasconde i dati nell'elenco app aperte.
 // App: tasto "Indietro" di Android.
-let FirebaseAuthentication = null, LocalNotifications = null, Filesystem = null, Share = null,
+let FirebaseAuthentication = null, FirebaseMessaging = null, LocalNotifications = null, Filesystem = null, Share = null,
   NativeBiometric = null, PrivacyScreen = null, App = null;
 if (isNative) {
   const { registerPlugin } = await import('./vendor/capacitor-core.js');
   FirebaseAuthentication = registerPlugin('FirebaseAuthentication');
+  // Notifiche push (avviso di dose saltata, F-03).
+  FirebaseMessaging = registerPlugin('FirebaseMessaging');
   LocalNotifications = registerPlugin('LocalNotifications');
   Filesystem = registerPlugin('Filesystem');
   Share = registerPlugin('Share');
@@ -50,4 +52,4 @@ if (isNative) {
   PrivacyScreen = registerPlugin('PrivacyScreen');
   App = registerPlugin('App');
 }
-export { FirebaseAuthentication, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App };
+export { FirebaseAuthentication, FirebaseMessaging, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App };

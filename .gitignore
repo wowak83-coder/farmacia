@@ -20,3 +20,8 @@ android/keystore.properties
 *.keystore
 # Ultimo numero di versione caricato sul Play Store (lo aggiorna npm run android:release).
 android/versione-play.properties
+
+# Copiati dalla radice al deploy delle Cloud Functions (firebase.json)
+functions/avvisi.js
+functions/calcoli.js
+functions/node_modules/

@@ -520,8 +520,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div class="modal">
     <div class="modal-head"><div class="modal-title">Profili</div><button class="link-btn" onclick="closeModal('modalProfili')">Fine</button></div>
     <div class="group" id="profileList"></div>
+    <div id="profiliCondivisiWrap"></div>
     <div class="modal-actions">
       <button class="btn btn-soft btn-full" onclick="closeModal('modalProfili');apriProfilo(null)">Nuovo profilo</button>
+      <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" onclick="apriCodice()">Ho un codice di invito</button>
       <p class="note-text" id="profiliLimite" style="text-align:center;margin-top:0"></p>
     </div>
   </div>
@@ -555,6 +557,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="closeModal('modalImpostazioni');openModal('modalAvvisi')"><span class="row-main"><span class="row-title" style="display:block">Avvisi in famiglia</span><span class="row-sub" style="display:block;white-space:normal">Notifica se una dose non è segnata, promemoria dei profili condivisi</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="scegliImport()" id="btnImportaDati"><span class="row-main"><span class="row-title" style="display:block">Importa i dati da una copia</span><span class="row-sub" style="display:block;white-space:normal" id="importaStato">Rimette lo ZIP di "Esporta tutti i miei dati", anche in un account nuovo</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <input type="file" id="fileImport" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="importaDati(this)"/>
       <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="row" href="mailto:info@cerottino.it?subject=Assistenza%20Cerottino"><span class="row-main"><span class="row-title" style="display:block">Scrivi all'assistenza</span><span class="row-sub" style="display:block;white-space:normal">info@cerottino.it · non mandarci dati sanitari</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
@@ -762,7 +767,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <p class="note-text" id="eliminaNotaPlus" style="display:none"></p>
     <div class="group-label">Prima di eliminare</div>
     <div class="group">
-      <button class="row" onclick="esportaDati('btnEsportaPrima','esportaStatoPrima')" id="btnEsportaPrima"><span class="row-main"><span class="row-title" style="display:block">Scarica una copia dei tuoi dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStatoPrima">File ZIP con profili, farmaci, terapie, documenti e allegati. Dopo l'eliminazione non sarà più possibile.</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="esportaDati('btnEsportaPrima','esportaStatoPrima')" id="btnEsportaPrima"><span class="row-main"><span class="row-title" style="display:block">Scarica una copia dei tuoi dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStatoPrima">File ZIP con profili, farmaci, terapie, documenti e allegati. Dopo l'eliminazione non potrai più scaricarla, ma potrai reimportarla in un account nuovo.</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <label class="check-row" for="chkElimina" style="margin-top:16px"><input type="checkbox" id="chkElimina" onchange="document.getElementById('btnEliminaAccount').disabled=!this.checked"/>Ho capito, voglio eliminare tutto</label>
     <div class="modal-actions">
@@ -812,8 +817,82 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         <div class="color-grid" id="colorGrid"></div>
       </div>
     </div>
+    <div id="pFamiglia" style="display:none">
+      <div class="group-label">Condiviso in famiglia</div>
+      <div class="group" id="pMembri"></div>
+      <button class="btn btn-plain btn-full btn-sm" style="margin-top:4px" onclick="apriInvito()">Invita un familiare</button>
+      <p class="note-text">Chi inviti vede questo profilo sul suo telefono, con il suo account. I dati restano nel tuo account e puoi toglierlo quando vuoi.</p>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-primary btn-full" id="pSalva" onclick="salvaProfiloNuovo()">Crea profilo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: FARMACO AL BISOGNO (F-10) -->
+<div class="modal-overlay" id="modalBisogno" style="display:none" onclick="closeModalOutside(event,'modalBisogno')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="bsTitolo">Farmaco</div><button class="link-btn" onclick="closeModal('modalBisogno')">Annulla</button></div>
+    <div class="form-col">
+      <p class="note-text" style="margin:0 4px" id="bsDosaggio"></p>
+      <p class="note-text" style="margin:0 4px;font-weight:600" id="bsStato"></p>
+      <p class="note-text" style="margin:0 4px;color:var(--danger,#c0392b);font-weight:600" id="bsAvviso"></p>
+      <div class="field"><label for="bsMotivo">Perché (facoltativo)</label><input type="text" id="bsMotivo" maxlength="80" placeholder="Es. mal di testa, febbre 38,5"/></div>
+      <div class="specie-grid" id="bsMotivi"></div>
+      <div class="field"><label for="bsQuantita">Quantità</label><input type="text" inputmode="decimal" id="bsQuantita"/></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="bsSalva" onclick="salvaBisogno()">Segna come preso adesso</button>
+    </div>
+    <div id="bsUltime"></div>
+  </div>
+</div>
+
+<!-- MODAL: AVVISI IN FAMIGLIA -->
+<div class="modal-overlay" id="modalAvvisi" style="display:none" onclick="closeModalOutside(event,'modalAvvisi')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Avvisi in famiglia</div><button class="link-btn" onclick="closeModal('modalAvvisi')">Fine</button></div>
+    <p class="note-text" style="margin:0 4px 12px" id="avvSpiega"></p>
+    <div id="avvLista"></div>
+    <p class="note-text" style="margin:12px 4px 0">L'avviso dice solo il nome del profilo e l'orario, mai il farmaco. Passa dai servizi di notifica di Apple o Google, come tutte le notifiche push.</p>
+  </div>
+</div>
+
+<!-- MODAL: INVITA UN FAMILIARE -->
+<div class="modal-overlay" id="modalInvito" style="display:none" onclick="closeModalOutside(event,'modalInvito')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="invTitolo">Invita un familiare</div><button class="link-btn" onclick="closeModal('modalInvito')">Fine</button></div>
+    <div class="form-col">
+      <p class="note-text" style="margin:0 4px 12px" id="invSpiega"></p>
+      <div class="seg" role="group" aria-label="Cosa può fare">
+        <button id="invModifica" class="on" onclick="setRuoloInvito('modifica')">Può modificare</button>
+        <button id="invLettura" onclick="setRuoloInvito('lettura')">Solo da vedere</button>
+      </div>
+      <p class="note-text" style="margin:8px 4px 12px" id="invRuolo"></p>
+      <div id="invCodiceWrap" style="display:none;text-align:center">
+        <div style="font-size:30px;font-weight:700;letter-spacing:4px;margin:8px 0" id="invCodice"></div>
+        <p class="note-text" style="margin:0 4px 12px">Vale 7 giorni e si usa una volta sola. Chi lo riceve apre Cerottino → Profili → "Ho un codice di invito".</p>
+      </div>
+      <p class="note-text" style="color:var(--danger,#c0392b);margin:0 4px" id="invErr"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="invCrea" onclick="creaInvito()">Crea il codice di invito</button>
+      <button class="btn btn-primary btn-full" id="invCondividi" style="display:none" onclick="condividiInvito()">Manda l'invito</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CODICE DI INVITO -->
+<div class="modal-overlay" id="modalCodice" style="display:none" onclick="closeModalOutside(event,'modalCodice')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Codice di invito</div><button class="link-btn" onclick="closeModal('modalCodice')">Annulla</button></div>
+    <div class="form-col">
+      <div class="field"><label for="codInput">Codice</label><input type="text" id="codInput" placeholder="Es. ABCD2345" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="codiceCambiato()"/></div>
+      <p class="note-text" style="margin:0 4px 12px" id="codRiepilogo">Scrivi il codice che ti ha mandato un familiare: vedrai il suo profilo insieme ai tuoi.</p>
+      <p class="note-text" style="color:var(--danger,#c0392b);margin:0 4px" id="codErr"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="codContinua" onclick="continuaCodice()">Continua</button>
     </div>
   </div>
 </div>
@@ -1032,12 +1111,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp,
+import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp, deleteField, where, Timestamp,
   terminate, clearIndexedDbPersistence, waitForPendingWrites }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-import { auth, db, storage, isNative, isAndroid, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
@@ -1054,12 +1133,24 @@ function scrivi(p) {
     ok();
   }, attesa))]);
 }
-const updateDoc = (...a) => scrivi(updateDocFS(...a));
-const deleteDoc = (...a) => scrivi(deleteDocFS(...a));
-const setDoc = (...a) => scrivi(setDocFS(...a));
+// Profilo condiviso "solo da vedere": niente scritture (le regole le rifiuterebbero comunque, ma
+// sul telefono la modifica comparirebbe per un attimo e poi sparirebbe).
+let bloccoLetturaIl = 0;
+function controllaLettura(ref) {
+  if (soloLettura() && String(ref?.path || '').startsWith(profiloPath())) {
+    bloccoLetturaIl = Date.now();
+    mostraToast('Questo profilo è solo da vedere');
+    throw Object.assign(new Error('Profilo in sola lettura'), { code: 'sola-lettura' });
+  }
+}
+const updateDoc = (r, ...a) => { controllaLettura(r); return scrivi(updateDocFS(r, ...a)); };
+const deleteDoc = r => { controllaLettura(r); return scrivi(deleteDocFS(r)); };
+const setDoc = (r, ...a) => { controllaLettura(r); return scrivi(setDocFS(r, ...a)); };
 // addDoc: l'identificativo nasce sul telefono, così non serve aspettare il server per averlo.
-const addDoc = async (col, dati) => { const ref = doc(col); await scrivi(setDocFS(ref, dati)); return ref; };
-const writeBatch = d => { const b = writeBatchFS(d); const commit = b.commit.bind(b); b.commit = () => scrivi(commit()); return b; };
+const addDoc = async (col, dati) => { const ref = doc(col); controllaLettura(ref); await scrivi(setDocFS(ref, dati)); return ref; };
+const writeBatch = d => { const b = writeBatchFS(d); const commit = b.commit.bind(b); b.commit = () => scrivi(commit());
+  for (const m of ['set', 'update', 'delete']) { const f = b[m].bind(b); b[m] = (r, ...a) => { controllaLettura(r); return f(r, ...a); }; }
+  return b; };
 import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
 import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
@@ -1073,7 +1164,9 @@ import * as A from './archivio.js';
 import * as C from './contatti.js';
 import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
-import { creaZip, fileEsportazione, nomeSicuro } from './esporta.js';
+import * as FAM from './famiglia.js';
+import * as AVV from './avvisi.js';
+import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
@@ -1288,6 +1381,9 @@ let armQuery = '';
 let terapiaForm = { selectedMeds: {} };
 let selectedColor = COLORS[0];
 let unsubMed = null, unsubTer = null, unsubProfili = null, unsubDoc = null;
+// Profili che altri hanno condiviso con me (F-02): i dati restano sotto users/{proprietario}.
+let profiliCondivisi = [], puntatoriCondivisi = [], currentOwner = null, unsubCondivisi = null, ripristinoCondiviso = null;
+const unsubProfiloCondiviso = new Map();
 let documenti = [];
 let docFiltro = 'tutti', docQuery = '';
 let terQuery = '';
@@ -1296,9 +1392,12 @@ let terQuery = '';
 // Tutti i dati del profilo corrente vivono sotto:
 // users/{uid}/profili/{profiloId}/medicinali
 // users/{uid}/profili/{profiloId}/terapie
+function proprietario() { return currentOwner || uid; }
 function profiloPath() {
-  return `users/${uid}/profili/${currentProfiloId}`;
+  return `users/${proprietario()}/profili/${currentProfiloId}`;
 }
+function eCondiviso(p) { return !!p?._owner && p._owner !== uid; }
+function soloLettura() { const p = profiloAttivo(); return eCondiviso(p) && p._ruolo !== 'modifica'; }
 function medCol() { return collection(db, profiloPath(), 'medicinali'); }
 function terCol() { return collection(db, profiloPath(), 'terapie'); }
 function docCol() { return collection(db, profiloPath(), 'documenti'); }
@@ -1335,6 +1434,10 @@ sessionStorage.removeItem('farm_apri_plus');
 function avviaApp() {
   if (unsubProfili) return;
   initProfili();
+  initCondivisi();
+  initAvvisi();
+  preparaAzioniNotifiche().then(() => setTimeout(() => { const a = azioniInAttesa; azioniInAttesa = []; a.forEach(azioneNotifica); }, 1500));
+  apriInvitoDaLink();
   requestNotifPerm();
   avviaSpazio();
   if (apriPlusAllAvvio) setTimeout(() => apriSpazio(), 800);
@@ -1631,6 +1734,8 @@ async function chiudiSessione() {
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
   stopListeners();
+  fermaCondivisi();
+  await fermaAvvisi(true);
   fermaSpazio();
   await chiudiAcquisti();
   if (unsubProfili) { unsubProfili(); unsubProfili = null; }
@@ -1757,6 +1862,8 @@ window.eliminaAccount = async () => {
     stopListeners();
     fermaSpazio();
     if (unsubProfili) { unsubProfili(); unsubProfili = null; }
+    await pulisciFamiglia();
+    fermaCondivisi();
     const profiliSnap = await getDocs(collection(db, 'users', uid, 'profili'));
     for (const p of profiliSnap.docs) await eliminaProfiloCompleto(p.id);
     // Rete di sicurezza: cancella ogni file rimasto nella cartella dell'utente in Storage,
@@ -1799,6 +1906,7 @@ async function initProfili() {
       if (profiloInEliminazione && !profili.some(p => p.id === profiloInEliminazione)) profiloInEliminazione = null;
       // Elenco Profili aperto: si aggiorna subito dopo una modifica o una creazione.
       if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
+      if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
       renderContatti();
       if (!snap.metadata.fromCache) adottaProfili();
@@ -1813,13 +1921,18 @@ async function initProfili() {
         return; // il listener si riattiva
       }
 
-      // Ripristina ultimo profilo usato
+      // Si sta guardando un profilo condiviso da un familiare: i propri cambiano solo l'elenco.
+      if (currentOwner && currentOwner !== uid) { updateProfileHeader(); return; }
+      // Ripristina ultimo profilo usato (se era di un familiare, lo riapre initCondivisi quando arriva)
       const lastId = localStorage.getItem('farm_profilo_' + uid);
+      const lastOwner = localStorage.getItem('farm_profilo_owner_' + uid);
+      if (!currentProfiloId && lastOwner && lastOwner !== uid && lastId) ripristinoCondiviso = FAM.chiaveCondiviso(lastOwner, lastId);
       const exists = profili.find(p => p.id === lastId);
       const target = exists ? lastId : profili[0].id;
 
       if (target !== currentProfiloId) {
         currentProfiloId = target;
+        currentOwner = uid;
         updateProfileHeader();
         startListeners();
       } else {
@@ -1829,10 +1942,12 @@ async function initProfili() {
   );
 }
 
-function switchProfilo(id) {
-  if (id === currentProfiloId) { closeModal('modalProfili'); return; }
+function switchProfilo(id, owner = uid, silenzioso = false) {
+  if (id === currentProfiloId && owner === proprietario()) { closeModal('modalProfili'); return; }
   stopListeners();
   currentProfiloId = id;
+  currentOwner = owner;
+  localStorage.setItem('farm_profilo_owner_' + uid, owner);
   azzeraRicercaArmadietto();
   azzeraRicercaDocumenti();
   azzeraRicercaTerapie();
@@ -1842,11 +1957,12 @@ function switchProfilo(id) {
   startListeners();
   renderContatti();
   closeModal('modalProfili');
-  showToast('Profilo cambiato');
+  if (!silenzioso) showToast('Profilo cambiato');
 }
 
 function updateProfileHeader() {
-  const p = profili.find(x => x.id === currentProfiloId);
+  const p = profiloAttivo();
+  document.body.classList.toggle('sola-lettura', soloLettura());
   if (!p) return;
   const avatar = document.getElementById('headerAvatar');
   avatar.innerHTML = avatarDi(p);
@@ -1864,16 +1980,392 @@ function renderProfileList() {
   list.innerHTML = profili.map(p => `
     <div class="row profile-row ${p.id === currentProfiloId ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)})">
       <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
-      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${p.id === profiloInEliminazione ? `<span class="row-sub" style="display:block">Eliminazione in corso…</span>` : isAnimale(p) && p.specie ? `<span class="row-sub" style="display:block">${esc(p.specie)}</span>` : ''}</span>
-      ${p.id === currentProfiloId ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
+      <span class="row-main"><span class="row-title">${esc(p.nome)}</span>${p.id === profiloInEliminazione ? `<span class="row-sub" style="display:block">Eliminazione in corso…</span>` : `<span class="row-sub" style="display:block">${esc([isAnimale(p) ? p.specie : '', condivisoCon(p)].filter(Boolean).join(' · '))}</span>`}</span>
+      ${p.id === currentProfiloId && proprietario() === uid ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
       <button class="btn-x" aria-label="Modifica profilo" onclick="event.stopPropagation();apriProfilo(${jsArg(p.id)})">${ic('edit','sm')}</button>
-      ${profili.length > 1 && p.id !== currentProfiloId && !profiloInEliminazione ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
+      ${profili.length > 1 && !(p.id === currentProfiloId && proprietario() === uid) && !profiloInEliminazione ? `<button class="btn-x" aria-label="Elimina profilo" onclick="event.stopPropagation();eliminaProfilo(${jsArg(p.id)})">${ic('trash','sm')}</button>` : ''}
     </div>`).join('');
+  renderProfiliCondivisi();
 }
+
+// ---- FAMIGLIA (F-02) ----
+// Chi riceve un invito segue il profilo di un familiare: lo vede nell'elenco "Condivisi con te",
+// con i dati che restano nell'account del proprietario (users/{proprietario}/profili/{id}).
+function condivisoCon(p) {
+  const n = Object.keys(p?.membri || {}).length;
+  return n ? `Condiviso con ${n === 1 ? (Object.values(p.membriNomi || {})[0] || '1 familiare') : n + ' familiari'}` : '';
+}
+function renderProfiliCondivisi() {
+  const w = document.getElementById('profiliCondivisiWrap');
+  if (!w) return;
+  w.innerHTML = !profiliCondivisi.length ? '' : `<div class="group-label">Condivisi con te</div><div class="group">` +
+    profiliCondivisi.map(p => {
+      const attivo = p.id === currentProfiloId && p._owner === proprietario();
+      return `<div class="row profile-row ${attivo ? 'active-profile' : ''}" onclick="switchProfilo(${jsArg(p.id)},${jsArg(p._owner)})">
+      <div class="profile-row-avatar" style="background:${safeColor(p.colore)}">${avatarDi(p)}</div>
+      <span class="row-main"><span class="row-title">${esc(p.nome)}</span><span class="row-sub" style="display:block">di ${esc(p._daNome || 'un familiare')} · ${esc(FAM.RUOLI[p._ruolo]?.nome || '')}</span></span>
+      ${attivo ? `<span class="profile-row-check">${ic('check')}</span>` : ''}
+      <button class="btn-x" aria-label="Smetti di seguire" onclick="event.stopPropagation();lasciaCondiviso(${jsArg(p._chiave)})">${ic('trash', 'sm')}</button>
+    </div>`;
+    }).join('') + `</div>`;
+}
+function aggiornaCondivisi() {
+  riprogrammaNotificheNative();
+  if (document.getElementById('modalAvvisi')?.style.display === 'flex') renderAvvisi();
+  if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
+  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); }
+}
+function initCondivisi() {
+  fermaCondivisi();
+  // Con includeMetadataChanges: un puntatore appena scritto si usa solo quando il server l'ha confermato,
+  // altrimenti la lettura del profilo partirebbe prima che le regole ci vedano come membri (e verrebbe rifiutata).
+  unsubCondivisi = onSnapshot(collection(db, 'users', uid, 'condivisi'), { includeMetadataChanges: true }, snap => {
+    puntatoriCondivisi = snap.docs.filter(d => !d.metadata.hasPendingWrites).map(d => ({ _chiave: d.id, ...d.data() }));
+    const chiavi = new Set(puntatoriCondivisi.map(c => c._chiave));
+    for (const k of [...unsubProfiloCondiviso.keys()]) if (!chiavi.has(k)) togliCondiviso(k);
+    for (const c of puntatoriCondivisi) {
+      if (unsubProfiloCondiviso.has(c._chiave) || typeof c.owner !== 'string' || typeof c.profiloId !== 'string') continue;
+      unsubProfiloCondiviso.set(c._chiave, onSnapshot(doc(db, 'users', c.owner, 'profili', c.profiloId), s => {
+        const d = s.data();
+        if (!s.exists() || !(d.membri || {})[uid]) { if (!s.metadata.fromCache) profiloPerso(c); return; }
+        const p = { ...d, id: s.id, _owner: c.owner, _ruolo: d.membri[uid], _daNome: c.daNome, _chiave: c._chiave };
+        const i = profiliCondivisi.findIndex(x => x._chiave === c._chiave);
+        if (i < 0) profiliCondivisi.push(p); else profiliCondivisi[i] = p;
+        if (ripristinoCondiviso === c._chiave) { ripristinoCondiviso = null; switchProfilo(c.profiloId, c.owner, true); }
+        aggiornaCondivisi();
+      }, e => {
+        // Il proprietario ci ha tolti o ha eliminato il profilo: le regole non lo fanno più leggere.
+        if (e?.code === 'permission-denied') profiloPerso(c); else console.error('Profilo condiviso:', e);
+      }));
+    }
+    aggiornaCondivisi();
+  }, e => console.error('Condivisi:', e));
+}
+function togliCondiviso(chiave) {
+  const u = unsubProfiloCondiviso.get(chiave);
+  if (u) { u(); unsubProfiloCondiviso.delete(chiave); }
+  const p = profiliCondivisi.find(x => x._chiave === chiave);
+  profiliCondivisi = profiliCondivisi.filter(x => x._chiave !== chiave);
+  if (p && p.id === currentProfiloId && p._owner === proprietario() && profili.length) {
+    switchProfilo(profili[0].id, uid, true);
+    showToast(`Non segui più ${p.nome}`);
+  }
+  aggiornaCondivisi();
+}
+function profiloPerso(c) {
+  togliCondiviso(c._chiave);
+  deleteDocFS(doc(db, 'users', uid, 'condivisi', c._chiave)).catch(e => console.error(e));
+  deleteDocFS(doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(c.owner, c.profiloId))).catch(() => {});
+}
+function fermaCondivisi() {
+  if (unsubCondivisi) { unsubCondivisi(); unsubCondivisi = null; }
+  for (const u of unsubProfiloCondiviso.values()) u();
+  unsubProfiloCondiviso.clear();
+  profiliCondivisi = []; puntatoriCondivisi = []; currentOwner = null; ripristinoCondiviso = null;
+}
+
+// Proprietario: chi segue il profilo, e "Togli".
+function renderFamigliaProfilo() {
+  const w = document.getElementById('pFamiglia');
+  const p = profiloForm.id ? profili.find(x => x.id === profiloForm.id) : null;
+  if (!p) { w.style.display = 'none'; return; }
+  w.style.display = '';
+  const m = FAM.elencoMembri(p);
+  document.getElementById('pMembri').innerHTML = m.length
+    ? m.map(x => `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(x.nome)}</span><span class="row-sub" style="display:block">${esc(FAM.RUOLI[x.ruolo]?.nome || x.ruolo)}</span></span><button class="link-btn" onclick="togliMembro(${jsArg(p.id)},${jsArg(x.uid)})">Togli</button></div>`).join('')
+    : `<div class="row"><span class="row-main row-sub" style="white-space:normal">Per ora lo vedi solo tu.</span></div>`;
+}
+window.togliMembro = async (profiloId, membro) => {
+  const p = profili.find(x => x.id === profiloId); if (!p) return;
+  const nome = (p.membriNomi || {})[membro] || 'questo familiare';
+  if (!confirm(`Togliere ${nome} da "${p.nome}"? Non vedrà più farmaci, terapie e documenti di questo profilo.`)) return;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'profili', profiloId), { [`membri.${membro}`]: deleteField(), [`membriNomi.${membro}`]: deleteField() });
+    if (!FAM.restaMembro(profili, membro, profiloId)) await deleteDoc(doc(db, 'users', uid, 'membri', membro)).catch(e => console.error(e));
+    showToast(`${nome} tolto dal profilo`);
+  } catch (e) { console.error(e); showToast('Non riuscito, riprova'); }
+};
+
+// Proprietario: crea il codice di invito e lo manda.
+let invitoForm = { profiloId: null, ruolo: 'modifica', codice: null };
+window.apriInvito = () => {
+  const p = profili.find(x => x.id === profiloForm.id); if (!p) return;
+  invitoForm = { profiloId: p.id, ruolo: 'modifica', codice: null };
+  document.getElementById('invErr').textContent = '';
+  closeModal('modalNuovoProfilo');
+  renderInvito();
+  openModal('modalInvito');
+};
+function renderInvito() {
+  const p = profili.find(x => x.id === invitoForm.profiloId);
+  document.getElementById('invTitolo').textContent = `Invita a seguire ${p?.nome || 'il profilo'}`;
+  document.getElementById('invSpiega').textContent = `Un familiare potrà vedere ${p?.nome ? `"${p.nome}"` : 'questo profilo'} dal suo telefono, con il suo account Cerottino. Gli altri tuoi profili restano privati.`;
+  document.getElementById('invModifica').classList.toggle('on', invitoForm.ruolo === 'modifica');
+  document.getElementById('invLettura').classList.toggle('on', invitoForm.ruolo === 'lettura');
+  document.getElementById('invRuolo').textContent = 'Potrà: ' + FAM.RUOLI[invitoForm.ruolo].descrizione + '.';
+  const fatto = !!invitoForm.codice;
+  document.getElementById('invCodiceWrap').style.display = fatto ? '' : 'none';
+  document.getElementById('invCodice').textContent = fatto ? invitoForm.codice.slice(0, 4) + ' ' + invitoForm.codice.slice(4) : '';
+  document.getElementById('invCrea').style.display = fatto ? 'none' : '';
+  document.getElementById('invCondividi').style.display = fatto ? '' : 'none';
+  document.querySelectorAll('#modalInvito .seg button').forEach(b => b.disabled = fatto);
+}
+window.setRuoloInvito = r => { if (invitoForm.codice || !FAM.RUOLI[r]) return; invitoForm.ruolo = r; renderInvito(); };
+window.creaInvito = async () => {
+  const p = profili.find(x => x.id === invitoForm.profiloId); if (!p || !uid) return;
+  const btn = document.getElementById('invCrea'); if (btn.disabled) return;
+  const err = document.getElementById('invErr'); err.textContent = '';
+  if (navigator.onLine === false) { err.textContent = 'Serve la connessione per creare un invito.'; return; }
+  btn.disabled = true; btn.textContent = 'Creo il codice…';
+  try {
+    for (let tentativo = 0; ; tentativo++) {
+      const codice = FAM.nuovoCodice();
+      try {
+        // setDoc senza attesa sul telefono: il codice deve esistere sul server prima di mandarlo.
+        await setDocFS(doc(db, 'inviti', codice), {
+          owner: uid, profiloId: p.id, ruolo: invitoForm.ruolo, usato: false,
+          scade: Timestamp.fromMillis(Date.now() + FAM.GIORNI_INVITO * 86400000),
+          daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: String(p.nome || '').slice(0, 60),
+        });
+        invitoForm.codice = codice; break;
+      } catch (e) { if (tentativo >= 2) throw e; }   // codice già esistente (rarissimo): se ne prova un altro
+    }
+    renderInvito();
+  } catch (e) { console.error(e); err.textContent = 'Codice non creato. Controlla la connessione e riprova.'; }
+  finally { btn.disabled = false; btn.textContent = 'Crea il codice di invito'; }
+};
+window.condividiInvito = async () => {
+  const p = profili.find(x => x.id === invitoForm.profiloId); if (!p || !invitoForm.codice) return;
+  const testo = FAM.testoInvito({ daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: p.nome, codice: invitoForm.codice, ruolo: invitoForm.ruolo });
+  try {
+    if (isNative && Share) await Share.share({ title: 'Invito a Cerottino', text: testo, dialogTitle: 'Manda l\'invito' });
+    else if (navigator.share) await navigator.share({ title: 'Invito a Cerottino', text: testo });
+    else { await navigator.clipboard.writeText(testo); showToast('Invito copiato: incollalo in un messaggio'); }
+  } catch (e) {
+    if (e?.name === 'AbortError' || /cancel/i.test(e?.message || '')) return;
+    try { await navigator.clipboard.writeText(testo); showToast('Invito copiato: incollalo in un messaggio'); }
+    catch (_) { showToast('Scrivi il codice nel messaggio: ' + invitoForm.codice); }
+  }
+};
+
+// Familiare: scrive il codice, vede chi lo invita e a cosa, poi entra.
+let invitoTrovato = null;
+window.apriCodice = (codice = '') => {
+  closeModal('modalProfili');
+  invitoTrovato = null;
+  document.getElementById('codInput').value = codice;
+  document.getElementById('codErr').textContent = '';
+  document.getElementById('codRiepilogo').textContent = 'Scrivi il codice che ti ha mandato un familiare: vedrai il suo profilo insieme ai tuoi.';
+  document.getElementById('codContinua').textContent = 'Continua';
+  openModal('modalCodice');
+  if (!codice) setTimeout(() => document.getElementById('codInput').focus(), 50);
+};
+window.codiceCambiato = () => {
+  if (!invitoTrovato) return;
+  invitoTrovato = null;
+  document.getElementById('codContinua').textContent = 'Continua';
+  document.getElementById('codRiepilogo').textContent = '';
+};
+window.continuaCodice = async () => {
+  const btn = document.getElementById('codContinua'); if (btn.disabled || !uid) return;
+  const err = document.getElementById('codErr'); err.textContent = '';
+  if (!invitoTrovato) {
+    const codice = FAM.normalizzaCodice(document.getElementById('codInput').value);
+    if (!codice) { err.textContent = 'Il codice ha 8 tra lettere e numeri, es. ABCD 2345.'; shake(document.getElementById('codInput')); return; }
+    btn.disabled = true;
+    try {
+      const s = await getDoc(doc(db, 'inviti', codice));
+      const inv = s.exists() ? s.data() : null;
+      const st = FAM.statoInvito(inv, { uid, condivisi: puntatoriCondivisi });
+      if (st !== 'ok') { err.textContent = FAM.MESSAGGI_INVITO[st]; return; }
+      invitoTrovato = { ...inv, codice };
+      document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita a seguire il profilo <b>${esc(inv.nomeProfilo || '')}</b>: ${esc(FAM.RUOLI[inv.ruolo]?.descrizione || '')}. Lo troverai in Profili, sotto "Condivisi con te".`;
+      btn.textContent = `Segui ${inv.nomeProfilo || 'il profilo'}`;
+    } catch (e) { console.error(e); err.textContent = 'Non riesco a controllare il codice. Controlla la connessione e riprova.'; }
+    finally { btn.disabled = false; }
+    return;
+  }
+  const { codice, owner, profiloId, ruolo, daNome, nomeProfilo } = invitoTrovato;
+  btn.disabled = true;
+  try {
+    const b = writeBatchFS(db);
+    b.update(doc(db, 'inviti', codice), { usato: true, usatoDa: uid });
+    b.update(doc(db, 'users', owner, 'profili', profiloId), { [`membri.${uid}`]: ruolo, [`membriNomi.${uid}`]: FAM.nomeVisibile(auth.currentUser), invito: codice });
+    b.set(doc(db, 'users', owner, 'membri', uid), { invito: codice });
+    b.set(doc(db, 'users', uid, 'condivisi', FAM.chiaveCondiviso(owner, profiloId)), { owner, profiloId, ruolo, daNome: String(daNome || '').slice(0, 80), aggiunto: Date.now() });
+    // Il profilo può arrivare dall'ascolto dei condivisi prima che il server confermi: lo apriamo appena c'è.
+    const chiave = FAM.chiaveCondiviso(owner, profiloId);
+    ripristinoCondiviso = chiave;
+    try { await b.commit(); } catch (e) { if (ripristinoCondiviso === chiave) ripristinoCondiviso = null; throw e; }
+    if (ripristinoCondiviso === chiave && profiliCondivisi.some(x => x._chiave === chiave)) { ripristinoCondiviso = null; switchProfilo(profiloId, owner, true); }
+    closeModal('modalCodice');
+    showToast(`Ora segui ${nomeProfilo || 'il profilo'}`);
+  } catch (e) {
+    console.error(e);
+    err.textContent = 'Non è stato possibile seguire il profilo: il codice potrebbe essere scaduto o già usato. Chiedi un invito nuovo.';
+    invitoTrovato = null; btn.textContent = 'Continua';
+  } finally { btn.disabled = false; }
+};
+
+// Familiare: smette di seguire un profilo.
+async function esciDaCondiviso(c) {
+  await updateDocFS(doc(db, 'users', c.owner, 'profili', c.profiloId), { [`membri.${uid}`]: deleteField(), [`membriNomi.${uid}`]: deleteField() })
+    .catch(e => { if (e?.code !== 'permission-denied' && e?.code !== 'not-found') throw e; });
+  const altri = puntatoriCondivisi.some(x => x.owner === c.owner && x._chiave !== c._chiave);
+  if (!altri) await deleteDocFS(doc(db, 'users', c.owner, 'membri', uid)).catch(() => {});
+  await deleteDocFS(doc(db, 'users', uid, 'condivisi', c._chiave));
+  await deleteDocFS(doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(c.owner, c.profiloId))).catch(() => {});
+}
+window.lasciaCondiviso = async chiave => {
+  const c = puntatoriCondivisi.find(x => x._chiave === chiave); if (!c) return;
+  const p = profiliCondivisi.find(x => x._chiave === chiave);
+  if (!confirm(`Smettere di seguire "${p?.nome || 'questo profilo'}"? I dati restano a ${c.daNome || 'chi te l\'ha condiviso'}; per rivederli servirà un invito nuovo.`)) return;
+  try { await esciDaCondiviso(c); togliCondiviso(chiave); showToast('Non segui più ' + (p?.nome || 'il profilo')); }
+  catch (e) { console.error(e); showToast('Non riuscito, riprova'); }
+};
+// Elimina account: esce dai profili che segue, cancella i propri inviti e i segni dei familiari.
+async function pulisciFamiglia() {
+  for (const c of [...puntatoriCondivisi]) await esciDaCondiviso(c).catch(e => console.error(e));
+  const inv = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid))).catch(() => null);
+  for (const d of inv?.docs || []) await deleteDocFS(d.ref).catch(() => {});
+  for (const sub of ['membri', 'condivisi', 'sorveglia', 'dispositivi']) {
+    const s = await getDocs(collection(db, 'users', uid, sub)).catch(() => null);
+    for (const d of s?.docs || []) await deleteDocFS(d.ref).catch(() => {});
+  }
+}
+// Link https://www.cerottino.it/?invito=CODICE: lo teniamo anche se prima serve l'accesso.
+const invitoDaLink = FAM.codiceDaUrl(location.search);
+if (invitoDaLink) {
+  sessionStorage.setItem('farm_invito', invitoDaLink);
+  history.replaceState(null, '', location.pathname);
+}
+function apriInvitoDaLink() {
+  const c = sessionStorage.getItem('farm_invito');
+  if (!c) return;
+  sessionStorage.removeItem('farm_invito');
+  setTimeout(() => apriCodice(c), 600);
+}
+
+// ---- AVVISO DI DOSE SALTATA (F-03) E PROMEMORIA DEI PROFILI CONDIVISI ----
+// users/{uid}/sorveglia/{owner_profilo}: la Cloud Function manda una notifica push ai telefoni in
+// users/{uid}/dispositivi se una dose non è segnata come presa 30 minuti dopo l'orario.
+// I promemoria delle dosi di un profilo condiviso su questo telefono sono una scelta del telefono (localStorage).
+let sorvegliati = new Set(), unsubSorveglia = null, ascoltoPush = false;
+const chiavePromemoria = () => 'farm_promemoria_condivisi_' + uid;
+function promemoriaCondivisi() { try { return new Set(JSON.parse(localStorage.getItem(chiavePromemoria()) || '[]')); } catch { return new Set(); } }
+function profiliPerPromemoria() {
+  const sc = promemoriaCondivisi();
+  return [...profili, ...profiliCondivisi.filter(p => sc.has(p._chiave))];
+}
+function initAvvisi() {
+  if (unsubSorveglia) unsubSorveglia();
+  unsubSorveglia = onSnapshot(collection(db, 'users', uid, 'sorveglia'), snap => {
+    sorvegliati = new Set(snap.docs.map(d => d.id));
+    if (document.getElementById('modalAvvisi')?.style.display === 'flex') renderAvvisi();
+    // Il token del telefono può cambiare (reinstallazione, ripristino): lo aggiorniamo all'apertura.
+    if (sorvegliati.size && isNative && !snap.metadata.fromCache) registraPush(false).catch(e => console.error('Push:', e));
+  }, e => console.error('Avvisi:', e));
+  if (isNative && FirebaseMessaging && !ascoltoPush) {
+    ascoltoPush = true;
+    FirebaseMessaging.addListener('tokenReceived', () => { if (sorvegliati.size) registraPush(false).catch(() => {}); });
+    // Tocco sulla notifica: si apre il profilo, sulla pagina Terapie.
+    FirebaseMessaging.addListener('notificationActionPerformed', e => {
+      const d = e?.notification?.data || {};
+      if (d.tipo !== 'dose-saltata' || !d.profiloId) return;
+      const apri = () => {
+        if (d.owner === uid ? profili.some(p => p.id === d.profiloId) : profiliCondivisi.some(p => p._owner === d.owner && p.id === d.profiloId)) {
+          switchProfilo(d.profiloId, d.owner || uid, true); showPage('Terapie'); return true;
+        }
+      };
+      if (!apri()) setTimeout(apri, 2500);
+    });
+  }
+}
+async function fermaAvvisi(togliTelefono) {
+  if (unsubSorveglia) { unsubSorveglia(); unsubSorveglia = null; }
+  sorvegliati = new Set();
+  // Uscendo, questo telefono non deve più ricevere avvisi per l'account.
+  if (togliTelefono && isNative && FirebaseMessaging && uid) {
+    const id = localStorage.getItem('farm_push_' + uid);
+    if (id) await deleteDocFS(doc(db, 'users', uid, 'dispositivi', id)).catch(() => {});
+    localStorage.removeItem('farm_push_' + uid);
+    await FirebaseMessaging.deleteToken().catch(() => {});
+  }
+}
+async function sha1(testo) {
+  const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(testo));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+// Chiede il permesso (se serve) e salva il token di questo telefono. false se le notifiche sono negate.
+async function registraPush(chiedi = true) {
+  if (!isNative || !FirebaseMessaging) return false;
+  let perm = await FirebaseMessaging.checkPermissions();
+  if (perm.receive !== 'granted' && chiedi) perm = await FirebaseMessaging.requestPermissions();
+  if (perm.receive !== 'granted') return false;
+  const { token } = await FirebaseMessaging.getToken();
+  if (!token) return false;
+  const id = await sha1(token);
+  const vecchio = localStorage.getItem('farm_push_' + uid);
+  if (vecchio && vecchio !== id) await deleteDocFS(doc(db, 'users', uid, 'dispositivi', vecchio)).catch(() => {});
+  await setDocFS(doc(db, 'users', uid, 'dispositivi', id), { token, piattaforma, aggiornato: Date.now() });
+  localStorage.setItem('farm_push_' + uid, id);
+  return true;
+}
+function rigaInterruttore(id, titolo, sotto, acceso, azione, spento = false) {
+  return `<label class="row" for="${id}"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(titolo)}</span>${sotto ? `<span class="row-sub" style="display:block;white-space:normal">${esc(sotto)}</span>` : ''}</span><input type="checkbox" class="switch" id="${id}" ${acceso ? 'checked' : ''} ${spento ? 'disabled' : ''} onchange="${azione}"/></label>`;
+}
+function renderAvvisi() {
+  const lista = document.getElementById('avvLista'); if (!lista) return;
+  document.getElementById('avvSpiega').textContent = isNative
+    ? `Se una dose non è segnata come presa ${AVV.RITARDO_MIN} minuti dopo l'orario, ricevi una notifica su questo telefono. Vale per i tuoi profili e per quelli che ti hanno condiviso.`
+    : `Gli avvisi arrivano solo nell'app Cerottino per iPhone o Android: attivali da lì.`;
+  const sc = promemoriaCondivisi();
+  let html = '';
+  if (profili.length) html += `<div class="group-label">I tuoi profili</div><div class="group">` + profili.map((p, i) =>
+    rigaInterruttore('avvP' + i, p.nome, 'Avviso se una dose non è segnata', sorvegliati.has(AVV.chiaveSorveglia(uid, p.id)),
+      `cambiaAvviso(${jsArg(uid)},${jsArg(p.id)},this)`, !isNative)).join('') + `</div>`;
+  if (profiliCondivisi.length) html += `<div class="group-label">Condivisi con te</div>` + profiliCondivisi.map((p, i) =>
+    `<div class="group">` +
+    rigaInterruttore('avvC' + i, `${p.nome} · di ${p._daNome || 'un familiare'}`, 'Avviso se una dose non è segnata', sorvegliati.has(AVV.chiaveSorveglia(p._owner, p.id)),
+      `cambiaAvviso(${jsArg(p._owner)},${jsArg(p.id)},this)`, !isNative) +
+    rigaInterruttore('avvR' + i, 'Promemoria delle dosi su questo telefono', 'Le stesse notifiche che riceve chi ha creato il profilo', sc.has(p._chiave),
+      `cambiaPromemoriaCondiviso(${jsArg(p._chiave)},this)`, !isNative) + `</div>`).join('');
+  lista.innerHTML = html;
+}
+window.cambiaAvviso = async (owner, profiloId, el) => {
+  const ref = doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(owner, profiloId));
+  el.disabled = true;
+  try {
+    if (el.checked) {
+      if (!(await registraPush(true))) {
+        el.checked = false;
+        showToast('Consenti le notifiche di Cerottino nelle impostazioni del telefono');
+        return;
+      }
+      await setDocFS(ref, { owner, profiloId, aggiornato: Date.now() });
+      showToast('Avviso attivato');
+    } else {
+      await deleteDocFS(ref);
+      showToast('Avviso disattivato');
+    }
+  } catch (e) { console.error(e); el.checked = !el.checked; showToast('Non riuscito, controlla la connessione'); }
+  finally { el.disabled = false; }
+};
+window.cambiaPromemoriaCondiviso = async (chiave, el) => {
+  const sc = promemoriaCondivisi();
+  if (el.checked) sc.add(chiave); else sc.delete(chiave);
+  localStorage.setItem(chiavePromemoria(), JSON.stringify([...sc]));
+  if (el.checked) await requestNotifPerm();
+  riprogrammaNotificheNative();
+  showToast(el.checked ? 'Promemoria attivati su questo telefono' : 'Promemoria tolti da questo telefono');
+};
 
 // Un profilo può essere una persona (default, anche per i profili creati prima) o un animale domestico.
 function isAnimale(p) { return p?.tipo === 'animale'; }
-function profiloAttivo() { return profili.find(x => x.id === currentProfiloId); }
+function profiloAttivo() {
+  const o = proprietario();
+  return o === uid ? profili.find(x => x.id === currentProfiloId) : profiliCondivisi.find(x => x._owner === o && x.id === currentProfiloId);
+}
 function avatarDi(p) { return isAnimale(p) ? ic('paw') : esc(iniziale(p.nome)); }
 
 let profiloForm = { id: null, tipo: 'persona', specie: '' };
@@ -1888,6 +2380,7 @@ window.apriProfilo = id => {
   document.getElementById('pSalva').textContent = p ? 'Salva' : 'Crea profilo';
   renderColorPicker();
   renderTipoProfilo();
+  renderFamigliaProfilo();
   openModal('modalNuovoProfilo');
 };
 function renderTipoProfilo() {
@@ -1966,6 +2459,12 @@ async function eliminaProfiloCompleto(id) {
     refs.slice(i, i + 450).forEach(r => batch.delete(r));
     await batch.commit();
   }
+  // Famiglia: inviti ancora aperti e segni dei familiari che seguivano solo questo profilo.
+  await deleteDocFS(doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(uid, id))).catch(() => {});
+  const inviti = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid), where('profiloId', '==', id))).catch(() => null);
+  for (const d of inviti?.docs || []) await deleteDocFS(d.ref).catch(() => {});
+  for (const m of Object.keys(profili.find(x => x.id === id)?.membri || {}))
+    if (!FAM.restaMembro(profili, m, id)) await deleteDocFS(doc(db, 'users', uid, 'membri', m)).catch(() => {});
   // Il profilo si cancella per ultimo: se qualcosa fallisce sopra,
   // il profilo resta visibile e l'utente può riprovare.
   await eliminaDocProfilo(id);
@@ -2038,6 +2537,66 @@ async function inviaSveglieWeb(sveglie) {
 // - il permesso "Sveglie e promemoria" per suonare all'ora esatta (Android 12+). Senza, Android
 //   può ritardare il promemoria di qualche minuto: lo chiediamo una volta, poi si cambia dalle Impostazioni.
 const CANALE_ANDROID = 'promemoria';
+function perAndroid(n, esatte) {
+  return { ...n, channelId: CANALE_ANDROID, smallIcon: 'ic_stat_cerottino', iconColor: '#1F6F55', isExactNotification: esatte, autoCancel: true };
+}
+
+// ---- TASTI NELLA NOTIFICA: "PRESA" E "RIMANDA" (F-09) ----
+// I tasti aprono l'app (foreground): così il salvataggio parte davvero anche se l'app era chiusa.
+const AZIONI_DOSE = 'DOSE', AZIONI_SOLO_RIMANDA = 'DOSE_RIMANDA', ID_RIMANDO = 2000, MINUTI_RIMANDO = 10;
+let azioniPronte = false, azioniInAttesa = [];
+async function preparaAzioniNotifiche() {
+  if (!isNative || azioniPronte) return;
+  azioniPronte = true;
+  const rimanda = { id: 'rimanda', title: `Rimanda ${MINUTI_RIMANDO} min`, foreground: true };
+  try {
+    await LocalNotifications.registerActionTypes({ types: [
+      { id: AZIONI_DOSE, actions: [{ id: 'presa', title: 'Presa', foreground: true }, rimanda] },
+      { id: AZIONI_SOLO_RIMANDA, actions: [rimanda] },
+    ] });
+    await LocalNotifications.addListener('localNotificationActionPerformed', e => {
+      if (e?.actionId !== 'presa' && e?.actionId !== 'rimanda') return;
+      // All'avvio a freddo l'accesso può non essere ancora pronto: l'azione aspetta avviaApp.
+      if (uid && unsubProfili) azioneNotifica(e); else azioniInAttesa.push(e);
+    });
+  } catch (err) { console.error('Azioni notifiche:', err); azioniPronte = false; }
+}
+async function azioneNotifica(e) {
+  const n = e.notification || {};
+  const ex = n.extra || {};
+  if (!Array.isArray(ex.dosi) || !ex.dosi.length) return;
+  if (ex.u && ex.u !== uid) { showToast('Questa notifica era per un altro account'); return; }
+  if (e.actionId === 'rimanda') {
+    const quando = new Date(Date.now() + MINUTI_RIMANDO * 60000);
+    const nuova = { id: ID_RIMANDO + Math.floor(Date.now() / 1000) % 100, title: n.title || NOTIF_ANONIME.titolo, body: n.body || NOTIF_ANONIME.dose,
+      schedule: { at: quando, allowWhileIdle: true }, actionTypeId: n.actionTypeId || AZIONI_DOSE, extra: ex };
+    try {
+      await LocalNotifications.schedule({ notifications: [isAndroid ? perAndroid(nuova, await sveglieEsatteConcesse()) : nuova] });
+      showToast(`Te lo ricordo alle ${String(quando.getHours()).padStart(2, '0')}:${String(quando.getMinutes()).padStart(2, '0')}`);
+    } catch (err) { console.error(err); showToast('Promemoria non rimandato, riprova'); }
+    return;
+  }
+  // "Presa": si segnano le dosi della notifica (anche di un profilo diverso da quello aperto o condiviso).
+  const perTerapia = new Map();
+  for (const v of ex.dosi) {
+    if (![v.o, v.p, v.t, v.g, v.c].every(x => typeof x === 'string' && x && !x.includes('/'))) continue;
+    const k = `${v.o}/${v.p}/${v.t}`;
+    if (!perTerapia.has(k)) perTerapia.set(k, { ...v, dosi: [] });
+    perTerapia.get(k).dosi.push({ giorno: v.g, chiave: v.c });
+  }
+  let ok = 0;
+  for (const { o, p, t, dosi } of perTerapia.values()) {
+    try {
+      const ref = doc(db, 'users', o, 'profili', p, 'terapie', t);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) continue;
+      await scrivi(updateDocFS(ref, { prese: calc.segnaPrese(snap.data().prese, dosi, oggiLocale()) }));
+      ok += dosi.length;
+    } catch (err) { console.error('Dose da notifica:', err); }
+  }
+  showToast(ok ? (ok === 1 ? 'Dose segnata come presa' : `${ok} dosi segnate come prese`) : 'Dose non segnata: aprila da Terapie');
+  if (ok) riprogrammaNotificheNative();
+}
 let canaleCreato = false;
 async function preparaCanaleAndroid() {
   if (!isAndroid || canaleCreato) return;
@@ -2085,12 +2644,14 @@ function riprogrammaNotificheNative() {
       const adesso = new Date();
       const dettagli = notificheDettagliate();
       const orariAnonimi = new Set();
-      for (const p of profili) {
-        const snap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'terapie'));
+      const elenco = profiliPerPromemoria();
+      const molti = elenco.length > 1;
+      for (const p of elenco) {
+        const snap = await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'terapie'));
         // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
         const terP = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         if (isNative && terP.some(t => t.attiva && !t.archiviata)) {
-          const medSnap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'medicinali'));
+          const medSnap = await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'medicinali'));
           medSnap.forEach(d => {
             const med = { id: d.id, ...d.data() };
             const giorno = calc.giornoAvvisoRicetta(med, terP, adesso);
@@ -2100,7 +2661,7 @@ function riprogrammaNotificheNative() {
             if (quando <= adesso) quando = new Date(adesso.getTime() + 60 * 60 * 1000); // già in soglia: tra un'ora
             const gg = calc.giorniScorte(med, terP, adesso);
             const testo = dettagli ? {
-              title: `Chiedi la ricetta per ${med.nome}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
+              title: `Chiedi la ricetta per ${med.nome}` + (molti ? ` · ${p.nome}` : ''),
               body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.'
             } : { title: 'Promemoria ricetta', body: NOTIF_ANONIME.ricetta };
             ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true } });
@@ -2123,7 +2684,7 @@ function riprogrammaNotificheNative() {
             notifiche.push({
               id: notifiche.length + 1,
               ...(dettagli ? {
-                title: `${m.nome || 'Farmaco'}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
+                title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${p.nome}` : ''),
                 body: `${m.posDosi}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`
               } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
               schedule: { on: { hour, minute }, allowWhileIdle: true }
@@ -2136,9 +2697,11 @@ function riprogrammaNotificheNative() {
           ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}` })));
         return;
       }
+      // Le dosi rimandate (id da ID_RIMANDO) restano: le ha chieste la persona dal tasto "Rimanda".
       const pending = await LocalNotifications.getPending();
-      if (pending.notifications.length) {
-        await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+      const daTogliere = pending.notifications.filter(n => !(n.id >= ID_RIMANDO && n.id < ID_RIMANDO + 100));
+      if (daTogliere.length) {
+        await LocalNotifications.cancel({ notifications: daTogliere.map(n => ({ id: n.id })) });
       }
       // iOS tiene al massimo 64 notifiche: fino a 8 posti per le ricette, 1 per "apri l'app",
       // il resto alle singole dosi dei prossimi giorni (solo quelle previste e non ancora segnate).
@@ -2146,22 +2709,20 @@ function riprogrammaNotificheNative() {
       const posti = 64 - ric.length - 1;
       const dosi = calc.prossimeDosi(voci, adesso, { giorni: 14, max: 400 });
       const dosiNotifiche = [];
-      const istantiAnonimi = new Set();
-      for (const d of dosi) {
+      // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci (il tasto "Presa" li segna tutti).
+      for (const gr of calc.gruppiNotifiche(dosi, { anonime: !dettagli, proprietario: p => p._owner || uid })) {
         if (dosiNotifiche.length >= posti) break;
-        if (!dettagli) {
-          // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci.
-          if (istantiAnonimi.has(+d.quando)) continue;
-          istantiAnonimi.add(+d.quando);
-        }
-        const m = d.m;
+        const { d } = gr, m = d.m;
         dosiNotifiche.push({
           id: dosiNotifiche.length + 1,
           ...(dettagli ? {
-            title: `${m.nome || 'Farmaco'}` + (profili.length > 1 ? ` · ${d.profilo.nome}` : ''),
+            title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${d.profilo.nome}` : ''),
             body: `Dose delle ${d.ora}: ${fmtNum(parseFloat(m.posQxDose) || 1)}` + (m.posIstr ? ` · ${m.posIstr}` : '')
           } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
-          schedule: { at: d.quando, allowWhileIdle: true }
+          schedule: { at: d.quando, allowWhileIdle: true },
+          // Tasti "Presa" e "Rimanda 10 min" (F-09): l'app li gestisce in azioneNotifica.
+          actionTypeId: gr.segnabile ? AZIONI_DOSE : AZIONI_SOLO_RIMANDA,
+          extra: { dosi: gr.voci, u: uid }
         });
       }
       // Se i posti non bastano per tutti i prossimi giorni, un avviso dopo l'ultima dose programmata
@@ -2178,8 +2739,7 @@ function riprogrammaNotificheNative() {
         // Senza il permesso chiediamo sveglie "non esatte": altrimenti il plugin aprirebbe
         // le Impostazioni di Android a ogni apertura dell'app.
         const esatte = await sveglieEsatteConcesse();
-        tutte = tutte.map(n => ({ ...n, channelId: CANALE_ANDROID, smallIcon: 'ic_stat_cerottino', iconColor: '#1F6F55',
-          isExactNotification: esatte, autoCancel: true }));
+        tutte = tutte.map(n => perAndroid(n, esatte));
       }
       if (tutte.length) await LocalNotifications.schedule({ notifications: tutte });
     } catch (e) { console.error('Notifiche native:', e); }
@@ -2194,7 +2754,8 @@ function jsArg(v){ return esc(JSON.stringify(v??'')); }
 // Il colore del profilo finisce in uno style: accettiamo solo #RRGGBB.
 function safeColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'')?c:COLORS[0]; }
 function setStatus(cls,txt){ const el=document.getElementById('dbStatus');el.className='db-status '+cls;document.getElementById('dbStatusText').textContent=txt; }
-function showToast(msg){ const t=document.getElementById('syncToast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200); }
+function showToast(msg){ if(Date.now()-bloccoLetturaIl<1500) return; mostraToast(msg); }
+function mostraToast(msg){ const t=document.getElementById('syncToast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200); }
 // Un farmaco con scadenza "01/2027" si può usare per tutto gennaio: scade alla mezzanotte del 1° febbraio.
 function getScadStatus(s){ if(!s)return 'ok';const[y,m]=s.split('-').map(Number);const d=(new Date(y,m,1)-new Date())/86400000;return d<0?'exp':d<=90?'warn':'ok'; }
 function fmtDate(s){ if(!s)return '—';const[y,m]=s.split('-');return['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'][+m-1]+' '+y; }
@@ -2209,7 +2770,7 @@ function sogliaMed(med){ return calc.sogliaMed(med); }
 function isScorteBassa(med){ return calc.isScorteBassa(med,terapie); }
 function ricettaChiesta(med){ return calc.ricettaGiaChiesta(med,oggiLocale()); }
 
-function testoGiorniScorte(g){ return g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
+function testoGiorniScorte(g){ return g===null?'sta finendo':g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
 const SINGOLARE={compresse:'compressa',capsule:'capsula',bustine:'bustina',fiale:'fiala',cerotti:'cerotto',pezzi:'pezzo',erogazioni:'erogazione'};
 function unitaTxt(n,u){ u=u||''; return (parseFloat(n)===1&&SINGOLARE[u])?SINGOLARE[u]:u; }
 function fmtNum(n){ return String(Math.round((parseFloat(n)||0)*10)/10).replace('.',','); }
@@ -2219,20 +2780,20 @@ function oggiLocale(){ const d=new Date();return `${d.getFullYear()}-${String(d.
 
 function renderScorteBanner(){
   const wrap=document.getElementById('scorteProattivoList');
-  const inEsaurimento=medicinali.filter(m=>isScorteBassa(m)).sort((a,b)=>giorniScorte(a)-giorniScorte(b));
+  const inEsaurimento=medicinali.filter(m=>isScorteBassa(m)).sort((a,b)=>(giorniScorte(a)??999)-(giorniScorte(b)??999));
   wrap.innerHTML=inEsaurimento.map(m=>{
     const g=giorniScorte(m);
     // Farmaci con ricetta: il primo passo è chiederla al medico, quindi l'avviso lo dice e apre la scheda.
     if(m.ricetta){
       const chiesta=ricettaChiesta(m);
       return `<button class="notice" onclick="apriDettaglio(${jsArg(m.id)})">
-      <span class="notice-icon ${g<=2&&!chiesta?'crit':''}">${ic(chiesta?'check':'rx','sm')}</span>
+      <span class="notice-icon ${g!==null&&g<=2&&!chiesta?'crit':''}">${ic(chiesta?'check':'rx','sm')}</span>
       <span class="row-main"><span class="notice-title" style="display:block">${chiesta?esc(m.nome)+' '+testoGiorniScorte(g):'Chiedi la ricetta per '+esc(m.nome)}</span><span class="notice-sub" style="display:block">${chiesta?'Ricetta chiesta il '+esc(fmtDateFull(m.ricettaChiesta))+' · aggiorna le scorte quando lo compri':testoGiorniScorte(g).replace(/^f/,'F')+' · calcolato dalle terapie'}</span></span>
       <span class="chev">${ic('chev','sm')}</span>
     </button>`;
     }
     return `<button class="notice" onclick="apriAggiornaScorte(${jsArg(m.id)})">
-      <span class="notice-icon ${g<=2?'crit':''}">${ic('box','sm')}</span>
+      <span class="notice-icon ${g!==null&&g<=2?'crit':''}">${ic('box','sm')}</span>
       <span class="row-main"><span class="notice-title" style="display:block">${esc(m.nome)} ${testoGiorniScorte(g)}</span><span class="notice-sub" style="display:block">Calcolato dalle terapie · tocca per aggiornare</span></span>
       <span class="chev">${ic('chev','sm')}</span>
     </button>`;
@@ -2269,7 +2830,8 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
-window.openModal = id => { if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
+const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno'];
+window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -2300,7 +2862,7 @@ function rigaMedicinale(m,conPrincipio){
   const s=getScadStatus(m.scadenza);
   const g=giorniScorte(m);
   let destra=pillScadenza(m);
-  if(!destra && isScorteBassa(m)) destra=`<span class="pill pill-warn">${g<=0?'Finito':g===1?'1 giorno':g+' giorni'}</span>`;
+  if(!destra && isScorteBassa(m)) destra=`<span class="pill pill-warn">${g===null?'Quasi finito':g<=0?'Finito':g===1?'1 giorno':g+' giorni'}</span>`;
   if(!destra) destra=`<span class="row-value">${m.scadenza?esc(fmtDate(m.scadenza)):''}</span>`;
   const reali=scorteReali(m);
   const qta=reali!==null?`${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}`:'';
@@ -2667,7 +3229,7 @@ window.aggiungiFileDoc=async input=>{
       if(tipo==='img'){ stato.textContent='Preparo la foto…'; blob=await preparaFoto(f); }
       if(blob.size>MAX_BYTES){ showToast(`${f.name||'Il file'} supera i 15 MB`); continue; }
       const giaInAttesa=docForm.allegati.filter(a=>a.blob).map(a=>a.dimensione);
-      if(!ciStanno(uso,piano,[...giaInAttesa,blob.size])){ stato.textContent=''; apriSpazio('pieno'); break; }
+      if(!eCondiviso(profiloAttivo())&&!ciStanno(uso,piano,[...giaInAttesa,blob.size])){ stato.textContent=''; apriSpazio('pieno'); break; }
       docForm.allegati.push({ id:idCasuale(), tipo, nome:tipo==='pdf'?(f.name||'Documento.pdf').slice(0,120):'', dimensione:blob.size,
         blob, anteprima:tipo==='img'?URL.createObjectURL(blob):null });
     }catch(e){ console.error(e); showToast('Non riesco a leggere questo file'); }
@@ -2700,12 +3262,14 @@ async function eliminaFileAllegati(allegati){
     catch(e){ if(e?.code!=='storage/object-not-found') throw e; }
     const u=urlAllegati.get(a.path); if(u){ URL.revokeObjectURL(u); urlAllegati.delete(a.path); }
     // Lo spazio si libera dopo aver cancellato il file. Se non riesce, ci pensa riallineaSpazio().
-    try{ await rilasciaSpazio(idDaPercorso(a.path)); }catch(e){ console.error('Spazio non liberato:',e); }
+    try{ await rilasciaSpazio(idDaPercorso(a.path), a.path.split('/')[1]); }catch(e){ console.error('Spazio non liberato:',e); }
   }
 }
 
 window.salvaDocumento=async()=>{
   if(!uid||!currentProfiloId||docForm.salvataggio) return;
+  if(soloLettura()){ showToast('Questo profilo è solo da vedere'); return; }
+  const condiviso=eCondiviso(profiloAttivo());
   const dati={
     tipo:document.getElementById('docTipo').value,
     titolo:document.getElementById('docTitolo').value.trim(),
@@ -2727,10 +3291,10 @@ window.salvaDocumento=async()=>{
   const caricati=[];
   try{
     const nuovi=docForm.allegati.filter(a=>a.blob);
-    if(nuovi.length&&!ciStanno(uso,piano,nuovi.map(a=>a.blob.size))) throw Object.assign(new Error('Spazio esaurito'),{code:'spazio-esaurito'});
+    if(nuovi.length&&!condiviso&&!ciStanno(uso,piano,nuovi.map(a=>a.blob.size))) throw Object.assign(new Error('Spazio esaurito'),{code:'spazio-esaurito'});
     for(const [n,a] of nuovi.entries()){
       stato.textContent=`Carico ${nuovi.length>1?`${n+1} di ${nuovi.length}`:'il file'}…`;
-      a.path=percorsoAllegato(uid,currentProfiloId,docRef.id,a.id,a.tipo);
+      a.path=percorsoAllegato(proprietario(),currentProfiloId,docRef.id,a.id,a.tipo);
       a.dimensione=a.blob.size;
       // Prima si prenota lo spazio (le regole controllano il limite del piano), poi si carica.
       await prenotaSpazio(a.id,a.path,a.dimensione);
@@ -2757,6 +3321,11 @@ window.salvaDocumento=async()=>{
     // Se il documento non è stato salvato, non lasciamo file orfani in Storage.
     try{ await eliminaFileAllegati(caricati.map(a=>({path:a.path}))); }catch(_){}
     docForm.allegati.forEach(a=>{ if(a.blob) delete a.path; });
+    if(condiviso&&e?.code==='permission-denied'){
+      stato.textContent=`Non salvato: lo spazio per i documenti di ${profiloAttivo()?._daNome||'chi ti ha invitato'} potrebbe essere finito, oppure il profilo non è più condiviso con te.`;
+      btn.disabled=false; document.getElementById('docAnnulla').disabled=false;
+      return;
+    }
     if(e?.code==='spazio-esaurito'||(e?.code==='permission-denied'&&!ciStanno(uso,piano,docForm.allegati.filter(a=>a.blob).map(a=>a.blob.size)))){
       stato.textContent='Lo spazio per i documenti è finito.';
       btn.disabled=false; document.getElementById('docAnnulla').disabled=false;
@@ -2803,8 +3372,9 @@ let uso={byte:0,file:0}, piano=PIANI.gratuito, unsubUso=null, livelloPrecedente=
 let riallineato=false, listaOfferte=null, opzionePlus=null, motivoPlus=null;
 // Su iPhone, nella prima versione, Plus è nascosto: si vede solo a chi ce l'ha già (regalo da console).
 function plusInVista(){ return plusVisibile()||piano.id==='plus'; }
-const usoRef=()=>doc(db,'users',uid,'spazio','uso');
-const prenRef=id=>doc(db,'users',uid,'allegati',id);
+// Per i profili condivisi lo spazio è quello del proprietario: il primo pezzo del percorso del file.
+const usoRef=(o=uid)=>doc(db,'users',o,'spazio','uso');
+const prenRef=(id,o=uid)=>doc(db,'users',o,'allegati',id);
 
 async function aggiornaPiano(forzaToken=false){
   if(!auth.currentUser) return;
@@ -2837,23 +3407,27 @@ function fermaSpazio(){ if(unsubUso){ unsubUso(); unsubUso=null; } }
 // Prenota lo spazio per un file: contatore e prenotazione nella stessa transazione.
 // Se si supera il limite del piano le regole rifiutano (permission-denied).
 async function prenotaSpazio(id,path,byte){
-  const c=await getDoc(usoRef());
-  if(!c.exists()) await setDocFS(usoRef(),{byte:0,file:0});
+  const o=String(path).split('/')[1]||uid;
+  const c=await getDoc(usoRef(o));
+  if(!c.exists()){
+    if(o!==uid) throw Object.assign(new Error('Spazio del proprietario non trovato'),{code:'permission-denied'});
+    await setDocFS(usoRef(),{byte:0,file:0});
+  }
   await runTransaction(db, async tx=>{
-    const s=await tx.get(usoRef());
-    tx.set(usoRef(), contatoreDopo(s.data(), id, byte, +1));
-    tx.set(prenRef(id), { byte, path, creato: serverTimestamp() });
+    const s=await tx.get(usoRef(o));
+    tx.set(usoRef(o), contatoreDopo(s.data(), id, byte, +1));
+    tx.set(prenRef(id,o), { byte, path, creato: serverTimestamp() });
   });
 }
 // Libera lo spazio di un file già cancellato da Storage (o mai caricato).
-async function rilasciaSpazio(id){
+async function rilasciaSpazio(id,o=uid){
   if(!id) return;
   await runTransaction(db, async tx=>{
-    const s=await tx.get(usoRef());
-    const p=await tx.get(prenRef(id));
+    const s=await tx.get(usoRef(o));
+    const p=await tx.get(prenRef(id,o));
     if(!s.exists()||!p.exists()) return;
-    tx.set(usoRef(), contatoreDopo(s.data(), id, p.data().byte, -1));
-    tx.delete(prenRef(id));
+    tx.set(usoRef(o), contatoreDopo(s.data(), id, p.data().byte, -1));
+    tx.delete(prenRef(id,o));
   });
 }
 // Solo per "Elimina account": libera tutte le prenotazioni rimaste, poi cancella il contatore.
@@ -3109,12 +3683,36 @@ function dettaglioDose(d){
 function dosiDiOggi(){
   return calc.dosiDelGiorno(terapie,medicinali,oggiLocale()).map(d=>({...d,dettaglio:dettaglioDose(d)}));
 }
+// Farmaci al bisogno delle terapie in corso (F-10): stato nelle ultime 24 ore e "Prendo ora".
+function vociBisogno(){
+  const oggi=oggiLocale(), out=[];
+  terapie.forEach(t=>{
+    if(!calc.terapiaPrevistaIl(t,oggi)) return;
+    (t.medicinali||[]).forEach(m=>{ if(m.bisogno) out.push({t,m,info:medicinali.find(x=>x.id===m.medId),st:calc.statoBisogno(t,m)}); });
+  });
+  return out;
+}
+function testoStatoBisogno(st){
+  const ore=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const quante=`${st.n24} di ${st.max} nelle ultime 24 ore`;
+  if(st.prossima) return `${quante} · di nuovo dalle ${ore(st.prossima)}${st.prossima.toDateString()!==new Date().toDateString()?' di domani':''}`;
+  return st.ultima?`${quante} · ultima alle ${ore(new Date(st.ultima.ts))}`:'Non ancora preso';
+}
+function htmlBisogno(){
+  const v=vociBisogno();
+  if(!v.length) return '';
+  return `<div class="section-title" style="margin:0">Al bisogno</div><div class="group">${v.map(({t,m,info,st})=>`<div class="dose">
+      <span class="dose-time" aria-hidden="true">${ic('plus','sm')}</span>
+      <span class="row-main"><span class="row-title" style="display:block">${esc(info?.nome||m.nome||'Farmaco')}</span><span class="row-sub" style="display:block;white-space:normal;${st.prossima?'color:var(--warn,#b4532a)':''}">${esc(testoStatoBisogno(st))}</span></span>
+      <button class="btn btn-soft btn-sm" style="height:40px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">Prendo ora</button>
+    </div>`).join('')}</div>`;
+}
 function renderOggi(){
   const wrap=document.getElementById('oggiWrap');
   const sub=document.getElementById('oggiSub');
   const dosi=dosiDiOggi();
   const data=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-  if(!dosi.length){ sub.textContent=`Oggi, ${data}`; wrap.innerHTML=''; return; }
+  if(!dosi.length){ sub.textContent=`Oggi, ${data}`; wrap.innerHTML=htmlBisogno(); return; }
   const prese=dosi.filter(d=>d.presa).length;
   sub.textContent=`Oggi, ${data} · ${prese} ${prese===1?'dose':'dosi'} su ${dosi.length}`;
   const adesso=new Date().toTimeString().slice(0,5);
@@ -3130,8 +3728,63 @@ function renderOggi(){
       ${next?'':`<button class="dose-check" aria-label="${d.presa?'Segna come non presa':'Segna come presa'}" onclick="segnaDose(${args})"><span>${d.presa?ic('check','xs'):''}</span></button>`}
       ${next?`<button class="btn btn-primary btn-sm dose-take" style="height:44px" onclick="segnaDose(${args})">Segna come presa</button>`:''}
     </div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>`+htmlBisogno();
 }
+
+// --- "Prendo ora" per un farmaco al bisogno ---
+let bisognoForm=null;
+window.apriBisogno=(terapiaId,medId)=>{
+  if(soloLettura()){ bloccoLetturaIl=Date.now(); mostraToast('Questo profilo è solo da vedere'); return; }
+  const t=terapie.find(x=>x.id===terapiaId); const m=(t?.medicinali||[]).find(x=>x.medId===medId&&x.bisogno);
+  if(!t||!m) return;
+  const info=medicinali.find(x=>x.id===medId);
+  const st=calc.statoBisogno(t,m);
+  bisognoForm={terapiaId,medId,forzato:false};
+  document.getElementById('bsTitolo').textContent=info?.nome||m.nome||'Farmaco';
+  document.getElementById('bsDosaggio').innerHTML=testoDosaggio(m,info);
+  document.getElementById('bsStato').textContent=testoStatoBisogno(st);
+  const avviso=st.superato?`Hai già raggiunto il massimo di ${st.max} in 24 ore indicato nella terapia.`
+    :st.troppoPresto?`Sono passate meno di ${fmtNum(st.intervallo)} ore dall'ultima volta.`:'';
+  const av=document.getElementById('bsAvviso');
+  av.textContent=avviso?avviso+' Se non sei sicuro, chiedi al medico o al farmacista prima di prenderlo.':'';
+  av.style.display=avviso?'':'none';
+  document.getElementById('bsQuantita').value=fmtNum(m.posQxDose||1).replace(',','.');
+  document.getElementById('bsMotivo').value='';
+  document.getElementById('bsMotivi').innerHTML=calc.motiviRecenti(terapie,medId).map(x=>`<button class="chip" onclick="document.getElementById('bsMotivo').value=${jsArg(x)}">${esc(x)}</button>`).join('');
+  const btn=document.getElementById('bsSalva');
+  btn.textContent=avviso?'Segna lo stesso':'Segna come preso adesso';
+  btn.className='btn btn-full '+(avviso?'btn-danger-soft':'btn-primary');
+  renderStoricoBisogno(t,medId);
+  openModal('modalBisogno');
+};
+function renderStoricoBisogno(t,medId){
+  const ultime=calc.preseAlBisogno(t,medId).slice(-5).reverse();
+  document.getElementById('bsUltime').innerHTML=ultime.length?`<div class="group-label">Ultime volte</div><div class="group">${ultime.map(x=>{
+    const d=new Date(x.ts);
+    return `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}))}, ${esc(d.toTimeString().slice(0,5))}</span><span class="row-sub" style="display:block">${esc([fmtNum(x.q),x.motivo].filter(Boolean).join(' · '))}</span></span><button class="btn-x" aria-label="Togli" onclick="togliPresaBisogno(${jsArg(t.id)},${jsArg(x.giorno)},${x.ts})">${ic('trash','sm')}</button></div>`;
+  }).join('')}</div>`:'';
+}
+window.salvaBisogno=async()=>{
+  if(!bisognoForm||!uid||!currentProfiloId) return;
+  const t=terapie.find(x=>x.id===bisognoForm.terapiaId); if(!t) return;
+  const q=parseFloat(String(document.getElementById('bsQuantita').value).replace(',','.'));
+  if(!(q>0)){ shake(document.getElementById('bsQuantita')); return; }
+  const adesso=new Date();
+  const bisogno=calc.aggiungiBisogno(t.bisogno,{giorno:oggiLocale(),m:bisognoForm.medId,q,ts:adesso.getTime(),motivo:document.getElementById('bsMotivo').value},oggiLocale());
+  const btn=document.getElementById('bsSalva'); btn.disabled=true;
+  try{ await updateDoc(doc(db,profiloPath(),'terapie',t.id),{bisogno}); closeModal('modalBisogno'); showToast(`Segnato alle ${adesso.toTimeString().slice(0,5)}`); }
+  catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+  finally{ btn.disabled=false; }
+};
+window.togliPresaBisogno=async(terapiaId,giorno,ts)=>{
+  const t=terapie.find(x=>x.id===terapiaId); if(!t) return;
+  if(!confirm('Togliere questa volta dall\'elenco?')) return;
+  try{
+    await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{bisogno:calc.togliBisogno(t.bisogno,giorno,ts)});
+    const t2={...t,bisogno:calc.togliBisogno(t.bisogno,giorno,ts)};
+    renderStoricoBisogno(t2,bisognoForm?.medId);
+  }catch(e){ console.error(e); showToast('Non salvato, riprova'); }
+};
 // Segna o toglie una dose presa (oggi o, dallo storico, in un giorno passato).
 // Lo storico resta nella terapia per GIORNI_STORICO giorni.
 window.segnaDose = async (terapiaId, chiave, giorno) => {
@@ -3263,19 +3916,14 @@ window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
       dati.push({ profilo:{ id:p.id, ...profilo }, medicinali, terapie, documenti });
     }
     const u=auth.currentUser;
-    const { file, cartellaDi }=fileEsportazione(dati,{ account:{ email:u?.email||'', accesso:(u?.providerData||[]).map(p=>p.providerId) } });
-    // Allegati: uno per uno, nella cartella documenti/ del profilo.
-    const allegati=dati.flatMap(d=>d.documenti.flatMap(doc=>(doc.allegati||[]).map((a,i)=>({ a, doc, dir:cartellaDi[d.profilo.id] }))));
-    const usati=new Set();
-    for(const [n,{a,doc,dir}] of allegati.entries()){
-      if(!a?.path) continue;
+    const { file, allegati }=fileEsportazione(dati,{ account:{ email:u?.email||'', accesso:(u?.providerData||[]).map(p=>p.providerId) } });
+    // Allegati: uno per uno, nella cartella documenti/ del profilo (il nome è già scritto nel JSON,
+    // così l'importazione li ritrova; se uno non si scarica manca solo lui).
+    for(const [n,{allegato:a,nome}] of allegati.entries()){
       stato.textContent=`Scarico i file allegati (${n+1} di ${allegati.length})…`;
       try{
         const blob=await getBlob(sRef(storage,a.path));
-        let nome=`${dir}/documenti/${doc.data||'senza-data'}-${nomeSicuro(doc.titolo,'documento')}`;
-        let k=1, finale=nome; while(usati.has(finale)) finale=`${nome}-${++k}`;
-        usati.add(finale);
-        file.push({ nome:`${finale}.${a.tipo==='pdf'?'pdf':'jpg'}`, dati:new Uint8Array(await blob.arrayBuffer()) });
+        file.push({ nome, dati:new Uint8Array(await blob.arrayBuffer()) });
       }catch(e){ console.error('Allegato non scaricato:',e); }
     }
     stato.textContent='Preparo il file…';
@@ -3286,6 +3934,106 @@ window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
     if(e?.name!=='AbortError'&&!/cancel/i.test(e?.message||'')){ console.error(e); showToast('Esportazione non riuscita, riprova'); }
     stato.textContent=testoPrima;
   }finally{ btn.disabled=false; }
+};
+
+// ---- IMPORTAZIONE (F-01): rimette in un account lo ZIP fatto con "Esporta tutti i miei dati" ----
+// I profili del file si AGGIUNGONO a quelli che ci sono (nulla viene cancellato o sovrascritto).
+// Farmaci, terapie e documenti tengono il loro id dentro il profilo nuovo, così i collegamenti
+// (terapia → farmaco, documento → farmaci e terapie) restano giusti. I file allegati si ricaricano
+// prenotando lo spazio come in salvaDocumento, quindi valgono i limiti del piano.
+window.scegliImport = () => document.getElementById('fileImport').click();
+window.importaDati = async (input) => {
+  const f = input.files?.[0];
+  input.value = '';
+  if (!f || !uid) return;
+  const btn = document.getElementById('btnImportaDati');
+  const stato = document.getElementById('importaStato');
+  const testoPrima = stato.textContent;
+  btn.disabled = true;
+  try {
+    if (navigator.onLine === false) throw new Error('serve la connessione a internet');
+    stato.textContent = 'Leggo il file…';
+    const e = leggiEsportazione(await leggiZip(new Uint8Array(await f.arrayBuffer())));
+    if (!e.profili.length) throw new Error('nel file non ci sono profili');
+    // Il profilo "Io" vuoto che nasce col primo accesso si riempie col primo profilo del file.
+    const vuoto = profili.length === 1 && profili[0].id === currentProfiloId && profili[0].nome === 'Io'
+      && !medicinali.length && !terapie.length && !documenti.length ? profili[0] : null;
+    let posti = 0;
+    while (posti < e.profili.length && (posti === 0 && vuoto || puoCreareProfilo(profili.length + posti - (vuoto ? 1 : 0), piano))) posti++;
+    const daFare = e.profili.slice(0, posti), esclusi = e.profili.slice(posti);
+    if (!daFare.length) throw new Error(`hai già ${profili.length} profili, il massimo del tuo piano`);
+    const r = riepilogoImport(daFare);
+    const quando = e.creato ? ` del ${new Date(e.creato).toLocaleDateString('it-IT')}` : '';
+    const ok = confirm(`Importo la copia${quando}:\n\n`
+      + `${r.profili} ${r.profili === 1 ? 'profilo' : 'profili'} (${daFare.map(p => p.profilo.nome).join(', ')}), `
+      + `${r.farmaci} farmaci, ${r.terapie} terapie, ${r.documenti} documenti con ${r.file} file.\n\n`
+      + (esclusi.length ? `Non entrano nel limite del piano: ${esclusi.map(p => p.profilo.nome).join(', ')}.\n\n` : '')
+      + (vuoto ? 'Il profilo "Io" vuoto prende il posto del primo. ' : '')
+      + 'I dati che hai già restano come sono.');
+    if (!ok) { stato.textContent = testoPrima; return; }
+    let mancanti = 0, spazioFinito = 0, errori = 0, primo = null;
+    for (const [n, p] of daFare.entries()) {
+      stato.textContent = `Importo "${p.profilo.nome}" (${n + 1} di ${daFare.length})…`;
+      const { id: vecchioId, contato, ...campi } = puliscoDati(p.profilo);
+      campi.nome = String(campi.nome).trim().slice(0, 60);
+      let ref;
+      if (n === 0 && vuoto) { ref = doc(db, 'users', uid, 'profili', vuoto.id); await setDocFS(ref, { ...campi, contato: true }); }
+      else ref = await creaProfiloContato({ ...campi, createdAt: campi.createdAt || Date.now() });
+      primo = primo || ref.id;
+      const scriviTutti = async (sub, lista) => {
+        for (let i = 0; i < lista.length; i += 20) {
+          const esiti = await Promise.allSettled(lista.slice(i, i + 20).map(({ id, ...d }) =>
+            setDocFS(doc(db, 'users', uid, 'profili', ref.id, sub, id), puliscoDati(d))));
+          esiti.forEach(x => { if (x.status === 'rejected') { errori++; console.error('Import ' + sub + ':', x.reason); } });
+        }
+      };
+      await scriviTutti('medicinali', p.medicinali);
+      await scriviTutti('terapie', p.terapie);
+      for (const [k, d] of p.documenti.entries()) {
+        const { id, allegati = [], ...campiDoc } = d;
+        const nuovi = [];
+        for (const [i, a] of allegati.entries()) {
+          const bytes = e.fileAllegato(vecchioId, id, i);
+          if (!bytes) { mancanti++; continue; }
+          if (spazioFinito || !ciStanno(uso, piano, [bytes.length])) { spazioFinito++; continue; }
+          stato.textContent = `Importo "${p.profilo.nome}": documento ${k + 1} di ${p.documenti.length}…`;
+          const nuovoId = idCasuale();
+          const tipo = a.tipo === 'pdf' ? 'pdf' : 'img';
+          let path = null;
+          try {
+            path = percorsoAllegato(uid, ref.id, id, nuovoId, tipo);
+            await prenotaSpazio(nuovoId, path, bytes.length);
+            await uploadBytes(sRef(storage, path), new Blob([bytes]), { contentType: tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
+            nuovi.push({ id: nuovoId, path, tipo, nome: a.nome || '', dimensione: bytes.length });
+          } catch (err) {
+            console.error('Import allegato:', err);
+            if (path) { try { await rilasciaSpazio(nuovoId); } catch (_) {} }
+            if (err?.code === 'permission-denied') spazioFinito++; else errori++;
+          }
+        }
+        try {
+          await setDocFS(doc(db, 'users', uid, 'profili', ref.id, 'documenti', id), { ...puliscoDati(campiDoc), allegati: nuovi });
+        } catch (err) {
+          errori++; console.error('Import documento:', err);
+          for (const a of nuovi) { try { await deleteObject(sRef(storage, a.path)); await rilasciaSpazio(a.id); } catch (_) {} }
+        }
+      }
+    }
+    stato.textContent = testoPrima;
+    if (primo) switchProfilo(primo);
+    const note = [
+      esclusi.length ? `Profili non importati per il limite del piano: ${esclusi.map(p => p.profilo.nome).join(', ')}.` : '',
+      spazioFinito ? `${spazioFinito} file non caricati: spazio per i documenti esaurito.` : '',
+      mancanti ? `${mancanti} file non erano nella copia.` : '',
+      errori ? `${errori} elementi non importati per un errore.` : '',
+    ].filter(Boolean);
+    if (note.length) alert('Importazione finita.\n\n' + note.join('\n'));
+    else showToast('Dati importati');
+  } catch (err) {
+    console.error(err);
+    stato.textContent = testoPrima;
+    alert('Importazione non riuscita: ' + (err?.message || err) + '.');
+  } finally { btn.disabled = false; }
 };
 
 window.esportaPdf = async () => {
@@ -3317,6 +4065,7 @@ const terapieAperte=new Set();
 window.cercaTerapie=()=>{ terQuery=document.getElementById('terCerca').value; renderTerapie(); };
 function azzeraRicercaTerapie(){ terQuery=''; const i=document.getElementById('terCerca'); if(i) i.value=''; }
 function testoDosaggio(m, medInfo){
+  if(m.bisogno) return `Al bisogno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))} per volta, al massimo ${esc(parseInt(m.maxGiorno)||calc.MAX_GIORNO_PREDEFINITO)} in 24 ore${parseFloat(m.intervalloOre)>0?` · almeno ${esc(fmtNum(m.intervalloOre))} ore tra una e l'altra`:''}${m.posIstr?' · '+esc(m.posIstr):''}`;
   return `${esc(m.posDosi)} ${parseFloat(m.posDosi)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}`;
 }
 function cardTerapia(t){
@@ -3330,7 +4079,7 @@ function cardTerapia(t){
       <div class="row-main">
         <div style="font-size:17px;font-weight:500">${esc(nome)}</div>
         <div class="row-sub">${testoDosaggio(m,medInfo)}</div>
-        <div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>
+        ${m.bisogno?`<button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">Prendo ora</button>`:`<div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>`}
       </div>
       <button class="btn-x" aria-label="Togli dalla terapia" onclick="removeMedFromTerapia(${jsArg(t.id)},${jsArg(m.medId)})">${ic('x','sm')}</button>
     </div>`;
@@ -3663,7 +4412,7 @@ async function salvaMedicinaleOra() {
     const { createdAt, ...modifiche }=dati;
     modifiche.lotto=document.getElementById('mLotto').value.trim().slice(0,500);
     // Quantità cambiata a mano: è la scorta di oggi, il calcolo dei consumi riparte da qui.
-    if(prima&&prima.quantita!==quantita) modifiche.dataAggiornaScorte=oggiLocale();
+    if(prima&&prima.quantita!==quantita){ modifiche.dataAggiornaScorte=oggiLocale(); modifiche.scorteTs=Date.now(); }
     setStatus('syncing','Salvo...');
     try{
       await updateDoc(doc(db,profiloPath(),'medicinali',medInModifica),modifiche);
@@ -3750,6 +4499,7 @@ window.salvaAggiornaScorte = async () => {
     await updateDoc(doc(db,profiloPath(),'medicinali',aggiornaScorteMedId),{
       quantita: nuovaQta,
       dataAggiornaScorte: oggiLocale(),
+      scorteTs: Date.now(),
       ricettaChiesta: null
     });
     setStatus('connected','Sincronizzato');
@@ -3794,7 +4544,8 @@ window.apriModificaTerapia = id => {
   terapiaForm={selectedMeds:{}};
   (t.medicinali||[]).forEach(m=>{
     const info=medicinali.find(x=>x.id===m.medId);
-    terapiaForm.selectedMeds[m.medId]={nome:info?.nome||m.nome||'',dosi:m.posDosi||1,qxDose:m.posQxDose||1,istr:m.posIstr||'',alarms:[...(m.alarms||[])]};
+    terapiaForm.selectedMeds[m.medId]={nome:info?.nome||m.nome||'',dosi:m.posDosi||1,qxDose:m.posQxDose||1,istr:m.posIstr||'',alarms:[...(m.alarms||[])],
+      bisogno:!!m.bisogno,maxGiorno:m.maxGiorno||calc.MAX_GIORNO_PREDEFINITO,intervalloOre:m.intervalloOre||''};
   });
   document.getElementById('tNome').value=t.nome||'';
   document.getElementById('tNote').value=t.note||'';
@@ -3813,7 +4564,7 @@ function renderTMedSelector(){
 window.toggleMedInForm = medId => {
   const medNome = medicinali.find(m=>m.id===medId)?.nome || '';
   if(terapiaForm.selectedMeds[medId]) delete terapiaForm.selectedMeds[medId];
-  else terapiaForm.selectedMeds[medId]={nome:medNome,dosi:1,qxDose:1,istr:'',alarms:[]};
+  else terapiaForm.selectedMeds[medId]={nome:medNome,dosi:1,qxDose:1,istr:'',alarms:[],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
   renderTMedDetails();
 };
 function renderTMedDetails(){
@@ -3824,9 +4575,25 @@ function renderTMedDetails(){
     selected.map(([medId,data])=>{
       const medInfo=medicinali.find(m=>m.id===medId);
       const alarmInputs=(data.alarms||[]).map((a,i)=>`<div class="alarm-input-row"><input type="time" value="${esc(a)}" onchange="updateFormAlarm(${jsArg(medId)},${i},this.value)"/><button class="btn-x" aria-label="Togli orario" onclick="removeFormAlarm(${jsArg(medId)},${i})">${ic('x','sm')}</button></div>`).join('');
+      const id=jsArg(medId);
+      const tipo=`<div class="seg" role="group" aria-label="Quando si prende" style="margin-bottom:4px">
+            <button class="${data.bisogno?'':'on'}" onclick="setBisognoForm(${id},false)">A orari fissi</button>
+            <button class="${data.bisogno?'on':''}" onclick="setBisognoForm(${id},true)">Al bisogno</button></div>`;
+      if(data.bisogno) return `<div class="med-detail-block">
+        <div class="med-detail-title">${esc(data.nome)}</div>
+        <div class="form-col">${tipo}
+          <div class="form-row">
+            <div class="field"><label>Massimo in 24 ore</label><input type="number" min="1" max="20" value="${esc(data.maxGiorno)}" onchange="updateFormField(${id},'maxGiorno',parseInt(this.value))"/></div>
+            <div class="field"><label>Quantità per volta</label><input type="number" min="0.5" step="0.5" value="${esc(data.qxDose)}" onchange="updateFormField(${id},'qxDose',parseFloat(this.value))"/></div>
+          </div>
+          <div class="field"><label>Ore minime tra due dosi (facoltativo)</label><input type="number" min="0" max="72" step="0.5" value="${esc(data.intervalloOre)}" placeholder="Es. 6" onchange="updateFormField(${id},'intervalloOre',this.value)"/></div>
+          <div class="field"><label>Istruzioni</label><input type="text" value="${esc(data.istr)}" placeholder="Es. se la febbre supera 38°" onchange="updateFormField(${id},'istr',this.value)"/></div>
+          <p class="note-text" style="margin:0">Niente promemoria: lo segni con "Prendo ora" quando lo prendi, e Cerottino ti avvisa se superi il massimo o se è troppo presto.</p>
+        </div>
+      </div>`;
       return `<div class="med-detail-block">
         <div class="med-detail-title">${esc(data.nome)}</div>
-        <div class="form-col">
+        <div class="form-col">${tipo}
           <div class="form-row">
             <div class="field"><label>Volte al giorno</label><input type="number" min="1" max="20" value="${esc(data.dosi)}" onchange="updateFormField(${jsArg(medId)},'dosi',parseFloat(this.value))"/></div>
             <div class="field"><label>Quantità per volta</label><input type="number" min="0.5" step="0.5" value="${esc(data.qxDose)}" onchange="updateFormField(${jsArg(medId)},'qxDose',parseFloat(this.value))"/></div>
@@ -3841,6 +4608,7 @@ function renderTMedDetails(){
       </div>`;
     }).join('');
 }
+window.setBisognoForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d.bisogno=!!on;renderTMedDetails();};
 window.updateFormField=(medId,field,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId][field]=value;};
 window.updateFormAlarm=(medId,idx,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId].alarms[idx]=value;};
 window.addFormAlarm=medId=>{if(terapiaForm.selectedMeds[medId]){terapiaForm.selectedMeds[medId].alarms.push('08:00');renderTMedDetails();}};
@@ -3859,7 +4627,12 @@ async function salvaTerapiaOra() {
   if(fine&&inizio&&fine<inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('La fine non può essere prima dell\'inizio');return;}
   const dosiValide=v=>{const n=parseFloat(v);return Number.isFinite(n)&&n>0?n:1;};
   const ordinaOrari=a=>[...new Set((a||[]).filter(Boolean))].sort();
-  const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>({medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)}));
+  const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>data.bisogno
+    // Al bisogno (F-10): niente orari, un massimo in 24 ore e, se serve, un intervallo minimo.
+    ? {medId,nome:data.nome,bisogno:true,posDosi:1,posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:[],
+       maxGiorno:Math.min(20,Math.max(1,parseInt(data.maxGiorno)||calc.MAX_GIORNO_PREDEFINITO)),
+       intervalloOre:Math.min(72,Math.max(0,parseFloat(String(data.intervalloOre).replace(',','.'))||0))}
+    : {medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)});
   const note=document.getElementById('tNote').value.trim();
   setStatus('syncing','Salvo...');
   try{
@@ -3869,13 +4642,13 @@ async function salvaTerapiaOra() {
       // Se cambia quanto si prende di un farmaco, le scorte di oggi restano quelle calcolate finora
       // e il conteggio riparte da qui con le dosi nuove (come quando si aggiornano le scorte a mano).
       const oggi=oggiLocale();
-      const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
+      const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=x.bisogno?'al bisogno':(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
       const cPrima=consumo(prima), cDopo=consumo({medicinali:medicinaliTerapia});
       const cambiati=new Set([...Object.keys(cPrima),...Object.keys(cDopo)].filter(id=>cPrima[id]!==cDopo[id]));
       if(prima&&(prima.inizio!==inizio||(prima.fine||null)!==(fine||null))) Object.keys({...cPrima,...cDopo}).forEach(id=>cambiati.add(id));
       cambiati.forEach(id=>{
         const med=medicinali.find(x=>x.id===id);
-        if(med&&med.quantita!=null) batch.update(doc(db,profiloPath(),'medicinali',id),{quantita:scorteReali(med),dataAggiornaScorte:oggi});
+        if(med&&med.quantita!=null) batch.update(doc(db,profiloPath(),'medicinali',id),{quantita:scorteReali(med),dataAggiornaScorte:oggi,scorteTs:Date.now()});
       });
       batch.update(doc(db,profiloPath(),'terapie',terInModifica),{nome,note,cronica,inizio,fine,medicinali:medicinaliTerapia});
       await batch.commit();
@@ -3998,7 +4771,7 @@ function renderContatti() {
   const body = document.getElementById('contattiBody');
   const p = profiloAttivo();
   if (!body || !p) return;
-  document.getElementById('contattiSub').textContent = profili.indexOf(p) > 0 ? `Per ${p.nome}` : '';
+  document.getElementById('contattiSub').textContent = profili.indexOf(p) !== 0 ? `Per ${p.nome}` : '';
   body.innerHTML =
     cardEmergenza(p) +
     `<div class="section-title" style="margin:4px 0 -8px">Farmacia e ${nomeMedico(p)}</div>` +
@@ -4036,14 +4809,14 @@ window.salvaContatto = async () => {
   const errori = C.problemiContatto(grezzo);
   if (errori.length) { document.getElementById('ctErr').textContent = errori.join('. '); shake(document.querySelector('#modalContatto .modal')); return; }
   const contatti = { ...(p.contatti || {}), [contattoChi]: C.pulisciContatto(grezzo) };
-  try { await updateDoc(doc(db, 'users', uid, 'profili', p.id), { contatti }); closeModal('modalContatto'); showToast('Salvato'); }
+  try { await updateDoc(doc(db, profiloPath()), { contatti }); closeModal('modalContatto'); showToast('Salvato'); }
   catch (e) { console.error(e); document.getElementById('ctErr').textContent = 'Non salvato, riprova.'; }
 };
 window.rimuoviContatto = async () => {
   const p = profiloAttivo(); if (!p || !uid) return;
   if (!confirm(`Rimuovere ${etichettaChi(contattoChi, p).toLowerCase()}?`)) return;
   const contatti = { ...(p.contatti || {}) }; delete contatti[contattoChi];
-  try { await updateDoc(doc(db, 'users', uid, 'profili', p.id), { contatti }); closeModal('modalContatto'); }
+  try { await updateDoc(doc(db, profiloPath()), { contatti }); closeModal('modalContatto'); }
   catch (e) { console.error(e); showToast('Non salvato, riprova'); }
 };
 
@@ -4170,7 +4943,7 @@ window.salvaEmergenza = async () => {
     donatore: document.getElementById('emDonatore').checked,
     contatti: emContatti,
   });
-  try { await updateDoc(doc(db, 'users', uid, 'profili', p.id), { emergenza }); closeModal('modalEmergenza'); showToast('Scheda salvata'); }
+  try { await updateDoc(doc(db, profiloPath()), { emergenza }); closeModal('modalEmergenza'); showToast('Scheda salvata'); }
   catch (e) { console.error(e); document.getElementById('emErr').textContent = 'Non salvata, riprova.'; }
 };
 function datiScheda() {
