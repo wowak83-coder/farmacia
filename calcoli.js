@@ -27,6 +27,53 @@ export function giorniTra(dal, al) {
   return out;
 }
 
+// Giorni da `dal` ad `al` (al - dal), anche negativi.
+export function differenzaGiorni(dal, al) {
+  const [y1, m1, d1] = dal.split('-').map(Number), [y2, m2, d2] = al.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+}
+
+// ---- TERAPIE A SCALARE (F-11) ----
+// Un farmaco della terapia può avere delle fasi, una dopo l'altra a partire dall'inizio della terapia:
+//   fasi: [{ giorni: 5, q: 2, orari: ["08:00", "20:00"] }, { giorni: 5, q: 1, orari: ["08:00"] }]
+// q = quantità per volta, orari = quali orari del farmaco valgono in quella fase (tutti se manca).
+// Finite le fasi, quel farmaco non ha più dosi. Le pause non spostano le fasi.
+export const MAX_FASI = 12;
+export function faseIl(t, m, giorno) {
+  const fasi = (m && m.fasi) || [];
+  if (!fasi.length || !t.inizio) return null;
+  let off = differenzaGiorni(t.inizio, giorno);
+  if (off < 0) return { indice: -1, fase: null };
+  for (let i = 0; i < fasi.length; i++) {
+    const n = Math.max(1, parseInt(fasi[i].giorni) || 1);
+    if (off < n) return { indice: i, fase: fasi[i], giorno: off + 1, giorni: n };
+    off -= n;
+  }
+  return { indice: fasi.length, fase: null };
+}
+// Il farmaco come vale in quel giorno: orari e quantità della fase (o quelli fissi se non ha fasi).
+export function medIl(t, m, giorno) {
+  if (!m?.fasi?.length) return m;
+  const f = faseIl(t, m, giorno);
+  if (!f?.fase) return { ...m, alarms: [], posDosi: 0, posQxDose: 0 };
+  const tutti = m.alarms || [];
+  const orari = Array.isArray(f.fase.orari) ? tutti.filter(o => f.fase.orari.includes(o)) : tutti;
+  return { ...m, alarms: orari, posDosi: orari.length, posQxDose: parseFloat(f.fase.q) || 0, fase: f };
+}
+// Ultimo giorno delle fasi di un farmaco (null se non ne ha).
+export function fineFasi(inizio, m) {
+  const fasi = (m && m.fasi) || [];
+  if (!fasi.length || !inizio) return null;
+  return aggiungiGiorni(inizio, fasi.reduce((s, f) => s + Math.max(1, parseInt(f.giorni) || 1), 0) - 1);
+}
+// Unità al giorno di un farmaco della terapia in quel giorno (0 al bisogno o fuori dalle fasi).
+function unitaGiorno(t, m, giorno) {
+  if (m.bisogno) return 0;
+  const e = medIl(t, m, giorno);
+  if (m.fasi?.length) return e.alarms.length * (parseFloat(e.posQxDose) || 0);
+  return (parseFloat(e.posDosi) || 0) * (parseFloat(e.posQxDose) || 0);
+}
+
 // ---- SCORTE ----
 // Stessa logica di prima (date UTC come nel calcolo originale), ma con i dati passati come argomenti.
 function isoUtc(d) { return d.toISOString().split('T')[0]; }
@@ -41,7 +88,7 @@ export function consumoGiornaliero(medId, terapie, adesso = new Date()) {
   terapie.forEach(t => {
     if (!terapiaInCorso(t, oggi)) return;
     (t.medicinali || []).forEach(m => {
-      if (m.medId === medId && !m.bisogno) tot += (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0);
+      if (m.medId === medId) tot += unitaGiorno(t, m, isoLocale(adesso));
     });
   });
   return tot;
@@ -55,15 +102,13 @@ export function unitaConsumateFinora(med, terapie, adesso = new Date()) {
   let tot = 0;
   terapie.forEach(t => {
     if (!t.inizio) return;
-    const alGiorno = (t.medicinali || []).filter(m => m.medId === med.id && !m.bisogno)
-      .reduce((s, m) => s + (parseFloat(m.posDosi) || 0) * (parseFloat(m.posQxDose) || 0), 0);
-    if (!alGiorno) return;
+    const suoi = (t.medicinali || []).filter(m => m.medId === med.id && !m.bisogno);
+    if (!suoi.length) return;
+    const alGiorno = g => suoi.reduce((s, m) => s + unitaGiorno(t, m, g), 0);
     const dal = med?.dataAggiornaScorte && med.dataAggiornaScorte > t.inizio ? med.dataAggiornaScorte : t.inizio;
     // La data di creazione non conta qui: chi scrive un inizio nel passato ha già preso quelle dosi.
     const tt = { ...t, createdAt: undefined };
-    let giorni = 0;
-    for (let g = dal; g <= ieri; g = aggiungiGiorni(g, 1)) if (terapiaPrevistaIl(tt, g)) giorni++;
-    tot += alGiorno * giorni;
+    for (let g = dal; g <= ieri; g = aggiungiGiorni(g, 1)) if (terapiaPrevistaIl(tt, g)) tot += alGiorno(g);
   });
   return tot + unitaBisognoFinora(med, terapie);
 }
@@ -213,7 +258,8 @@ export function dosiDelGiorno(terapie, medicinali, giorno) {
       return info ? info.nome : (inTer?.nome || 'Farmaco');
     };
     if (terapiaPrevistaIl(t, giorno)) {
-      (t.medicinali || []).forEach(m => {
+      (t.medicinali || []).forEach(m0 => {
+        const m = medIl(t, m0, giorno);
         (m.alarms || []).forEach(ora => {
           const chiave = `${m.medId}@${ora}`;
           if (viste.has(chiave)) return;
@@ -320,7 +366,8 @@ export function prossimeDosi(voci, adesso = new Date(), { giorni = 14, max = 64 
       if (!terapiaPrevistaIl(t, g)) continue;
       const prese = (t.prese && t.prese[g]) || [];
       const viste = new Set();
-      for (const m of t.medicinali || []) {
+      for (const m0 of t.medicinali || []) {
+        const m = medIl(t, m0, g);
         for (const ora of m.alarms || []) {
           const [h, mi] = String(ora).split(':').map(Number);
           if (!Number.isInteger(h) || !Number.isInteger(mi)) continue;
