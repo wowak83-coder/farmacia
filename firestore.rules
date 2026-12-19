@@ -331,6 +331,28 @@ service cloud.firestore {
         && request.resource.data.owner is string && request.resource.data.profiloId is string;
     }
 
+    // ---- AVVISO DI DOSE SALTATA (F-03) ----
+    // Profili di cui voglio sapere se una dose non è segnata: miei o che seguo (li legge la Cloud Function).
+    match /users/{userId}/sorveglia/{id} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && emailOk()
+        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'aggiornato'])
+        && request.resource.data.owner is string && request.resource.data.profiloId is string
+        && id == request.resource.data.owner + '_' + request.resource.data.profiloId
+        && (request.resource.data.owner == userId
+            || request.auth.uid in get(percorsoProfilo(request.resource.data.owner, request.resource.data.profiloId)).data.get('membri', {}));
+    }
+    // Telefoni a cui mandare le notifiche push (token di Firebase Cloud Messaging).
+    match /users/{userId}/dispositivi/{id} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && id.matches('^[0-9a-f]{40}$')
+        && request.resource.data.keys().hasOnly(['token', 'piattaforma', 'aggiornato'])
+        && request.resource.data.token is string && request.resource.data.token.size() <= 4096
+        && request.resource.data.piattaforma in ['ios', 'android'];
+    }
+    // avvisiInviati/{chiave}: solo la Cloud Function (nessun accesso dall'app).
+
     // Abbonamento regalato o attivato a mano (es. tester): lo scrive solo Fabrizio dalla
     // console Firebase, { piano: 'plus', fino: <timestamp> }. Gli abbonamenti comprati
     // nell'app arrivano invece come "custom claim" revenueCatEntitlements sull'account.

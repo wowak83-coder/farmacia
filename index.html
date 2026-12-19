@@ -557,6 +557,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="closeModal('modalImpostazioni');openModal('modalAvvisi')"><span class="row-main"><span class="row-title" style="display:block">Avvisi in famiglia</span><span class="row-sub" style="display:block;white-space:normal">Notifica se una dose non è segnata, promemoria dei profili condivisi</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <button class="row" onclick="scegliImport()" id="btnImportaDati"><span class="row-main"><span class="row-title" style="display:block">Importa i dati da una copia</span><span class="row-sub" style="display:block;white-space:normal" id="importaStato">Rimette lo ZIP di "Esporta tutti i miei dati", anche in un account nuovo</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <input type="file" id="fileImport" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="importaDati(this)"/>
       <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
@@ -828,6 +829,16 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: AVVISI IN FAMIGLIA -->
+<div class="modal-overlay" id="modalAvvisi" style="display:none" onclick="closeModalOutside(event,'modalAvvisi')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Avvisi in famiglia</div><button class="link-btn" onclick="closeModal('modalAvvisi')">Fine</button></div>
+    <p class="note-text" style="margin:0 4px 12px" id="avvSpiega"></p>
+    <div id="avvLista"></div>
+    <p class="note-text" style="margin:12px 4px 0">L'avviso dice solo il nome del profilo e l'orario, mai il farmaco. Passa dai servizi di notifica di Apple o Google, come tutte le notifiche push.</p>
+  </div>
+</div>
+
 <!-- MODAL: INVITA UN FAMILIARE -->
 <div class="modal-overlay" id="modalInvito" style="display:none" onclick="closeModalOutside(event,'modalInvito')">
   <div class="modal">
@@ -1086,7 +1097,7 @@ import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, on
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-import { auth, db, storage, isNative, isAndroid, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
@@ -1135,6 +1146,7 @@ import * as C from './contatti.js';
 import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
+import * as AVV from './avvisi.js';
 import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
@@ -1404,6 +1416,7 @@ function avviaApp() {
   if (unsubProfili) return;
   initProfili();
   initCondivisi();
+  initAvvisi();
   apriInvitoDaLink();
   requestNotifPerm();
   avviaSpazio();
@@ -1702,6 +1715,7 @@ async function chiudiSessione() {
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
   stopListeners();
   fermaCondivisi();
+  await fermaAvvisi(true);
   fermaSpazio();
   await chiudiAcquisti();
   if (unsubProfili) { unsubProfili(); unsubProfili = null; }
@@ -1976,13 +1990,17 @@ function renderProfiliCondivisi() {
     }).join('') + `</div>`;
 }
 function aggiornaCondivisi() {
+  riprogrammaNotificheNative();
+  if (document.getElementById('modalAvvisi')?.style.display === 'flex') renderAvvisi();
   if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
   if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); }
 }
 function initCondivisi() {
   fermaCondivisi();
-  unsubCondivisi = onSnapshot(collection(db, 'users', uid, 'condivisi'), snap => {
-    puntatoriCondivisi = snap.docs.map(d => ({ _chiave: d.id, ...d.data() }));
+  // Con includeMetadataChanges: un puntatore appena scritto si usa solo quando il server l'ha confermato,
+  // altrimenti la lettura del profilo partirebbe prima che le regole ci vedano come membri (e verrebbe rifiutata).
+  unsubCondivisi = onSnapshot(collection(db, 'users', uid, 'condivisi'), { includeMetadataChanges: true }, snap => {
+    puntatoriCondivisi = snap.docs.filter(d => !d.metadata.hasPendingWrites).map(d => ({ _chiave: d.id, ...d.data() }));
     const chiavi = new Set(puntatoriCondivisi.map(c => c._chiave));
     for (const k of [...unsubProfiloCondiviso.keys()]) if (!chiavi.has(k)) togliCondiviso(k);
     for (const c of puntatoriCondivisi) {
@@ -2017,6 +2035,7 @@ function togliCondiviso(chiave) {
 function profiloPerso(c) {
   togliCondiviso(c._chiave);
   deleteDocFS(doc(db, 'users', uid, 'condivisi', c._chiave)).catch(e => console.error(e));
+  deleteDocFS(doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(c.owner, c.profiloId))).catch(() => {});
 }
 function fermaCondivisi() {
   if (unsubCondivisi) { unsubCondivisi(); unsubCondivisi = null; }
@@ -2175,6 +2194,7 @@ async function esciDaCondiviso(c) {
   const altri = puntatoriCondivisi.some(x => x.owner === c.owner && x._chiave !== c._chiave);
   if (!altri) await deleteDocFS(doc(db, 'users', c.owner, 'membri', uid)).catch(() => {});
   await deleteDocFS(doc(db, 'users', uid, 'condivisi', c._chiave));
+  await deleteDocFS(doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(c.owner, c.profiloId))).catch(() => {});
 }
 window.lasciaCondiviso = async chiave => {
   const c = puntatoriCondivisi.find(x => x._chiave === chiave); if (!c) return;
@@ -2188,7 +2208,7 @@ async function pulisciFamiglia() {
   for (const c of [...puntatoriCondivisi]) await esciDaCondiviso(c).catch(e => console.error(e));
   const inv = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid))).catch(() => null);
   for (const d of inv?.docs || []) await deleteDocFS(d.ref).catch(() => {});
-  for (const sub of ['membri', 'condivisi']) {
+  for (const sub of ['membri', 'condivisi', 'sorveglia', 'dispositivi']) {
     const s = await getDocs(collection(db, 'users', uid, sub)).catch(() => null);
     for (const d of s?.docs || []) await deleteDocFS(d.ref).catch(() => {});
   }
@@ -2205,6 +2225,120 @@ function apriInvitoDaLink() {
   sessionStorage.removeItem('farm_invito');
   setTimeout(() => apriCodice(c), 600);
 }
+
+// ---- AVVISO DI DOSE SALTATA (F-03) E PROMEMORIA DEI PROFILI CONDIVISI ----
+// users/{uid}/sorveglia/{owner_profilo}: la Cloud Function manda una notifica push ai telefoni in
+// users/{uid}/dispositivi se una dose non è segnata come presa 30 minuti dopo l'orario.
+// I promemoria delle dosi di un profilo condiviso su questo telefono sono una scelta del telefono (localStorage).
+let sorvegliati = new Set(), unsubSorveglia = null, ascoltoPush = false;
+const chiavePromemoria = () => 'farm_promemoria_condivisi_' + uid;
+function promemoriaCondivisi() { try { return new Set(JSON.parse(localStorage.getItem(chiavePromemoria()) || '[]')); } catch { return new Set(); } }
+function profiliPerPromemoria() {
+  const sc = promemoriaCondivisi();
+  return [...profili, ...profiliCondivisi.filter(p => sc.has(p._chiave))];
+}
+function initAvvisi() {
+  if (unsubSorveglia) unsubSorveglia();
+  unsubSorveglia = onSnapshot(collection(db, 'users', uid, 'sorveglia'), snap => {
+    sorvegliati = new Set(snap.docs.map(d => d.id));
+    if (document.getElementById('modalAvvisi')?.style.display === 'flex') renderAvvisi();
+    // Il token del telefono può cambiare (reinstallazione, ripristino): lo aggiorniamo all'apertura.
+    if (sorvegliati.size && isNative && !snap.metadata.fromCache) registraPush(false).catch(e => console.error('Push:', e));
+  }, e => console.error('Avvisi:', e));
+  if (isNative && FirebaseMessaging && !ascoltoPush) {
+    ascoltoPush = true;
+    FirebaseMessaging.addListener('tokenReceived', () => { if (sorvegliati.size) registraPush(false).catch(() => {}); });
+    // Tocco sulla notifica: si apre il profilo, sulla pagina Terapie.
+    FirebaseMessaging.addListener('notificationActionPerformed', e => {
+      const d = e?.notification?.data || {};
+      if (d.tipo !== 'dose-saltata' || !d.profiloId) return;
+      const apri = () => {
+        if (d.owner === uid ? profili.some(p => p.id === d.profiloId) : profiliCondivisi.some(p => p._owner === d.owner && p.id === d.profiloId)) {
+          switchProfilo(d.profiloId, d.owner || uid, true); showPage('Terapie'); return true;
+        }
+      };
+      if (!apri()) setTimeout(apri, 2500);
+    });
+  }
+}
+async function fermaAvvisi(togliTelefono) {
+  if (unsubSorveglia) { unsubSorveglia(); unsubSorveglia = null; }
+  sorvegliati = new Set();
+  // Uscendo, questo telefono non deve più ricevere avvisi per l'account.
+  if (togliTelefono && isNative && FirebaseMessaging && uid) {
+    const id = localStorage.getItem('farm_push_' + uid);
+    if (id) await deleteDocFS(doc(db, 'users', uid, 'dispositivi', id)).catch(() => {});
+    localStorage.removeItem('farm_push_' + uid);
+    await FirebaseMessaging.deleteToken().catch(() => {});
+  }
+}
+async function sha1(testo) {
+  const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(testo));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+// Chiede il permesso (se serve) e salva il token di questo telefono. false se le notifiche sono negate.
+async function registraPush(chiedi = true) {
+  if (!isNative || !FirebaseMessaging) return false;
+  let perm = await FirebaseMessaging.checkPermissions();
+  if (perm.receive !== 'granted' && chiedi) perm = await FirebaseMessaging.requestPermissions();
+  if (perm.receive !== 'granted') return false;
+  const { token } = await FirebaseMessaging.getToken();
+  if (!token) return false;
+  const id = await sha1(token);
+  const vecchio = localStorage.getItem('farm_push_' + uid);
+  if (vecchio && vecchio !== id) await deleteDocFS(doc(db, 'users', uid, 'dispositivi', vecchio)).catch(() => {});
+  await setDocFS(doc(db, 'users', uid, 'dispositivi', id), { token, piattaforma, aggiornato: Date.now() });
+  localStorage.setItem('farm_push_' + uid, id);
+  return true;
+}
+function rigaInterruttore(id, titolo, sotto, acceso, azione, spento = false) {
+  return `<label class="row" for="${id}"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(titolo)}</span>${sotto ? `<span class="row-sub" style="display:block;white-space:normal">${esc(sotto)}</span>` : ''}</span><input type="checkbox" class="switch" id="${id}" ${acceso ? 'checked' : ''} ${spento ? 'disabled' : ''} onchange="${azione}"/></label>`;
+}
+function renderAvvisi() {
+  const lista = document.getElementById('avvLista'); if (!lista) return;
+  document.getElementById('avvSpiega').textContent = isNative
+    ? `Se una dose non è segnata come presa ${AVV.RITARDO_MIN} minuti dopo l'orario, ricevi una notifica su questo telefono. Vale per i tuoi profili e per quelli che ti hanno condiviso.`
+    : `Gli avvisi arrivano solo nell'app Cerottino per iPhone o Android: attivali da lì.`;
+  const sc = promemoriaCondivisi();
+  let html = '';
+  if (profili.length) html += `<div class="group-label">I tuoi profili</div><div class="group">` + profili.map((p, i) =>
+    rigaInterruttore('avvP' + i, p.nome, 'Avviso se una dose non è segnata', sorvegliati.has(AVV.chiaveSorveglia(uid, p.id)),
+      `cambiaAvviso(${jsArg(uid)},${jsArg(p.id)},this)`, !isNative)).join('') + `</div>`;
+  if (profiliCondivisi.length) html += `<div class="group-label">Condivisi con te</div>` + profiliCondivisi.map((p, i) =>
+    `<div class="group">` +
+    rigaInterruttore('avvC' + i, `${p.nome} · di ${p._daNome || 'un familiare'}`, 'Avviso se una dose non è segnata', sorvegliati.has(AVV.chiaveSorveglia(p._owner, p.id)),
+      `cambiaAvviso(${jsArg(p._owner)},${jsArg(p.id)},this)`, !isNative) +
+    rigaInterruttore('avvR' + i, 'Promemoria delle dosi su questo telefono', 'Le stesse notifiche che riceve chi ha creato il profilo', sc.has(p._chiave),
+      `cambiaPromemoriaCondiviso(${jsArg(p._chiave)},this)`, !isNative) + `</div>`).join('');
+  lista.innerHTML = html;
+}
+window.cambiaAvviso = async (owner, profiloId, el) => {
+  const ref = doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(owner, profiloId));
+  el.disabled = true;
+  try {
+    if (el.checked) {
+      if (!(await registraPush(true))) {
+        el.checked = false;
+        showToast('Consenti le notifiche di Cerottino nelle impostazioni del telefono');
+        return;
+      }
+      await setDocFS(ref, { owner, profiloId, aggiornato: Date.now() });
+      showToast('Avviso attivato');
+    } else {
+      await deleteDocFS(ref);
+      showToast('Avviso disattivato');
+    }
+  } catch (e) { console.error(e); el.checked = !el.checked; showToast('Non riuscito, controlla la connessione'); }
+  finally { el.disabled = false; }
+};
+window.cambiaPromemoriaCondiviso = async (chiave, el) => {
+  const sc = promemoriaCondivisi();
+  if (el.checked) sc.add(chiave); else sc.delete(chiave);
+  localStorage.setItem(chiavePromemoria(), JSON.stringify([...sc]));
+  if (el.checked) await requestNotifPerm();
+  riprogrammaNotificheNative();
+  showToast(el.checked ? 'Promemoria attivati su questo telefono' : 'Promemoria tolti da questo telefono');
+};
 
 // Un profilo può essere una persona (default, anche per i profili creati prima) o un animale domestico.
 function isAnimale(p) { return p?.tipo === 'animale'; }
@@ -2306,6 +2440,7 @@ async function eliminaProfiloCompleto(id) {
     await batch.commit();
   }
   // Famiglia: inviti ancora aperti e segni dei familiari che seguivano solo questo profilo.
+  await deleteDocFS(doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(uid, id))).catch(() => {});
   const inviti = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid), where('profiloId', '==', id))).catch(() => null);
   for (const d of inviti?.docs || []) await deleteDocFS(d.ref).catch(() => {});
   for (const m of Object.keys(profili.find(x => x.id === id)?.membri || {}))
@@ -2429,12 +2564,14 @@ function riprogrammaNotificheNative() {
       const adesso = new Date();
       const dettagli = notificheDettagliate();
       const orariAnonimi = new Set();
-      for (const p of profili) {
-        const snap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'terapie'));
+      const elenco = profiliPerPromemoria();
+      const molti = elenco.length > 1;
+      for (const p of elenco) {
+        const snap = await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'terapie'));
         // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
         const terP = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         if (isNative && terP.some(t => t.attiva && !t.archiviata)) {
-          const medSnap = await getDocs(collection(db, 'users', uid, 'profili', p.id, 'medicinali'));
+          const medSnap = await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'medicinali'));
           medSnap.forEach(d => {
             const med = { id: d.id, ...d.data() };
             const giorno = calc.giornoAvvisoRicetta(med, terP, adesso);
@@ -2444,7 +2581,7 @@ function riprogrammaNotificheNative() {
             if (quando <= adesso) quando = new Date(adesso.getTime() + 60 * 60 * 1000); // già in soglia: tra un'ora
             const gg = calc.giorniScorte(med, terP, adesso);
             const testo = dettagli ? {
-              title: `Chiedi la ricetta per ${med.nome}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
+              title: `Chiedi la ricetta per ${med.nome}` + (molti ? ` · ${p.nome}` : ''),
               body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.'
             } : { title: 'Promemoria ricetta', body: NOTIF_ANONIME.ricetta };
             ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true } });
@@ -2467,7 +2604,7 @@ function riprogrammaNotificheNative() {
             notifiche.push({
               id: notifiche.length + 1,
               ...(dettagli ? {
-                title: `${m.nome || 'Farmaco'}` + (profili.length > 1 ? ` · ${p.nome}` : ''),
+                title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${p.nome}` : ''),
                 body: `${m.posDosi}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`
               } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
               schedule: { on: { hour, minute }, allowWhileIdle: true }
@@ -2502,7 +2639,7 @@ function riprogrammaNotificheNative() {
         dosiNotifiche.push({
           id: dosiNotifiche.length + 1,
           ...(dettagli ? {
-            title: `${m.nome || 'Farmaco'}` + (profili.length > 1 ? ` · ${d.profilo.nome}` : ''),
+            title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${d.profilo.nome}` : ''),
             body: `Dose delle ${d.ora}: ${fmtNum(parseFloat(m.posQxDose) || 1)}` + (m.posIstr ? ` · ${m.posIstr}` : '')
           } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
           schedule: { at: d.quando, allowWhileIdle: true }
@@ -2615,7 +2752,7 @@ function corrispondeRicerca(m,parole){
 }
 window.setArmFilter = (f,btn) => { armFilter=f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArmadietto(); };
 const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza'];
-window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
+window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md) md.scrollTop=0; requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
 window.closeModal = id => document.getElementById(id).style.display='none';
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
