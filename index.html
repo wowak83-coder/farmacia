@@ -2490,13 +2490,16 @@ async function eliminaProfiloCompleto(id) {
 }
 
 // ---- LISTENERS ----
+// Di quale profilo sono le liste terapie/medicinali in memoria (vuote finché non arriva il primo snapshot).
+let terapieDi = null, medicinaliDi = null;
 function startListeners() {
   stopListeners();
+  terapieDi = medicinaliDi = null;
   if (!currentProfiloId) return;
   unsubMed = onSnapshot(query(medCol(), orderBy('nome','asc')),
-    snap => { medicinali = snap.docs.map(d=>({id:d.id,...d.data()})); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); });
+    snap => { medicinali = snap.docs.map(d=>({id:d.id,...d.data()})); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); });
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
-    snap => { terapie = snap.docs.map(d=>({id:d.id,...d.data()})); renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); });
+    snap => { terapie = snap.docs.map(d=>({id:d.id,...d.data()})); terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); });
   unsubDoc = onSnapshot(docCol(),
     snap => { documenti = snap.docs.map(d=>({id:d.id,...d.data()})); renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); },
     e => console.error('Documenti:', e));
@@ -2674,13 +2677,17 @@ function riprogrammaNotificheNative() {
       const elenco = profiliPerPromemoria();
       const molti = elenco.length > 1;
       for (const p of elenco) {
-        const snap = await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'terapie'));
+        // Profilo aperto: usiamo i dati degli ascoltatori, che contengono già le modifiche appena fatte
+        // (getDocs sul sito può rispondere con lo stato del server prima della scrittura: BUG-44).
+        const chiave = (p._owner || uid) + '/' + p.id;
+        const aperto = terapieDi === chiave;
+        const terP = aperto ? terapie.map(t => ({ ...t }))
+          : (await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'terapie'))).docs.map(d => ({ id: d.id, ...d.data() }));
         // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
-        const terP = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         if (isNative && terP.some(t => t.attiva && !t.archiviata)) {
-          const medSnap = await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'medicinali'));
-          medSnap.forEach(d => {
-            const med = { id: d.id, ...d.data() };
+          const meds = medicinaliDi === chiave ? medicinali
+            : (await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'medicinali'))).docs.map(d => ({ id: d.id, ...d.data() }));
+          meds.forEach(med => {
             const giorno = calc.giornoAvvisoRicetta(med, terP, adesso);
             if (!giorno) return;
             const [y, mo, g] = giorno.split('-').map(Number);
@@ -2695,8 +2702,7 @@ function riprogrammaNotificheNative() {
           });
         }
         terP.forEach(t => voci.push({ terapia: t, profilo: p }));
-        snap.forEach(d => {
-          const t = d.data();
+        terP.forEach(t => {
           if (!t.attiva || t.archiviata) return;
           if (!t.cronica && t.fine && t.fine < oggi) return;
           (t.medicinali || []).map(m0 => calc.medIl(t, m0, oggi)).forEach(m => (m.alarms || []).forEach(orario => {
