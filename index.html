@@ -1497,10 +1497,27 @@ const PASSI_GUIDA=[
       :'Con + aggiungi un farmaco: lo cerchi nel catalogo AIFA, lo scrivi a mano o inquadri il codice sulla scatola con la fotocamera. Ti avvisiamo quando sta per scadere o sta finendo.' },
   { ill:()=>`<div class="guida-ill">${ic('bell')}</div>`, titolo:'Terapie e promemoria',
     testo:()=>isNative
-      ?'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria e segni la dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico.'
+      ?'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria: dal promemoria segni "Presa" o "Rimanda" senza aprire l\'app. Vedi l\'andamento e lo esporti in PDF per il medico.'
       :'Crea una terapia con i farmaci, le dosi e gli orari e segna ogni dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico. Dal browser i promemoria arrivano solo con la pagina aperta: per averli sempre usa l\'app per iPhone o Android.' },
+  { ill:()=>`<div class="guida-ill">${ic('clock')}</div>`, titolo:'Al bisogno e a scalare',
+    testo:()=>`<p>Nella terapia, per ogni farmaco scegli come si prende:</p>
+    <div class="guida-steps">
+      <div class="step"><span class="step-num">1</span><span><b>Orari fissi</b>: le dosi di ogni giorno, con promemoria</span></div>
+      <div class="step"><span class="step-num">2</span><span><b>Al bisogno</b>: senza orari. Tocchi "Prendo ora" in Terapie e Cerottino ti avvisa se superi il massimo o se è passato troppo poco dalla dose precedente</span></div>
+      <div class="step"><span class="step-num">3</span><span><b>A scalare</b>: fasi con dosi diverse, per esempio 2 compresse per 5 giorni e poi 1. La data di fine si calcola da sola</span></div>
+    </div>`, html:true },
   { ill:()=>`<div class="guida-ill">${ic('doc')}</div>`, titolo:'Documenti e archivio',
     testo:'Fotografa ricette, referti e certificati, o allega un PDF. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
+  { ill:()=>`<div class="guida-ill">${ic('user')}</div>`, titolo:'Condividi con la famiglia',
+    testo:()=>`<div class="guida-steps">
+      <div class="step"><span class="step-num">1</span><span>Tocca il profilo in alto, la matita accanto a quello da condividere e <b>Invita un familiare</b></span></div>
+      <div class="step"><span class="step-num">2</span><span>Scegli se può modificare o solo vedere: ricevi un codice valido 7 giorni</span></div>
+      <div class="step"><span class="step-num">3</span><span>Il familiare, con il suo account, tocca il profilo in alto e <b>Ho un codice di invito</b></span></div>
+    </div><p style="font-size:14px">I dati restano tuoi e puoi togliere l'accesso quando vuoi.${isNative?' Con Account &gt; Avvisi in famiglia sai se una dose non viene segnata.':''}</p>`, html:true },
+  { ill:()=>`<div class="guida-ill">${ic('sos')}</div>`, titolo:'Contatti ed emergenza',
+    testo:'In Contatti salvi la tua farmacia e il tuo medico, con messaggi già pronti, e trovi le farmacie vicine. La scheda di emergenza raccoglie allergie, patologie, terapie e chi chiamare, e puoi metterla anche come sfondo della schermata di blocco.' },
+  { ill:()=>`<div class="guida-ill">${ic('archive')}</div>`, titolo:'Una copia dei tuoi dati',
+    testo:()=>`Da Account scegli "Esporta tutti i miei dati" per scaricare un file ZIP con profili, farmaci, terapie e documenti. Con "Importa i dati da una copia" lo rimetti, anche in un account nuovo.${isNative?' Puoi anche aggiungere il widget di Cerottino alla schermata Home per vedere la prossima dose.':''}` },
   { soloWeb:true, ill:()=>`<div class="guida-ill">${ic('share')}</div>`, titolo:'Sempre a portata di mano',
     testo:()=>`<p>Cerottino funziona dal browser su www.cerottino.it, con gli stessi dati dell'app: entra con lo stesso account.</p>
     <div class="guida-steps">
