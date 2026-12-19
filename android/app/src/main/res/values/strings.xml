@@ -4,4 +4,5 @@
     <string name="title_activity_main">Cerottino</string>
     <string name="package_name">com.wowak83.farmaciadicasa</string>
     <string name="custom_url_scheme">com.wowak83.farmaciadicasa</string>
+    <string name="widget_descrizione">L\'orario della prossima dose e quante ne hai segnate oggi</string>
 </resources>

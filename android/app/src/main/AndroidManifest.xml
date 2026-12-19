@@ -26,6 +26,14 @@
 
         </activity>
 
+        <!-- Widget "Prossima dose" sulla schermata Home (F-05) -->
+        <receiver android:name=".WidgetCerottino" android:exported="false" android:label="Prossima dose">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cerottino_info" />
+        </receiver>
+
         <!-- Notifiche push (avviso di dose saltata): stessa icona dei promemoria -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_cerottino" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/cerottino_notifica" />
