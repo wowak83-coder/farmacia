@@ -1,4 +1,4 @@
-const CACHE = 'farmacia-v45';
+const CACHE = 'farmacia-v46';
 const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js',
   './codici.js', './catalogo.js', './scanner.js', './documenti.js',
   './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js', './famiglia.js', './avvisi.js', './contatti.js', './farmacie.js', './visorepdf.js', './testo-ios.js'];

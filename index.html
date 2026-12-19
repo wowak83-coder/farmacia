@@ -4659,8 +4659,12 @@ window.toggleOrarioFase=(medId,i,o)=>{const f=terapiaForm.selectedMeds[medId]?.f
 window.setBisognoForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d.bisogno=!!on;renderTMedDetails();};
 window.updateFormField=(medId,field,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId][field]=value;};
 window.updateFormAlarm=(medId,idx,value)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;const prima=d.alarms[idx];d.alarms[idx]=value;
-  if(d.fasi?.length){d.fasi.forEach(f=>{f.orari=f.orari.map(o=>o===prima?value:o);});renderTMedDetails();}};
-window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d){d.alarms.push('08:00');(d.fasi||[]).forEach(f=>{if(!f.orari.includes('08:00'))f.orari.push('08:00');});renderTMedDetails();}};
+  // Fasi (F-11): l'orario cambiato prende il posto del vecchio solo se il vecchio non c'è più tra gli orari
+  // (con due "08:00" se ne cambia uno solo, e l'altro resta scelto nelle fasi).
+  if(d.fasi?.length&&prima!==value){const resta=d.alarms.includes(prima);d.fasi.forEach(f=>{if(!f.orari.includes(prima))return;if(!resta)f.orari=f.orari.filter(o=>o!==prima);if(!f.orari.includes(value))f.orari.push(value);});renderTMedDetails();}};
+// Un orario nuovo che non c'è ancora (08:00, poi 20:00, 14:00...): due orari uguali confondono le fasi.
+function orarioLibero(lista){return ['08:00','20:00','14:00','12:00','18:00','22:00','10:00','16:00'].find(o=>!lista.includes(o))||'08:00';}
+window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=orarioLibero(d.alarms);d.alarms.push(o);(d.fasi||[]).forEach(f=>{if(!f.orari.includes(o))f.orari.push(o);});renderTMedDetails();}};
 window.removeFormAlarm=(medId,idx)=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=d.alarms[idx];d.alarms.splice(idx,1);if(!d.alarms.includes(o))(d.fasi||[]).forEach(f=>{f.orari=f.orari.filter(x=>x!==o);});renderTMedDetails();}};
 
 window.salvaTerapia = () => unSalvataggio('ter','tSalva',salvaTerapiaOra);
@@ -4689,7 +4693,14 @@ async function salvaTerapiaOra() {
     : {medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)});
   if(medicinaliTerapia.some(m=>m.fasi&&!m.alarms.length)){shake(document.querySelector('#modalTerapia .modal'));showToast('Aggiungi almeno un orario al farmaco a scalare');return;}
   // Senza una data di fine, una terapia solo a scalare finisce con l'ultima fase.
-  if(!cronica&&!fine&&medicinaliTerapia.length&&medicinaliTerapia.every(m=>m.fasi)) fine=medicinaliTerapia.map(m=>calc.fineFasi(inizio,m)).sort().at(-1);
+  if(medicinaliTerapia.some(m=>m.fasi?.some(f=>!f.orari.length))){shake(document.querySelector('#modalTerapia .modal'));showToast('Ogni fase deve avere almeno un orario');return;}
+  // Senza una data di fine, una terapia solo a scalare finisce con l'ultima fase. In modifica la fine
+  // si ricalcola anche se era quella calcolata dalle fasi di prima (aggiungendo una fase si allunga).
+  if(!cronica&&medicinaliTerapia.length&&medicinaliTerapia.every(m=>m.fasi)){
+    const fineDa=(ini,meds)=>(meds||[]).filter(m=>m.fasi?.length).map(m=>calc.fineFasi(ini,m)).sort().at(-1)||null;
+    const prima=terInModifica?terapie.find(x=>x.id===terInModifica):null;
+    if(!fine||(prima&&fine===fineDa(prima.inizio,prima.medicinali))) fine=fineDa(inizio,medicinaliTerapia);
+  }
   const note=document.getElementById('tNote').value.trim();
   setStatus('syncing','Salvo...');
   try{
