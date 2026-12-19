@@ -1116,7 +1116,7 @@ import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, on
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
@@ -1166,6 +1166,7 @@ import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as AVV from './avvisi.js';
+import { creaDatiWidget } from './widget.js';
 import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
@@ -1736,6 +1737,7 @@ async function chiudiSessione() {
   stopListeners();
   fermaCondivisi();
   await fermaAvvisi(true);
+  svuotaWidget();
   fermaSpazio();
   await chiudiAcquisti();
   if (unsubProfili) { unsubProfili(); unsubProfili = null; }
@@ -2631,6 +2633,14 @@ async function chiediSveglieUnaVolta() {
   }
 }
 let riprogrammaTimer = null;
+// Widget (F-05): stessi dati dei promemoria, anonimi salvo notifiche con i dettagli.
+// Con un'app vecchia senza il plugin la chiamata fallisce in silenzio.
+async function aggiornaWidget(voci, dosi, adesso, dettagli) {
+  if (!isNative || !Widget) return;
+  try { await Widget.aggiorna({ dati: JSON.stringify(creaDatiWidget(voci, dosi, adesso, { dettagli })) }); }
+  catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Widget:', e); }
+}
+function svuotaWidget() { if (isNative && Widget) Widget.svuota().catch(() => {}); }
 // Nome storico: vale anche per il sito (vedi inviaSveglieWeb).
 function riprogrammaNotificheNative() {
   if (!uid) return;
@@ -2708,6 +2718,7 @@ function riprogrammaNotificheNative() {
       const ric = ricette.slice(0, 8).map((n, i) => ({ ...n, id: 1000 + i }));
       const posti = 64 - ric.length - 1;
       const dosi = calc.prossimeDosi(voci, adesso, { giorni: 14, max: 400 });
+      aggiornaWidget(voci, dosi, adesso, dettagli);
       const dosiNotifiche = [];
       // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci (il tasto "Presa" li segna tutti).
       for (const gr of calc.gruppiNotifiche(dosi, { anonime: !dettagli, proprietario: p => p._owner || uid })) {
