@@ -1417,6 +1417,7 @@ function avviaApp() {
   initProfili();
   initCondivisi();
   initAvvisi();
+  preparaAzioniNotifiche().then(() => setTimeout(() => { const a = azioniInAttesa; azioniInAttesa = []; a.forEach(azioneNotifica); }, 1500));
   apriInvitoDaLink();
   requestNotifPerm();
   avviaSpazio();
@@ -2517,6 +2518,66 @@ async function inviaSveglieWeb(sveglie) {
 // - il permesso "Sveglie e promemoria" per suonare all'ora esatta (Android 12+). Senza, Android
 //   può ritardare il promemoria di qualche minuto: lo chiediamo una volta, poi si cambia dalle Impostazioni.
 const CANALE_ANDROID = 'promemoria';
+function perAndroid(n, esatte) {
+  return { ...n, channelId: CANALE_ANDROID, smallIcon: 'ic_stat_cerottino', iconColor: '#1F6F55', isExactNotification: esatte, autoCancel: true };
+}
+
+// ---- TASTI NELLA NOTIFICA: "PRESA" E "RIMANDA" (F-09) ----
+// I tasti aprono l'app (foreground): così il salvataggio parte davvero anche se l'app era chiusa.
+const AZIONI_DOSE = 'DOSE', AZIONI_SOLO_RIMANDA = 'DOSE_RIMANDA', ID_RIMANDO = 2000, MINUTI_RIMANDO = 10;
+let azioniPronte = false, azioniInAttesa = [];
+async function preparaAzioniNotifiche() {
+  if (!isNative || azioniPronte) return;
+  azioniPronte = true;
+  const rimanda = { id: 'rimanda', title: `Rimanda ${MINUTI_RIMANDO} min`, foreground: true };
+  try {
+    await LocalNotifications.registerActionTypes({ types: [
+      { id: AZIONI_DOSE, actions: [{ id: 'presa', title: 'Presa', foreground: true }, rimanda] },
+      { id: AZIONI_SOLO_RIMANDA, actions: [rimanda] },
+    ] });
+    await LocalNotifications.addListener('localNotificationActionPerformed', e => {
+      if (e?.actionId !== 'presa' && e?.actionId !== 'rimanda') return;
+      // All'avvio a freddo l'accesso può non essere ancora pronto: l'azione aspetta avviaApp.
+      if (uid && unsubProfili) azioneNotifica(e); else azioniInAttesa.push(e);
+    });
+  } catch (err) { console.error('Azioni notifiche:', err); azioniPronte = false; }
+}
+async function azioneNotifica(e) {
+  const n = e.notification || {};
+  const ex = n.extra || {};
+  if (!Array.isArray(ex.dosi) || !ex.dosi.length) return;
+  if (ex.u && ex.u !== uid) { showToast('Questa notifica era per un altro account'); return; }
+  if (e.actionId === 'rimanda') {
+    const quando = new Date(Date.now() + MINUTI_RIMANDO * 60000);
+    const nuova = { id: ID_RIMANDO + Math.floor(Date.now() / 1000) % 100, title: n.title || NOTIF_ANONIME.titolo, body: n.body || NOTIF_ANONIME.dose,
+      schedule: { at: quando, allowWhileIdle: true }, actionTypeId: n.actionTypeId || AZIONI_DOSE, extra: ex };
+    try {
+      await LocalNotifications.schedule({ notifications: [isAndroid ? perAndroid(nuova, await sveglieEsatteConcesse()) : nuova] });
+      showToast(`Te lo ricordo alle ${String(quando.getHours()).padStart(2, '0')}:${String(quando.getMinutes()).padStart(2, '0')}`);
+    } catch (err) { console.error(err); showToast('Promemoria non rimandato, riprova'); }
+    return;
+  }
+  // "Presa": si segnano le dosi della notifica (anche di un profilo diverso da quello aperto o condiviso).
+  const perTerapia = new Map();
+  for (const v of ex.dosi) {
+    if (![v.o, v.p, v.t, v.g, v.c].every(x => typeof x === 'string' && x && !x.includes('/'))) continue;
+    const k = `${v.o}/${v.p}/${v.t}`;
+    if (!perTerapia.has(k)) perTerapia.set(k, { ...v, dosi: [] });
+    perTerapia.get(k).dosi.push({ giorno: v.g, chiave: v.c });
+  }
+  let ok = 0;
+  for (const { o, p, t, dosi } of perTerapia.values()) {
+    try {
+      const ref = doc(db, 'users', o, 'profili', p, 'terapie', t);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) continue;
+      await scrivi(updateDocFS(ref, { prese: calc.segnaPrese(snap.data().prese, dosi, oggiLocale()) }));
+      ok += dosi.length;
+    } catch (err) { console.error('Dose da notifica:', err); }
+  }
+  showToast(ok ? (ok === 1 ? 'Dose segnata come presa' : `${ok} dosi segnate come prese`) : 'Dose non segnata: aprila da Terapie');
+  if (ok) riprogrammaNotificheNative();
+}
 let canaleCreato = false;
 async function preparaCanaleAndroid() {
   if (!isAndroid || canaleCreato) return;
@@ -2617,9 +2678,11 @@ function riprogrammaNotificheNative() {
           ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}` })));
         return;
       }
+      // Le dosi rimandate (id da ID_RIMANDO) restano: le ha chieste la persona dal tasto "Rimanda".
       const pending = await LocalNotifications.getPending();
-      if (pending.notifications.length) {
-        await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+      const daTogliere = pending.notifications.filter(n => !(n.id >= ID_RIMANDO && n.id < ID_RIMANDO + 100));
+      if (daTogliere.length) {
+        await LocalNotifications.cancel({ notifications: daTogliere.map(n => ({ id: n.id })) });
       }
       // iOS tiene al massimo 64 notifiche: fino a 8 posti per le ricette, 1 per "apri l'app",
       // il resto alle singole dosi dei prossimi giorni (solo quelle previste e non ancora segnate).
@@ -2627,22 +2690,20 @@ function riprogrammaNotificheNative() {
       const posti = 64 - ric.length - 1;
       const dosi = calc.prossimeDosi(voci, adesso, { giorni: 14, max: 400 });
       const dosiNotifiche = [];
-      const istantiAnonimi = new Set();
-      for (const d of dosi) {
+      // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci (il tasto "Presa" li segna tutti).
+      for (const gr of calc.gruppiNotifiche(dosi, { anonime: !dettagli, proprietario: p => p._owner || uid })) {
         if (dosiNotifiche.length >= posti) break;
-        if (!dettagli) {
-          // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci.
-          if (istantiAnonimi.has(+d.quando)) continue;
-          istantiAnonimi.add(+d.quando);
-        }
-        const m = d.m;
+        const { d } = gr, m = d.m;
         dosiNotifiche.push({
           id: dosiNotifiche.length + 1,
           ...(dettagli ? {
             title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${d.profilo.nome}` : ''),
             body: `Dose delle ${d.ora}: ${fmtNum(parseFloat(m.posQxDose) || 1)}` + (m.posIstr ? ` · ${m.posIstr}` : '')
           } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
-          schedule: { at: d.quando, allowWhileIdle: true }
+          schedule: { at: d.quando, allowWhileIdle: true },
+          // Tasti "Presa" e "Rimanda 10 min" (F-09): l'app li gestisce in azioneNotifica.
+          actionTypeId: gr.segnabile ? AZIONI_DOSE : AZIONI_SOLO_RIMANDA,
+          extra: { dosi: gr.voci, u: uid }
         });
       }
       // Se i posti non bastano per tutti i prossimi giorni, un avviso dopo l'ultima dose programmata
@@ -2659,8 +2720,7 @@ function riprogrammaNotificheNative() {
         // Senza il permesso chiediamo sveglie "non esatte": altrimenti il plugin aprirebbe
         // le Impostazioni di Android a ogni apertura dell'app.
         const esatte = await sveglieEsatteConcesse();
-        tutte = tutte.map(n => ({ ...n, channelId: CANALE_ANDROID, smallIcon: 'ic_stat_cerottino', iconColor: '#1F6F55',
-          isExactNotification: esatte, autoCancel: true }));
+        tutte = tutte.map(n => perAndroid(n, esatte));
       }
       if (tutte.length) await LocalNotifications.schedule({ notifications: tutte });
     } catch (e) { console.error('Notifiche native:', e); }

@@ -193,6 +193,38 @@ export function aggiornaPrese(preseAttuali, giorno, chiave, oggi) {
   return prese;
 }
 
+// Segna come prese (senza mai toglierle) le dosi indicate: dal tasto "Presa" della notifica.
+// dosi: [{ giorno, chiave }]. Scarta i giorni più vecchi di GIORNI_STORICO come aggiornaPrese.
+export function segnaPrese(preseAttuali, dosi, oggi) {
+  const limite = aggiungiGiorni(oggi, -GIORNI_STORICO);
+  const prese = {};
+  Object.entries(preseAttuali || {}).forEach(([g, v]) => { if (g >= limite) prese[g] = [...v]; });
+  for (const { giorno, chiave } of dosi || []) {
+    if (!giorno || !chiave || giorno < limite) continue;
+    const lista = prese[giorno] || (prese[giorno] = []);
+    if (!lista.includes(chiave)) lista.push(chiave);
+  }
+  return prese;
+}
+
+// Notifiche delle dosi raggruppate: una per dose (notifiche con il nome del farmaco) oppure una per
+// orario (notifiche anonime). Ogni gruppo porta le dosi da segnare con il tasto "Presa".
+// dosi: risultato di prossimeDosi; proprietario(profilo) → uid del proprietario del profilo.
+export function gruppiNotifiche(dosi, { anonime = false, proprietario = p => p?._owner } = {}) {
+  const gruppi = [];
+  const perOrario = new Map();
+  for (const d of dosi) {
+    const voce = { o: proprietario(d.profilo), p: d.profilo?.id, t: d.terapia?.id, g: d.giorno, c: `${d.m.medId}@${d.ora}`,
+      l: d.profilo?._ruolo === 'lettura' };
+    if (anonime && perOrario.has(+d.quando)) { perOrario.get(+d.quando).voci.push(voce); continue; }
+    const gruppo = { quando: d.quando, d, voci: [voce] };
+    gruppi.push(gruppo);
+    if (anonime) perOrario.set(+d.quando, gruppo);
+  }
+  // "Presa" solo se tutte le dosi del gruppo si possono segnare (non su un profilo condiviso "solo da vedere").
+  return gruppi.map(g => ({ ...g, segnabile: g.voci.every(v => !v.l), voci: g.voci.map(({ l, ...v }) => v) }));
+}
+
 // ---- PROMEMORIA DELLE DOSI (app iOS e Android) ----
 // Le notifiche giornaliere "ripetute" del telefono non sanno nulla di inizio, fine, pause e dosi
 // già segnate: suonavano prima dell'inizio, dopo la fine e anche per una dose già presa.
