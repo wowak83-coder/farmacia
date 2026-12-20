@@ -66,6 +66,8 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID serve per bloccare Cerottino e proteggere i tuoi dati sanitari se qualcun altro usa il telefono.</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Se attivi "Promemoria come sveglia", Cerottino suona come una sveglia all'ora della dose finché non tocchi Presa o Rimanda.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>La fotocamera serve per leggere il codice sulla confezione del farmaco e per fotografare ricette e referti da conservare nell'app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

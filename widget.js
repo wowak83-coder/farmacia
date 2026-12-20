@@ -80,3 +80,24 @@ export function creaDatiOrologio(voci, adesso = new Date(), { dettagli = false, 
     }))
   };
 }
+
+// ---- PROMEMORIA COME SVEGLIA (F-13, iPhone con iOS 26) ----
+// Una sveglia per orario, solo per le dosi future che si possono segnare (non per i profili
+// condivisi "solo da vedere"). Mai il nome del farmaco: la sveglia compare a schermo intero
+// anche a telefono bloccato. `dati` è letto dal tasto "Presa" come quello dell'orologio: {voci, u}.
+// `gruppi` = calc.gruppiNotifiche, in ordine di tempo.
+export const MAX_SVEGLIE = 48;
+export const TITOLO_SVEGLIA = 'È ora della tua terapia';
+export function creaSveglie(gruppi, adesso = new Date(), { u = '', max = MAX_SVEGLIE } = {}) {
+  const perOra = new Map();
+  for (const g of gruppi || []) {
+    if (!g.segnabile || +g.quando <= +adesso) continue;
+    const k = +g.quando;
+    if (!perOra.has(k)) {
+      if (perOra.size >= max) break;
+      perOra.set(k, []);
+    }
+    perOra.get(k).push(...g.voci);
+  }
+  return [...perOra].map(([quando, voci]) => ({ quando, dati: JSON.stringify({ voci, u }) }));
+}

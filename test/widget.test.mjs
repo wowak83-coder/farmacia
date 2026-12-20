@@ -55,3 +55,23 @@ test('dati per Apple Watch: dosi delle ultime ore non segnate, voci per "Presa",
   // la dose già segnata non compare
   assert.equal(creaDatiOrologio(voci, ore9).dosi[0].ora, '20:00');
 });
+
+import { creaSveglie } from '../widget.js';
+import { gruppiNotifiche } from '../calcoli.js';
+test('sveglie (F-13): una per orario anche con i dettagli, solo future e segnabili, senza nomi', () => {
+  const dosi = prossimeDosi(voci, adesso, { giorni: 2 });
+  const gruppi = gruppiNotifiche(dosi, { anonime: false, proprietario: () => 'U' });   // con i dettagli: uno per farmaco
+  const s = creaSveglie(gruppi, adesso, { u: 'U' });
+  assert.equal(s.length, 3);                                    // 20:00 oggi, 8:00 e 20:00 domani
+  assert.equal(s[0].quando, +new Date(2026, 11, 19, 20, 0));
+  const d0 = JSON.parse(s[0].dati);
+  assert.equal(d0.u, 'U');
+  assert.deepEqual(d0.voci.map(v => v.c), ['a@20:00', 'b@20:00']);
+  assert.equal(s.some(x => x.dati.includes('Farmaco')), false);
+  // profilo condiviso "solo da vedere": niente sveglia
+  const sola = gruppiNotifiche(prossimeDosi([{ terapia: t, profilo: { id: 'p', _ruolo: 'lettura' } }], adesso, { giorni: 1 }), { anonime: true });
+  assert.equal(creaSveglie(sola, adesso).length, 0);
+  // passate escluse, limite rispettato
+  assert.equal(creaSveglie(gruppi, new Date(2026, 11, 19, 20, 0)).length, 2);
+  assert.equal(creaSveglie(gruppi, adesso, { max: 1 }).length, 1);
+});
