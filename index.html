@@ -824,6 +824,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button class="btn btn-plain btn-full btn-sm" style="margin-top:4px" onclick="apriInvito()">Invita un familiare</button>
       <p class="note-text">Chi inviti vede questo profilo sul suo telefono, con il suo account. I dati restano nel tuo account e puoi toglierlo quando vuoi.</p>
     </div>
+    <button class="btn btn-plain btn-full btn-sm" id="pNonServe" style="display:none" onclick="apriNonServeProfilo()">Farmaci che non servono più</button>
     <div class="modal-actions">
       <button class="btn btn-primary btn-full" id="pSalva" onclick="salvaProfiloNuovo()">Crea profilo</button>
     </div>
@@ -957,6 +958,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-sub" id="detSub"></div>
     <div id="detBody" style="display:flex;flex-direction:column;gap:16px"></div>
     <div class="modal-actions" id="detActions"></div>
+  </div>
+</div>
+
+<!-- MODAL: NON MI SERVE PIÙ (F-14) -->
+<div class="modal-overlay" id="modalNonServe" style="display:none" onclick="closeModalOutside(event,'modalNonServe')">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="nsTitolo">Non mi serve più</div><button class="link-btn" onclick="closeModal('modalNonServe')">Chiudi</button></div>
+    <div id="nsBody" style="display:flex;flex-direction:column;gap:16px"></div>
+    <div class="modal-actions" id="nsActions"></div>
   </div>
 </div>
 
@@ -1166,6 +1176,7 @@ import * as C from './contatti.js';
 import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
+import * as DONA from './dona.js';
 import * as AVV from './avvisi.js';
 import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from './widget.js';
 import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
@@ -2404,6 +2415,7 @@ window.apriProfilo = id => {
   renderColorPicker();
   renderTipoProfilo();
   renderFamigliaProfilo();
+  document.getElementById('pNonServe').style.display = p ? '' : 'none';
   openModal('modalNuovoProfilo');
 };
 function renderTipoProfilo() {
@@ -2451,7 +2463,7 @@ window.salvaProfiloNuovo = async () => {
 
 window.eliminaProfilo = async id => {
   if (id === currentProfiloId) { showToast('Non puoi eliminare il profilo attivo'); return; }
-  if (!confirm('Eliminare questo profilo e tutti i suoi dati?')) return;
+  if (!confirm('Eliminare questo profilo e tutti i suoi dati?\n\nSe ha farmaci ancora buoni che non servono più, prima puoi vedere quali donare: tocca la matita del profilo › "Farmaci che non servono più".')) return;
   setStatus('syncing', 'Elimino...');
   profiloInEliminazione = id; renderProfileList();
   try {
@@ -3085,8 +3097,72 @@ function renderDettaglio(){
     (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">Aggiorna scorte</button>`:'')+
     `<button class="btn btn-plain btn-full" onclick="scriviPerFarmaco(${jsArg(m.id)},'farmacia')">${ic('chat','sm')}Scrivi alla farmacia o al ${isAnimale(profiloAttivo())?'veterinario':'medico'}</button>`+
     `<button class="btn btn-plain btn-full" onclick="apriModificaMed(${jsArg(m.id)})">${ic('edit','sm')}Modifica</button>`+
+    `<button class="btn btn-plain btn-full" onclick="apriNonServe(${jsArg(m.id)})">${ic('share','sm')}Non mi serve più</button>`+
     `<button class="btn btn-danger-soft btn-full" onclick="eliminaMed(${jsArg(m.id)})">Elimina farmaco</button>`;
 }
+
+// ---- NON MI SERVE PIÙ (F-14): donare i farmaci ancora buoni o smaltirli (logica in dona.js) ----
+const PILL_DONA = { dona: ['pill-ok', 'Si può donare'], controlla: ['pill-warn', 'Da controllare'], smaltisci: ['pill-exp', 'Da smaltire'] };
+function pillDona(esito) { const [c, t] = PILL_DONA[esito]; return `<span class="pill ${c}">${t}</span>`; }
+function bloccoDove(conDono, conSmaltire) {
+  return (conDono ? `<div class="group" style="padding:14px 16px;font-size:15px;line-height:1.45">
+      <div style="font-weight:600;margin-bottom:6px">Prima di donarlo, controlla che:</div>
+      ${DONA.CONTROLLI.map(c => `<div style="display:flex;gap:8px;margin:4px 0"><span style="color:var(--accent)">${ic('check','sm')}</span><span>${esc(c)}</span></div>`).join('')}
+      <div style="margin-top:10px;color:var(--muted)">Portalo in una farmacia che aderisce a RecuperoFarmaci del Banco Farmaceutico, o a un ente con medici o farmacisti volontari (per esempio un ambulatorio Caritas). Andrà a chi non può comprarlo.</div>
+    </div>
+    <a class="group row" style="text-decoration:none;color:var(--ink)" href="${DONA.LINK_RECUPERO}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('pin','sm')}</span><span class="row-main row-title">Dove donare i farmaci</span><span class="chev">${ic('chev','sm')}</span></a>` : '') +
+    (conSmaltire ? `<div class="group" style="padding:14px 16px;font-size:15px;line-height:1.45;color:var(--muted)">I farmaci scaduti o aperti vanno nei contenitori per i farmaci, di solito davanti alle farmacie. La scatola di cartone e il foglietto vanno nella carta.</div>` : '');
+}
+window.apriNonServe = id => {
+  const m = medicinali.find(x => x.id === id); if (!m) return;
+  const v = DONA.valutaFarmaco(m, oggiLocale());
+  document.getElementById('nsTitolo').textContent = m.nome || 'Non mi serve più';
+  document.getElementById('nsBody').innerHTML =
+    `<div class="group" style="padding:14px 16px"><div>${pillDona(v.esito)}</div><div style="margin-top:8px;font-size:15px">${esc(v.motivo)}.</div></div>` +
+    bloccoDove(v.esito !== 'smaltisci', v.esito !== 'dona');
+  document.getElementById('nsActions').innerHTML = !soloLettura()
+    ? `<button class="btn btn-soft btn-full" onclick="closeModal('modalNonServe');eliminaMed(${jsArg(m.id)})">L'ho consegnato: toglilo dall'armadietto</button>` : '';
+  closeModal('modalDettaglio');
+  openModal('modalNonServe');
+};
+// Tutti i farmaci di un profilo, anche non aperto: per esempio dopo la scomparsa di una persona cara.
+let elencoNonServe = '';
+window.apriNonServeProfilo = async () => {
+  const p = profili.find(x => x.id === profiloForm.id); if (!p) return;
+  closeModal('modalNuovoProfilo');
+  document.getElementById('nsTitolo').textContent = 'Farmaci che non servono più';
+  document.getElementById('nsBody').innerHTML = '<p class="note-text">Carico i farmaci…</p>';
+  document.getElementById('nsActions').innerHTML = '';
+  openModal('modalNonServe');
+  let meds;
+  try {
+    meds = (p.id === currentProfiloId && proprietario() === uid) ? medicinali
+      : (await getDocs(collection(db, 'users', uid, 'profili', p.id, 'medicinali'))).docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (e) { console.error(e); document.getElementById('nsBody').innerHTML = '<p class="note-text">Farmaci non caricati. Controlla la connessione e riprova.</p>'; return; }
+  const g = DONA.raggruppa(meds, oggiLocale());
+  elencoNonServe = DONA.testoElenco(g);
+  const sezione = (k, titolo) => g[k].length ? `<div><div class="section-title" style="margin:0 0 8px">${titolo}</div><div class="group">${g[k].map(x =>
+    `<div class="row" style="cursor:default"><span class="row-main"><span class="row-title">${esc(x.m.nome || 'Farmaco')}</span><span class="row-sub" style="display:block;white-space:normal">${esc(x.motivo)}</span></span></div>`).join('')}</div></div>` : '';
+  document.getElementById('nsBody').innerHTML = !meds.length
+    ? `<p class="note-text">Nell'armadietto di ${esc(p.nome)} non ci sono farmaci.</p>`
+    : `<p class="note-text" style="margin:0">Se i farmaci di ${esc(p.nome)} non servono più, per esempio alla fine di una cura o dopo la scomparsa di una persona cara, quelli ancora buoni possono aiutare qualcuno. Ecco cosa fare con ciascuno.</p>` +
+      sezione('dona', 'Si possono donare') + sezione('controlla', 'Da controllare con il farmacista') + sezione('smaltisci', 'Da smaltire') +
+      bloccoDove(g.dona.length + g.controlla.length > 0, g.smaltisci.length + g.controlla.length > 0) +
+      `<p class="note-text" style="margin:0">Quando hai consegnato tutto, puoi togliere i farmaci dall'armadietto o eliminare il profilo da Profili.</p>`;
+  if (meds.length) document.getElementById('nsActions').innerHTML =
+    `<button class="btn btn-primary btn-full" onclick="condividiNonServe()">${ic('share','sm')}Condividi l'elenco</button>`;
+};
+window.condividiNonServe = async () => {
+  const testo = elencoNonServe; if (!testo) return;
+  try {
+    if (isNative && Share) await Share.share({ title: 'Farmaci che non servono più', text: testo, dialogTitle: 'Condividi l\'elenco' });
+    else if (navigator.share) await navigator.share({ title: 'Farmaci che non servono più', text: testo });
+    else { await navigator.clipboard.writeText(testo); showToast('Elenco copiato'); }
+  } catch (e) {
+    if (e?.name === 'AbortError' || /cancel/i.test(e?.message || '')) return;
+    try { await navigator.clipboard.writeText(testo); showToast('Elenco copiato'); } catch (_) { showToast('Condivisione non riuscita'); }
+  }
+};
 
 // ---- DOCUMENTI (ricette, referti...) ----
 // Dati in Firestore (users/{uid}/profili/{profiloId}/documenti), file in Cloud Storage nella regione UE.
