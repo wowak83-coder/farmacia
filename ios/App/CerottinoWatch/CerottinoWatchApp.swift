@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import WatchConnectivity
 
 // App per Apple Watch (F-05, fase 2).
