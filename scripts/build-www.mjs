@@ -1,8 +1,10 @@
 // Copia i file della web app in www/, la cartella che Capacitor mette dentro l'app iOS.
-import { rmSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { rmSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 
-const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', 'blocco.js', 'firebase-config.js', 'firebase-init.js',
-  'codici.js', 'catalogo.js', 'scanner.js', 'documenti.js', 'calcoli.js', 'archivio.js', 'pdf.js', 'rapporto.js', 'spazio.js', 'abbonamento.js', 'credenziali.js', 'esporta.js', 'famiglia.js', 'avvisi.js', 'widget.js', 'contatti.js', 'farmacie.js', 'visorepdf.js', 'testo-ios.js',
+// Tutti i moduli .js della radice (tranne il service worker, che nelle app non serve): un modulo
+// nuovo dimenticato in un elenco scritto a mano bloccava l'intera app (build 19 senza dona.js).
+const moduli = readdirSync('.').filter(f => f.endsWith('.js') && f !== 'sw.js').sort();
+const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', ...moduli,
   'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon.png'];
 
 rmSync('www', { recursive: true, force: true });
@@ -31,4 +33,15 @@ for (const f of files.filter(f => /\.(html|js)$/.test(f))) {
 }
 const resto = files.filter(f => /\.(html|js)$/.test(f)).filter(f => readFileSync(`www/${f}`, 'utf8').includes('gstatic.com/firebasejs'));
 if (resto.length) throw new Error('Firebase da gstatic con un\'altra versione in: ' + resto.join(', '));
+// Ogni modulo importato con un percorso relativo deve essere nella cartella: se ne manca uno l'app
+// resta ferma sulla prima schermata (nessun tasto risponde), quindi meglio fermare la build.
+const mancanti = [];
+for (const f of files.filter(f => /\.(html|js)$/.test(f))) {
+  const s = readFileSync(`www/${f}`, 'utf8');
+  for (const m of s.matchAll(/(?:import|from)\s*\(?\s*['"](\.\/[^'"]+\.m?js)['"]/g)) {
+    const percorso = m[1].replace(/^\.\//, '');
+    if (!percorso.startsWith('vendor/') && !existsSync(`www/${percorso}`)) mancanti.push(`${f} → ${m[1]}`);
+  }
+}
+if (mancanti.length) throw new Error('Moduli mancanti in www/: ' + mancanti.join(', '));
 console.log('www/ pronta:', files.length + 1, 'file;', riscritti, 'usano Firebase incluso nell\'app');
