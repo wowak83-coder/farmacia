@@ -1166,7 +1166,7 @@ import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as AVV from './avvisi.js';
-import { creaDatiWidget } from './widget.js';
+import { creaDatiWidget, creaDatiOrologio } from './widget.js';
 import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
@@ -1438,6 +1438,7 @@ function avviaApp() {
   initCondivisi();
   initAvvisi();
   preparaAzioniNotifiche().then(() => setTimeout(() => { const a = azioniInAttesa; azioniInAttesa = []; a.forEach(azioneNotifica); }, 1500));
+  setTimeout(preparaOrologio, 1500);
   apriInvitoDaLink();
   requestNotifPerm();
   avviaSpazio();
@@ -2657,8 +2658,34 @@ let riprogrammaTimer = null;
 // Con un'app vecchia senza il plugin la chiamata fallisce in silenzio.
 async function aggiornaWidget(voci, dosi, adesso, dettagli) {
   if (!isNative || !Widget) return;
-  try { await Widget.aggiorna({ dati: JSON.stringify(creaDatiWidget(voci, dosi, adesso, { dettagli })) }); }
+  try {
+    await Widget.aggiorna({
+      dati: JSON.stringify(creaDatiWidget(voci, dosi, adesso, { dettagli })),
+      // Apple Watch (solo iPhone): dosi con le voci per il tasto "Presa" dall'orologio.
+      ...(isAndroid ? {} : { orologio: JSON.stringify(creaDatiOrologio(voci, adesso, { dettagli, u: uid, proprietario: p => p._owner || uid })) })
+    });
+  }
   catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Widget:', e); }
+}
+// "Presa" toccato su Apple Watch: l'iPhone mette le dosi in coda (anche ad app chiusa) e qui le segniamo
+// con lo stesso codice del tasto "Presa" delle notifiche. Si svuota la coda all'avvio e a ogni nuovo tocco.
+let orologioPronto = false;
+async function presaDaOrologio() {
+  if (!isNative || isAndroid || !Widget || !uid) return;
+  try {
+    const { prese } = await Widget.prendiPreseOrologio();
+    for (const r of prese || []) {
+      let x; try { x = JSON.parse(r); } catch { continue; }
+      await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: x.voci, u: x.u } } });
+    }
+  } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
+}
+function preparaOrologio() {
+  if (!isNative || isAndroid || !Widget) return;
+  presaDaOrologio();
+  if (orologioPronto) return;
+  orologioPronto = true;
+  Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
 }
 function svuotaWidget() { if (isNative && Widget) Widget.svuota().catch(() => {}); }
 // Nome storico: vale anche per il sito (vedi inviaSveglieWeb).

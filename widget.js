@@ -6,7 +6,7 @@
 //
 // Riservatezza: come le notifiche, i nomi dei farmaci ci sono solo se la persona ha scelto le
 // notifiche con i dettagli (dettagli: true). Il widget del blocco schermo non li mostra mai.
-import { isoLocale, dosiDelGiorno } from './calcoli.js';
+import { isoLocale, dosiDelGiorno, prossimeDosi, gruppiNotifiche } from './calcoli.js';
 
 export const VERSIONE_DATI = 1;
 export const MAX_ORARI = 60;
@@ -48,4 +48,35 @@ export function vistaWidget(dati, adesso = new Date()) {
   const prossima = (dati.orari || []).find(o => o.quando > adesso.getTime()) || null;
   if (!prossima && !conto?.previste) return { stato: 'nessuna', conto };
   return { stato: 'ok', conto, prossima, domani: prossima ? prossima.giorno !== oggi : false };
+}
+
+// ---- APPLE WATCH (F-05, fase 2) ----
+// L'orologio riceve dall'iPhone (WatchConnectivity) le dosi di oggi e dei prossimi giorni, comprese
+// quelle delle ultime ore non ancora segnate, così dal polso si può toccare "Presa" anche in ritardo.
+// Ogni gruppo porta le stesse "voci" delle notifiche con il tasto Presa (calc.gruppiNotifiche): l'iPhone
+// le segna con lo stesso codice (azioneNotifica). Nomi dei farmaci solo con le notifiche con i dettagli.
+export const VERSIONE_OROLOGIO = 1;
+export const ORE_INDIETRO = 3;
+export const MAX_DOSI_OROLOGIO = 30;
+export function creaDatiOrologio(voci, adesso = new Date(), { dettagli = false, u = '', proprietario = p => p?._owner } = {}) {
+  const dal = new Date(adesso.getTime() - ORE_INDIETRO * 3600000);
+  const dosi = prossimeDosi(voci || [], dal, { giorni: 3, max: 200 });
+  const gruppi = gruppiNotifiche(dosi, { anonime: true, proprietario }).slice(0, MAX_DOSI_OROLOGIO);
+  const nomiPer = new Map();
+  if (dettagli) for (const d of dosi) {
+    const k = +d.quando, n = d.m?.nome;
+    if (!n) continue;
+    if (!nomiPer.has(k)) nomiPer.set(k, []);
+    if (!nomiPer.get(k).includes(n)) nomiPer.get(k).push(n);
+  }
+  const oggi = isoLocale(adesso);
+  let previste = 0, prese = 0;
+  for (const { terapia } of voci || []) for (const x of dosiDelGiorno([terapia], [], oggi)) { previste++; if (x.presa) prese++; }
+  return {
+    v: VERSIONE_OROLOGIO, aggiornato: adesso.getTime(), u, dettagli: !!dettagli, oggi, conto: { previste, prese },
+    dosi: gruppi.map(g => ({
+      quando: +g.quando, giorno: g.d.giorno, ora: g.d.ora, n: g.voci.length, segnabile: g.segnabile, voci: g.voci,
+      ...(dettagli ? { nomi: nomiPer.get(+g.quando) || [] } : {})
+    }))
+  };
 }
