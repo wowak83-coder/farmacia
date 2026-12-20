@@ -158,14 +158,28 @@ export function statoBisogno(t, m, adesso = new Date()) {
   };
 }
 // Aggiunge una presa al bisogno e scarta i giorni più vecchi di GIORNI_STORICO.
+// Una presa "al bisogno" come si salva nella terapia (bisogno[giorno] = [voce, ...]).
+// r: sigla casuale, così due prese uguali nello stesso millisecondo (due telefoni) restano due
+// (arrayUnion scarta i doppioni identici).
+export function voceBisogno({ m, q, ts, motivo, r }) {
+  const voce = { m, q: parseFloat(q) || 1, ts };
+  if (r) voce.r = String(r).slice(0, 8);
+  const mot = String(motivo || '').trim().slice(0, 80);
+  if (mot) voce.motivo = mot;
+  return voce;
+}
+// Giorni più vecchi dello storico in una mappa giorno → lista (prese, bisogno): si cancellano
+// campo per campo insieme alla scrittura, invece di riscrivere tutta la mappa (BUG-46).
+export function giorniVecchi(mappa, oggi) {
+  const limite = aggiungiGiorni(oggi, -GIORNI_STORICO);
+  return Object.keys(mappa || {}).filter(g => g < limite);
+}
+export function giornoNelloStorico(giorno, oggi) { return !!giorno && giorno >= aggiungiGiorni(oggi, -GIORNI_STORICO); }
 export function aggiungiBisogno(bisognoAttuale, { giorno, m, q, ts, motivo }, oggi) {
   const limite = aggiungiGiorni(oggi, -GIORNI_STORICO);
   const out = {};
   Object.entries(bisognoAttuale || {}).forEach(([g, v]) => { if (g >= limite) out[g] = [...v]; });
-  const voce = { m, q: parseFloat(q) || 1, ts };
-  const mot = String(motivo || '').trim().slice(0, 80);
-  if (mot) voce.motivo = mot;
-  (out[giorno] || (out[giorno] = [])).push(voce);
+  (out[giorno] || (out[giorno] = [])).push(voceBisogno({ m, q, ts, motivo }));
   return out;
 }
 export function togliBisogno(bisognoAttuale, giorno, ts) {

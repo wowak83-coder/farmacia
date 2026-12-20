@@ -43,3 +43,12 @@ test('niente cartelle che risalgono', () => {
   assert.equal(nomeSicuro('..'), 'senza-nome');
   assert.ok(!nomeSicuro('../../etc').startsWith('.'));
 });
+
+import { senzaFamiglia, fileEsportazione as fe2 } from '../esporta.js';
+test('BUG-47: la copia e l\'importazione non portano i familiari del profilo', () => {
+  const profilo = { id: 'p1', nome: 'Mamma', membri: { B: 'modifica' }, membriNomi: { B: 'Bea' }, invito: 'ABCD2345', colore: '#1F6F55' };
+  assert.deepEqual(senzaFamiglia(profilo), { id: 'p1', nome: 'Mamma', colore: '#1F6F55' });
+  const { file } = fe2([{ profilo, medicinali: [], terapie: [], documenti: [] }]);
+  const json = file.find(f => f.nome === 'cerottino-dati.json').dati;
+  assert.equal(/membri|Bea|ABCD2345/.test(json), false);
+});

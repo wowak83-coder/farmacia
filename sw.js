@@ -1,4 +1,4 @@
-const CACHE = 'farmacia-v49';
+const CACHE = 'farmacia-v50';
 const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js',
   './codici.js', './catalogo.js', './scanner.js', './documenti.js',
   './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js', './famiglia.js', './avvisi.js', './widget.js', './contatti.js', './farmacie.js', './visorepdf.js', './testo-ios.js'];
@@ -95,13 +95,13 @@ function fireNotification(nome, dettaglio) {
     badge: './icon-192.png',
     tag: nome,
     renotify: true,
-    requireInteraction: false,
-    actions: [{ action: 'ok', title: '✓ Preso' }]
+    // Nessun tasto "Preso": dal sito il promemoria non sa quali dosi segnare (BUG-48).
+    // Toccandolo si apre Cerottino, dove la dose si segna in Oggi.
+    requireInteraction: false
   });
 }
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  if (e.action === 'ok') return;
   e.waitUntil(clients.openWindow('./'));
 });
