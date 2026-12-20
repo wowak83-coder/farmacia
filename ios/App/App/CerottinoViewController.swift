@@ -18,6 +18,15 @@ class CerottinoViewController: CAPBridgeViewController {
             dialoghi = d
             webView.uiDelegate = d
         }
+        // Testo dinamico (BUG-49): quando cambia la dimensione del testo nelle Impostazioni,
+        // passiamo alla pagina quella nuova (testo-ios.js), senza aspettare che WebKit la aggiorni.
+        NotificationCenter.default.addObserver(self, selector: #selector(testoCambiato),
+                                               name: UIContentSizeCategory.didChangeNotification, object: nil)
+    }
+
+    @objc private func testoCambiato() {
+        let px = UIFont.preferredFont(forTextStyle: .body).pointSize
+        webView?.evaluateJavaScript("window.cerottinoTesto && window.cerottinoTesto(\(px))", completionHandler: nil)
     }
 }
 

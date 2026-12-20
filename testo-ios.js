@@ -10,7 +10,8 @@
   var MAX = 1.3, BASE = 17;
   var NORMALE = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
 
-  function rapporto() {
+  function rapporto(pxNativo) {
+    if (pxNativo > 0) return Math.min(MAX, Math.max(1, Math.round(pxNativo / BASE * 20) / 20));
     var s = document.createElement('span');
     s.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden';
     (document.body || document.documentElement).appendChild(s);
@@ -21,10 +22,10 @@
   }
 
   var attuale = 1;
-  function applica() {
+  function applica(pxNativo) {
     var m = document.querySelector('meta[name=viewport]');
     if (!m) return;
-    var r = rapporto();
+    var r = rapporto(pxNativo);
     if (r === attuale) return;
     attuale = r;
     var larghezza = Math.round(Math.min(screen.width, screen.height) / r);
@@ -34,6 +35,12 @@
   }
 
   applica();
-  // Se la dimensione cambia mentre l'app è in background, la riprendiamo al ritorno.
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') applica(); });
+  // Se la dimensione cambia mentre l'app è in background, la riprendiamo al ritorno (BUG-49).
+  // WebKit aggiorna -apple-system-body con un po' di ritardo: rileggiamo anche dopo un attimo.
+  // In più l'app iOS ci passa la dimensione giusta appena cambia (CerottinoViewController).
+  window.cerottinoTesto = function (px) { applica(px); };
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    applica(); setTimeout(applica, 400); setTimeout(applica, 1500);
+  });
 })();

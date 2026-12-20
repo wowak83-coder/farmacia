@@ -51,7 +51,10 @@ function ripara(s) {
   return r.includes('�') ? s : r;
 }
 const entita = s => s.replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"');
-const pulisci = s => { s = entita(ripara(String(s || '').trim())).replace(/\s+/g, ' '); return s === '-' ? '' : s; };
+// Nei dati del Ministero apostrofi, accenti e trattini a volte arrivano come "¿" (BUG-50):
+// "Dell¿Arte" → "Dell'Arte", "CIRIE¿ ROMA" → "CIRIE' ROMA", "Prospero ¿ Ing." → "Prospero - Ing.".
+const senzaPuntiDomanda = s => s.replace(/(\p{L})¿/gu, "$1'").replace(/\s¿\s/g, ' - ').replace(/¿/g, '').replace(/\s+/g, ' ').trim();
+const pulisci = s => { s = senzaPuntiDomanda(entita(ripara(String(s || '').trim()))).replace(/\s+/g, ' '); return s === '-' ? '' : s; };
 const coord = s => { const n = parseFloat(String(s).replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 1e5) / 1e5 : 0; };
 const TIPI = { 'dispensario': 1, 'dispensario stagionale': 2, 'succursale': 3 };
 
