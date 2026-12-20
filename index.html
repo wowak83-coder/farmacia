@@ -549,6 +549,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
       <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
       <label class="row" id="rigaSveglie" style="display:none" onclick="apriSveglieAndroid()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria all'ora esatta</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglie">Permesso "Sveglie e promemoria" di Android</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
+      <label class="row" id="rigaSveglia" for="swSveglia" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria come sveglia</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglia">Suona anche in silenzioso finché non tocchi Presa o Rimanda</span></span><input type="checkbox" class="switch" id="swSveglia" onchange="setSveglia(this.checked)"/></label>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
     </div>
     <p class="note-text" id="nota2fa"></p>
@@ -1116,7 +1117,7 @@ import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, on
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
@@ -1166,7 +1167,7 @@ import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as AVV from './avvisi.js';
-import { creaDatiWidget, creaDatiOrologio } from './widget.js';
+import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from './widget.js';
 import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
@@ -1243,7 +1244,7 @@ window.setProteggiSchermo = on => {
 
 if (isNative) {
   // I promemoria sono programmati dose per dose sui prossimi giorni: a ogni ritorno nell'app li rinnoviamo.
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof riprogrammaNotificheNative === 'function') riprogrammaNotificheNative(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof riprogrammaNotificheNative === 'function') { riprogrammaNotificheNative(); if (uid && unsubProfili) presaDaOrologio(); } });
   applicaProtezioneSchermo();
   // Copriamo subito i dati, ma chiediamo Face ID solo quando sappiamo che c'è un utente
   // (vedi onAuthStateChanged): senza accesso non c'è niente da sbloccare.
@@ -1279,6 +1280,7 @@ if (isAndroid && App) {
 
 async function preparaImpostazioniSicurezza() {
   document.getElementById('swNotifDettagli').checked = notificheDettagliate();
+  aggiornaRigaSveglia();
   const sw = document.getElementById('swBlocco');
   if (!isNative) {
     sw.disabled = true; sw.checked = false;
@@ -1756,6 +1758,7 @@ async function chiudiSessione() {
   fermaCondivisi();
   await fermaAvvisi(true);
   svuotaWidget();
+  if (isNative && Sveglia) Sveglia.svuota().catch(() => {});
   fermaSpazio();
   await chiudiAcquisti();
   if (unsubProfili) { unsubProfili(); unsubProfili = null; }
@@ -2671,7 +2674,7 @@ async function aggiornaWidget(voci, dosi, adesso, dettagli) {
   }
   catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Widget:', e); }
 }
-// "Presa" toccato su Apple Watch: l'iPhone mette le dosi in coda (anche ad app chiusa) e qui le segniamo
+// "Presa" toccato su Apple Watch o sulla sveglia (F-13): l'iPhone mette le dosi in coda (anche ad app chiusa) e qui le segniamo
 // con lo stesso codice del tasto "Presa" delle notifiche. Si svuota la coda all'avvio e a ogni nuovo tocco.
 let orologioPronto = false;
 async function presaDaOrologio() {
@@ -2691,6 +2694,56 @@ function preparaOrologio() {
   orologioPronto = true;
   Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
 }
+// ---- PROMEMORIA COME SVEGLIA (F-13, iPhone con iOS 26) ----
+// Impostazione di questo telefono. Con AlarmKit la dose suona come la sveglia dell'app Orologio,
+// anche in silenzioso, finché non si tocca "Presa" (apre l'app e segna la dose, vedi presaDaOrologio)
+// o "Rimanda" (risuona dopo MINUTI_RIMANDO minuti). Testo sempre anonimo: compare a telefono bloccato.
+// Le dosi coperte da una sveglia non hanno anche la notifica; se le sveglie non partono restano le notifiche.
+function svegliaAttiva() { return localStorage.getItem('farm_sveglia') === '1'; }
+async function programmaSveglie(gruppi, adesso) {
+  if (!isNative || isAndroid || !Sveglia || !svegliaAttiva()) return new Set();
+  try {
+    const sveglie = creaSveglie(gruppi, adesso, { u: uid });
+    const { programmate } = await Sveglia.programma({ sveglie, titolo: TITOLO_SVEGLIA, minutiRimando: MINUTI_RIMANDO });
+    return programmate === sveglie.length ? new Set(sveglie.map(s => s.quando)) : new Set();
+  } catch (e) {
+    if (!/not implemented/i.test(e?.message || '')) console.error('Sveglie:', e);
+    return new Set();
+  }
+}
+async function aggiornaRigaSveglia() {
+  const riga = document.getElementById('rigaSveglia');
+  if (!isNative || isAndroid || !Sveglia) { riga.style.display = 'none'; return; }
+  let st;
+  try { st = await Sveglia.stato(); } catch { riga.style.display = 'none'; return; }   // app senza il plugin
+  riga.style.display = '';
+  const sw = document.getElementById('swSveglia');
+  sw.disabled = !st.disponibile;
+  sw.checked = !!st.disponibile && svegliaAttiva() && st.permesso === 'concesso';
+  document.getElementById('subSveglia').textContent = !st.disponibile ? 'Richiede iOS 26 o successivo'
+    : st.permesso === 'negato' ? 'Sveglie non consentite: attivale in Impostazioni › Cerottino'
+    : 'Suona anche in silenzioso finché non tocchi Presa o Rimanda';
+}
+window.setSveglia = async on => {
+  if (!Sveglia) return;
+  if (on) {
+    let permesso = 'negato';
+    try { ({ permesso } = await Sveglia.chiediPermesso()); } catch (e) { console.error(e); }
+    if (permesso !== 'concesso') {
+      showToast('Consenti le sveglie a Cerottino in Impostazioni');
+      await aggiornaRigaSveglia();
+      return;
+    }
+    localStorage.setItem('farm_sveglia', '1');
+    showToast('Le dosi suoneranno come una sveglia');
+  } else {
+    localStorage.removeItem('farm_sveglia');
+    await Sveglia.svuota().catch(() => {});
+    showToast('I promemoria tornano notifiche');
+  }
+  await aggiornaRigaSveglia();
+  riprogrammaNotificheNative();
+};
 function svuotaWidget() { if (isNative && Widget) Widget.svuota().catch(() => {}); }
 // Nome storico: vale anche per il sito (vedi inviaSveglieWeb).
 function riprogrammaNotificheNative() {
@@ -2775,7 +2828,11 @@ function riprogrammaNotificheNative() {
       aggiornaWidget(voci, dosi, adesso, dettagli);
       const dosiNotifiche = [];
       // Notifica anonima: una sola per orario, anche se a quell'ora ci sono più farmaci (il tasto "Presa" li segna tutti).
-      for (const gr of calc.gruppiNotifiche(dosi, { anonime: !dettagli, proprietario: p => p._owner || uid })) {
+      const gruppi = calc.gruppiNotifiche(dosi, { anonime: !dettagli, proprietario: p => p._owner || uid });
+      // Dosi che suonano come sveglia (F-13): niente notifica in più.
+      const conSveglia = await programmaSveglie(gruppi, adesso);
+      for (const gr of gruppi) {
+        if (gr.segnabile && conSveglia.has(+gr.quando)) continue;
         if (dosiNotifiche.length >= posti) break;
         const { d } = gr, m = d.m;
         dosiNotifiche.push({
