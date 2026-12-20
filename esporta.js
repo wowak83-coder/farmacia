@@ -130,7 +130,7 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
   }
   file.unshift({ nome: 'cerottino-dati.json', dati: JSON.stringify({
     formato: 'cerottino-esportazione', versione: 1, creato: adesso.toISOString(), account,
-    profili: profili.map(({ profilo, medicinali, terapie, documenti }) => ({ ...profilo, medicinali, terapie, documenti })),
+    profili: profili.map(({ profilo, medicinali, terapie, documenti }) => ({ ...senzaFamiglia(profilo), medicinali, terapie, documenti })),
   }, null, 2) });
   file.unshift({ nome: 'LEGGIMI.txt', dati: [
     'Esportazione dei dati di Cerottino',
@@ -232,4 +232,14 @@ export function puliscoDati(o) {
     return Object.fromEntries(k.map(x => [x, puliscoDati(o[x])]));
   }
   return o;
+}
+
+// Campi della condivisione in famiglia (F-02): valgono solo nell'account dove sono nati.
+// Non vanno nella copia e non si rimettono importandola, altrimenti chi seguiva il profilo
+// avrebbe accesso anche alla copia in un altro account (BUG-47).
+export const CAMPI_FAMIGLIA = ['membri', 'membriNomi', 'invito'];
+export function senzaFamiglia(profilo) {
+  const p = { ...(profilo || {}) };
+  for (const k of CAMPI_FAMIGLIA) delete p[k];
+  return p;
 }

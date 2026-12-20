@@ -95,13 +95,13 @@ function fireNotification(nome, dettaglio) {
     badge: './icon-192.png',
     tag: nome,
     renotify: true,
-    requireInteraction: false,
-    actions: [{ action: 'ok', title: '✓ Preso' }]
+    // Nessun tasto "Preso": dal sito il promemoria non sa quali dosi segnare (BUG-48).
+    // Toccandolo si apre Cerottino, dove la dose si segna in Oggi.
+    requireInteraction: false
   });
 }
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  if (e.action === 'ok') return;
   e.waitUntil(clients.openWindow('./'));
 });
