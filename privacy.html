@@ -42,7 +42,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
 <div class="wrap">
   <a class="back" href="index.html">‹ Torna all'app</a>
   <h1>Informativa sulla privacy</h1>
-  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata</div>
+  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata</div>
 
   <section>
     <h2>In breve</h2>
@@ -132,9 +132,27 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
       <li><strong>Blocco con Face ID, Touch ID o impronta</strong>: se lo attivi, l'app chiede di sbloccarla quando la apri. Il riconoscimento lo fa il telefono (iOS o Android): Cerottino riceve solo l'esito (sbloccato o no) e non vede né salva mai il tuo volto o la tua impronta.</li>
       <li><strong>Notifiche anonime</strong>: di base i promemoria dicono solo "È ora della tua terapia", senza il nome del farmaco o del familiare, perché le notifiche si vedono anche a telefono bloccato. Puoi scegliere di mostrare i dettagli in Account.</li>
       <li>Nell'elenco delle app aperte il contenuto di Cerottino viene nascosto (sfocato su iPhone; su Android viene coperto e sono bloccati anche gli screenshot, a meno che tu non li consenta in Account).</li>
+      <li><strong>Widget, Apple Watch e sveglia</strong>: per mostrare la prossima dose, l'app copia sul telefono (in uno spazio condiviso solo con il proprio widget e con l'app per l'orologio) gli orari delle prossime dosi; i nomi dei farmaci solo se hai scelto di vederli nelle notifiche. La sveglia e la sua schermata a telefono bloccato non mostrano mai il nome del farmaco. Questi dati restano sul telefono e sull'orologio e non vengono inviati a noi né ad altri.</li>
       <li>Su Android i dati di Cerottino sono esclusi dal backup automatico del telefono su Google Drive: si ritrovano accedendo di nuovo con il tuo account.</li>
       <li>Se accedi con Apple o Google, ti consigliamo di attivare lì la verifica in due passaggi. Se usi email e password, devi confermare l'indirizzo prima di poter salvare dati, la password deve avere almeno 8 caratteri e ti consigliamo di non usarla per altri servizi.</li>
     </ul>
+  </section>
+
+  <section>
+    <h2>Protezione avanzata (facoltativa)</h2>
+    <p>In Account puoi attivare la <strong>protezione avanzata</strong>: i dati sanitari vengono cifrati sul tuo telefono o computer (AES-256-GCM) prima di essere salvati nel database, con chiavi che solo tu puoi aprire con una tua passphrase. Né noi, né Google, né chi riuscisse a entrare nel tuo account o nei server può leggerli.</p>
+    <ul>
+      <li><strong>Cosa viene cifrato</strong>: nomi dei profili, dei farmaci e delle terapie, note, istruzioni, categorie, titoli e tipi dei documenti, contatti, scheda di emergenza e motivi delle prese al bisogno.</li>
+      <li><strong>Cosa resta leggibile</strong>, perché serve a far funzionare promemoria, scorte, spazio e avviso di dose saltata: date, orari, dosi e dosi segnate, quantità e scadenze, dimensioni e percorsi casuali dei file. Le foto e i PDF allegati verranno cifrati con un prossimo aggiornamento.</li>
+      <li>La passphrase non lascia mai il tuo dispositivo e non la conosciamo. Nel database salviamo solo la chiave del tuo account già chiusa con la passphrase (derivata con PBKDF2, 600.000 passaggi) e con la chiave di recupero. Su ogni dispositivo dove la inserisci, la chiave resta salvata in modo che non si possa estrarre, e si cancella quando esci dall'account.</li>
+      <li><strong>Se perdi sia la passphrase che la chiave di recupero, i dati protetti non si possono più aprire</strong>, nemmeno da noi. Puoi sempre eliminare l'account e i dati.</li>
+      <li>Per ora non si può attivare se condividi un profilo con la famiglia: la condivisione dei profili protetti arriverà con un prossimo aggiornamento.</li>
+      <li>La copia dei dati che esporti da Account è un file tuo e contiene i dati in chiaro: conservala con cura.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Violazioni dei dati</h2>
     <p>Se si verificasse una violazione dei dati che mette a rischio i tuoi diritti, la notificheremo al Garante entro 72 ore e, quando il rischio è elevato, avviseremo anche te.</p>
   </section>
 

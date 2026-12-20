@@ -28,13 +28,31 @@ service cloud.firestore {
     function sizeOk() {
       return request.resource.data.size() <= 50;
     }
+    // Protezione avanzata (F-08): i dati sensibili sono cifrati sul telefono e stanno tutti nel campo
+    // `cif`; le regole non li possono leggere, controllano solo che ci sia e che non sia enorme.
+    // Con `cif` i campi in chiaro (nome, titolo, note…) non devono esserci.
+    function cifrato(campi) {
+      return request.resource.data.get('cif', null) is string
+        && request.resource.data.cif.size() > 20
+        && request.resource.data.cif.size() <= 200000
+        && !request.resource.data.keys().hasAny(campi);
+    }
+    function protezioneValida(p) {
+      return p is map
+        && p.keys().hasOnly(['v', 'iter', 'sale', 'saleRec', 'conPassphrase', 'conRecupero', 'prova', 'stato', 'dal'])
+        && p.v is int && p.iter is int && p.iter >= 100000
+        && p.conPassphrase is string && p.conPassphrase.size() <= 500
+        && p.conRecupero is string && p.conRecupero.size() <= 500
+        && p.stato in ['in-corso', 'attiva'];
+    }
 
     match /users/{userId} {
       allow read, delete: if isOwner(userId);
       // Il documento dell'utente contiene solo il consenso privacy/termini
       // e il segno "guida iniziale già vista".
       allow create, update: if isOwner(userId)
-        && request.resource.data.keys().hasOnly(['consenso', 'guida'])
+        && request.resource.data.keys().hasOnly(['consenso', 'guida', 'protezione'])
+        && (!('protezione' in request.resource.data) || protezioneValida(request.resource.data.protezione))
         && request.resource.data.consenso is map
         && request.resource.data.consenso.versione is string
         && request.resource.data.consenso.versione.size() <= 60
@@ -69,22 +87,24 @@ service cloud.firestore {
           allow read: if puoLeggere(userId, profiloId);
           allow delete: if puoScrivere(userId, profiloId);
           allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
-            && request.resource.data.nome is string
-            && request.resource.data.nome.size() > 0
-            && request.resource.data.nome.size() <= 200
-            && (!('note' in request.resource.data)
-                || request.resource.data.note.size() <= 2000);
+            && ((request.resource.data.nome is string
+                 && request.resource.data.nome.size() > 0
+                 && request.resource.data.nome.size() <= 200
+                 && (!('note' in request.resource.data)
+                     || request.resource.data.note.size() <= 2000))
+                || cifrato(['nome', 'note']));
         }
 
         match /terapie/{terapiaId} {
           allow read: if puoLeggere(userId, profiloId);
           allow delete: if puoScrivere(userId, profiloId);
           allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
-            && request.resource.data.nome is string
-            && request.resource.data.nome.size() > 0
-            && request.resource.data.nome.size() <= 200
-            && (!('note' in request.resource.data)
-                || request.resource.data.note.size() <= 2000)
+            && ((request.resource.data.nome is string
+                 && request.resource.data.nome.size() > 0
+                 && request.resource.data.nome.size() <= 200
+                 && (!('note' in request.resource.data)
+                     || request.resource.data.note.size() <= 2000))
+                || cifrato(['nome', 'note']))
             && (!('medicinali' in request.resource.data)
                 || request.resource.data.medicinali.size() <= 50);
         }
@@ -95,13 +115,14 @@ service cloud.firestore {
           allow read: if puoLeggere(userId, profiloId);
           allow delete: if puoScrivere(userId, profiloId);
           allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
-            && request.resource.data.tipo in ['ricetta', 'referto', 'piano', 'certificato', 'altro']
-            && request.resource.data.titolo is string
-            && request.resource.data.titolo.size() > 0
-            && request.resource.data.titolo.size() <= 200
+            && ((request.resource.data.tipo in ['ricetta', 'referto', 'piano', 'certificato', 'altro']
+                 && request.resource.data.titolo is string
+                 && request.resource.data.titolo.size() > 0
+                 && request.resource.data.titolo.size() <= 200
+                 && (!('note' in request.resource.data)
+                     || request.resource.data.note.size() <= 4000))
+                || cifrato(['tipo', 'titolo', 'note']))
             && request.resource.data.data is string
-            && (!('note' in request.resource.data)
-                || request.resource.data.note.size() <= 4000)
             && (!('allegati' in request.resource.data)
                 || request.resource.data.allegati.size() <= 10)
             && (!('medicinaliIds' in request.resource.data)
@@ -208,9 +229,12 @@ service cloud.firestore {
 
     function profiloValido() {
       return request.resource.data.size() <= 50
-        && request.resource.data.nome is string
-        && request.resource.data.nome.size() > 0
-        && request.resource.data.nome.size() <= 60;
+        && ((request.resource.data.nome is string
+             && request.resource.data.nome.size() > 0
+             && request.resource.data.nome.size() <= 60)
+            || (cifrato(['nome'])
+                && request.resource.data.get('chiave', null) is string
+                && request.resource.data.chiave.size() <= 500));
     }
     function limiteProfili(userId) {
       return utentePlus(userId) ? 100 : 3;
