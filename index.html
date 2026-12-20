@@ -549,7 +549,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
       <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
       <label class="row" id="rigaSveglie" style="display:none" onclick="apriSveglieAndroid()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria all'ora esatta</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglie">Permesso "Sveglie e promemoria" di Android</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
-      <label class="row" id="rigaSveglia" for="swSveglia" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria come sveglia</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglia">Suona anche in silenzioso finché non tocchi Presa o Rimanda</span></span><input type="checkbox" class="switch" id="swSveglia" onchange="setSveglia(this.checked)"/></label>
+      <label class="row" id="rigaSveglia" for="swSveglia" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria come sveglia</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglia">Suona anche in silenzioso finché non tocchi Rimanda o Spegni</span></span><input type="checkbox" class="switch" id="swSveglia" onchange="setSveglia(this.checked)"/></label>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
     </div>
     <p class="note-text" id="nota2fa"></p>
@@ -2695,6 +2695,11 @@ async function presaDaOrologio() {
     const { prese } = await Widget.prendiPreseOrologio();
     for (const r of prese || []) {
       let x; try { x = JSON.parse(r); } catch { continue; }
+      // Dalla sveglia (tasto "Spegni" di iOS, F-13) si segna solo dopo un sì.
+      if (x.chiedi) {
+        const ora = String(x.voci?.[0]?.c || '').split('@')[1];
+        if (!confirm(`Hai preso la dose${ora ? ' delle ' + ora : ''}?\n\nSe rispondi sì la segno come presa.`)) continue;
+      }
       await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: x.voci, u: x.u } } });
     }
   } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
@@ -2708,8 +2713,8 @@ function preparaOrologio() {
 }
 // ---- PROMEMORIA COME SVEGLIA (F-13, iPhone con iOS 26) ----
 // Impostazione di questo telefono. Con AlarmKit la dose suona come la sveglia dell'app Orologio,
-// anche in silenzioso, finché non si tocca "Presa" (apre l'app e segna la dose, vedi presaDaOrologio)
-// o "Rimanda" (risuona dopo MINUTI_RIMANDO minuti). Testo sempre anonimo: compare a telefono bloccato.
+// anche in silenzioso, finché non si tocca "Rimanda" (risuona dopo MINUTI_RIMANDO minuti, col conto alla
+// rovescia sul blocco schermo) o "Spegni" (apre l'app, che chiede se la dose è stata presa: presaDaOrologio). Testo sempre anonimo: compare a telefono bloccato.
 // Le dosi coperte da una sveglia non hanno anche la notifica; se le sveglie non partono restano le notifiche.
 function svegliaAttiva() { return localStorage.getItem('farm_sveglia') === '1'; }
 async function programmaSveglie(gruppi, adesso) {
@@ -2734,7 +2739,7 @@ async function aggiornaRigaSveglia() {
   sw.checked = !!st.disponibile && svegliaAttiva() && st.permesso === 'concesso';
   document.getElementById('subSveglia').textContent = !st.disponibile ? 'Richiede iOS 26 o successivo'
     : st.permesso === 'negato' ? 'Sveglie non consentite: attivale in Impostazioni › Cerottino'
-    : 'Suona anche in silenzioso finché non tocchi Presa o Rimanda';
+    : 'Suona anche in silenzioso finché non tocchi Rimanda o Spegni';
 }
 window.setSveglia = async on => {
   if (!Sveglia) return;

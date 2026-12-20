@@ -1,5 +1,7 @@
 import WidgetKit
 import SwiftUI
+import AlarmKit
+import ActivityKit
 
 // Widget di Cerottino (F-05): la prossima dose e quante dosi di oggi sono state segnate.
 // Legge i dati che l'app salva nell'App Group (WidgetPlugin.swift, preparati da widget.js):
@@ -254,5 +256,73 @@ struct CerottinoWidget: Widget {
 struct CerottinoWidgetBundle: WidgetBundle {
     var body: some Widget {
         CerottinoWidget()
+        if #available(iOS 26.0, *) { SvegliaLiveActivity() }
+    }
+}
+
+// MARK: - Promemoria rimandato (F-13)
+
+/// Deve avere lo stesso nome della struttura nell'app (WidgetPlugin.swift): iOS abbina la Live Activity
+/// alla sveglia tramite il tipo AlarmAttributes<DoseSveglia>.
+@available(iOS 26.0, *)
+struct DoseSveglia: AlarmMetadata {}
+
+/// Dopo "Rimanda" la sveglia aspetta qualche minuto: sul blocco schermo e nella Dynamic Island si vede
+/// il conto alla rovescia. Testo anonimo, come la sveglia.
+@available(iOS 26.0, *)
+struct SvegliaLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: AlarmAttributes<DoseSveglia>.self) { context in
+            VistaSveglia(stato: context.state, titolo: titoloSveglia(context))
+                .padding(16)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.center) {
+                    VistaSveglia(stato: context.state, titolo: titoloSveglia(context))
+                }
+            } compactLeading: {
+                Image(systemName: "pills.fill").foregroundStyle(.green)
+            } compactTrailing: {
+                ContoSveglia(stato: context.state).frame(maxWidth: 52)
+            } minimal: {
+                Image(systemName: "pills.fill").foregroundStyle(.green)
+            }
+        }
+    }
+
+    private func titoloSveglia(_ context: ActivityViewContext<AlarmAttributes<DoseSveglia>>) -> String {
+        if case .paused = context.state.mode { return "Promemoria in pausa" }
+        return "Promemoria rimandato"
+    }
+}
+
+@available(iOS 26.0, *)
+private struct VistaSveglia: View {
+    let stato: AlarmPresentationState
+    let titolo: String
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "pills.fill").font(.title2).foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Cerottino").font(.caption).foregroundStyle(.secondary)
+                Text(titolo).font(.headline)
+            }
+            Spacer()
+            ContoSveglia(stato: stato).font(.title2.weight(.semibold))
+        }
+    }
+}
+
+@available(iOS 26.0, *)
+private struct ContoSveglia: View {
+    let stato: AlarmPresentationState
+    var body: some View {
+        if case let .countdown(c) = stato.mode {
+            Text(timerInterval: Date.now ... c.fireDate, countsDown: true)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+        } else {
+            Image(systemName: "pause.fill")
+        }
     }
 }

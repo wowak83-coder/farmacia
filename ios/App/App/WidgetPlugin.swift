@@ -110,7 +110,7 @@ final class Orologio: NSObject, WCSessionDelegate {
 // MARK: - Promemoria come sveglia (F-13)
 
 /// Con iOS 26 (AlarmKit) un promemoria può suonare come la sveglia dell'app Orologio: anche in
-/// silenzioso e con la Concentrazione, finché non si tocca "Presa" o "Rimanda".
+/// silenzioso e con la Concentrazione, finché non si tocca "Rimanda" o "Spegni".
 /// Sta in questo file, e non in uno nuovo, per non cambiare il progetto Xcode.
 /// Il testo è sempre anonimo: la sveglia compare a schermo intero anche a telefono bloccato.
 /// I dati per "Presa" (dosi e account, JSON di widget.js creaSveglie) viaggiano dentro le App Intent.
@@ -149,11 +149,11 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         Task {
             guard SveglieDosi.permesso() == "concesso" else { call.resolve(["programmate": 0]); return }
-            SveglieDosi.cancella(tranneRimandi: true)
+            SveglieDosi.cancella(tranneAttive: true)
             var n = 0
             for (quando, dati) in sveglie where quando > Date() {
                 do {
-                    try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti, rimando: false)
+                    try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti)
                     n += 1
                 } catch { print("Sveglia non programmata: \(error)") }
             }
@@ -162,7 +162,7 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func svuota(_ call: CAPPluginCall) {
-        if #available(iOS 26.0, *) { SveglieDosi.cancella(tranneRimandi: false) }
+        if #available(iOS 26.0, *) { SveglieDosi.cancella(tranneAttive: false) }
         call.resolve()
     }
 }
@@ -172,7 +172,6 @@ struct DoseSveglia: AlarmMetadata {}
 
 @available(iOS 26.0, *)
 enum SveglieDosi {
-    static let chiaveRimandi = "sveglieRimandate"
     static let colore = Color(red: 0x1F / 255, green: 0x6F / 255, blue: 0x55 / 255)
 
     static func permesso() -> String {
@@ -188,49 +187,54 @@ enum SveglieDosi {
         return permesso()
     }
 
-    /// Le sveglie create da "Rimanda": le ha chieste la persona, una riprogrammazione non le toglie.
-    static func rimandi() -> Set<String> {
-        Set(UserDefaults.standard.stringArray(forKey: chiaveRimandi) ?? [])
+    /// Toglie le sveglie programmate. Con `tranneAttive` restano quelle che stanno suonando o sono state
+    /// rimandate (conto alla rovescia o pausa): le ha chieste la persona, una riprogrammazione non le tocca.
+    static func cancella(tranneAttive: Bool) {
+        for a in (try? AlarmManager.shared.alarms) ?? [] {
+            if tranneAttive, a.state != .scheduled { continue }
+            try? AlarmManager.shared.cancel(id: a.id)
+        }
     }
 
-    static func cancella(tranneRimandi: Bool) {
-        let ids = ((try? AlarmManager.shared.alarms) ?? []).map { $0.id }
-        let tenere = tranneRimandi ? rimandi() : []
-        for id in ids where !tenere.contains(id.uuidString) { try? AlarmManager.shared.cancel(id: id) }
-        // Teniamo nell'elenco solo i rimandi che non hanno ancora suonato.
-        let ancora = tenere.intersection(ids.map { $0.uuidString })
-        UserDefaults.standard.set(Array(ancora), forKey: chiaveRimandi)
+    /// Aggiunge "chiedi": true al JSON {voci, u}: presaDaOrologio chiede conferma prima di segnare.
+    static func conConferma(_ dati: String) -> String {
+        guard var o = (try? JSONSerialization.jsonObject(with: Data(dati.utf8))) as? [String: Any] else { return dati }
+        o["chiedi"] = true
+        guard let d = try? JSONSerialization.data(withJSONObject: o) else { return dati }
+        return String(decoding: d, as: UTF8.self)
     }
 
-    static func programma(quando: Date, titolo: String, dati: String, minutiRimando: Int, rimando: Bool) async throws {
+    static func programma(quando: Date, titolo: String, dati: String, minutiRimando: Int) async throws {
         let id = UUID()
-        // Il tasto principale (quello che ferma la sveglia) rimanda: chi la spegne senza segnare la dose
-        // se la ritrova dopo qualche minuto. "Presa" apre l'app, che segna la dose.
-        let rimanda = AlarmButton(text: "Rimanda \(minutiRimando) min", textColor: .white, systemImageName: "zzz")
-        let presa = AlarmButton(text: "Presa", textColor: .white, systemImageName: "checkmark")
+        // "Rimanda" è il tasto di iOS per posticipare: la sveglia risuona dopo `minutiRimando` minuti e nel
+        // frattempo il conto alla rovescia compare sul blocco schermo (Live Activity nel widget, SvegliaLiveActivity).
+        // "Spegni" (il nome lo decide iOS) apre l'app, che chiede se la dose è stata presa.
+        let rimanda = AlarmButton(text: "Rimanda", textColor: .white, systemImageName: "zzz")
+        let spegni = AlarmButton(text: "Spegni", textColor: .white, systemImageName: "checkmark")
         let avviso = AlarmPresentation.Alert(title: LocalizedStringResource(stringLiteral: titolo),
-                                             stopButton: rimanda, secondaryButton: presa, secondaryButtonBehavior: .custom)
-        let attributi = AlarmAttributes<DoseSveglia>(presentation: AlarmPresentation(alert: avviso),
+                                             stopButton: spegni, secondaryButton: rimanda, secondaryButtonBehavior: .countdown)
+        let conto = AlarmPresentation.Countdown(title: "Promemoria rimandato",
+                                                pauseButton: AlarmButton(text: "Pausa", textColor: .white, systemImageName: "pause.fill"))
+        let pausa = AlarmPresentation.Paused(title: "Promemoria in pausa",
+                                             resumeButton: AlarmButton(text: "Riprendi", textColor: .white, systemImageName: "play.fill"))
+        let attributi = AlarmAttributes<DoseSveglia>(presentation: AlarmPresentation(alert: avviso, countdown: conto, paused: pausa),
                                                      metadata: DoseSveglia(), tintColor: colore)
         let configurazione = AlarmManager.AlarmConfiguration<DoseSveglia>(
-            countdownDuration: nil,
+            countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: TimeInterval(max(1, minutiRimando) * 60)),
             schedule: .fixed(quando),
             attributes: attributi,
-            stopIntent: RimandaDoseIntent(titolo: titolo, dati: dati, minuti: minutiRimando),
-            secondaryIntent: PresaDoseIntent(dati: dati),
+            stopIntent: PresaDoseIntent(dati: dati),
+            secondaryIntent: nil,
             sound: .default)
         _ = try await AlarmManager.shared.schedule(id: id, configuration: configurazione)
-        if rimando {
-            var r = rimandi(); r.insert(id.uuidString)
-            UserDefaults.standard.set(Array(r), forKey: chiaveRimandi)
-        }
     }
 }
 
-/// "Presa" sulla sveglia: mette le dosi nella coda che l'app scrive nel database (come l'orologio) e apre l'app.
+/// "Spegni" sulla sveglia: apre l'app e mette le dosi in coda (come l'orologio) con la richiesta di conferma:
+/// l'app chiede "Hai preso la dose?" e solo con un sì la segna.
 @available(iOS 26.0, *)
 struct PresaDoseIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Segna la dose come presa"
+    static let title: LocalizedStringResource = "Conferma la dose"
     static let openAppWhenRun: Bool = true
     static let isDiscoverable: Bool = false
 
@@ -240,31 +244,7 @@ struct PresaDoseIntent: LiveActivityIntent {
     init(dati: String) { self.dati = dati }
 
     func perform() async throws -> some IntentResult {
-        Orologio.shared.accodaPresa(dati)
-        return .result()
-    }
-}
-
-/// "Rimanda" sulla sveglia: la stessa sveglia suona di nuovo tra qualche minuto, senza aprire l'app.
-@available(iOS 26.0, *)
-struct RimandaDoseIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Rimanda la dose"
-    static let isDiscoverable: Bool = false
-
-    @Parameter(title: "Titolo") var titolo: String
-    @Parameter(title: "Dosi") var dati: String
-    @Parameter(title: "Minuti") var minuti: Int
-
-    init() {}
-    init(titolo: String, dati: String, minuti: Int) {
-        self.titolo = titolo
-        self.dati = dati
-        self.minuti = minuti
-    }
-
-    func perform() async throws -> some IntentResult {
-        try? await SveglieDosi.programma(quando: Date().addingTimeInterval(Double(max(1, minuti)) * 60),
-                                         titolo: titolo, dati: dati, minutiRimando: minuti, rimando: true)
+        Orologio.shared.accodaPresa(SveglieDosi.conConferma(dati))
         return .result()
     }
 }
