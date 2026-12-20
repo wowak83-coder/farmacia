@@ -18,7 +18,7 @@ dettagli, come le notifiche e il widget. Uscendo dall'account l'orologio si svuo
 
 ## Xcode
 
-Il target `Cerottino Watch App` (bundle `com.wowak83.farmaciadicasa.Cerottino`) è già nel progetto
+Il target `Cerottino Watch App` (bundle `com.wowak83.farmaciadicasa.watchkitapp`) è già nel progetto
 (creato il 20/12). Il codice è in `ios/App/Cerottino Watch App/CerottinoWatchApp.swift`, cartella
 sincronizzata. Non servono App Group né altre capacità: l'orologio riceve i dati dall'iPhone.
 
