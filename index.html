@@ -3560,14 +3560,31 @@ async function presaDaOrologio() {
 const CHIAVE_RIMANDI = 'farm_rimandi';
 function leggiRimandi() { try { return JSON.parse(localStorage.getItem(CHIAVE_RIMANDI) || '[]'); } catch { return []; } }
 function ricordaRimando(r) { localStorage.setItem(CHIAVE_RIMANDI, JSON.stringify([...leggiRimandi(), r].slice(-50))); }
+// Una dose rimandata non serve più se è già segnata oppure non c'è più: terapia (o profilo) eliminata,
+// sospesa, in archivio, o senza più quel farmaco.
+function doseFinita(v, voci) {
+  const t = voci.find(x => x.terapia.id === v.t && x.profilo.id === v.p && (x.profilo._owner || uid) === v.o)?.terapia;
+  if (!t || !t.attiva || t.archiviata) return true;
+  const medId = String(v.c || '').split('@')[0];
+  if (medId && !(t.medicinali || []).some(m => m.medId === medId)) return true;
+  return !!t.prese?.[v.g]?.includes(v.c);
+}
 async function togliRimandiPresi(voci) {
   const ora = Date.now(), restano = [];
+  // Sveglie rimandate col tasto "Rimanda" di iOS (l'app non le ha viste): le chiediamo ad AlarmKit.
+  if (Sveglia && !isAndroid) {
+    try {
+      const { sveglie = [] } = await Sveglia.tenute();
+      for (const s of sveglie) {
+        let d = null; try { d = JSON.parse(s.dati); } catch {}
+        if (d?.u && d.u !== uid) continue;
+        if ((d?.voci || []).length && d.voci.every(v => doseFinita(v, voci))) await Sveglia.annulla({ id: s.id });
+      }
+    } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Sveglie tenute:', e); }
+  }
   for (const r of leggiRimandi()) {
     if (r.quando < ora - 3600000) continue;   // già suonato
-    const presa = (r.voci || []).length && r.voci.every(v => {
-      const t = voci.find(x => x.terapia.id === v.t && x.profilo.id === v.p && (x.profilo._owner || uid) === v.o)?.terapia;
-      return !!t?.prese?.[v.g]?.includes(v.c);
-    });
+    const presa = (r.voci || []).length && r.voci.every(v => doseFinita(v, voci));
     if (!presa) { restano.push(r); continue; }
     try {
       if (r.sveglia && Sveglia) await Sveglia.annulla({ id: r.sveglia });
