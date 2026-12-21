@@ -61,18 +61,36 @@ final class DialoghiItaliani: NSObject, WKUIDelegate {
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        guard let vc = presentatore() else { completionHandler(); return }
+        let r = RispostaUnica<Void>(predefinita: ()) { _ in completionHandler() }
+        guard let vc = presentatore(), vc.view.window != nil else { r.rispondi(()); return }
         let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+        a.addAction(UIAlertAction(title: "OK", style: .default) { _ in r.rispondi(()) })
         vc.present(a, animated: true)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        guard let vc = presentatore() else { completionHandler(false); return }
+        let r = RispostaUnica<Bool>(predefinita: false, completionHandler)
+        guard let vc = presentatore(), vc.view.window != nil else { r.rispondi(false); return }
         let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "Annulla", style: .cancel) { _ in completionHandler(false) })
-        a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+        a.addAction(UIAlertAction(title: "Annulla", style: .cancel) { _ in r.rispondi(false) })
+        a.addAction(UIAlertAction(title: "OK", style: .default) { _ in r.rispondi(true) })
         vc.present(a, animated: true)
+    }
+}
+
+/// WebKit esige che la risposta a alert/confirm arrivi sempre, una volta sola: se la finestra viene tolta
+/// senza un tocco (per esempio da Face ID all'apertura dalla sveglia) l'app si chiudeva. Se nessuno ha
+/// risposto quando la finestra sparisce, rispondiamo noi con il valore predefinito (Annulla).
+private final class RispostaUnica<T> {
+    private var gestore: ((T) -> Void)?
+    private let predefinita: T
+    init(predefinita: T, _ gestore: @escaping (T) -> Void) { self.predefinita = predefinita; self.gestore = gestore }
+    func rispondi(_ v: T) { let g = gestore; gestore = nil; g?(v) }
+    deinit {
+        guard let g = gestore else { return }
+        let v = predefinita
+        gestore = nil
+        DispatchQueue.main.async { g(v) }
     }
 }

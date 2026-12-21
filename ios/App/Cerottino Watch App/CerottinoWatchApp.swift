@@ -69,7 +69,16 @@ final class Modello: NSObject, ObservableObject, WCSessionDelegate {
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let ctx = session.receivedApplicationContext
         if !ctx.isEmpty { ricevi(ctx) }
+        chiediDati()
     }
+    /// Chiede all'iPhone gli ultimi dati (BUG-52): senza, l'orologio restava su "Apri Cerottino
+    /// sull'iPhone" finché l'app non ricalcolava i promemoria.
+    func chiediDati() {
+        let s = WCSession.default
+        guard s.activationState == .activated, s.isReachable else { return }
+        s.sendMessage(["chiedi": 1], replyHandler: { [weak self] r in self?.ricevi(r) }, errorHandler: nil)
+    }
+    func sessionReachabilityDidChange(_ session: WCSession) { if session.isReachable { chiediDati() } }
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { ricevi(applicationContext) }
 }
 

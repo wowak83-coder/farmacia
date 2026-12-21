@@ -160,9 +160,11 @@ struct VistaMedia: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Dopo").font(.caption).foregroundColor(.secondary)
                     ForEach(Array(m.prossime.dropFirst().prefix(3)), id: \.self) { o in
+                        // L'orario non si taglia né va a capo (BUG-51): se manca spazio si accorcia il testo delle dosi.
                         HStack(spacing: 6) {
                             Text(testoQuando(o, oggi: m.oggi)).font(.subheadline).fontWeight(.semibold)
-                            Text(testoDosi(o)).font(.caption).foregroundColor(.secondary).lineLimit(1)
+                                .lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                            Text(testoDosi(o)).font(.caption).foregroundColor(.secondary).lineLimit(1).truncationMode(.tail)
                         }
                     }
                     Spacer(minLength: 0)

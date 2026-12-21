@@ -61,8 +61,15 @@ public class WidgetPlugin: CAPPlugin, CAPBridgedPlugin {
 final class Orologio: NSObject, WCSessionDelegate {
     static let shared = Orologio()
     static let chiaveCoda = "preseOrologio"
+    static let chiaveDati = "datiOrologio"
     var quandoArrivaPresa: (() -> Void)?
-    private var ultimo: String?
+    /// Ultimi dati per l'orologio, salvati anche nell'App Group: così si possono rimandare quando
+    /// l'orologio si collega, quando l'app dell'orologio viene installata o quando li chiede (BUG-52),
+    /// anche se l'app sull'iPhone non ha ancora ricalcolato i promemoria.
+    private var ultimo: String? {
+        get { UserDefaults(suiteName: WidgetPlugin.gruppo)?.string(forKey: Orologio.chiaveDati) }
+        set { UserDefaults(suiteName: WidgetPlugin.gruppo)?.set(newValue, forKey: Orologio.chiaveDati) }
+    }
 
     func attiva() {
         guard WCSession.isSupported() else { return }
@@ -103,6 +110,16 @@ final class Orologio: NSObject, WCSessionDelegate {
     }
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { accoda(userInfo) }
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { accoda(message) }
+    /// L'orologio appena aperto chiede i dati: rispondiamo con gli ultimi salvati.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        if message["chiedi"] != nil { replyHandler(["dati": ultimo ?? "", "t": Date().timeIntervalSince1970]); return }
+        accoda(message)
+        replyHandler([:])
+    }
+    /// App dell'orologio installata (o orologio abbinato) dopo l'ultimo invio: si rimandano i dati.
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        if let u = ultimo, !u.isEmpty { invia(u) }
+    }
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 }
