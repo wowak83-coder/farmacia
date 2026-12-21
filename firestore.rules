@@ -39,7 +39,9 @@ service cloud.firestore {
     }
     function protezioneValida(p) {
       return p is map
-        && p.keys().hasOnly(['v', 'iter', 'sale', 'saleRec', 'conPassphrase', 'conRecupero', 'prova', 'stato', 'dal'])
+        && p.keys().hasOnly(['v', 'iter', 'sale', 'saleRec', 'conPassphrase', 'conRecupero', 'prova', 'stato', 'dal', 'privata', 'pubblica'])
+        && (!('privata' in p) || (p.privata is string && p.privata.size() <= 2000))
+        && (!('pubblica' in p) || p.pubblica is map)
         && p.v is int && p.iter is int && p.iter >= 100000
         && p.conPassphrase is string && p.conPassphrase.size() <= 500
         && p.conRecupero is string && p.conRecupero.size() <= 500
@@ -223,7 +225,7 @@ service cloud.firestore {
     function modificaDaMembro() {
       return request.auth != null && emailOk()
         && resource.data.get('membri', {}).get(request.auth.uid, '') == 'modifica'
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['membri', 'membriNomi', 'contato', 'invito', 'createdAt'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['membri', 'membriNomi', 'contato', 'invito', 'createdAt', 'chiave', 'chiaviMembri'])
         && profiloValido();
     }
 
@@ -316,12 +318,24 @@ service cloud.firestore {
     // ---- FAMIGLIA (F-02) ----
     // Invito a un profilo: codice di 8 caratteri, vale 7 giorni e una volta sola.
     // Chi ha il codice può leggerlo (get, non list) e "usarlo" una volta.
+    // Protezione avanzata, famiglia (F-08): chiave pubblica ECDH di ogni account protetto. La leggono
+    // i proprietari dei profili che quell'account segue, per lasciargli la chiave del profilo cifrata.
+    match /chiaviPubbliche/{userId} {
+      allow read: if request.auth != null && emailOk();
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['pubblica', 'aggiornato'])
+        && request.resource.data.pubblica is map
+        && request.resource.data.pubblica.size() <= 10;
+      allow delete: if isOwner(userId);
+    }
+
     match /inviti/{codice} {
       allow get: if request.auth != null && emailOk();
       allow list: if request.auth != null && resource.data.owner == request.auth.uid;
       allow create: if request.auth != null && isOwner(request.resource.data.owner)
         && codice.matches('^[A-HJ-NP-Z2-9]{8}$')
-        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'scade', 'usato', 'daNome', 'nomeProfilo'])
+        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'scade', 'usato', 'daNome', 'nomeProfilo', 'protetto'])
+        && (!('protetto' in request.resource.data) || request.resource.data.protetto is bool)
         && request.resource.data.ruolo in ['modifica', 'lettura']
         && request.resource.data.usato == false
         && request.resource.data.scade is timestamp

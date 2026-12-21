@@ -14,7 +14,7 @@ export const SCHELETRO = {
 // Dentro le liste: dei farmaci di una terapia restano orari, fasi e quantità (servono ai promemoria
 // e alle scorte), degli allegati percorso e dimensione (servono allo spazio). Il resto va in `cif`.
 const SCHELETRO_MED_TERAPIA = ['medId', 'alarms', 'fasi', 'posDosi', 'posQxDose', 'bisogno', 'maxGiorno', 'intervalloOre'];
-const SCHELETRO_ALLEGATO = ['id', 'path', 'tipo', 'dimensione'];
+const SCHELETRO_ALLEGATO = ['id', 'path', 'tipo', 'dimensione', 'cifrato'];
 const LISTE = { terapia: ['medicinali', 'medId', SCHELETRO_MED_TERAPIA], documento: ['allegati', 'id', SCHELETRO_ALLEGATO] };
 
 export const TIPI = Object.keys(SCHELETRO);

@@ -142,11 +142,12 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
     <h2>Protezione avanzata (facoltativa)</h2>
     <p>In Account puoi attivare la <strong>protezione avanzata</strong>: i dati sanitari vengono cifrati sul tuo telefono o computer (AES-256-GCM) prima di essere salvati nel database, con chiavi che solo tu puoi aprire con una tua passphrase. Né noi, né Google, né chi riuscisse a entrare nel tuo account o nei server può leggerli.</p>
     <ul>
-      <li><strong>Cosa viene cifrato</strong>: nomi dei profili, dei farmaci e delle terapie, note, istruzioni, categorie, titoli e tipi dei documenti, contatti, scheda di emergenza e motivi delle prese al bisogno.</li>
-      <li><strong>Cosa resta leggibile</strong>, perché serve a far funzionare promemoria, scorte, spazio e avviso di dose saltata: date, orari, dosi e dosi segnate, quantità e scadenze, dimensioni e percorsi casuali dei file. Le foto e i PDF allegati verranno cifrati con un prossimo aggiornamento.</li>
+      <li><strong>Cosa viene cifrato</strong>: nomi dei profili, dei farmaci e delle terapie, note, istruzioni, categorie, titoli e tipi dei documenti, contatti, scheda di emergenza, motivi delle prese al bisogno e il contenuto delle foto e dei PDF allegati.</li>
+      <li><strong>Cosa resta leggibile</strong>, perché serve a far funzionare promemoria, scorte, spazio e avviso di dose saltata: date, orari, dosi e dosi segnate, quantità e scadenze, dimensioni e percorsi casuali dei file.</li>
       <li>La passphrase non lascia mai il tuo dispositivo e non la conosciamo. Nel database salviamo solo la chiave del tuo account già chiusa con la passphrase (derivata con PBKDF2, 600.000 passaggi) e con la chiave di recupero. Su ogni dispositivo dove la inserisci, la chiave resta salvata in modo che non si possa estrarre, e si cancella quando esci dall'account.</li>
       <li><strong>Se perdi sia la passphrase che la chiave di recupero, i dati protetti non si possono più aprire</strong>, nemmeno da noi. Puoi sempre eliminare l'account e i dati.</li>
-      <li>Per ora non si può attivare se condividi un profilo con la famiglia: la condivisione dei profili protetti arriverà con un prossimo aggiornamento.</li>
+      <li><strong>Famiglia</strong>: per seguire un profilo protetto anche il familiare deve attivare la protezione avanzata. Ogni account protetto ha una coppia di chiavi (ECDH P-256); la parte pubblica è salvata nel database e serve a consegnare al familiare la chiave del profilo, chiusa in modo che solo lui possa aprirla. Gli inviti dei profili protetti non contengono il nome del profilo.</li>
+      <li>Puoi cambiare la passphrase, creare una nuova chiave di recupero o disattivare la protezione in qualsiasi momento: disattivandola i dati e i file tornano in chiaro.</li>
       <li>La copia dei dati che esporti da Account è un file tuo e contiene i dati in chiaro: conservala con cura.</li>
     </ul>
   </section>

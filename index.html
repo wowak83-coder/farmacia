@@ -1203,7 +1203,8 @@ const writeBatch = d => {
 // che si apre solo con la passphrase (o la chiave di recupero) e resta su questo dispositivo in
 // IndexedDB, non estraibile. Scheletro in chiaro e campi cifrati: vedi protezione.js.
 // Fase 2: solo profili propri non condivisi; i file allegati e la famiglia arrivano dopo.
-const prot = { cassaforte: null, account: null, chiavi: new Map(), chiuse: new Map(), occupata: false };
+// chiavi/chiuse/pacchi: per "proprietario/profilo". pacchi = chiave di un profilo condiviso con noi (fase 4).
+const prot = { cassaforte: null, account: null, privata: null, chiavi: new Map(), chiuse: new Map(), pacchi: new Map(), occupata: false, fileSaltati: 0 };
 const protetto = () => !!prot.cassaforte;
 window.protezioneOccupata = () => prot.occupata;
 function archivioChiavi(fn) {
@@ -1227,8 +1228,8 @@ async function nonEstraibile(k) {
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']);
 }
 function azzeraProtezione() {
-  Object.assign(prot, { cassaforte: null, account: null, occupata: false });
-  prot.chiavi.clear(); prot.chiuse.clear();
+  Object.assign(prot, { cassaforte: null, account: null, privata: null, occupata: false, fileSaltati: 0 });
+  prot.chiavi.clear(); prot.chiuse.clear(); prot.pacchi.clear();
 }
 async function leggiCassaforte() {
   const loc = 'farm_prot_' + uid;
@@ -1254,6 +1255,7 @@ async function preparaProtezione() {
     if (k && await chiaveGiusta(k)) prot.account = k;
     else { if (k) dimenticaChiave(uid); prot.account = await chiediSblocco(); }
   }
+  await preparaCoppia().catch(e => console.error('Coppia di chiavi:', e));
   aggiornaRigaProtezione();
   // Attivazione interrotta (app chiusa, rete persa): si finisce di cifrare.
   if (prot.cassaforte.stato === 'in-corso') completaCifratura().catch(e => console.error('Cifratura:', e));
@@ -1293,26 +1295,30 @@ window.sbloccaProtezione = async () => {
     const r = sbloccoAttivo; sbloccoAttivo = null;
     if (r) r(fissa);
     if (modoSbloccoAttuale === 'rec') setTimeout(() => showToast('Sbloccato con la chiave di recupero. Conservala sempre in un posto sicuro.'), 600);
+    setTimeout(proponiFaceId, 2500);
   } catch (e) {
     err.textContent = modoSbloccoAttuale === 'pass' ? 'Passphrase sbagliata. Riprova, o usa la chiave di recupero.' : 'Chiave di recupero sbagliata.';
   } finally { btn.disabled = false; btn.textContent = 'Sblocca'; }
 };
 
-// Chiave di un profilo (solo dei propri: la famiglia arriva nella fase 4).
+// Chiave di un profilo: dei propri dalla chiave dell'account, di quelli condivisi con noi (fase 4)
+// dal "pacco" che il proprietario ci ha lasciato nel profilo (chiaviMembri[uid], ECDH).
 function chiaveProfilo(owner, id) {
-  if (owner !== uid || !prot.account) return Promise.resolve(null);
-  if (prot.chiavi.has(id)) return prot.chiavi.get(id);
+  const ch = owner + '/' + id;
+  if (owner === uid ? !prot.account : !prot.privata) return Promise.resolve(null);
+  if (prot.chiavi.has(ch)) return prot.chiavi.get(ch);
   const p = (async () => {
-    let chiusa = prot.chiuse.get(id);
+    let chiusa = owner === uid ? prot.chiuse.get(ch) : prot.pacchi.get(ch);
     if (!chiusa) {
-      const s = await getDoc(doc(db, 'users', uid, 'profili', id));
-      chiusa = s.data()?.chiave;
-      if (typeof chiusa === 'string') prot.chiuse.set(id, chiusa);
+      const d = (await getDoc(doc(db, 'users', owner, 'profili', id))).data() || {};
+      chiusa = owner === uid ? d.chiave : d.chiaviMembri?.[uid];
+      if (chiusa) (owner === uid ? prot.chiuse : prot.pacchi).set(ch, chiusa);
     }
-    return typeof chiusa === 'string' ? K.apriChiave(chiusa, prot.account) : null;
+    if (!chiusa) return null;
+    return owner === uid ? K.apriChiave(chiusa, prot.account) : K.riceviChiave(chiusa, prot.privata);
   })();
-  prot.chiavi.set(id, p);
-  p.then(k => { if (!k) prot.chiavi.delete(id); }, () => prot.chiavi.delete(id));
+  prot.chiavi.set(ch, p);
+  p.then(k => { if (!k) prot.chiavi.delete(ch); }, () => prot.chiavi.delete(ch));
   return p;
 }
 const segnaposto = tipo => tipo === 'documento' ? { titolo: 'Documento protetto', tipo: 'altro' } : { nome: tipo === 'profilo' ? 'Profilo protetto' : 'Dato protetto' };
@@ -1321,7 +1327,8 @@ async function leggi(path, dati) {
   const tipo = P.tipoDaPercorso(path);
   if (!tipo || !dati) return dati;
   const [, owner, , profiloId] = path.split('/');
-  if (tipo === 'profilo' && typeof dati.chiave === 'string' && owner === uid) prot.chiuse.set(profiloId, dati.chiave);
+  if (tipo === 'profilo' && typeof dati.chiave === 'string' && owner === uid) prot.chiuse.set(owner + '/' + profiloId, dati.chiave);
+  if (tipo === 'profilo' && owner !== uid && dati.chiaviMembri?.[uid]) prot.pacchi.set(owner + '/' + profiloId, dati.chiaviMembri[uid]);
   const cifrato = typeof dati.cif === 'string';
   if (!cifrato && !(tipo === 'terapia' && dati.bisogno && prot.account)) return dati;
   let k = null;
@@ -1352,36 +1359,44 @@ async function motiviChiusi(k, bisogno) {
     out[g] = Array.isArray(voci) ? await Promise.all(voci.map(v => typeof v?.motivo === 'string' && v.motivo && !v.motivo.startsWith('c1.') ? P.chiudiMotivo(k, v) : v)) : voci;
   return out;
 }
-function percorsoProprio(ref) {
+// Documento di un profilo che può essere cifrato: { tipo, owner, profiloId, k } con k = chiave o null.
+// Un profilo condiviso con noi e protetto, senza la sua chiave, non si può modificare (si scriverebbe in chiaro).
+async function chiavePerScrivere(ref) {
   const tipo = P.tipoDaPercorso(ref?.path);
-  if (!tipo || !prot.account) return null;
+  if (!tipo) return null;
   const [, owner, , profiloId] = ref.path.split('/');
-  return owner === uid ? { tipo, profiloId } : null;
+  const k = await chiaveProfilo(owner, profiloId).catch(() => null);
+  if (!k && owner !== uid && profiliCondivisi.find(x => x._owner === owner && x.id === profiloId)?._protetto)
+    throw Object.assign(new Error('Profilo protetto: serve la protezione avanzata'), { code: 'protetto' });
+  return { tipo, owner, profiloId, k };
 }
+// Solo per il motivo delle prese al bisogno (salvaBisogno).
+const percorsoProprio = ref => !!P.tipoDaPercorso(ref?.path);
 // setDoc/addDoc/batch.set: documento intero → scheletro + cif.
 async function perScrivere(ref, dati, opzioni) {
-  const q = percorsoProprio(ref);
-  if (!q || !dati) return dati;
+  if (!dati || !P.tipoDaPercorso(ref?.path)) return dati;
   if (opzioni?.merge) return (await perModifica(ref, [dati]))[0];
-  const { tipo, profiloId } = q;
-  let k = await chiaveProfilo(uid, profiloId).catch(() => null);
-  if (tipo === 'profilo') {
+  const q = await chiavePerScrivere(ref);
+  const { tipo, owner, profiloId } = q;
+  let k = q.k;
+  if (tipo === 'profilo' && owner !== uid) return k ? P.chiudi(tipo, k, dati) : dati;
+  if (tipo === 'profilo' && prot.account) {
     if (!k) {
       // Profilo nuovo con la protezione attiva: nasce con la sua chiave.
       k = await K.nuovaChiave();
       const chiusa = await K.chiudiChiave(k, prot.account);
-      prot.chiuse.set(profiloId, chiusa); prot.chiavi.set(profiloId, Promise.resolve(k));
+      prot.chiuse.set(uid + '/' + profiloId, chiusa); prot.chiavi.set(uid + '/' + profiloId, Promise.resolve(k));
     }
-    dati = { ...dati, chiave: prot.chiuse.get(profiloId) };
+    dati = { ...dati, chiave: prot.chiuse.get(uid + '/' + profiloId) };
   }
   if (!k) return dati;   // profilo non ancora cifrato (attivazione in corso): lo sistema completaCifratura
   if (tipo === 'terapia' && dati.bisogno) dati = { ...dati, bisogno: await motiviChiusi(k, dati.bisogno) };
   return P.chiudi(tipo, k, dati);
 }
 // Documento com'è ora (già aperto): dalle liste in memoria o, se manca, da Firestore.
-async function attualeDi(ref, tipo, profiloId) {
-  if (tipo === 'profilo') { const p = profili.find(x => x.id === ref.id); if (p) return p; }
-  else if (proprietario() === uid && currentProfiloId === profiloId) {
+async function attualeDi(ref, tipo, owner, profiloId) {
+  if (tipo === 'profilo') { const p = owner === uid ? profili.find(x => x.id === ref.id) : profiliCondivisi.find(x => x._owner === owner && x.id === ref.id); if (p) return p; }
+  else if (proprietario() === owner && currentProfiloId === profiloId) {
     const x = ({ medicinale: medicinali, terapia: terapie, documento: documenti }[tipo] || []).find(d => d.id === ref.id);
     if (x) return x;
   }
@@ -1390,18 +1405,70 @@ async function attualeDi(ref, tipo, profiloId) {
 }
 // updateDoc/batch.update. La forma (campo, valore, …) è usata solo per prese e bisogno (scheletro): passa com'è.
 async function perModifica(ref, args) {
-  const q = percorsoProprio(ref);
-  if (!q || args.length !== 1 || !args[0] || typeof args[0] !== 'object') return args;
-  const { tipo, profiloId } = q;
-  const k = await chiaveProfilo(uid, profiloId).catch(() => null);
+  if (!P.tipoDaPercorso(ref?.path) || args.length !== 1 || !args[0] || typeof args[0] !== 'object') return args;
+  const q = await chiavePerScrivere(ref);
+  const { tipo, owner, profiloId, k } = q;
   if (!k) return args;
   const mod = {};
   for (const [c, v] of Object.entries(args[0])) mod[c] = !P.inScheletro(tipo, c) && eCancella(v) ? P.TOGLI : v;
   if (tipo === 'terapia' && mod.bisogno) mod.bisogno = await motiviChiusi(k, mod.bisogno);
   const lista = { terapia: 'medicinali', documento: 'allegati' }[tipo];
   const serve = Object.keys(mod).some(c => !P.inScheletro(tipo, c) || c === lista);
-  const attuale = serve ? await attualeDi(ref, tipo, profiloId) : null;
+  const attuale = serve ? await attualeDi(ref, tipo, owner, profiloId) : null;
   return [await P.modifica(tipo, k, attuale, mod)];
+}
+
+// ---- file allegati (fase 3) ----
+// Con la protezione le foto e i PDF partono cifrati (cripto.cifraFile: 29 byte in più) e l'allegato
+// ha cifrato: true. Il tipo dichiarato a Storage resta jpeg/pdf (le regole lo chiedono).
+const chiaveFile = path => { const [, owner, , pid] = String(path || '').split('/'); return chiaveProfilo(owner, pid).catch(() => null); };
+async function preparaCaricamento(path, blob) {
+  const k = await chiaveFile(path);
+  if (!k) return { dati: blob, cifrato: false };
+  return { dati: new Blob([await K.cifraFile(k, new Uint8Array(await blob.arrayBuffer()))]), cifrato: true };
+}
+async function scaricaAllegato(a) {
+  const blob = await getBlob(sRef(storage, a.path));
+  const tipo = a.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg';
+  if (!a.cifrato) return blob.type ? blob : new Blob([blob], { type: tipo });
+  const k = await chiaveFile(a.path);
+  if (!k) throw new Error('Allegato protetto: serve la chiave del profilo');
+  return new Blob([await K.decifraFile(k, new Uint8Array(await blob.arrayBuffer()))], { type: tipo });
+}
+// Attivazione: i file già caricati si ricaricano cifrati con un nome nuovo (lo spazio si prenota per
+// il file nuovo e si libera quello vecchio). Se lo spazio non basta il file resta com'è e si riprova dopo.
+async function cifraAllegatiEsistenti(avanza = () => {}) {
+  let saltati = 0, fatti = 0;
+  const prof = await getDocs(collection(db, 'users', uid, 'profili'));
+  const daFare = [];
+  for (const p of prof.docs)
+    for (const d of (await getDocs(collection(p.ref, 'documenti'))).docs)
+      if ((d.data().allegati || []).some(a => !a.cifrato)) daFare.push({ pid: p.id, ref: d.ref });
+  for (const { pid, ref } of daFare) {
+    const k = await chiaveProfilo(uid, pid).catch(() => null);
+    if (!k) continue;
+    const snap = await getDoc(ref);
+    let lista = (await leggi(ref.path, snap.data()))?.allegati || [];
+    for (const a of lista.filter(x => !x.cifrato)) {
+      const nuovoId = idCasuale(), path = percorsoAllegato(uid, pid, ref.id, nuovoId, a.tipo);
+      let prenotato = false;
+      try {
+        const vecchio = new Uint8Array(await (await getBlob(sRef(storage, a.path))).arrayBuffer());
+        const nuovo = await K.cifraFile(k, vecchio);
+        await prenotaSpazio(nuovoId, path, nuovo.length); prenotato = true;
+        await uploadBytes(sRef(storage, path), new Blob([nuovo]), { contentType: a.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
+        lista = lista.map(x => x.id === a.id ? { ...x, id: nuovoId, path, dimensione: nuovo.length, cifrato: true } : x);
+        await updateDoc(ref, { allegati: lista });
+        try { await deleteObject(sRef(storage, a.path)); await rilasciaSpazio(a.id); } catch (e) { console.error('Vecchio allegato:', e); }
+        fatti++; avanza(fatti);
+      } catch (e) {
+        console.error('Cifratura allegato:', e);
+        saltati++;
+        if (prenotato) { try { await deleteObject(sRef(storage, path)); } catch (_) {} try { await rilasciaSpazio(nuovoId); } catch (_) {} }
+      }
+    }
+  }
+  return { fatti, saltati };
 }
 
 // ---- attivazione ----
@@ -1421,7 +1488,7 @@ async function completaCifratura(avanza = () => {}) {
         k = await K.nuovaChiave();
         const chiusa = await K.chiudiChiave(k, prot.account);
         await updateDocFS(p.ref, { chiave: chiusa });
-        prot.chiuse.set(p.id, chiusa); prot.chiavi.set(p.id, Promise.resolve(k));
+        prot.chiuse.set(uid + '/' + p.id, chiusa); prot.chiavi.set(uid + '/' + p.id, Promise.resolve(k));
       }
       for (const sub of Object.keys(daSottoraccolta))
         for (const d of (await getDocs(collection(p.ref, sub))).docs) {
@@ -1435,8 +1502,13 @@ async function completaCifratura(avanza = () => {}) {
       const b = writeBatchFS(db);
       for (const v of tutti.slice(i, i + 200)) b.set(v.ref, await perScrivere(v.ref, await P.apri(v.tipo, v.k, v.x)));
       await b.commit();
-      avanza(Math.min(i + 200, tutti.length), tutti.length);
+      avanza(`Cifro i dati (${Math.min(i + 200, tutti.length)} di ${tutti.length})…`);
     }
+    consegnaChiaviMembri();
+    const file = await cifraAllegatiEsistenti(n => avanza(`Cifro foto e PDF (${n})…`));
+    prot.fileSaltati = file.saltati;
+    // File rimasti in chiaro (spazio pieno, rete): l'attivazione resta "in corso" e riprova al prossimo avvio.
+    if (file.saltati) { aggiornaRigaProtezione(); return tutti.length; }
     await updateDocFS(doc(db, 'users', uid), { 'protezione.stato': 'attiva' });
     prot.cassaforte = { ...prot.cassaforte, stato: 'attiva' };
     localStorage.setItem('farm_prot_' + uid, JSON.stringify(prot.cassaforte));
@@ -1445,10 +1517,191 @@ async function completaCifratura(avanza = () => {}) {
   } finally { prot.occupata = false; }
 }
 
+// Sull'app: dopo l'attivazione si propone il blocco con Face ID / impronta (decisione del 20/12:
+// passphrase solo la prima volta su un dispositivo, poi lo sblocco del telefono).
+async function proponiFaceId() {
+  if (!isNative || blocco.attivo) return;
+  try { if (!(await NativeBiometric.isAvailable({ useFallback: true })).isAvailable) return; } catch { return; }
+  const nome = isAndroid ? 'l\'impronta o il blocco schermo' : 'Face ID o il codice';
+  if (!confirm(`Vuoi che Cerottino si apra solo con ${nome}?\n\nCosì, se qualcuno prende il telefono sbloccato, non vede i tuoi dati.`)) return;
+  try {
+    await verificaIdentita('Attiva il blocco di Cerottino');
+    blocco.attivo = true; localStorage.setItem('farm_blocco', '1');
+    showToast('Blocco attivato');
+  } catch (e) { if (!eAnnullato(e)) showToast('Verifica non riuscita'); }
+}
+// ---- gestione (fase 5): cambio passphrase, nuova chiave di recupero, disattivazione ----
+// Tutte chiedono la passphrase attuale (o la chiave di recupero): sul dispositivo la chiave dell'account
+// non si può estrarre, quindi per richiuderla serve riaprirla.
+const TITOLI_GESTIONE = { passphrase: 'Cambia la passphrase', recupero: 'Nuova chiave di recupero', disattiva: 'Disattiva la protezione' };
+window.protGestisci = cosa => {
+  protForm = { cosa };
+  corpoProt(`<p class="note-text" style="margin:0"><b>${TITOLI_GESTIONE[cosa]}</b></p>
+    ${cosa === 'disattiva' ? `<p class="note-text" style="margin:0">I tuoi dati, foto e PDF tornano salvati in chiaro sul server, come prima di attivare la protezione. ${profiliCondivisi.some(p => p._protetto) ? '<b>Non potrai più vedere i profili protetti che i familiari condividono con te.</b>' : ''}</p>` : ''}
+    <div class="field"><label for="protVecchia">Passphrase attuale o chiave di recupero</label><input type="password" id="protVecchia" autocomplete="current-password"/></div>
+    ${cosa === 'passphrase' ? `<div class="field"><label for="protPass">Nuova passphrase</label><input type="password" id="protPass" autocomplete="new-password" oninput="forzaProt()"/></div>
+    <p class="note-text" style="margin:-6px 0 0" id="protForza">Almeno 12 caratteri, o 4 parole.</p>
+    <div class="field"><label for="protPass2">Ripetila</label><input type="password" id="protPass2" autocomplete="new-password"/></div>` : ''}
+    <p class="note-text" style="margin:0;color:var(--danger,#c62828)" id="protErr" role="alert"></p>
+    <button class="btn btn-primary btn-full" id="protEsegui" onclick="protEsegui()">${cosa === 'disattiva' ? 'Disattiva e salva in chiaro' : 'Continua'}</button>
+    <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" onclick="apriProtezione()">Annulla</button>
+    <p class="note-text" id="protStato" style="margin:0"></p>`);
+};
+async function apriAccountDa(segreto) {
+  return K.normalizzaRecupero(segreto) ? K.apriConRecupero(prot.cassaforte, segreto).catch(() => K.apriConPassphrase(prot.cassaforte, segreto))
+    : K.apriConPassphrase(prot.cassaforte, segreto);
+}
+async function salvaCassaforte(nuova) {
+  const protezione = { ...prot.cassaforte, ...nuova };
+  await setDocFS(doc(db, 'users', uid), { protezione }, { merge: true });
+  prot.cassaforte = protezione;
+  localStorage.setItem('farm_prot_' + uid, JSON.stringify(protezione));
+}
+window.protEsegui = async () => {
+  const cosa = protForm?.cosa; if (!cosa) return;
+  const err = document.getElementById('protErr'), btn = document.getElementById('protEsegui'), stato = document.getElementById('protStato');
+  err.textContent = '';
+  if (navigator.onLine === false) { err.textContent = 'Serve la connessione.'; return; }
+  if (cosa === 'passphrase') {
+    const p1 = document.getElementById('protPass').value, f = K.forzaPassphrase(p1);
+    if (!f.ok) { err.textContent = f.msg + '.'; return; }
+    if (p1 !== document.getElementById('protPass2').value) { err.textContent = 'Le due passphrase non sono uguali.'; return; }
+  }
+  btn.disabled = true;
+  let k;
+  try { k = await apriAccountDa(document.getElementById('protVecchia').value); }
+  catch { err.textContent = 'Passphrase o chiave di recupero sbagliata.'; btn.disabled = false; return; }
+  try {
+    if (cosa === 'passphrase') {
+      const c = await K.cambiaPassphrase(prot.cassaforte, k, document.getElementById('protPass').value);
+      await salvaCassaforte({ iter: c.iter, sale: c.sale, conPassphrase: c.conPassphrase });
+      closeModal('modalProtezione'); showToast('Passphrase cambiata');
+    } else if (cosa === 'recupero') {
+      const r = await K.nuovoRecupero(prot.cassaforte, k);
+      protForm = { cosa, nuovaCassaforte: r.cassaforte, recupero: r.recupero };
+      corpoProt(`<p class="note-text" style="margin:0"><b>La tua nuova chiave di recupero.</b> Quella vecchia non vale più appena confermi. Salvala lontano dal telefono.</p>
+        <div style="font-family:ui-monospace,Menlo,monospace;font-size:20px;letter-spacing:1px;text-align:center;padding:16px;border:1px solid var(--line);border-radius:12px;user-select:all;word-break:break-all" id="protRec">${esc(r.recupero)}</div>
+        <div class="field"><label for="protRecConf">Riscrivila per conferma</label><input type="text" id="protRecConf" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:ui-monospace,Menlo,monospace"/></div>
+        <p class="note-text" style="margin:0;color:var(--danger,#c62828)" id="protErr" role="alert"></p>
+        <button class="btn btn-primary btn-full" onclick="protConfermaRecupero()">Usa la nuova chiave</button>`);
+    } else {
+      stato.textContent = 'Riporto i dati in chiaro…';
+      await disattivaProtezione(t => { stato.textContent = t; });
+      closeModal('modalProtezione'); showToast('Protezione avanzata disattivata');
+    }
+  } catch (e) { console.error('Protezione:', e); err.textContent = 'Non riuscito. Controlla la connessione e riprova.'; }
+  finally { if (document.getElementById('protEsegui')) btn.disabled = false; }
+};
+window.protConfermaRecupero = async () => {
+  const err = document.getElementById('protErr');
+  if (K.normalizzaRecupero(document.getElementById('protRecConf').value) !== K.normalizzaRecupero(protForm?.recupero)) { err.textContent = 'La chiave non corrisponde.'; return; }
+  try {
+    const c = protForm.nuovaCassaforte;
+    await salvaCassaforte({ saleRec: c.saleRec, conRecupero: c.conRecupero });
+    protForm = null; closeModal('modalProtezione'); showToast('Nuova chiave di recupero salvata');
+  } catch (e) { console.error(e); err.textContent = 'Non salvata. Riprova.'; }
+};
+// Tutto torna in chiaro: prima i file (servono le chiavi), poi i documenti, poi i profili e la cassaforte.
+// Scritture dirette (setDocFS), che i wrapper cifrerebbero di nuovo.
+async function disattivaProtezione(avanza = () => {}) {
+  prot.occupata = true;
+  try {
+    const prof = await getDocs(collection(db, 'users', uid, 'profili'));
+    let n = 0;
+    for (const p of prof.docs) {
+      const k = await chiaveProfilo(uid, p.id).catch(() => null);
+      if (!k) continue;
+      for (const sub of Object.keys(daSottoraccolta)) {
+        const tipo = daSottoraccolta[sub];
+        for (const d of (await getDocs(collection(p.ref, sub))).docs) {
+          const x = d.data();
+          if (typeof x.cif !== 'string' && !(tipo === 'documento' && (x.allegati || []).some(a => a.cifrato)) && !(tipo === 'terapia' && x.bisogno)) continue;
+          const aperto = await P.apri(tipo, k, x);
+          if (tipo === 'documento') {
+            const lista = [];
+            for (const a of aperto.allegati || []) {
+              if (!a.cifrato) { lista.push(a); continue; }
+              const chiaro = new Uint8Array(await K.decifraFile(k, new Uint8Array(await (await getBlob(sRef(storage, a.path))).arrayBuffer())));
+              const nuovoId = idCasuale(), path = percorsoAllegato(uid, p.id, d.id, nuovoId, a.tipo);
+              await prenotaSpazio(nuovoId, path, chiaro.length);
+              await uploadBytes(sRef(storage, path), new Blob([chiaro]), { contentType: a.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
+              lista.push({ ...a, id: nuovoId, path, dimensione: chiaro.length, cifrato: false });
+              try { await deleteObject(sRef(storage, a.path)); await rilasciaSpazio(a.id); } catch (e) { console.error(e); }
+            }
+            aperto.allegati = lista.map(({ cifrato, ...a }) => a);
+          }
+          const { id, ...pulito } = aperto;
+          await setDocFS(d.ref, pulito);
+          avanza(`Riporto i dati in chiaro (${++n})…`);
+        }
+      }
+      const { chiave, chiaviMembri, id, ...profilo } = await P.apri('profilo', k, p.data());
+      await setDocFS(p.ref, profilo);
+    }
+    await updateDocFS(doc(db, 'users', uid), { protezione: deleteField() });
+    await deleteDocFS(doc(db, 'chiaviPubbliche', uid)).catch(() => {});
+    await dimenticaChiave(uid);
+    localStorage.removeItem('farm_prot_' + uid);
+    azzeraProtezione();
+    aggiornaRigaProtezione();
+    riavviaAscolti();
+  } finally { prot.occupata = false; }
+}
+
+// ---- famiglia (fase 4) ----
+// Ogni account protetto ha una coppia ECDH: la pubblica in chiaviPubbliche/{uid} (la leggono i proprietari
+// dei profili che segue), la privata chiusa con la chiave dell'account in users/{uid}.protezione.
+async function preparaCoppia() {
+  if (!prot.account || !prot.cassaforte) return;
+  if (prot.cassaforte.privata) {
+    prot.privata = await K.apriPrivata(prot.cassaforte.privata, prot.account);
+    const pub = await getDoc(doc(db, 'chiaviPubbliche', uid)).catch(() => null);
+    if (pub && !pub.exists() && prot.cassaforte.pubblica)
+      await setDocFS(doc(db, 'chiaviPubbliche', uid), { pubblica: prot.cassaforte.pubblica, aggiornato: Date.now() });
+    return;
+  }
+  const { pubblica, privata } = await K.nuovaCoppia();
+  const chiusa = await K.chiudiPrivata(privata, prot.account);
+  await setDocFS(doc(db, 'users', uid), { protezione: { privata: chiusa, pubblica } }, { merge: true });
+  await setDocFS(doc(db, 'chiaviPubbliche', uid), { pubblica, aggiornato: Date.now() });
+  prot.cassaforte = { ...prot.cassaforte, privata: chiusa, pubblica };
+  localStorage.setItem('farm_prot_' + uid, JSON.stringify(prot.cassaforte));
+  prot.privata = await K.apriPrivata(chiusa, prot.account);
+}
+// Proprietario: lascia la chiave di ogni profilo protetto ai familiari che lo seguono e non ce l'hanno ancora.
+let consegnaInCorso = false;
+async function consegnaChiaviMembri() {
+  if (!prot.account || consegnaInCorso) return;
+  consegnaInCorso = true;
+  try {
+    for (const p of profili) {
+      if (!p.chiave) continue;
+      const mancano = Object.keys(p.membri || {}).filter(m => !p.chiaviMembri?.[m]);
+      if (!mancano.length) continue;
+      const k = await chiaveProfilo(uid, p.id).catch(() => null);
+      if (!k) continue;
+      for (const m of mancano) {
+        const pub = await getDoc(doc(db, 'chiaviPubbliche', m)).catch(() => null);
+        if (!pub?.exists()) continue;   // il familiare non ha ancora la protezione: vedrà il profilo quando la attiva
+        await updateDocFS(doc(db, 'users', uid, 'profili', p.id), { [`chiaviMembri.${m}`]: await K.consegnaChiave(k, pub.data().pubblica) });
+      }
+    }
+  } catch (e) { console.error('Chiavi ai familiari:', e); }
+  finally { consegnaInCorso = false; }
+}
+// Prima di attivare: i familiari che seguono i nostri profili devono avere la protezione (decisione del 20/12).
+async function familiariSenzaProtezione() {
+  const senza = [];
+  for (const p of profili)
+    for (const [m, nome] of Object.entries(p.membriNomi || {}))
+      if ((p.membri || {})[m] && !(await getDoc(doc(db, 'chiaviPubbliche', m)).catch(() => null))?.exists()) senza.push(nome || 'un familiare');
+  return [...new Set(senza)];
+}
 function aggiornaRigaProtezione() {
   const s = document.getElementById('subProtezione'); if (!s) return;
   s.textContent = !protetto() ? 'I dati sanitari leggibili solo da te, con una tua passphrase'
-    : prot.cassaforte.stato === 'attiva' ? 'Attiva: i tuoi dati sanitari sono cifrati' : 'Attivazione da completare';
+    : prot.cassaforte.stato === 'attiva' ? 'Attiva: i tuoi dati sanitari sono cifrati'
+    : prot.fileSaltati ? `Attivazione da completare: ${prot.fileSaltati} file in attesa di spazio` : 'Attivazione da completare';
 }
 let protForm = null;   // { passphrase, cassaforte, chiaveAccount, recupero }
 const corpoProt = html => { document.getElementById('protCorpo').innerHTML = html; };
@@ -1459,17 +1712,26 @@ window.apriProtezione = () => {
     corpoProt(`<p class="note-text" style="margin:0"><b>${prot.cassaforte.stato === 'attiva' ? 'La protezione è attiva.' : 'La protezione si sta attivando.'}</b> Nomi dei farmaci e delle terapie, note, istruzioni, titoli dei documenti, contatti e scheda di emergenza sono cifrati sul telefono prima di partire: nemmeno chi entrasse nel tuo account o nei server potrebbe leggerli.</p>
       <p class="note-text" style="margin:0">Restano leggibili solo date, orari e dosi, che servono ai promemoria e agli avvisi.</p>
       <p class="note-text" style="margin:0">Su un nuovo telefono o computer ti servirà la passphrase, oppure la chiave di recupero. Se le perdi entrambe, i dati non si possono più aprire: nemmeno noi possiamo farlo.</p>
-      <p class="note-text" style="margin:0">In arrivo: foto e PDF dei documenti cifrati, condivisione in famiglia con la protezione, cambio della passphrase.</p>
-      ${prot.cassaforte.stato !== 'attiva' ? '<button class="btn btn-primary btn-full" onclick="riprendiCifratura()">Completa ora</button><p class="note-text" id="protStato" style="margin:0"></p>' : ''}`);
+      <p class="note-text" style="margin:0">Anche foto e PDF dei documenti sono cifrati. I familiari che seguono un tuo profilo protetto devono avere anche loro la protezione avanzata: ricevono la chiave del profilo in modo cifrato, solo per il loro account.</p>
+      ${prot.cassaforte.stato !== 'attiva' ? '<button class="btn btn-primary btn-full" onclick="riprendiCifratura()">Completa ora</button><p class="note-text" id="protStato" style="margin:0"></p>' : ''}
+      <div class="group" style="margin-top:4px">
+        <button class="row" onclick="protGestisci('passphrase')"><span class="row-main row-title">Cambia la passphrase</span></button>
+        <button class="row" onclick="protGestisci('recupero')"><span class="row-main row-title">Nuova chiave di recupero</span></button>
+        <button class="row" onclick="protGestisci('disattiva')"><span class="row-main row-title" style="color:var(--danger,#c62828)">Disattiva la protezione</span></button>
+      </div>`);
   } else protPasso1();
   openModal('modalProtezione');
 };
-function protPasso1(msg = '') {
-  const condivisi = profili.filter(p => Object.keys(p.membri || {}).length);
-  if (condivisi.length) {
-    corpoProt(`<p class="note-text" style="margin:0">Con la protezione avanzata i nomi dei farmaci, le note, i documenti e i contatti vengono cifrati sul telefono con una passphrase che conosci solo tu.</p>
-      <p class="note-text" style="margin:0"><b>Per ora non si può attivare se condividi un profilo con la famiglia</b> (${esc(condivisi.map(p => p.nome).join(', '))}): i familiari non potrebbero più leggerlo. La protezione per i profili condivisi arriverà con un prossimo aggiornamento.</p>`);
-    return;
+async function protPasso1(msg = '') {
+  if (profili.some(p => Object.keys(p.membri || {}).length)) {
+    corpoProt('<p class="note-text" style="margin:0">Controllo i familiari che seguono i tuoi profili…</p>');
+    const senza = await familiariSenzaProtezione().catch(() => null);
+    if (senza === null) { corpoProt('<p class="note-text" style="margin:0">Non riesco a controllare i familiari. Controlla la connessione e riprova.</p>'); return; }
+    if (senza.length) {
+      corpoProt(`<p class="note-text" style="margin:0">Con la protezione avanzata i nomi dei farmaci, le note, i documenti e i contatti vengono cifrati sul telefono con una passphrase che conosci solo tu.</p>
+        <p class="note-text" style="margin:0"><b>Prima deve attivarla anche chi segue i tuoi profili</b>: ${esc(senza.join(', '))}. Altrimenti non potrebbe più leggerli. Chiedi di aprire Cerottino › Account › Protezione avanzata, poi torna qui.</p>`);
+      return;
+    }
   }
   corpoProt(`<p class="note-text" style="margin:0">I nomi dei farmaci e delle terapie, le note, le istruzioni, i titoli dei documenti, i contatti e la scheda di emergenza vengono <b>cifrati sul telefono</b> prima di partire. Nemmeno chi entrasse nel tuo account o nei server potrebbe leggerli.</p>
     <p class="note-text" style="margin:0">Restano leggibili date, orari e dosi, che servono ai promemoria e all'avviso di dose saltata.</p>
@@ -1516,8 +1778,8 @@ window.protAttiva = async () => {
   const err = document.getElementById('protErr'), btn = document.getElementById('protAttiva'), stato = document.getElementById('protStato');
   if (K.normalizzaRecupero(document.getElementById('protRecConf').value) !== K.normalizzaRecupero(protForm?.recupero)) { err.textContent = 'La chiave non corrisponde. Controlla e riprova.'; return; }
   if (navigator.onLine === false) { err.textContent = 'Serve la connessione per attivare la protezione.'; return; }
-  if (profili.some(p => Object.keys(p.membri || {}).length)) { protPasso1(); return; }
   btn.disabled = true; btn.textContent = 'Attivo…'; err.textContent = '';
+  if (profili.some(p => Object.keys(p.membri || {}).length) && (await familiariSenzaProtezione().catch(() => ['?'])).length) { btn.disabled = false; protPasso1(); return; }
   document.getElementById('protChiudi').style.display = 'none';
   try {
     const protezione = { ...protForm.cassaforte, prova: protForm.prova, stato: 'in-corso', dal: Date.now() };
@@ -1527,10 +1789,12 @@ window.protAttiva = async () => {
     prot.account = await nonEstraibile(protForm.chiaveAccount);
     await salvaChiave(prot.account);
     protForm = null;
+    await preparaCoppia();
     stato.textContent = 'Cifro i dati…';
-    await completaCifratura((n, tot) => { stato.textContent = `Cifro i dati (${n} di ${tot})…`; });
+    await completaCifratura(t => { stato.textContent = t; });
     closeModal('modalProtezione');
-    showToast('Protezione avanzata attiva');
+    showToast(prot.fileSaltati ? `Protezione attiva: ${prot.fileSaltati} file da cifrare appena c'è spazio` : 'Protezione avanzata attiva');
+    proponiFaceId();
   } catch (e) {
     console.error('Attivazione protezione:', e);
     err.textContent = 'Attivazione non finita. I dati sono al sicuro: riapri Protezione avanzata e tocca «Completa ora».';
@@ -1544,7 +1808,11 @@ window.riprendiCifratura = async () => {
   const stato = document.getElementById('protStato');
   if (!stato) return;
   stato.textContent = 'Cifro i dati…';
-  try { await completaCifratura((n, tot) => { stato.textContent = `Cifro i dati (${n} di ${tot})…`; }); closeModal('modalProtezione'); showToast('Protezione avanzata attiva'); }
+  try {
+    await completaCifratura(t => { stato.textContent = t; });
+    if (prot.fileSaltati) { stato.textContent = `${prot.fileSaltati} file non ancora cifrati: libera spazio in Documenti e riprova.`; return; }
+    closeModal('modalProtezione'); showToast('Protezione avanzata attiva');
+  }
   catch (e) { console.error(e); stato.textContent = 'Non riuscito: controlla la connessione e riprova.'; }
 };
 
@@ -1934,7 +2202,7 @@ const PASSI_GUIDA=[
       <div class="step"><span class="step-num">1</span><span>Scegli una passphrase: almeno 12 caratteri o 4 parole</span></div>
       <div class="step"><span class="step-num">2</span><span>Salva la <b>chiave di recupero</b> lontano dal telefono: serve se dimentichi la passphrase</span></div>
       <div class="step"><span class="step-num">3</span><span>Su un nuovo dispositivo ti chiediamo la passphrase una volta sola</span></div>
-    </div><p style="font-size:14px">Se perdi passphrase e chiave di recupero, i dati non si possono più aprire, nemmeno da noi.</p>`, html:true },
+    </div><p style="font-size:14px">Sono cifrate anche foto e PDF. Per seguire un tuo profilo protetto, anche il familiare deve attivarla. Puoi cambiare passphrase o disattivarla quando vuoi. Se perdi passphrase e chiave di recupero, i dati non si possono più aprire, nemmeno da noi.</p>`, html:true },
   { soloWeb:true, ill:()=>`<div class="guida-ill">${ic('share')}</div>`, titolo:'Sempre a portata di mano',
     testo:()=>`<p>Cerottino funziona dal browser su www.cerottino.it, con gli stessi dati dell'app: entra con lo stesso account.</p>
     <div class="guida-steps">
@@ -2313,6 +2581,7 @@ window.eliminaAccount = async () => {
     await eliminaCartellaStorage(sRef(storage, `users/${uid}`));
     // Poi le prenotazioni di spazio rimaste e il contatore (si può cancellare solo quando è a zero).
     await azzeraSpazio();
+    await deleteDocFS(doc(db, 'chiaviPubbliche', uid)).catch(() => {});
     await deleteDoc(doc(db, 'users', uid));
     // Apple chiede di revocare anche il collegamento "Accedi con Apple".
     const appleRevocato = codiceApple ? await revocaApple(codiceApple) : true;
@@ -2355,7 +2624,7 @@ async function initProfili() {
       if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
       renderContatti();
-      if (!snap.metadata.fromCache) adottaProfili();
+      if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); }
 
       // Se non ci sono profili, crea "Io" di default
       if (profili.length === 0) {
@@ -2471,10 +2740,21 @@ function initCondivisi() {
     for (const k of [...unsubProfiloCondiviso.keys()]) if (!chiavi.has(k)) togliCondiviso(k);
     for (const c of puntatoriCondivisi) {
       if (unsubProfiloCondiviso.has(c._chiave) || typeof c.owner !== 'string' || typeof c.profiloId !== 'string') continue;
-      unsubProfiloCondiviso.set(c._chiave, onSnapshot(doc(db, 'users', c.owner, 'profili', c.profiloId), s => {
-        const d = s.data();
-        if (!s.exists() || !(d.membri || {})[uid]) { if (!s.metadata.fromCache) profiloPerso(c); return; }
-        const p = { ...d, id: s.id, _owner: c.owner, _ruolo: d.membri[uid], _daNome: c.daNome, _chiave: c._chiave };
+      let giro = 0;
+      unsubProfiloCondiviso.set(c._chiave, onSnapshot(doc(db, 'users', c.owner, 'profili', c.profiloId), async s => {
+        const grezzo = s.data();
+        if (!s.exists() || !(grezzo.membri || {})[uid]) { if (!s.metadata.fromCache) profiloPerso(c); return; }
+        // Profilo protetto (F-08 fase 4): si apre con la chiave che il proprietario ci ha lasciato.
+        const mio = ++giro;
+        const ch = c.owner + '/' + c.profiloId, pacco = grezzo.chiaviMembri?.[uid];
+        const nuovoPacco = !!pacco && JSON.stringify(pacco) !== JSON.stringify(prot.pacchi.get(ch));
+        if (nuovoPacco) prot.chiavi.delete(ch);
+        const d = await leggi(s.ref.path, grezzo);
+        if (mio !== giro || !unsubProfiloCondiviso.has(c._chiave)) return;
+        // La chiave è appena arrivata e il profilo è aperto: si rileggono farmaci, terapie e documenti.
+        if (nuovoPacco && currentOwner === c.owner && currentProfiloId === c.profiloId) startListeners();
+        const p = { ...d, id: s.id, _owner: c.owner, _ruolo: grezzo.membri[uid], _daNome: c.daNome, _chiave: c._chiave,
+          _protetto: typeof grezzo.chiave === 'string', _inAttesa: typeof grezzo.cif === 'string' && d.nome === 'Profilo protetto' };
         const i = profiliCondivisi.findIndex(x => x._chiave === c._chiave);
         if (i < 0) profiliCondivisi.push(p); else profiliCondivisi[i] = p;
         if (ripristinoCondiviso === c._chiave) { ripristinoCondiviso = null; switchProfilo(c.profiloId, c.owner, true); }
@@ -2526,7 +2806,7 @@ window.togliMembro = async (profiloId, membro) => {
   const nome = (p.membriNomi || {})[membro] || 'questo familiare';
   if (!confirm(`Togliere ${nome} da "${p.nome}"? Non vedrà più farmaci, terapie e documenti di questo profilo.`)) return;
   try {
-    await updateDoc(doc(db, 'users', uid, 'profili', profiloId), { [`membri.${membro}`]: deleteField(), [`membriNomi.${membro}`]: deleteField() });
+    await updateDoc(doc(db, 'users', uid, 'profili', profiloId), { [`membri.${membro}`]: deleteField(), [`membriNomi.${membro}`]: deleteField(), [`chiaviMembri.${membro}`]: deleteField() });
     if (!FAM.restaMembro(profili, membro, profiloId)) await deleteDoc(doc(db, 'users', uid, 'membri', membro)).catch(e => console.error(e));
     showToast(`${nome} tolto dal profilo`);
   } catch (e) { console.error(e); showToast('Non riuscito, riprova'); }
@@ -2562,7 +2842,6 @@ window.creaInvito = async () => {
   const btn = document.getElementById('invCrea'); if (btn.disabled) return;
   const err = document.getElementById('invErr'); err.textContent = '';
   if (navigator.onLine === false) { err.textContent = 'Serve la connessione per creare un invito.'; return; }
-  if (protetto()) { err.textContent = 'Con la protezione avanzata attiva la condivisione in famiglia non è ancora disponibile: arriverà con un prossimo aggiornamento.'; return; }
   btn.disabled = true; btn.textContent = 'Creo il codice…';
   try {
     for (let tentativo = 0; ; tentativo++) {
@@ -2572,7 +2851,10 @@ window.creaInvito = async () => {
         await setDocFS(doc(db, 'inviti', codice), {
           owner: uid, profiloId: p.id, ruolo: invitoForm.ruolo, usato: false,
           scade: Timestamp.fromMillis(Date.now() + FAM.GIORNI_INVITO * 86400000),
-          daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: String(p.nome || '').slice(0, 60),
+          // Profilo protetto (F-08): il nome non va nell'invito (lo legge chiunque abbia il codice)
+          // e chi lo riceve deve avere anche lui la protezione avanzata.
+          daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: p.chiave ? '' : String(p.nome || '').slice(0, 60),
+          ...(p.chiave ? { protetto: true } : {}),
         });
         invitoForm.codice = codice; break;
       } catch (e) { if (tentativo >= 2) throw e; }   // codice già esistente (rarissimo): se ne prova un altro
@@ -2625,8 +2907,13 @@ window.continuaCodice = async () => {
       const inv = s.exists() ? s.data() : null;
       const st = FAM.statoInvito(inv, { uid, condivisi: puntatoriCondivisi });
       if (st !== 'ok') { err.textContent = FAM.MESSAGGI_INVITO[st]; return; }
+      if (inv.protetto && !prot.privata) {
+        err.textContent = protetto() ? 'Prima completa lo sblocco della protezione avanzata, poi riprova.'
+          : 'Questo profilo usa la protezione avanzata: per seguirlo attivala anche tu (Account › Protezione avanzata), poi inserisci di nuovo il codice.';
+        return;
+      }
       invitoTrovato = { ...inv, codice };
-      document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita a seguire il profilo <b>${esc(inv.nomeProfilo || '')}</b>: ${esc(FAM.RUOLI[inv.ruolo]?.descrizione || '')}. Lo troverai in Profili, sotto "Condivisi con te".`;
+      document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita a seguire ${inv.nomeProfilo ? 'il profilo <b>' + esc(inv.nomeProfilo) + '</b>' : 'un suo profilo protetto'}: ${esc(FAM.RUOLI[inv.ruolo]?.descrizione || '')}. Lo troverai in Profili, sotto "Condivisi con te".`;
       btn.textContent = `Segui ${inv.nomeProfilo || 'il profilo'}`;
     } catch (e) { console.error(e); err.textContent = 'Non riesco a controllare il codice. Controlla la connessione e riprova.'; }
     finally { btn.disabled = false; }
@@ -3683,9 +3970,7 @@ function renderDocumenti(){
 // Scarica un allegato (solo per il proprietario, con le regole di Storage) e lo tiene in memoria.
 async function urlAllegato(a){
   if(urlAllegati.has(a.path)) return urlAllegati.get(a.path);
-  const blob=await getBlob(sRef(storage,a.path));
-  const tipo=a.tipo==='pdf'?'application/pdf':'image/jpeg';
-  const url=URL.createObjectURL(blob.type?blob:new Blob([blob],{type:tipo}));
+  const url=URL.createObjectURL(await scaricaAllegato(a));   // decifra se protetto
   urlAllegati.set(a.path,url);
   return url;
 }
@@ -3921,14 +4206,16 @@ window.salvaDocumento=async()=>{
     for(const [n,a] of nuovi.entries()){
       stato.textContent=`Carico ${nuovi.length>1?`${n+1} di ${nuovi.length}`:'il file'}…`;
       a.path=percorsoAllegato(proprietario(),currentProfiloId,docRef.id,a.id,a.tipo);
-      a.dimensione=a.blob.size;
+      const pronto=await preparaCaricamento(a.path,a.blob);   // protezione avanzata: cifrato
+      a.cifrato=pronto.cifrato;
+      a.dimensione=pronto.dati.size;
       // Prima si prenota lo spazio (le regole controllano il limite del piano), poi si carica.
       await prenotaSpazio(a.id,a.path,a.dimensione);
       caricati.push(a);
-      await uploadBytes(sRef(storage,a.path),a.blob,{contentType:a.tipo==='pdf'?'application/pdf':'image/jpeg'});
+      await uploadBytes(sRef(storage,a.path),pronto.dati,{contentType:a.tipo==='pdf'?'application/pdf':'image/jpeg'});
     }
     stato.textContent='Salvo…';
-    const allegati=docForm.allegati.map(({id,path,tipo,nome,dimensione})=>({id,path,tipo,nome:nome||'',dimensione:dimensione||0}));
+    const allegati=docForm.allegati.map(({id,path,tipo,nome,dimensione,cifrato})=>({id,path,tipo,nome:nome||'',dimensione:dimensione||0,...(cifrato?{cifrato:true}:{})}));
     // Si tengono solo i collegamenti a farmaci e terapie che esistono ancora.
     const medicinaliIds=[...docForm.medicinaliIds].filter(id=>medicinali.some(m=>m.id===id));
     const terapieIds=[...docForm.terapieIds].filter(id=>terapie.some(t=>t.id===id));
@@ -4409,7 +4696,7 @@ window.salvaBisogno=async()=>{
   const btn=document.getElementById('bsSalva'); btn.disabled=true;
   try{ const ref=doc(db,profiloPath(),'terapie',t.id);
     // Protezione avanzata: il motivo si cifra voce per voce (la voce si aggiunge con arrayUnion).
-    const k=percorsoProprio(ref)&&await chiaveProfilo(uid,currentProfiloId);
+    const k=await chiaveProfilo(proprietario(),currentProfiloId).catch(()=>null);
     const pronta=k?await P.chiudiMotivo(k,voce):voce;
     await updateDoc(ref,...campiGiorno('bisogno',oggiLocale(),arrayUnion(pronta),t.bisogno)); closeModal('modalBisogno'); showToast(`Segnato alle ${adesso.toTimeString().slice(0,5)}`); }
   catch(e){ console.error(e); showToast('Non salvato, riprova'); }
@@ -4566,7 +4853,7 @@ window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
     for(const [n,{allegato:a,nome}] of allegati.entries()){
       stato.textContent=`Scarico i file allegati (${n+1} di ${allegati.length})…`;
       try{
-        const blob=await getBlob(sRef(storage,a.path));
+        const blob=await scaricaAllegato(a);   // nella copia i file sono in chiaro
         file.push({ nome, dati:new Uint8Array(await blob.arrayBuffer()) });
       }catch(e){ console.error('Allegato non scaricato:',e); }
     }
@@ -4648,9 +4935,10 @@ window.importaDati = async (input) => {
           let path = null;
           try {
             path = percorsoAllegato(uid, ref.id, id, nuovoId, tipo);
-            await prenotaSpazio(nuovoId, path, bytes.length);
-            await uploadBytes(sRef(storage, path), new Blob([bytes]), { contentType: tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
-            nuovi.push({ id: nuovoId, path, tipo, nome: a.nome || '', dimensione: bytes.length });
+            const pronto = await preparaCaricamento(path, new Blob([bytes]));
+            await prenotaSpazio(nuovoId, path, pronto.dati.size);
+            await uploadBytes(sRef(storage, path), pronto.dati, { contentType: tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
+            nuovi.push({ id: nuovoId, path, tipo, nome: a.nome || '', dimensione: pronto.dati.size, ...(pronto.cifrato ? { cifrato: true } : {}) });
           } catch (err) {
             console.error('Import allegato:', err);
             if (path) { try { await rilasciaSpazio(nuovoId); } catch (_) {} }
