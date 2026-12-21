@@ -560,7 +560,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group">
       <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-      <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati, anche protetto da password</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <button class="row" onclick="closeModal('modalImpostazioni');openModal('modalAvvisi')"><span class="row-main"><span class="row-title" style="display:block">Avvisi in famiglia</span><span class="row-sub" style="display:block;white-space:normal">Notifica se una dose non è segnata, promemoria dei profili condivisi</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <button class="row" onclick="scegliImport()" id="btnImportaDati"><span class="row-main"><span class="row-title" style="display:block">Importa i dati da una copia</span><span class="row-sub" style="display:block;white-space:normal" id="importaStato">Rimette lo ZIP di "Esporta tutti i miei dati", anche in un account nuovo</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <input type="file" id="fileImport" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="importaDati(this)"/>
@@ -737,6 +737,21 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button class="btn btn-primary btn-full" onclick="rispostaDosePresa(true)">Sì, segna come presa</button>
       <button class="btn btn-full" id="dpNo" onclick="rispostaDosePresa(false)">Non ancora, ricordamelo</button>
     </div>
+  </div>
+</div>
+
+<!-- MODAL: PASSWORD DELLA COPIA DEI DATI (ZIP AES-256), per esportare e per importare -->
+<div class="modal-overlay" id="modalPasswordZip" style="display:none;z-index:225">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title" id="pzTitolo">Proteggi la copia</div><button class="link-btn" onclick="rispostaPasswordZip(null)">Annulla</button></div>
+    <form class="form-col" onsubmit="event.preventDefault();rispostaPasswordZip(true)" novalidate>
+      <p class="note-text" style="margin:0" id="pzTesto"></p>
+      <label class="toggle-row" id="pzScelta" style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="pzUsa" checked onchange="aggiornaPasswordZip()"/><span><b>Proteggi con una password</b></span></label>
+      <div class="field" id="pzCampo1"><label for="pzPass">Password</label><input type="password" id="pzPass" autocomplete="new-password"/></div>
+      <div class="field" id="pzCampo2"><label for="pzPass2">Ripeti la password</label><input type="password" id="pzPass2" autocomplete="new-password"/></div>
+      <p class="note-text" style="margin:0;color:var(--danger,#B3261E)" id="pzErrore"></p>
+      <button class="btn btn-primary btn-full" type="submit" id="pzOk">Continua</button>
+    </form>
   </div>
 </div>
 
@@ -1858,7 +1873,7 @@ import * as K from './cripto.js';
 import * as P from './protezione.js';
 import * as AVV from './avvisi.js';
 import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from './widget.js';
-import { creaZip, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
+import { creaZip, creaZipProtetto, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
@@ -2243,7 +2258,7 @@ const PASSI_GUIDA=[
   { ill:()=>`<div class="guida-ill">${ic('sos')}</div>`, titolo:'Contatti ed emergenza',
     testo:'In Contatti salvi la tua farmacia e il tuo medico, con messaggi già pronti, e trovi le farmacie vicine. La scheda di emergenza raccoglie allergie, patologie, terapie e chi chiamare, e puoi metterla anche come sfondo della schermata di blocco.' },
   { ill:()=>`<div class="guida-ill">${ic('archive')}</div>`, titolo:'Una copia dei tuoi dati',
-    testo:()=>`Da Account scegli "Esporta tutti i miei dati" per scaricare un file ZIP con profili, farmaci, terapie e documenti. Con "Importa i dati da una copia" lo rimetti, anche in un account nuovo.${isNative?' Puoi anche aggiungere il widget di Cerottino alla schermata Home per vedere la prossima dose'+(isAndroid?'.':', e con l\'app per Apple Watch segni "Presa" dal polso.'):''}` },
+    testo:()=>`Da Account scegli "Esporta tutti i miei dati" per scaricare un file ZIP con profili, farmaci, terapie e documenti, che puoi proteggere con una password (con la Protezione avanzata è obbligatoria). Con "Importa i dati da una copia" lo rimetti, anche in un account nuovo.${isNative?' Puoi anche aggiungere il widget di Cerottino alla schermata Home per vedere la prossima dose'+(isAndroid?'.':', e con l\'app per Apple Watch segni "Presa" dal polso.'):''}` },
   { ill:()=>`<div class="guida-ill">${ic('box')}</div>`, titolo:'Non mi serve più',
     testo:'Una terapia finita, un cambio di cura o la perdita di una persona cara: nel dettaglio del farmaco, o in Modifica profilo per tutto l\'armadietto, "Non mi serve più" ti dice quali confezioni integre si possono donare con Recupero Farmaci e quali portare ai contenitori per lo smaltimento.' },
   { ill:()=>`<div class="guida-ill">${ic('lock')}</div>`, titolo:'Protezione avanzata',
@@ -4956,8 +4971,54 @@ function scaricaFile(file,nomeFile){
   const a=document.createElement('a'); a.href=url; a.download=nomeFile; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
+// Password della copia: per esportare (scelta e ripetuta; obbligatoria con la protezione avanzata)
+// e per importare una copia protetta. → password, '' (esporta senza) oppure null (annullato).
+let attesaPasswordZip = null, modoPasswordZip = 'esporta';
+function chiediPasswordZip(modo, errore = '') {
+  modoPasswordZip = modo;
+  const esporta = modo === 'esporta', obbligatoria = esporta && !!prot.cassaforte;
+  document.getElementById('pzTitolo').textContent = esporta ? 'Proteggi la copia' : 'Copia protetta';
+  document.getElementById('pzTesto').textContent = esporta
+    ? (obbligatoria ? 'Hai la protezione avanzata: la copia esce cifrata (AES-256). ' : 'Con una password la copia è cifrata (AES-256) e senza non si leggono nemmeno i nomi. ')
+      + 'Cerottino la reimporta chiedendo la password. Per aprirla fuori dall\'app servono Keka o The Unarchiver su Mac, 7-Zip su Windows. Se perdi la password la copia non si apre più.'
+    : 'Questa copia è protetta: scrivi la password scelta quando l\'hai esportata.';
+  document.getElementById('pzScelta').style.display = esporta && !obbligatoria ? 'flex' : 'none';
+  document.getElementById('pzUsa').checked = true;
+  document.getElementById('pzCampo2').style.display = esporta ? '' : 'none';
+  document.getElementById('pzPass').autocomplete = esporta ? 'new-password' : 'current-password';
+  document.getElementById('pzPass').value = ''; document.getElementById('pzPass2').value = '';
+  document.getElementById('pzErrore').textContent = errore;
+  aggiornaPasswordZip();
+  document.getElementById('modalPasswordZip').style.display = 'flex';
+  setTimeout(() => document.getElementById('pzPass').focus(), 50);
+  return new Promise(res => { attesaPasswordZip = res; });
+}
+window.aggiornaPasswordZip = () => {
+  const usa = document.getElementById('pzUsa').checked, esporta = modoPasswordZip === 'esporta';
+  document.getElementById('pzCampo1').style.display = usa ? '' : 'none';
+  document.getElementById('pzCampo2').style.display = usa && esporta ? '' : 'none';
+  document.getElementById('pzOk').textContent = esporta ? (usa ? 'Esporta protetta' : 'Esporta senza password') : 'Apri la copia';
+};
+window.rispostaPasswordZip = ok => {
+  const err = document.getElementById('pzErrore');
+  let v = null;
+  if (ok) {
+    const usa = document.getElementById('pzUsa').checked, a = document.getElementById('pzPass').value;
+    if (modoPasswordZip === 'esporta' && !usa) v = '';
+    else if (!a) { err.textContent = 'Scrivi la password'; return; }
+    else if (modoPasswordZip === 'esporta' && a.length < 8) { err.textContent = 'Usa almeno 8 caratteri'; return; }
+    else if (modoPasswordZip === 'esporta' && a !== document.getElementById('pzPass2').value) { err.textContent = 'Le due password non coincidono'; return; }
+    else v = a;
+  }
+  document.getElementById('modalPasswordZip').style.display = 'none';
+  document.getElementById('pzPass').value = ''; document.getElementById('pzPass2').value = '';
+  const r = attesaPasswordZip; attesaPasswordZip = null;
+  if (r) r(v);
+};
 window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
   if(!uid) return;
+  const password = await chiediPasswordZip('esporta');
+  if (password === null) return;
   const btn=document.getElementById(btnId);
   const stato=document.getElementById(statoId);
   const testoPrima=stato.textContent;
@@ -4985,7 +5046,7 @@ window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
       }catch(e){ console.error('Allegato non scaricato:',e); }
     }
     stato.textContent='Preparo il file…';
-    const zip=creaZip(file);
+    const zip=password?await creaZipProtetto(file,password):creaZip(file);
     await salvaOCondividi(zip,`Cerottino-dati-${oggiLocale()}.zip`,'application/zip','I miei dati di Cerottino');
     stato.textContent=testoPrima;
   }catch(e){
@@ -5011,7 +5072,21 @@ window.importaDati = async (input) => {
   try {
     if (navigator.onLine === false) throw new Error('serve la connessione a internet');
     stato.textContent = 'Leggo il file…';
-    const e = leggiEsportazione(await leggiZip(new Uint8Array(await f.arrayBuffer())));
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let mappa;
+    try { mappa = await leggiZip(bytes); }
+    catch (err) {
+      if (err?.code !== 'password-richiesta') throw err;
+      // Copia protetta da password (AES-256): la chiediamo finché è giusta o si annulla.
+      for (let errore = ''; ;) {
+        const pw = await chiediPasswordZip('importa', errore);
+        if (!pw) { stato.textContent = testoPrima; return; }
+        stato.textContent = 'Apro la copia protetta…';
+        try { mappa = await leggiZip(bytes, pw); break; }
+        catch (e2) { if (e2?.code !== 'password') throw e2; errore = 'Password sbagliata, riprova.'; }
+      }
+    }
+    const e = leggiEsportazione(mappa);
     if (!e.profili.length) throw new Error('nel file non ci sono profili');
     // Il profilo "Io" vuoto che nasce col primo accesso si riempie col primo profilo del file.
     const vuoto = profili.length === 1 && profili[0].id === currentProfiloId && profili[0].nome === 'Io'
