@@ -735,7 +735,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="form-col">
       <p class="note-text" style="margin:0" id="dpTesto"></p>
       <button class="btn btn-primary btn-full" onclick="rispostaDosePresa(true)">Sì, segna come presa</button>
-      <button class="btn btn-full" onclick="rispostaDosePresa(false)">Non ancora</button>
+      <button class="btn btn-full" id="dpNo" onclick="rispostaDosePresa(false)">Non ancora, ricordamelo</button>
     </div>
   </div>
 </div>
@@ -3414,6 +3414,7 @@ async function aggiornaWidget(voci, dosi, adesso, dettagli) {
 let orologioPronto = false, orologioInCorso = false, attesaDosePresa = null;
 function chiediDosePresa(ora) {
   document.getElementById('dpTesto').textContent = `Se rispondi sì, segno come presa la dose${ora ? ' delle ' + ora : ''}.`;
+  document.getElementById('dpNo').textContent = `Non ancora, ricordamelo tra ${MINUTI_RIMANDO} min`;
   document.getElementById('modalDosePresa').style.display = 'flex';
   return new Promise(res => { attesaDosePresa = res; });
 }
@@ -3443,7 +3444,12 @@ async function presaDaOrologio() {
       // Dalla sveglia (tasto "Spegni" di iOS, F-13) si segna solo dopo un sì.
       if (x.chiedi) {
         const ora = String(x.voci?.[0]?.c || '').split('@')[1];
-        if (!(await attendiSblocco()) || !(await chiediDosePresa(ora))) continue;
+        if (!(await attendiSblocco())) continue;
+        if (!(await chiediDosePresa(ora))) {
+          // "Non ancora": la dose resta da prendere, la ricordiamo tra MINUTI_RIMANDO minuti (notifica con Presa e Rimanda).
+          await azioneNotifica({ actionId: 'rimanda', notification: { actionTypeId: AZIONI_DOSE, extra: { dosi: x.voci, u: x.u } } });
+          continue;
+        }
       }
       await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: x.voci, u: x.u } } });
     }
