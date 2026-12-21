@@ -1627,7 +1627,13 @@ window.protEsegui = async () => {
       await disattivaProtezione(t => { stato.textContent = t; });
       closeModal('modalProtezione'); showToast('Protezione avanzata disattivata');
     }
-  } catch (e) { console.error('Protezione:', e); err.textContent = 'Non riuscito. Controlla la connessione e riprova.'; }
+  } catch (e) {
+    console.error('Protezione:', e);
+    if (stato) stato.textContent = '';
+    err.textContent = e?.code === 'parziale'
+      ? `Non ho potuto riportare in chiaro ${e.falliti.length === 1 ? '1 dato' : e.falliti.length + ' dati'} (${motivoErrore(e.falliti[0].e)}). Il resto è già in chiaro e la protezione resta attiva: puoi riprovare, riparte da lì.`
+      : `Non riuscito (${motivoErrore(e)}). Riprova.`;
+  }
   finally { if (document.getElementById('protEsegui')) btn.disabled = false; }
 };
 window.protConfermaRecupero = async () => {
@@ -1641,19 +1647,39 @@ window.protConfermaRecupero = async () => {
 };
 // Tutto torna in chiaro: prima i file (servono le chiavi), poi i documenti, poi i profili e la cassaforte.
 // Scritture dirette (setDocFS), che i wrapper cifrerebbero di nuovo.
+// Motivo breve e leggibile di un errore, da mostrare insieme al messaggio (aiuta a capire cosa è successo).
+function motivoErrore(e) {
+  const c = String(e?.code || '');
+  if (navigator.onLine === false || /unavailable|network|retry-limit|deadline/.test(c)) return 'connessione assente';
+  if (/permission-denied|unauthorized/.test(c)) return 'il server ha rifiutato la scrittura';
+  if (/quota|resource-exhausted/.test(c)) return 'spazio esaurito';
+  if (/object-not-found|not-found/.test(c)) return 'file non trovato';
+  if (e?.name === 'OperationError') return 'chiave non valida';
+  return (c || e?.name || 'errore') + (e?.message ? ': ' + String(e.message).slice(0, 80) : '');
+}
 async function disattivaProtezione(avanza = () => {}) {
   prot.occupata = true;
   try {
     const prof = await getDocs(collection(db, 'users', uid, 'profili'));
     let n = 0;
+    // Un documento che non torna in chiaro non ferma gli altri: si va avanti e alla fine, se qualcosa
+    // è rimasto cifrato, la cassaforte NON si toglie (servirebbe per leggerlo). Riprovare riparte da lì.
+    const falliti = [];
     for (const p of prof.docs) {
-      const k = await chiaveProfilo(uid, p.id).catch(() => null);
-      if (!k) continue;
+      let k = null, errK = null;
+      try { k = await chiaveProfilo(uid, p.id); } catch (e) { errK = e; }
+      if (!k) {
+        if (typeof p.data().chiave === 'string' || typeof p.data().cif === 'string')
+          falliti.push({ dove: 'profilo ' + p.id, e: errK || new Error('chiave del profilo non disponibile') });
+        continue;
+      }
+      const primaDi = falliti.length;
       for (const sub of Object.keys(daSottoraccolta)) {
         const tipo = daSottoraccolta[sub];
         for (const d of (await getDocs(collection(p.ref, sub))).docs) {
           const x = d.data();
           if (typeof x.cif !== 'string' && !(tipo === 'documento' && (x.allegati || []).some(a => a.cifrato)) && !(tipo === 'terapia' && x.bisogno)) continue;
+          try {
           const aperto = await P.apri(tipo, k, x);
           if (tipo === 'documento') {
             const lista = [];
@@ -1671,10 +1697,19 @@ async function disattivaProtezione(avanza = () => {}) {
           const { id, ...pulito } = aperto;
           await setDocFS(d.ref, pulito);
           avanza(`Riporto i dati in chiaro (${++n})…`);
+          } catch (e) { console.error('Disattiva', d.ref.path, e); falliti.push({ dove: tipo + ' ' + d.id, e }); }
         }
       }
-      const { chiave, chiaviMembri, id, ...profilo } = await P.apri('profilo', k, p.data());
-      await setDocFS(p.ref, profilo);
+      // Il profilo perde la sua chiave solo se tutti i suoi dati sono già in chiaro.
+      if (falliti.length > primaDi) continue;
+      try {
+        const { chiave, chiaviMembri, id, ...profilo } = await P.apri('profilo', k, p.data());
+        await setDocFS(p.ref, profilo);
+      } catch (e) { console.error('Disattiva profilo', p.id, e); falliti.push({ dove: 'profilo ' + p.id, e }); }
+    }
+    if (falliti.length) {
+      const e = Object.assign(new Error(`${falliti.length} dati non riportati in chiaro`), { falliti, code: 'parziale' });
+      throw e;
     }
     await updateDocFS(doc(db, 'users', uid), { protezione: deleteField() });
     await deleteDocFS(doc(db, 'chiaviPubbliche', uid)).catch(() => {});
@@ -3222,7 +3257,7 @@ window.salvaProfiloNuovo = async () => {
       const n = (await getDoc(profiliRef()).catch(() => null))?.data()?.n ?? profili.length;
       if (!puoCreareProfilo(n, piano)) { closeModal('modalNuovoProfilo'); apriSpazio('profili'); return; }
     }
-    showToast('Salvataggio non riuscito, riprova'); return;
+    showToast(`${profiloForm.id ? 'Salvataggio' : 'Profilo'} non riuscito (${motivoErrore(e)}). Riprova.`); return;
   } finally { btn.disabled = false; btn.textContent = testoBtn; }
   showToast(profiloForm.id ? 'Profilo aggiornato' : 'Profilo creato');
   closeModal('modalNuovoProfilo');
@@ -5598,25 +5633,33 @@ window.eliminaMed = async id => {
   if(!uid||!currentProfiloId)return;
   const m=medicinali.find(x=>x.id===id);
   const oggi=oggiLocale();
-  const terUsate=terapie.filter(t=>!A.terapiaInArchivio(t,oggi)&&(t.medicinali||[]).some(x=>x.medId===id));
-  const docUsati=documenti.filter(d=>(d.medicinaliIds||[]).includes(id));
-  const extra=[terUsate.length&&`Lo tolgo anche da ${terUsate.length===1?'1 terapia':terUsate.length+' terapie'} (${terUsate.map(t=>t.nome).join(', ')})`,
-    docUsati.length&&`e lo scollego da ${docUsati.length===1?'1 documento':docUsati.length+' documenti'}`].filter(Boolean).join(' ');
-  if(!confirm(`Eliminare ${m?m.nome:'questo farmaco'} dall'armadietto?`+(extra?`\n\n${extra}.`:'')))return;
+  // Tutte le terapie con questo farmaco, anche quelle in archivio. Se resta l'unico farmaco la terapia
+  // si elimina con tutto lo storico delle assunzioni; altrimenti il farmaco si toglie solo dall'elenco.
+  const terUsate=terapie.filter(t=>(t.medicinali||[]).some(x=>x.medId===id));
+  const terVuote=terUsate.filter(t=>!(t.medicinali||[]).some(x=>x.medId!==id));
+  const terRidotte=terUsate.filter(t=>!terVuote.includes(t)&&!A.terapiaInArchivio(t,oggi));
+  const idVuote=new Set(terVuote.map(t=>t.id));
+  const docUsati=documenti.filter(d=>(d.medicinaliIds||[]).includes(id)||(d.terapieIds||[]).some(x=>idVuote.has(x)));
+  const nomi=l=>l.map(t=>t.nome).filter(Boolean).join(', ');
+  const extra=[terVuote.length&&`Elimino anche ${terVuote.length===1?'la terapia':'le '+terVuote.length+' terapie'}${nomi(terVuote)?' ('+nomi(terVuote)+')':''} con lo storico delle assunzioni.`,
+    terRidotte.length&&`Lo tolgo da ${terRidotte.length===1?'1 terapia':terRidotte.length+' terapie'} (${nomi(terRidotte)}), che ${terRidotte.length===1?'resta':'restano'} con gli altri farmaci.`,
+    docUsati.length&&`Lo scollego da ${docUsati.length===1?'1 documento':docUsati.length+' documenti'} (i documenti restano).`].filter(Boolean).join('\n');
+  if(!confirm(`Eliminare ${m?m.nome:'questo farmaco'} dall'armadietto?`+(extra?`\n\n${extra}`:'')))return;
   setStatus('syncing','Elimino...');
   try{
     const batch=writeBatch(db);
     terUsate.forEach(t=>{
-      const resto=(t.medicinali||[]).filter(x=>x.medId!==id);
       const ref=doc(db,profiloPath(),'terapie',t.id);
-      if(resto.length) batch.update(ref,{medicinali:resto});
-      else batch.update(ref,{ archiviata:oggi, attiva:false, ...(t.attiva?{pausaDal:oggi}:{}) });
+      if(idVuote.has(t.id)) batch.delete(ref);
+      else batch.update(ref,{medicinali:(t.medicinali||[]).filter(x=>x.medId!==id)});
     });
-    docUsati.forEach(d=>batch.update(doc(db,profiloPath(),'documenti',d.id),{medicinaliIds:(d.medicinaliIds||[]).filter(x=>x!==id)}));
+    docUsati.forEach(d=>batch.update(doc(db,profiloPath(),'documenti',d.id),{
+      medicinaliIds:(d.medicinaliIds||[]).filter(x=>x!==id),
+      terapieIds:(d.terapieIds||[]).filter(x=>!idVuote.has(x)) }));
     batch.delete(doc(db,profiloPath(),'medicinali',id));
     await batch.commit();
     setStatus('connected','Sincronizzato');
-    closeModal('modalDettaglio');showToast('Farmaco eliminato');
+    closeModal('modalDettaglio');showToast(terVuote.length?'Farmaco e terapia eliminati':'Farmaco eliminato');
   }catch(e){console.error(e);setStatus('','Errore');showToast('Eliminazione non riuscita, riprova');}
 };
 
