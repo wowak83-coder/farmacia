@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aesBlocco, cifraVoce, decifraVoce } from '../zipcifrato.js';
+import { cifraVoce, decifraVoce, usaAesJs } from '../zipcifrato.js';
+import * as aesJs from '../lib/aesjs/aes.js';
+const { aesBlocco } = aesJs;
 import { creaZip, creaZipProtetto, leggiZip, NOME_INTERNO } from '../esporta.js';
 
 test('AES-256: vettore FIPS-197', () => {
@@ -31,4 +33,15 @@ test('ZIP protetto: nomi nascosti, si legge solo con la password', async () => {
   assert.equal(new TextDecoder().decode(m.get('Mamma/farmaci.csv')), 'Tachipirina;1');
   // Lo ZIP normale non cambia.
   assert.equal((await leggiZip(creaZip(file))).size, 2);
+});
+
+test('WebCrypto (app) e AES in JS (sito) danno lo stesso risultato', async () => {
+  const dati = Uint8Array.from({ length: 5000 }, (_, i) => (i * 31) % 256);
+  usaAesJs(null);
+  const conWebCrypto = await cifraVoce(dati, 'pw-di-prova');
+  usaAesJs(aesJs);
+  assert.deepEqual(await decifraVoce(conWebCrypto, 'pw-di-prova'), dati);
+  const conJs = await cifraVoce(dati, 'pw-di-prova');
+  usaAesJs(null);
+  assert.deepEqual(await decifraVoce(conJs, 'pw-di-prova'), dati);
 });

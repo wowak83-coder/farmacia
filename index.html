@@ -1873,6 +1873,7 @@ import * as K from './cripto.js';
 import * as P from './protezione.js';
 import * as AVV from './avvisi.js';
 import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from './widget.js';
+import { usaAesJs } from './zipcifrato.js';
 import { creaZip, creaZipProtetto, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
   metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
@@ -5015,6 +5016,12 @@ window.rispostaPasswordZip = ok => {
   const r = attesaPasswordZip; attesaPasswordZip = null;
   if (r) r(v);
 };
+// Sul sito l'AES in JS (lib/aesjs) rende la copia protetta più veloce; nelle app quel file non c'è
+// e si usa solo WebCrypto, la crittografia del sistema (dichiarazione ad Apple sulla crittografia).
+async function preparaAesSito() {
+  if (isNative) return;
+  try { const percorso = './lib/aesjs/' + 'aes.js'; usaAesJs(await import(percorso)); } catch (e) { console.warn('AES JS non caricato, uso WebCrypto:', e); }
+}
 window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
   if(!uid) return;
   const password = await chiediPasswordZip('esporta');
@@ -5046,6 +5053,7 @@ window.esportaDati = async (btnId='btnEsportaDati', statoId='esportaStato') => {
       }catch(e){ console.error('Allegato non scaricato:',e); }
     }
     stato.textContent='Preparo il file…';
+    if(password){ stato.textContent='Cifro il file…'; await preparaAesSito(); }
     const zip=password?await creaZipProtetto(file,password):creaZip(file);
     await salvaOCondividi(zip,`Cerottino-dati-${oggiLocale()}.zip`,'application/zip','I miei dati di Cerottino');
     stato.textContent=testoPrima;
@@ -5074,6 +5082,7 @@ window.importaDati = async (input) => {
     stato.textContent = 'Leggo il file…';
     const bytes = new Uint8Array(await f.arrayBuffer());
     let mappa;
+    await preparaAesSito();
     try { mappa = await leggiZip(bytes); }
     catch (err) {
       if (err?.code !== 'password-richiesta') throw err;
