@@ -21,7 +21,7 @@ cpSync('catalogo', 'www/catalogo', { recursive: true });
 cpSync('farmacie', 'www/farmacie', { recursive: true });
 // Firebase dentro l'app (stessa versione del sito, copiata in lib/firebase): così l'app si apre
 // anche senza rete, con i dati già scaricati, invece di restare bianca aspettando gstatic.com.
-const CDN = 'https://www.gstatic.com/firebasejs/10.12.0/';
+const CDN = 'https://www.gstatic.com/firebasejs/12.19.0/';
 mkdirSync('www/vendor/firebase', { recursive: true });
 for (const f of readdirSync('lib/firebase')) {
   writeFileSync(`www/vendor/firebase/${f}`, readFileSync(`lib/firebase/${f}`, 'utf8').replaceAll(CDN, './'));

@@ -1,10 +1,10 @@
 // Inizializzazione Firebase condivisa da index.html e login.html.
 // Funziona sia come web app (GitHub Pages) sia dentro l'app iOS (Capacitor).
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth, initializeAuth, indexedDBLocalPersistence }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, initializeFirestore, persistentLocalCache } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { getStorage } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
+  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import { getFirestore, initializeFirestore, persistentLocalCache, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { getStorage } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
 import { firebaseConfig } from './firebase-config.js';
 
 // Dentro le app iOS e Android il "ponte" di Capacitor definisce window.Capacitor prima della pagina.
@@ -30,6 +30,32 @@ auth.languageCode = 'it';
 export const db = isNative
   ? initializeFirestore(app, { localCache: persistentLocalCache(), experimentalForceLongPolling: true })
   : getFirestore(app);
+
+// Se Firestore va in "INTERNAL ASSERTION FAILED" il suo client resta rotto: ogni lettura e scrittura
+// fallisce finché l'app non riparte (succedeva sull'iPhone creando un profilo o salvando un farmaco).
+// La prima volta ricarichiamo la pagina (le scritture in attesa restano nella cache del telefono);
+// se ricapita entro 5 minuti svuotiamo prima la cache locale (si riscarica dal server); poi ci fermiamo.
+const CHIAVE_RIPRESA = 'cerottino-ripresa-firestore';
+let ripresaInCorso = false;
+async function riprendiFirestore() {
+  if (ripresaInCorso) return;
+  ripresaInCorso = true;
+  let st = {};
+  try { st = JSON.parse(sessionStorage.getItem(CHIAVE_RIPRESA) || '{}'); } catch {}
+  const recente = Date.now() - (st.il || 0) < 5 * 60 * 1000;
+  const volte = recente ? (st.volte || 0) : 0;
+  if (volte >= 2) return;
+  sessionStorage.setItem(CHIAVE_RIPRESA, JSON.stringify({ il: Date.now(), volte: volte + 1 }));
+  if (volte === 1 && isNative) {
+    try { await terminate(db); await clearIndexedDbPersistence(db); } catch (e) { console.warn('Cache non svuotata', e); }
+  }
+  setTimeout(() => location.reload(), 300);
+}
+const eAssert = x => /INTERNAL ASSERTION FAILED/.test(String(x?.message || x || ''));
+const consoleErrore = console.error.bind(console);
+console.error = (...a) => { consoleErrore(...a); if (a.some(eAssert)) riprendiFirestore(); };
+addEventListener('unhandledrejection', e => { if (eAssert(e.reason)) riprendiFirestore(); });
+addEventListener('error', e => { if (eAssert(e.error || e.message)) riprendiFirestore(); });
 
 // Allegati dei documenti (foto e PDF): Cloud Storage nella stessa regione UE del database.
 export const storage = getStorage(app);
