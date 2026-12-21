@@ -2,6 +2,19 @@
 // tutti i profili, farmaci, terapie (con lo storico delle dosi), documenti e i loro allegati.
 // Gratis per tutti. Funzioni senza Firebase, così si provano con "npm test".
 
+import { volteAlGiorno, MAX_GIORNO_PREDEFINITO } from './calcoli.js';
+
+// Riga "Farmaci e dosi" del CSV: al bisogno, a scalare (fase per fase) o a orari fissi.
+export function descriviDose(m) {
+  const nome = m.nome || m.medId;
+  if (m.bisogno) return `${nome}: al bisogno x ${m.posQxDose}, max ${parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO} in 24 ore${parseFloat(m.intervalloOre) > 0 ? `, ogni ${m.intervalloOre} ore` : ''}`;
+  if (m.fasi?.length) return `${nome}: a scalare ` + m.fasi.map((f, i) => {
+    const orari = Array.isArray(f.orari) ? f.orari : m.alarms || [];
+    return `fase ${i + 1} ${parseInt(f.giorni) || 1} gg ${orari.length}/giorno x ${f.q}${orari.length ? ' ore ' + orari.join(' ') : ''}`;
+  }).join('; ');
+  return `${nome}: ${volteAlGiorno(m)}/giorno x ${m.posQxDose}${(m.alarms || []).length ? ' ore ' + m.alarms.join(' ') : ''}`;
+}
+
 // ---- ZIP (senza compressione: foto e PDF sono già compressi) ----
 const TABELLA_CRC = (() => {
   const t = new Uint32Array(256);
@@ -123,7 +136,7 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
     file.push({ nome: `${dir}/farmaci.csv`, dati: csv(medicinali, [['nome', 'Nome'], ['principio', 'Principio attivo'], ['confezione', 'Confezione'],
       ['aic', 'AIC'], ['quantita', 'Quantità'], ['unita', 'Unità'], ['scadenza', 'Scadenza'], ['lotto', 'Lotto'], ['ricetta', 'Con ricetta'], ['note', 'Note']]) });
     file.push({ nome: `${dir}/terapie.csv`, dati: csv(terapie.map(t => ({ ...t,
-      farmaci: (t.medicinali || []).map(m => `${m.nome || m.medId}: ${m.posDosi}/giorno x ${m.posQxDose}${(m.alarms || []).length ? ' ore ' + m.alarms.join(' ') : ''}`).join(' | ') })),
+      farmaci: (t.medicinali || []).map(descriviDose).join(' | ') })),
       [['nome', 'Nome'], ['inizio', 'Inizio'], ['fine', 'Fine'], ['cronica', 'Continuativa'], ['attiva', 'Attiva'], ['farmaci', 'Farmaci e dosi'], ['note', 'Note']]) });
     file.push({ nome: `${dir}/documenti.csv`, dati: csv(documenti.map(d => ({ ...d, file: (d.allegati || []).length })),
       [['tipo', 'Tipo'], ['titolo', 'Titolo'], ['data', 'Data'], ['medico', 'Medico o struttura'], ['validoFino', 'Valido fino al'], ['note', 'Note'], ['file', 'File allegati']]) });

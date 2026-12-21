@@ -1116,6 +1116,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- PAGINE INFORMATIVE NELL'APP (privacy, termini, supporto): si aprono sopra l'app invece di ricaricarla (BUG-57). -->
+<div id="paginaInfo" style="display:none;position:fixed;inset:0;z-index:900;background:var(--bg,#fff);flex-direction:column">
+  <div style="display:flex;justify-content:flex-end;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;border-bottom:1px solid var(--line)"><button class="link-btn" onclick="chiudiPaginaInfo()">Chiudi</button></div>
+  <iframe id="paginaInfoFrame" title="Informazioni" style="flex:1;border:0;width:100%"></iframe>
+</div>
+
 <!-- VISORE ALLEGATI -->
 <div class="visore" id="visore" style="display:none">
   <div class="visore-top"><span class="t" id="visoreNome"></span><button class="scan-btn" onclick="chiudiVisore()">Chiudi</button></div>
@@ -1163,7 +1169,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <script type="module">
 import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp, deleteField, where, Timestamp, arrayUnion, arrayRemove, FieldPath,
-  terminate, clearIndexedDbPersistence, waitForPendingWrites }
+  terminate, clearIndexedDbPersistence, waitForPendingWrites, getDocFromCache }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
@@ -1247,7 +1253,11 @@ function azzeraProtezione() {
 async function leggiCassaforte() {
   const loc = 'farm_prot_' + uid;
   try {
-    const s = await getDoc(doc(db, 'users', uid));
+    // BUG-57: senza rete (o con la connessione che non parte) getDoc può restare in attesa a lungo
+    // e l'app rimaneva su "Caricamento…". Dopo 8 secondi usiamo la copia sul telefono.
+    const r = doc(db, 'users', uid);
+    const s = await Promise.race([getDoc(r), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))])
+      .catch(async e => { console.warn('Protezione, uso la copia locale:', e?.message); return await getDocFromCache(r); });
     const p = s.data()?.protezione || null;
     if (p) localStorage.setItem(loc, JSON.stringify(p)); else localStorage.removeItem(loc);
     return p;
@@ -1939,6 +1949,32 @@ if (isNative) {
   });
 }
 
+// Nell'app le pagine informative si aprono sopra l'app: tornare con "Torna all'app" ricaricava tutto
+// e a volte l'app restava su "Caricamento…" (BUG-57). Sul web restano link normali.
+const PAGINE_INFO = /(^|\/)(privacy|termini|supporto)\.html(#.*)?$/;
+window.chiudiPaginaInfo = () => {
+  document.getElementById('paginaInfo').style.display = 'none';
+  document.getElementById('paginaInfoFrame').src = 'about:blank';
+};
+if (isNative) {
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || !PAGINE_INFO.test(a.getAttribute('href'))) return;
+    e.preventDefault();
+    const f = document.getElementById('paginaInfoFrame');
+    f.onload = () => {
+      try {
+        const d = f.contentDocument;
+        // Dentro la pagina, "Torna all'app" chiude soltanto il riquadro.
+        d?.querySelectorAll('a[href="index.html"], a[href="./"], a[href="/"]').forEach(x => x.addEventListener('click', ev => { ev.preventDefault(); chiudiPaginaInfo(); }));
+        if (/index\.html$/.test(f.contentWindow.location.pathname)) chiudiPaginaInfo();
+      } catch (err) { console.error(err); }
+    };
+    f.src = a.getAttribute('href');
+    document.getElementById('paginaInfo').style.display = 'flex';
+  });
+}
+
 // Tasto "Indietro" di Android: chiude prima ciò che è aperto sopra (scanner, visore, finestre),
 // come ci si aspetta su Android; se non c'è niente da chiudere, manda l'app in background.
 if (isAndroid && App) {
@@ -1947,6 +1983,7 @@ if (isAndroid && App) {
     const annullaScan = document.querySelector('[data-a=annulla]');
     if (annullaScan) { annullaScan.click(); return; }
     if (document.getElementById('visore').style.display !== 'none') { chiudiVisore(); return; }
+    if (document.getElementById('paginaInfo').style.display !== 'none') { chiudiPaginaInfo(); return; }
     if (document.getElementById('modalChiediPassword').style.display !== 'none') { rispostaPassword(null); return; }
     if (document.getElementById('modalGuida').style.display !== 'none') { chiudiGuida(); return; }
     // Le finestre aperte: chiudiamo quella più in alto. Il consenso non si chiude: serve per usare l'app.
@@ -2186,7 +2223,7 @@ const PASSI_GUIDA=[
       :'Con + aggiungi un farmaco: lo cerchi nel catalogo AIFA, lo scrivi a mano o inquadri il codice sulla scatola con la fotocamera. Ti avvisiamo quando sta per scadere o sta finendo.' },
   { ill:()=>`<div class="guida-ill">${ic('bell')}</div>`, titolo:'Terapie e promemoria',
     testo:()=>isNative
-      ?'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria: dal promemoria segni "Presa" o "Rimanda" senza aprire l\'app. Se rischi di non sentirlo, in Account attiva "Promemoria come sveglia": suona anche in silenzioso finché non rispondi. Vedi l\'andamento e lo esporti in PDF per il medico.'
+      ?'Crea una terapia con i farmaci, le dosi e gli orari. All\'ora giusta arriva il promemoria: dal promemoria tocchi "Presa" (si apre Cerottino e la segna) o "Rimanda" (te lo ricorda tra 10 minuti). Se rischi di non sentirlo, in Account attiva "Promemoria come sveglia": suona anche in silenzioso finché non rispondi. Vedi l\'andamento e lo esporti in PDF per il medico.'
       :'Crea una terapia con i farmaci, le dosi e gli orari e segna ogni dose come presa. Vedi l\'andamento e lo esporti in PDF per il medico. Dal browser i promemoria arrivano solo con la pagina aperta: per averli sempre usa l\'app per iPhone o Android.' },
   { ill:()=>`<div class="guida-ill">${ic('clock')}</div>`, titolo:'Al bisogno e a scalare',
     testo:()=>`<p>Nella terapia, per ogni farmaco scegli come si prende:</p>
@@ -2207,7 +2244,7 @@ const PASSI_GUIDA=[
     testo:'In Contatti salvi la tua farmacia e il tuo medico, con messaggi già pronti, e trovi le farmacie vicine. La scheda di emergenza raccoglie allergie, patologie, terapie e chi chiamare, e puoi metterla anche come sfondo della schermata di blocco.' },
   { ill:()=>`<div class="guida-ill">${ic('archive')}</div>`, titolo:'Una copia dei tuoi dati',
     testo:()=>`Da Account scegli "Esporta tutti i miei dati" per scaricare un file ZIP con profili, farmaci, terapie e documenti. Con "Importa i dati da una copia" lo rimetti, anche in un account nuovo.${isNative?' Puoi anche aggiungere il widget di Cerottino alla schermata Home per vedere la prossima dose'+(isAndroid?'.':', e con l\'app per Apple Watch segni "Presa" dal polso.'):''}` },
-  { ill:()=>`<div class="guida-ill">${ic('box')}</div>`, titolo:'Farmaci che non servono più',
+  { ill:()=>`<div class="guida-ill">${ic('box')}</div>`, titolo:'Non mi serve più',
     testo:'Una terapia finita, un cambio di cura o la perdita di una persona cara: nel dettaglio del farmaco, o in Modifica profilo per tutto l\'armadietto, "Non mi serve più" ti dice quali confezioni integre si possono donare con Recupero Farmaci e quali portare ai contenitori per lo smaltimento.' },
   { ill:()=>`<div class="guida-ill">${ic('lock')}</div>`, titolo:'Protezione avanzata',
     testo:()=>`<p>Se vuoi, in Account attivi la <b>Protezione avanzata</b>: nomi dei farmaci, note, documenti e contatti vengono cifrati sul telefono con una passphrase che conosci solo tu. Nemmeno chi entrasse nel tuo account potrebbe leggerli.</p>
@@ -2445,6 +2482,7 @@ window.rispostaPassword = v => {
 
 async function chiudiSessione() {
   // Il blocco con Face ID vale per chi è entrato: uscendo si spegne, chi rientra lo riattiva da Account.
+  localStorage.removeItem(CHIAVE_RIMANDI);
   localStorage.removeItem('farm_blocco');
   blocco.attivo = false;
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
@@ -3144,6 +3182,7 @@ window.setTipoProfilo = t => { profiloForm.tipo = t; renderTipoProfilo(); };
 window.setSpecie = sp => { profiloForm.specie = profiloForm.specie === sp ? '' : sp; renderTipoProfilo(); };
 
 window.salvaProfiloNuovo = async () => {
+  let nuovoProfiloId = null;
   const nome = document.getElementById('pNome').value.trim().slice(0, 60);
   if (!nome || !uid) { shake(document.querySelector('#modalNuovoProfilo .modal')); if (!nome) showToast('Scrivi un nome per il profilo'); return; }
   const animale = profiloForm.tipo === 'animale';
@@ -3158,7 +3197,7 @@ window.salvaProfiloNuovo = async () => {
     if (profiloForm.id) await updateDoc(doc(db, 'users', uid, 'profili', profiloForm.id), dati);
     else {
       if (!puoCreareProfilo(profili.length, piano)) { closeModal('modalNuovoProfilo'); apriSpazio('profili'); return; }
-      await creaProfiloContato({ ...dati, createdAt: Date.now() });
+      nuovoProfiloId = (await creaProfiloContato({ ...dati, createdAt: Date.now() })).id;
     }
   } catch (e) {
     console.error(e);
@@ -3172,11 +3211,17 @@ window.salvaProfiloNuovo = async () => {
   showToast(profiloForm.id ? 'Profilo aggiornato' : 'Profilo creato');
   closeModal('modalNuovoProfilo');
   document.getElementById('pNome').value = '';
+  // Il profilo appena creato diventa quello aperto, appena arriva nell'elenco.
+  if (nuovoProfiloId) for (let i = 0; i < 20; i++) {
+    if (profili.some(p => p.id === nuovoProfiloId)) { switchProfilo(nuovoProfiloId, uid, true); break; }
+    await new Promise(r => setTimeout(r, 250));
+  }
 };
 
 window.eliminaProfilo = async id => {
   if (id === currentProfiloId) { showToast('Non puoi eliminare il profilo attivo'); return; }
-  if (!confirm('Eliminare questo profilo e tutti i suoi dati?\n\nSe ha farmaci ancora buoni che non servono più, prima puoi vedere quali donare: tocca la matita del profilo › "Farmaci che non servono più".')) return;
+  const nomeP = profili.find(p => p.id === id)?.nome;
+  if (!confirm(`Eliminare il profilo ${nomeP ? '«' + nomeP + '» ' : ''}e tutti i suoi dati?\n\nSe ha farmaci ancora buoni che non servono più, prima puoi vedere quali donare: tocca la matita del profilo › "Farmaci che non servono più".`)) return;
   setStatus('syncing', 'Elimino...');
   profiloInEliminazione = id; renderProfileList();
   try {
@@ -3333,6 +3378,7 @@ async function azioneNotifica(e) {
       schedule: { at: quando, allowWhileIdle: true }, actionTypeId: n.actionTypeId || AZIONI_DOSE, extra: ex };
     try {
       await LocalNotifications.schedule({ notifications: [isAndroid ? perAndroid(nuova, await sveglieEsatteConcesse()) : nuova] });
+      ricordaRimando({ notifica: nuova.id, voci: ex.dosi, quando: +quando });
       showToast(`Te lo ricordo alle ${String(quando.getHours()).padStart(2, '0')}:${String(quando.getMinutes()).padStart(2, '0')}`);
     } catch (err) { console.error(err); showToast('Promemoria non rimandato, riprova'); }
     return;
@@ -3457,12 +3503,34 @@ async function presaDaOrologio() {
   } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
   finally { orologioInCorso = false; }
 }
+// Promemoria rimandati a mano (Rimanda nella notifica, "Non ancora" dopo la sveglia). Se nel frattempo la
+// dose viene segnata in altro modo, alla prossima riprogrammazione il promemoria si toglie (BUG-58).
+const CHIAVE_RIMANDI = 'farm_rimandi';
+function leggiRimandi() { try { return JSON.parse(localStorage.getItem(CHIAVE_RIMANDI) || '[]'); } catch { return []; } }
+function ricordaRimando(r) { localStorage.setItem(CHIAVE_RIMANDI, JSON.stringify([...leggiRimandi(), r].slice(-50))); }
+async function togliRimandiPresi(voci) {
+  const ora = Date.now(), restano = [];
+  for (const r of leggiRimandi()) {
+    if (r.quando < ora - 3600000) continue;   // già suonato
+    const presa = (r.voci || []).length && r.voci.every(v => {
+      const t = voci.find(x => x.terapia.id === v.t && x.profilo.id === v.p && (x.profilo._owner || uid) === v.o)?.terapia;
+      return !!t?.prese?.[v.g]?.includes(v.c);
+    });
+    if (!presa) { restano.push(r); continue; }
+    try {
+      if (r.sveglia && Sveglia) await Sveglia.annulla({ id: r.sveglia });
+      if (r.notifica) await LocalNotifications.cancel({ notifications: [{ id: r.notifica }] });
+    } catch (e) { console.error('Rimando:', e); }
+  }
+  localStorage.setItem(CHIAVE_RIMANDI, JSON.stringify(restano));
+}
 async function rimandaDaSveglia(x) {
   if (svegliaAttiva() && Sveglia) {
     try {
-      const { ok } = await Sveglia.rimanda({ minuti: MINUTI_RIMANDO, titolo: TITOLO_SVEGLIA, dati: JSON.stringify({ voci: x.voci, u: x.u }) });
+      const { ok, id } = await Sveglia.rimanda({ minuti: MINUTI_RIMANDO, titolo: TITOLO_SVEGLIA, dati: JSON.stringify({ voci: x.voci, u: x.u }) });
       if (ok) {
         const q = new Date(Date.now() + MINUTI_RIMANDO * 60000);
+        if (id) ricordaRimando({ sveglia: id, voci: x.voci, quando: +q });
         showToast(`La sveglia suona di nuovo alle ${String(q.getHours()).padStart(2, '0')}:${String(q.getMinutes()).padStart(2, '0')}`);
         return;
       }
@@ -3585,7 +3653,7 @@ function riprogrammaNotificheNative() {
               id: notifiche.length + 1,
               ...(dettagli ? {
                 title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${p.nome}` : ''),
-                body: `${m.posDosi}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`
+                body: `${calc.volteAlGiorno(m)}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`
               } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
               schedule: { on: { hour, minute }, allowWhileIdle: true }
             });
@@ -3598,6 +3666,8 @@ function riprogrammaNotificheNative() {
         return;
       }
       // Le dosi rimandate (id da ID_RIMANDO) restano: le ha chieste la persona dal tasto "Rimanda".
+      // Tranne quelle segnate nel frattempo (BUG-58).
+      await togliRimandiPresi(voci);
       const pending = await LocalNotifications.getPending();
       const daTogliere = pending.notifications.filter(n => !(n.id >= ID_RIMANDO && n.id < ID_RIMANDO + 100));
       if (daTogliere.length) {
@@ -3881,7 +3951,7 @@ function bloccoDove(conDono, conSmaltire) {
       ${DONA.CONTROLLI.map(c => `<div style="display:flex;gap:8px;margin:4px 0"><span style="color:var(--accent)">${ic('check','sm')}</span><span>${esc(c)}</span></div>`).join('')}
       <div style="margin-top:10px;color:var(--muted)">Portalo in una farmacia che aderisce a RecuperoFarmaci del Banco Farmaceutico, o a un ente con medici o farmacisti volontari (per esempio un ambulatorio Caritas). Andrà a chi non può comprarlo.</div>
     </div>
-    <a class="group row" style="text-decoration:none;color:var(--ink)" href="${DONA.LINK_RECUPERO}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('pin','sm')}</span><span class="row-main row-title">Dove donare i farmaci</span><span class="chev">${ic('chev','sm')}</span></a>` : '') +
+    <a class="group row" style="text-decoration:none;color:var(--ink);background:var(--card)" href="${DONA.LINK_RECUPERO}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('pin','sm')}</span><span class="row-main row-title">Dove donare i farmaci</span><span class="chev">${ic('chev','sm')}</span></a>` : '') +
     (conSmaltire ? `<div class="group" style="padding:14px 16px;font-size:15px;line-height:1.45;color:var(--muted)">I farmaci scaduti o aperti vanno nei contenitori per i farmaci, di solito davanti alle farmacie. La scatola di cartone e il foglietto vanno nella carta.</div>` : '');
 }
 window.apriNonServe = id => {
@@ -3925,6 +3995,7 @@ window.apriNonServeProfilo = async () => {
 };
 window.condividiNonServe = async () => {
   const testo = elencoNonServe; if (!testo) return;
+  showToast('Preparo l\'elenco…');
   try {
     if (isNative && Share) await Share.share({ title: 'Farmaci che non servono più', text: testo, dialogTitle: 'Condividi l\'elenco' });
     else if (navigator.share) await navigator.share({ title: 'Farmaci che non servono più', text: testo });
@@ -5065,7 +5136,8 @@ function testoDosaggio(m, medInfo, t){
       :`oggi fase ${f.indice+1} di ${m.fasi.length}, giorno ${f.giorno} di ${f.giorni}: ${fmtNum(f.fase.q)} ${unitaTxt(f.fase.q,u)}${(f.fase.orari||m.alarms||[]).length?' alle '+(f.fase.orari||m.alarms).join(', '):''}`;
     return `A scalare · ${esc(scala)} ${esc(unitaTxt(2,u))} in ${tot} giorni · ${esc(ora)}${m.posIstr?' · '+esc(m.posIstr):''}`;
   }
-  return `${esc(m.posDosi)} ${parseFloat(m.posDosi)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}`;
+  const volte=m.fasi?.length?m.posDosi:calc.volteAlGiorno(m);
+  return `${esc(volte)} ${parseFloat(volte)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}`;
 }
 function cardTerapia(t){
   const statusBadge=t.attiva?'':'<span class="pill pill-gray">In pausa</span>';
@@ -5655,8 +5727,8 @@ window.updateFormAlarm=(medId,idx,value)=>{const d=terapiaForm.selectedMeds[medI
   if(d.fasi?.length&&prima!==value){const resta=d.alarms.includes(prima);d.fasi.forEach(f=>{if(!f.orari.includes(prima))return;if(!resta)f.orari=f.orari.filter(o=>o!==prima);if(!f.orari.includes(value))f.orari.push(value);});renderTMedDetails();}};
 // Un orario nuovo che non c'è ancora (08:00, poi 20:00, 14:00...): due orari uguali confondono le fasi.
 function orarioLibero(lista){return ['08:00','20:00','14:00','12:00','18:00','22:00','10:00','16:00'].find(o=>!lista.includes(o))||'08:00';}
-window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=orarioLibero(d.alarms);d.alarms.push(o);(d.fasi||[]).forEach(f=>{if(!f.orari.includes(o))f.orari.push(o);});renderTMedDetails();}};
-window.removeFormAlarm=(medId,idx)=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=d.alarms[idx];d.alarms.splice(idx,1);if(!d.alarms.includes(o))(d.fasi||[]).forEach(f=>{f.orari=f.orari.filter(x=>x!==o);});renderTMedDetails();}};
+window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=orarioLibero(d.alarms);d.alarms.push(o);d.dosi=d.alarms.filter(Boolean).length;(d.fasi||[]).forEach(f=>{if(!f.orari.includes(o))f.orari.push(o);});renderTMedDetails();}};
+window.removeFormAlarm=(medId,idx)=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=d.alarms[idx];d.alarms.splice(idx,1);if(d.alarms.filter(Boolean).length)d.dosi=d.alarms.filter(Boolean).length;if(!d.alarms.includes(o))(d.fasi||[]).forEach(f=>{f.orari=f.orari.filter(x=>x!==o);});renderTMedDetails();}};
 
 window.salvaTerapia = () => unSalvataggio('ter','tSalva',salvaTerapiaOra);
 async function salvaTerapiaOra() {
@@ -5681,7 +5753,7 @@ async function salvaTerapiaOra() {
     ? (()=>{const alarms=ordinaOrari(data.alarms);
         const fasi=data.fasi.slice(0,calc.MAX_FASI).map(f=>({giorni:Math.min(365,Math.max(1,parseInt(f.giorni)||1)),q:dosiValide(f.q),orari:ordinaOrari(f.orari).filter(o=>alarms.includes(o))}));
         return {medId,nome:data.nome,posDosi:fasi[0].orari.length,posQxDose:fasi[0].q,posIstr:data.istr||'',alarms,fasi};})()
-    : {medId,nome:data.nome,posDosi:Math.min(20,dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)});
+    : {medId,nome:data.nome,posDosi:Math.min(20,ordinaOrari(data.alarms).length||dosiValide(data.dosi)),posQxDose:dosiValide(data.qxDose),posIstr:data.istr||'',alarms:ordinaOrari(data.alarms)});
   if(medicinaliTerapia.some(m=>m.fasi&&!m.alarms.length)){shake(document.querySelector('#modalTerapia .modal'));showToast('Aggiungi almeno un orario al farmaco a scalare');return;}
   // Senza una data di fine, una terapia solo a scalare finisce con l'ultima fase.
   if(medicinaliTerapia.some(m=>m.fasi?.some(f=>!f.orari.length))){shake(document.querySelector('#modalTerapia .modal'));showToast('Ogni fase deve avere almeno un orario');return;}
@@ -5769,7 +5841,7 @@ window.toggleAttiva=async(id,attiva)=>{
 };
 window.toggleTerapia=id=>{terapieAperte.has(id)?terapieAperte.delete(id):terapieAperte.add(id);document.getElementById('tc-'+id)?.classList.toggle('open');};
 window.removeMedFromTerapia=async(terapiaId,medId)=>{const t=terapie.find(x=>x.id===terapiaId);if(!t||!uid||!currentProfiloId)return;await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{medicinali:(t.medicinali||[]).filter(m=>m.medId!==medId)});showToast('Farmaco tolto dalla terapia');};
-window.removeAlarm=async(terapiaId,medId,alarmTime)=>{const t=terapie.find(x=>x.id===terapiaId);if(!t||!uid||!currentProfiloId)return;const meds=(t.medicinali||[]).map(m=>m.medId!==medId?m:{...m,alarms:(m.alarms||[]).filter(a=>a!==alarmTime)});await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{medicinali:meds});};
+window.removeAlarm=async(terapiaId,medId,alarmTime)=>{const t=terapie.find(x=>x.id===terapiaId);if(!t||!uid||!currentProfiloId)return;const meds=(t.medicinali||[]).map(m=>m.medId!==medId?m:(()=>{const alarms=(m.alarms||[]).filter(a=>a!==alarmTime);return {...m,alarms,...(alarms.length&&!m.fasi?.length&&!m.bisogno?{posDosi:alarms.length}:{})};})());await updateDoc(doc(db,profiloPath(),'terapie',terapiaId),{medicinali:meds});};
 window.eliminaProfilo=eliminaProfilo;
 
 // ---- CONTATTI: la mia farmacia, il mio medico, scheda di emergenza, farmacie vicine ----
