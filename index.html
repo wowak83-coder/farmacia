@@ -1182,12 +1182,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <script type="module">
-import * as fbAuth from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import * as fbAuth from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp, deleteField, where, Timestamp, arrayUnion, arrayRemove, FieldPath,
   terminate, clearIndexedDbPersistence, waitForPendingWrites, getDocFromCache }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
+  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
 import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
@@ -2534,6 +2534,7 @@ window.rispostaPassword = v => {
 async function chiudiSessione() {
   // Il blocco con Face ID vale per chi è entrato: uscendo si spegne, chi rientra lo riattiva da Account.
   localStorage.removeItem(CHIAVE_RIMANDI);
+  localStorage.removeItem('farm_codici');
   localStorage.removeItem('farm_blocco');
   blocco.attivo = false;
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
@@ -5554,6 +5555,14 @@ function apriModulo(voce, lettura){
   if(!document.getElementById('mNome').value) setTimeout(()=>document.getElementById('mNome').focus(),300);
 }
 
+// GTIN → AIC delle scatole già abbinate su questo telefono (solo codici di prodotto, si cancella all'uscita).
+const CHIAVE_CODICI = 'farm_codici';
+function codiciRicordati(){ try{ return JSON.parse(localStorage.getItem(CHIAVE_CODICI)||'{}'); }catch{ return {}; } }
+function ricordaCodice(gtin,aic){
+  const c=codiciRicordati(); if(c[gtin]===aic) return;
+  const voci=Object.entries({...c,[gtin]:aic}).slice(-200);
+  localStorage.setItem(CHIAVE_CODICI, JSON.stringify(Object.fromEntries(voci)));
+}
 // Che farmaco è, dai codici letti: AIC (bollino o Data Matrix italiano), oppure GTIN.
 // Molti veterinari hanno solo il GTIN nel Data Matrix: lo cerchiamo nei codici pubblicati dal Ministero
 // e tra i farmaci già salvati (stessa scatola già abbinata a un farmaco del catalogo).
@@ -5561,7 +5570,7 @@ function riconosciLettura(l){
   if(l.aic){ const v=trovaAic(l.aic); if(v) return v; }
   if(l.gtin){
     const prima=medicinali.find(m=>m.gtin===l.gtin&&m.aic);
-    const v=trovaGtin(l.gtin)||(prima&&trovaAic(prima.aic));
+    const v=trovaGtin(l.gtin)||(prima&&trovaAic(prima.aic))||(codiciRicordati()[l.gtin]&&trovaAic(codiciRicordati()[l.gtin]));
     if(v) return v;
   }
   return null;
@@ -5620,6 +5629,9 @@ async function salvaMedicinaleOra() {
     specie:voce?.specie, veterinario:voce?.veterinario?'si':''
   };
   Object.entries(extra).forEach(([k,v])=>{ if(v) dati[k]=String(v).slice(0,500); });
+  // Scatola letta col solo GTIN e abbinata a un farmaco del catalogo: lo ricordiamo prima di salvare,
+  // così la prossima scansione lo riconosce anche su un altro profilo o se il salvataggio non è riuscito.
+  if(dati.gtin&&dati.aic) ricordaCodice(dati.gtin,dati.aic);
   try{
     await addDoc(medCol(),dati);
     setStatus('connected','Sincronizzato');showToast('Farmaco aggiunto');closeModal('modalMed');
