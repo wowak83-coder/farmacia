@@ -191,7 +191,8 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
             guard SveglieDosi.permesso() == "concesso" else { call.resolve(["ok": false]); return }
             do {
                 let quando = Date().addingTimeInterval(TimeInterval(max(1, minuti) * 60))
-                let id = try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti)
+                // Come il "Rimanda" di iOS: parte subito il conto alla rovescia, visibile sul blocco schermo.
+                let id = try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti, contoSubito: true)
                 SveglieDosi.segnaRimandata(id, quando: quando)
                 call.resolve(["ok": true, "id": id.uuidString])
             } catch {
@@ -275,7 +276,7 @@ enum SveglieDosi {
     }
 
     @discardableResult
-    static func programma(quando: Date, titolo: String, dati: String, minutiRimando: Int) async throws -> UUID {
+    static func programma(quando: Date, titolo: String, dati: String, minutiRimando: Int, contoSubito: Bool = false) async throws -> UUID {
         let id = UUID()
         // "Rimanda" è il tasto di iOS per posticipare: la sveglia risuona dopo `minutiRimando` minuti e nel
         // frattempo il conto alla rovescia compare sul blocco schermo (Live Activity nel widget, SvegliaLiveActivity).
@@ -291,8 +292,10 @@ enum SveglieDosi {
         let attributi = AlarmAttributes<DoseSveglia>(presentation: AlarmPresentation(alert: avviso, countdown: conto, paused: pausa),
                                                      metadata: DoseSveglia(), tintColor: colore)
         let configurazione = AlarmManager.AlarmConfiguration<DoseSveglia>(
-            countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: TimeInterval(max(1, minutiRimando) * 60)),
-            schedule: .fixed(quando),
+            // contoSubito: nessun orario, la sveglia parte col conto alla rovescia (preAlert) e suona alla fine.
+            countdownDuration: Alarm.CountdownDuration(preAlert: contoSubito ? max(60, quando.timeIntervalSinceNow) : nil,
+                                                       postAlert: TimeInterval(max(1, minutiRimando) * 60)),
+            schedule: contoSubito ? nil : .fixed(quando),
             attributes: attributi,
             stopIntent: PresaDoseIntent(dati: dati),
             secondaryIntent: nil,
