@@ -139,6 +139,7 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stato", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "chiediPermesso", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "programma", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "rimanda", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "svuota", returnType: CAPPluginReturnPromise)
     ]
 
@@ -178,6 +179,27 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// "Non ancora" dopo "Spegni": una sveglia sola tra `minuti` minuti, con gli stessi dati. Resta anche
+    /// quando l'app riprogramma le sveglie (vedi `SveglieDosi.rimandate`).
+    @objc func rimanda(_ call: CAPPluginCall) {
+        guard #available(iOS 26.0, *) else { call.resolve(["ok": false]); return }
+        let minuti = call.getInt("minuti") ?? 10
+        let titolo = call.getString("titolo") ?? "È ora della tua terapia"
+        guard let dati = call.getString("dati") else { call.reject("dati mancanti"); return }
+        Task {
+            guard SveglieDosi.permesso() == "concesso" else { call.resolve(["ok": false]); return }
+            do {
+                let quando = Date().addingTimeInterval(TimeInterval(max(1, minuti) * 60))
+                let id = try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti)
+                SveglieDosi.segnaRimandata(id, quando: quando)
+                call.resolve(["ok": true])
+            } catch {
+                print("Sveglia rimandata non programmata: \(error)")
+                call.resolve(["ok": false])
+            }
+        }
+    }
+
     @objc func svuota(_ call: CAPPluginCall) {
         if #available(iOS 26.0, *) { SveglieDosi.cancella(tranneAttive: false) }
         call.resolve()
@@ -206,11 +228,31 @@ enum SveglieDosi {
 
     /// Toglie le sveglie programmate. Con `tranneAttive` restano quelle che stanno suonando o sono state
     /// rimandate (conto alla rovescia o pausa): le ha chieste la persona, una riprogrammazione non le tocca.
+    /// Anche le sveglie di "Non ancora" (rimandate a mano) restano con `tranneAttive`.
     static func cancella(tranneAttive: Bool) {
+        let tenute = tranneAttive ? rimandate() : []
         for a in (try? AlarmManager.shared.alarms) ?? [] {
-            if tranneAttive, a.state != .scheduled { continue }
+            if tranneAttive, a.state != .scheduled || tenute.contains(a.id.uuidString) { continue }
             try? AlarmManager.shared.cancel(id: a.id)
         }
+        if !tranneAttive { UserDefaults.standard.removeObject(forKey: chiaveRimandate) }
+    }
+
+    static let chiaveRimandate = "sveglieRimandate"
+
+    /// Id delle sveglie rimandate a mano che devono ancora suonare (le passate si dimenticano).
+    static func rimandate() -> Set<String> {
+        let tutte = UserDefaults.standard.dictionary(forKey: chiaveRimandate) as? [String: Double] ?? [:]
+        let adesso = Date().timeIntervalSince1970
+        let vive = tutte.filter { $0.value > adesso - 3600 }
+        if vive.count != tutte.count { UserDefaults.standard.set(vive, forKey: chiaveRimandate) }
+        return Set(vive.keys)
+    }
+
+    static func segnaRimandata(_ id: UUID, quando: Date) {
+        var tutte = UserDefaults.standard.dictionary(forKey: chiaveRimandate) as? [String: Double] ?? [:]
+        tutte[id.uuidString] = quando.timeIntervalSince1970
+        UserDefaults.standard.set(tutte, forKey: chiaveRimandate)
     }
 
     /// Aggiunge "chiedi": true al JSON {voci, u}: presaDaOrologio chiede conferma prima di segnare.
@@ -221,7 +263,8 @@ enum SveglieDosi {
         return String(decoding: d, as: UTF8.self)
     }
 
-    static func programma(quando: Date, titolo: String, dati: String, minutiRimando: Int) async throws {
+    @discardableResult
+    static func programma(quando: Date, titolo: String, dati: String, minutiRimando: Int) async throws -> UUID {
         let id = UUID()
         // "Rimanda" è il tasto di iOS per posticipare: la sveglia risuona dopo `minutiRimando` minuti e nel
         // frattempo il conto alla rovescia compare sul blocco schermo (Live Activity nel widget, SvegliaLiveActivity).
@@ -244,6 +287,7 @@ enum SveglieDosi {
             secondaryIntent: nil,
             sound: .default)
         _ = try await AlarmManager.shared.schedule(id: id, configuration: configurazione)
+        return id
     }
 }
 

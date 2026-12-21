@@ -3446,8 +3446,9 @@ async function presaDaOrologio() {
         const ora = String(x.voci?.[0]?.c || '').split('@')[1];
         if (!(await attendiSblocco())) continue;
         if (!(await chiediDosePresa(ora))) {
-          // "Non ancora": la dose resta da prendere, la ricordiamo tra MINUTI_RIMANDO minuti (notifica con Presa e Rimanda).
-          await azioneNotifica({ actionId: 'rimanda', notification: { actionTypeId: AZIONI_DOSE, extra: { dosi: x.voci, u: x.u } } });
+          // "Non ancora": la dose resta da prendere, la ricordiamo tra MINUTI_RIMANDO minuti. Con la sveglia attiva
+          // risuona come sveglia; altrimenti (o se AlarmKit rifiuta) arriva la notifica con Presa e Rimanda.
+          await rimandaDaSveglia(x);
           continue;
         }
       }
@@ -3455,6 +3456,19 @@ async function presaDaOrologio() {
     }
   } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
   finally { orologioInCorso = false; }
+}
+async function rimandaDaSveglia(x) {
+  if (svegliaAttiva() && Sveglia) {
+    try {
+      const { ok } = await Sveglia.rimanda({ minuti: MINUTI_RIMANDO, titolo: TITOLO_SVEGLIA, dati: JSON.stringify({ voci: x.voci, u: x.u }) });
+      if (ok) {
+        const q = new Date(Date.now() + MINUTI_RIMANDO * 60000);
+        showToast(`La sveglia suona di nuovo alle ${String(q.getHours()).padStart(2, '0')}:${String(q.getMinutes()).padStart(2, '0')}`);
+        return;
+      }
+    } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Sveglia:', e); }
+  }
+  await azioneNotifica({ actionId: 'rimanda', notification: { actionTypeId: AZIONI_DOSE, extra: { dosi: x.voci, u: x.u } } });
 }
 function preparaOrologio() {
   if (!isNative || isAndroid || !Widget) return;
