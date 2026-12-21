@@ -727,6 +727,19 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: DOSE PRESA? (dopo "Spegni" sulla sveglia). Finestra dell'app e non confirm(): la finestra di sistema
+     poteva essere chiusa da Face ID senza risposta, e iOS faceva chiudere l'app. -->
+<div class="modal-overlay" id="modalDosePresa" style="display:none;z-index:230">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Hai preso la dose?</div></div>
+    <div class="form-col">
+      <p class="note-text" style="margin:0" id="dpTesto"></p>
+      <button class="btn btn-primary btn-full" onclick="rispostaDosePresa(true)">Sì, segna come presa</button>
+      <button class="btn btn-full" onclick="rispostaDosePresa(false)">Non ancora</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: SBLOCCO PROTEZIONE AVANZATA (non si chiude toccando fuori: senza chiave l'app non può leggere i dati) -->
 <div class="modal-overlay" id="modalSblocca" style="display:none;z-index:260">
   <div class="modal">
@@ -3398,9 +3411,31 @@ async function aggiornaWidget(voci, dosi, adesso, dettagli) {
 }
 // "Presa" toccato su Apple Watch o sulla sveglia (F-13): l'iPhone mette le dosi in coda (anche ad app chiusa) e qui le segniamo
 // con lo stesso codice del tasto "Presa" delle notifiche. Si svuota la coda all'avvio e a ogni nuovo tocco.
-let orologioPronto = false;
+let orologioPronto = false, orologioInCorso = false, attesaDosePresa = null;
+function chiediDosePresa(ora) {
+  document.getElementById('dpTesto').textContent = `Se rispondi sì, segno come presa la dose${ora ? ' delle ' + ora : ''}.`;
+  document.getElementById('modalDosePresa').style.display = 'flex';
+  return new Promise(res => { attesaDosePresa = res; });
+}
+window.rispostaDosePresa = v => {
+  document.getElementById('modalDosePresa').style.display = 'none';
+  const r = attesaDosePresa; attesaDosePresa = null;
+  if (r) r(!!v);
+};
+// Prima di chiedere aspettiamo che l'app sia sbloccata (Face ID) e visibile.
+async function attendiSblocco() {
+  for (let i = 0; i < 600; i++) {
+    const bloccata = blocco.inVerifica || document.getElementById('blocco')?.classList.contains('on');
+    if (!bloccata && document.visibilityState === 'visible') return true;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return false;
+}
 async function presaDaOrologio() {
   if (!isNative || isAndroid || !Widget || !uid) return;
+  // Una sola passata alla volta: avvio, ritorno nell'app e avviso dal telefono possono arrivare insieme.
+  if (orologioInCorso) return;
+  orologioInCorso = true;
   try {
     const { prese } = await Widget.prendiPreseOrologio();
     for (const r of prese || []) {
@@ -3408,11 +3443,12 @@ async function presaDaOrologio() {
       // Dalla sveglia (tasto "Spegni" di iOS, F-13) si segna solo dopo un sì.
       if (x.chiedi) {
         const ora = String(x.voci?.[0]?.c || '').split('@')[1];
-        if (!confirm(`Hai preso la dose${ora ? ' delle ' + ora : ''}?\n\nSe rispondi sì la segno come presa.`)) continue;
+        if (!(await attendiSblocco()) || !(await chiediDosePresa(ora))) continue;
       }
       await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: x.voci, u: x.u } } });
     }
   } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
+  finally { orologioInCorso = false; }
 }
 function preparaOrologio() {
   if (!isNative || isAndroid || !Widget) return;
