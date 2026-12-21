@@ -3,6 +3,7 @@
 // Gratis per tutti. Funzioni senza Firebase, così si provano con "npm test".
 
 import { volteAlGiorno, MAX_GIORNO_PREDEFINITO } from './calcoli.js';
+import { cifraVoce, decifraVoce, EXTRA_AES } from './zipcifrato.js';
 
 // Riga "Farmaci e dosi" del CSV: al bisogno, a scalare (fase per fase) o a orari fissi.
 export function descriviDose(m) {
@@ -41,20 +42,23 @@ export function creaZip(file, data = new Date()) {
   for (const f of file) {
     const nome = testoInByte(f.nome);
     const dati = typeof f.dati === 'string' ? testoInByte(f.dati) : f.dati;
-    const crc = crc32(dati);
+    // Voce già cifrata con AES (cifraVoce): metodo 99, CRC 0 (AE-2), campo extra AES, bit "cifrato".
+    const aes = !!f.aes, extra = aes ? EXTRA_AES : new Uint8Array(0);
+    const crc = aes ? 0 : crc32(dati), metodo = aes ? 99 : 0, flag = 0x0800 | (aes ? 1 : 0), versione = aes ? 51 : 20;
+    const reale = aes ? f.originali : dati.length;
     const h = new DataView(new ArrayBuffer(30));
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);   // UTF-8
-    h.setUint16(8, 0, true); h.setUint16(10, ora, true); h.setUint16(12, giorno, true);
-    h.setUint32(14, crc, true); h.setUint32(18, dati.length, true); h.setUint32(22, dati.length, true);
-    h.setUint16(26, nome.length, true); h.setUint16(28, 0, true);
-    locali.push(new Uint8Array(h.buffer), nome, dati);
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, versione, true); h.setUint16(6, flag, true);   // UTF-8
+    h.setUint16(8, metodo, true); h.setUint16(10, ora, true); h.setUint16(12, giorno, true);
+    h.setUint32(14, crc, true); h.setUint32(18, dati.length, true); h.setUint32(22, reale, true);
+    h.setUint16(26, nome.length, true); h.setUint16(28, extra.length, true);
+    locali.push(new Uint8Array(h.buffer), nome, extra, dati);
     const c = new DataView(new ArrayBuffer(46));
-    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
-    c.setUint16(10, 0, true); c.setUint16(12, ora, true); c.setUint16(14, giorno, true);
-    c.setUint32(16, crc, true); c.setUint32(20, dati.length, true); c.setUint32(24, dati.length, true);
-    c.setUint16(28, nome.length, true); c.setUint32(42, offset, true);
-    centrali.push(new Uint8Array(c.buffer), nome);
-    offset += 30 + nome.length + dati.length;
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, versione, true); c.setUint16(6, versione, true); c.setUint16(8, flag, true);
+    c.setUint16(10, metodo, true); c.setUint16(12, ora, true); c.setUint16(14, giorno, true);
+    c.setUint32(16, crc, true); c.setUint32(20, dati.length, true); c.setUint32(24, reale, true);
+    c.setUint16(28, nome.length, true); c.setUint16(30, extra.length, true); c.setUint32(42, offset, true);
+    centrali.push(new Uint8Array(c.buffer), nome, extra);
+    offset += 30 + nome.length + extra.length + dati.length;
   }
   const dimCentrale = centrali.reduce((s, b) => s + b.length, 0);
   const fine = new DataView(new ArrayBuffer(22));
@@ -66,6 +70,14 @@ export function creaZip(file, data = new Date()) {
   let p = 0;
   for (const b of parti) { out.set(b, p); p += b.length; }
   return out;
+}
+
+// ZIP protetto da password (AES-256): tutto lo ZIP normale dentro un unico file cifrato, così
+// senza password non si vedono nemmeno i nomi dei profili e dei documenti.
+export const NOME_INTERNO = 'cerottino-dati.zip';
+export async function creaZipProtetto(file, password, data = new Date()) {
+  const interno = creaZip(file, data);
+  return creaZip([{ nome: NOME_INTERNO, dati: await cifraVoce(interno, password), aes: true, originali: interno.length }], data);
 }
 
 // ---- CSV (separatore ";" e BOM, così Excel in italiano lo apre bene) ----
@@ -162,7 +174,10 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
 
 // Legge uno ZIP: quelli fatti da Cerottino (senza compressione) e quelli ricompressi da
 // Finder, Esplora risorse o Android (deflate). → Map nome → Uint8Array
-export async function leggiZip(bytes) {
+// Con password: legge anche gli ZIP AES-256 (i nostri e quelli di 7-Zip o Keka, senza compressione o deflate).
+// Senza password su uno ZIP cifrato: errore con code 'password-richiesta'.
+// Se lo ZIP contiene solo lo ZIP interno dell'esportazione protetta, restituisce il contenuto di quello.
+export async function leggiZip(bytes, password = null) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let fine = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
@@ -175,7 +190,8 @@ export async function leggiZip(bytes) {
   const out = new Map();
   for (let n = 0; n < quanti; n++) {
     if (v.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP danneggiato');
-    const metodo = v.getUint16(p + 10, true);
+    const flag = v.getUint16(p + 8, true);
+    let metodo = v.getUint16(p + 10, true);
     const compresso = v.getUint32(p + 20, true);
     const lNome = v.getUint16(p + 28, true), lExtra = v.getUint16(p + 30, true), lComm = v.getUint16(p + 32, true);
     const offset = v.getUint32(p + 42, true);
@@ -183,12 +199,29 @@ export async function leggiZip(bytes) {
     p += 46 + lNome + lExtra + lComm;
     if (nome.endsWith('/') || nome.startsWith('__MACOSX/')) continue;
     const inizio = offset + 30 + v.getUint16(offset + 26, true) + v.getUint16(offset + 28, true);
-    const dati = bytes.subarray(inizio, inizio + compresso);
+    let dati = bytes.subarray(inizio, inizio + compresso);
+    if (flag & 1) {
+      if (metodo !== 99) throw new Error('cifratura ZIP non supportata: serve AES');
+      if (!password) throw Object.assign(new Error('ZIP protetto da password'), { code: 'password-richiesta' });
+      metodo = metodoAes(bytes.subarray(p - lExtra - lComm, p - lComm));
+      dati = await decifraVoce(dati, password);
+    }
     if (metodo === 0) out.set(nome, dati);
     else if (metodo === 8) out.set(nome, await sgonfia(dati));
     else throw new Error('compressione ZIP non supportata');
   }
+  if (out.size === 1 && out.has(NOME_INTERNO)) return leggiZip(out.get(NOME_INTERNO));
   return out;
+}
+// Metodo di compressione vero di una voce AES, dal campo extra 0x9901.
+function metodoAes(extra) {
+  const v = new DataView(extra.buffer, extra.byteOffset, extra.byteLength);
+  for (let i = 0; i + 4 <= extra.length;) {
+    const id = v.getUint16(i, true), n = v.getUint16(i + 2, true);
+    if (id === 0x9901 && n >= 7) return v.getUint16(i + 9, true);
+    i += 4 + n;
+  }
+  throw new Error('ZIP cifrato non riconosciuto');
 }
 async function sgonfia(dati) {
   const s = new Blob([dati]).stream().pipeThrough(new DecompressionStream('deflate-raw'));

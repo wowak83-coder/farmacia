@@ -148,7 +148,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
       <li><strong>Se perdi sia la passphrase che la chiave di recupero, i dati protetti non si possono più aprire</strong>, nemmeno da noi. Puoi sempre eliminare l'account e i dati.</li>
       <li><strong>Famiglia</strong>: per seguire un profilo protetto anche il familiare deve attivare la protezione avanzata. Ogni account protetto ha una coppia di chiavi (ECDH P-256); la parte pubblica è salvata nel database e serve a consegnare al familiare la chiave del profilo, chiusa in modo che solo lui possa aprirla. Gli inviti dei profili protetti non contengono il nome del profilo.</li>
       <li>Puoi cambiare la passphrase, creare una nuova chiave di recupero o disattivare la protezione in qualsiasi momento: disattivandola i dati e i file tornano in chiaro.</li>
-      <li>La copia dei dati che esporti da Account è un file tuo e contiene i dati in chiaro: conservala con cura.</li>
+      <li>La copia dei dati che esporti da Account è un file tuo. Con la protezione avanzata attiva esce sempre cifrata (ZIP AES-256 con una password che scegli tu e che non conosciamo); senza, puoi scegliere se proteggerla. Una copia senza password contiene i dati in chiaro: conservala con cura.</li>
     </ul>
   </section>
 
