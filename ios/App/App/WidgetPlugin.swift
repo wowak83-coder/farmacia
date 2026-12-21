@@ -141,6 +141,7 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "programma", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "rimanda", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "annulla", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "tenute", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "svuota", returnType: CAPPluginReturnPromise)
     ]
 
@@ -209,7 +210,20 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
         var tutte = UserDefaults.standard.dictionary(forKey: SveglieDosi.chiaveRimandate) as? [String: Double] ?? [:]
         tutte.removeValue(forKey: s)
         UserDefaults.standard.set(tutte, forKey: SveglieDosi.chiaveRimandate)
+        SveglieDosi.dimenticaDati([s])
         call.resolve()
+    }
+
+    /// Sveglie che una riprogrammazione non tocca (suonano, rimandate col tasto di iOS o con "Non ancora"),
+    /// con le loro dosi: l'app toglie quelle di terapie o farmaci eliminati nel frattempo.
+    @objc func tenute(_ call: CAPPluginCall) {
+        guard #available(iOS 26.0, *) else { call.resolve(["sveglie": []]); return }
+        let tenute = SveglieDosi.rimandate(), dati = SveglieDosi.datiSveglie()
+        var out: [[String: Any]] = []
+        for a in (try? AlarmManager.shared.alarms) ?? [] where a.state != .scheduled || tenute.contains(a.id.uuidString) {
+            if let d = dati[a.id.uuidString] { out.append(["id": a.id.uuidString, "dati": d]) }
+        }
+        call.resolve(["sveglie": out])
     }
 
     @objc func svuota(_ call: CAPPluginCall) {
@@ -248,6 +262,27 @@ enum SveglieDosi {
             try? AlarmManager.shared.cancel(id: a.id)
         }
         if !tranneAttive { UserDefaults.standard.removeObject(forKey: chiaveRimandate) }
+        // Dati delle sveglie che non esistono più: via.
+        let vive = Set(((try? AlarmManager.shared.alarms) ?? []).map { $0.id.uuidString })
+        let dati = datiSveglie()
+        dimenticaDati(dati.keys.filter { !vive.contains($0) })
+    }
+
+    /// Dosi (JSON di creaSveglie) di ogni sveglia programmata, per id: AlarmKit non le restituisce.
+    static let chiaveDati = "sveglieDati"
+    static func datiSveglie() -> [String: String] {
+        UserDefaults.standard.dictionary(forKey: chiaveDati) as? [String: String] ?? [:]
+    }
+    static func ricordaDati(_ id: UUID, _ dati: String) {
+        var tutte = datiSveglie()
+        tutte[id.uuidString] = dati
+        UserDefaults.standard.set(tutte, forKey: chiaveDati)
+    }
+    static func dimenticaDati(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        var tutte = datiSveglie()
+        ids.forEach { tutte.removeValue(forKey: $0) }
+        UserDefaults.standard.set(tutte, forKey: chiaveDati)
     }
 
     static let chiaveRimandate = "sveglieRimandate"
@@ -301,6 +336,7 @@ enum SveglieDosi {
             secondaryIntent: nil,
             sound: .default)
         _ = try await AlarmManager.shared.schedule(id: id, configuration: configurazione)
+        ricordaDati(id, dati)
         return id
     }
 }
