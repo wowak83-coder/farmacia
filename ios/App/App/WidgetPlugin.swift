@@ -140,6 +140,7 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "chiediPermesso", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "programma", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "rimanda", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "annulla", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "svuota", returnType: CAPPluginReturnPromise)
     ]
 
@@ -192,12 +193,22 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
                 let quando = Date().addingTimeInterval(TimeInterval(max(1, minuti) * 60))
                 let id = try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti)
                 SveglieDosi.segnaRimandata(id, quando: quando)
-                call.resolve(["ok": true])
+                call.resolve(["ok": true, "id": id.uuidString])
             } catch {
                 print("Sveglia rimandata non programmata: \(error)")
                 call.resolve(["ok": false])
             }
         }
+    }
+
+    /// Toglie una sveglia rimandata (la dose è stata segnata nel frattempo, BUG-58).
+    @objc func annulla(_ call: CAPPluginCall) {
+        guard #available(iOS 26.0, *), let s = call.getString("id"), let id = UUID(uuidString: s) else { call.resolve(); return }
+        try? AlarmManager.shared.cancel(id: id)
+        var tutte = UserDefaults.standard.dictionary(forKey: SveglieDosi.chiaveRimandate) as? [String: Double] ?? [:]
+        tutte.removeValue(forKey: s)
+        UserDefaults.standard.set(tutte, forKey: SveglieDosi.chiaveRimandate)
+        call.resolve()
     }
 
     @objc func svuota(_ call: CAPPluginCall) {

@@ -293,8 +293,11 @@ struct SvegliaLiveActivity: Widget {
     }
 
     private func titoloSveglia(_ context: ActivityViewContext<AlarmAttributes<DoseSveglia>>) -> String {
-        if case .paused = context.state.mode { return "Promemoria in pausa" }
-        return "Promemoria rimandato"
+        switch context.state.mode {
+        case .paused: return "Promemoria in pausa"
+        case .countdown: return "Promemoria rimandato"
+        default: return "È ora della tua terapia"   // sta suonando (BUG-59)
+        }
     }
 }
 
@@ -323,8 +326,10 @@ private struct ContoSveglia: View {
             Text(timerInterval: Date.now ... c.fireDate, countsDown: true)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
-        } else {
+        } else if case .paused = stato.mode {
             Image(systemName: "pause.fill")
+        } else {
+            Image(systemName: "alarm.fill")
         }
     }
 }

@@ -3,7 +3,7 @@
 // Con Plus: periodi lunghi (6-12 mesi, grafico per settimana e tabella per mese)
 // e un solo PDF con più profili (creaRapportoFamigliaPdf).
 import { DocumentoPdf, larghezzaTesto, aCapo } from './pdf.js';
-import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, MAX_GIORNO_PREDEFINITO } from './calcoli.js';
+import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, MAX_GIORNO_PREDEFINITO, volteAlGiorno } from './calcoli.js';
 
 const ACCENTO = '#1F6F55', GRIGIO = '#5F6863', CHIARO = '#9AA19D', LINEA = '#E6E8E5';
 const ROSSO = '#B02A20', AMBRA = '#8A5300';
@@ -131,7 +131,7 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
         ? `A scalare in ${giorniFasi} giorni: ` + m.fasi.map((f, i) => `fase ${i + 1} ${parseInt(f.giorni) || 1} gg, ${num(f.q)} ${unita(f.q, info?.unita)} ${(Array.isArray(f.orari) ? f.orari : m.alarms || []).length} ${(Array.isArray(f.orari) ? f.orari : m.alarms || []).length === 1 ? 'volta' : 'volte'} al giorno`).join('; ')
         : m.bisogno
         ? `Al bisogno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)} per volta, al massimo ${parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO} in 24 ore${parseFloat(m.intervalloOre) > 0 ? `, almeno ${num(m.intervalloOre)} ore tra una e l'altra` : ''}`
-        : `${m.posDosi} ${parseFloat(m.posDosi) === 1 ? 'volta' : 'volte'} al giorno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)}`;
+        : `${volteAlGiorno(m)} ${volteAlGiorno(m) === 1 ? 'volta' : 'volte'} al giorno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)}`;
       const orari = (m.alarms || []).length ? ` · ore ${[...m.alarms].sort().join(', ')}` : '';
       const istr = m.posIstr ? ` · ${m.posIstr}` : '';
       doc.y += 2;

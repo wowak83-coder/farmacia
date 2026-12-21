@@ -60,6 +60,13 @@ export function medIl(t, m, giorno) {
   const orari = Array.isArray(f.fase.orari) ? tutti.filter(o => f.fase.orari.includes(o)) : tutti;
   return { ...m, alarms: orari, posDosi: orari.length, posQxDose: parseFloat(f.fase.q) || 0, fase: f };
 }
+// Volte al giorno di un farmaco a orari fissi: con dei promemoria contano gli orari (BUG-56: il campo
+// "Volte al giorno" poteva restare a 1 con 3 orari), senza promemoria il numero scritto.
+export function volteAlGiorno(m) {
+  if (!m || m.bisogno) return 0;
+  const orari = new Set((m.alarms || []).filter(Boolean));
+  return orari.size || parseFloat(m.posDosi) || 0;
+}
 // Ultimo giorno delle fasi di un farmaco (null se non ne ha).
 export function fineFasi(inizio, m) {
   const fasi = (m && m.fasi) || [];
@@ -71,7 +78,7 @@ function unitaGiorno(t, m, giorno) {
   if (m.bisogno) return 0;
   const e = medIl(t, m, giorno);
   if (m.fasi?.length) return e.alarms.length * (parseFloat(e.posQxDose) || 0);
-  return (parseFloat(e.posDosi) || 0) * (parseFloat(e.posQxDose) || 0);
+  return volteAlGiorno(e) * (parseFloat(e.posQxDose) || 0);
 }
 
 // ---- SCORTE ----

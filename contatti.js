@@ -3,6 +3,8 @@
 // la scheda di emergenza nel campo `emergenza`. I messaggi NON partono mai da soli: Cerottino
 // prepara il testo e apre WhatsApp, Messaggi, Mail o il telefono; l'utente lo legge e lo invia lui.
 
+import { volteAlGiorno } from './calcoli.js';
+
 export const CAMPI_CONTATTO = ['nome', 'telefono', 'whatsapp', 'email', 'indirizzo', 'orari', 'note'];
 export const MAX_CAMPO = { nome: 120, telefono: 30, whatsapp: 30, email: 120, indirizzo: 200, orari: 200, note: 500 };
 export const GRUPPI_SANGUIGNI = ['0+', '0−', 'A+', 'A−', 'B+', 'B−', 'AB+', 'AB−'];
@@ -196,7 +198,7 @@ export function terapieInCorso(terapie, medicinali, oggiIso) {
       const nome = meds[m.medId]?.nome || m.nome;
       if (!nome || visti.has(nome)) continue;
       visti.add(nome);
-      const q = parseFloat(m.posQxDose), volte = parseFloat(m.posDosi);
+      const q = parseFloat(m.posQxDose), volte = m.bisogno ? 0 : m.fasi?.length ? parseFloat(m.posDosi) : volteAlGiorno(m);
       let u = meds[m.medId]?.unita || '';
       if (q === 1 && SING[u]) u = SING[u];
       const parti = [];
