@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../agenda.js';
+
+const adesso = new Date(2026, 11, 22, 10, 0);   // 22/12/2026 10:00
+
+test('prossimi e passati', () => {
+  const l = [
+    { id: 'a', data: '2026-12-22', ora: '08:00' },   // finito alle 9: passato
+    { id: 'b', data: '2026-12-22', ora: '' },        // tutto il giorno: non ancora passato
+    { id: 'c', data: '2027-01-10', ora: '09:30' },
+    { id: 'd', data: '2026-11-02', ora: '' },
+    { id: 'e', data: '2026-12-23', ora: '15:00' },
+  ];
+  const { prossimi, passati } = G.dividi(l, adesso);
+  assert.deepEqual(prossimi.map(x => x.id), ['b', 'e', 'c']);
+  assert.deepEqual(passati.map(x => x.id), ['a', 'd']);
+});
+
+test('promemoria: giorno prima alle 18 e 2 ore prima', () => {
+  const p = G.promemoria({ data: '2026-12-24', ora: '11:00' }, adesso);
+  assert.deepEqual(p.map(x => [x.tipo, x.quando.getDate(), x.quando.getHours()]), [['vigilia', 23, 18], ['prima', 24, 9]]);
+  // senza ora: la mattina alle 8
+  const s = G.promemoria({ data: '2026-12-24', ora: '' }, adesso);
+  assert.deepEqual(s.map(x => [x.tipo, x.quando.getHours()]), [['vigilia', 18], ['prima', 8]]);
+  // domani alle 19: niente "2 ore prima" prima della vigilia… la vigilia è oggi alle 18, ancora futura
+  const d = G.promemoria({ data: '2026-12-23', ora: '07:00' }, adesso);
+  assert.deepEqual(d.map(x => x.tipo), ['vigilia', 'prima']);
+  // oggi tra un'ora: solo nulla (2 ore prima è già passato)
+  assert.deepEqual(G.promemoria({ data: '2026-12-22', ora: '11:00' }, adesso), []);
+  assert.deepEqual(G.promemoria({ data: 'x' }, adesso), []);
+});
+
+test('testo: anonimo di base, dettagli su richiesta', () => {
+  const a = { tipo: 'esame', titolo: 'Esami del sangue', data: '2026-12-24', ora: '07:30', luogo: 'Ospedale', digiuno: true, portare: ['Impegnativa'] };
+  const anon = G.testoPromemoria(a, 'vigilia');
+  assert.equal(anon.title, 'Cerottino');
+  assert.equal(anon.body, 'Hai un appuntamento domani. Ricorda il digiuno.');
+  assert.doesNotMatch(JSON.stringify(anon), /sangue|Ospedale/);
+  const det = G.testoPromemoria(a, 'vigilia', { dettagli: true, profilo: 'Io' });
+  assert.equal(det.title, 'Esami del sangue · Io');
+  assert.equal(det.body, 'Domani alle 07:30, Ospedale. Ricorda il digiuno. Porta: impegnativa.');
+  assert.equal(G.testoPromemoria(a, 'prima', { dettagli: true }).body, 'Oggi alle 07:30, Ospedale.');
+});
+
+test('ripetizione: mesi con fine mese', () => {
+  assert.equal(G.aggiungiMesi('2026-01-31', 1), '2026-02-28');
+  assert.equal(G.aggiungiMesi('2026-08-15', 6), '2027-02-15');
+  assert.equal(G.aggiungiMesi('2026-12-10', 12), '2027-12-10');
+  assert.equal(G.prossimaData({ data: '2026-06-30', ripeti: 6 }), '2026-12-30');
+  assert.equal(G.prossimaData({ data: '2026-06-30', ripeti: 0 }), '');
+});
+
+test('domande da riportare dal precedente con lo stesso medico', () => {
+  const l = [
+    { tipo: 'visita', medico: 'Dr. Rossi', data: '2026-10-01', domande: [{ testo: 'Posso fare sport?', fatta: false }, { testo: 'Dose?', fatta: true }] },
+    { tipo: 'visita', medico: 'Dr. Bianchi', data: '2026-12-01', domande: [{ testo: 'Altro', fatta: false }] },
+  ];
+  assert.deepEqual(G.domandeDaRiportare(l, { tipo: 'visita', medico: 'Dr. Rossi' }, adesso).map(q => q.testo), ['Posso fare sport?']);
+  assert.deepEqual(G.domandeDaRiportare(l, { tipo: 'esame' }, adesso).map(q => q.testo), ['Altro']);
+  assert.deepEqual(G.domandeDaRiportare([], {}, adesso), []);
+});
+
+test('normalizza', () => {
+  const n = G.normalizza({ tipo: 'boh', titolo: '  ', data: '2026-13', ora: '25:00', portare: ['A', 'A', ' '], ripeti: 5,
+    domande: [{ testo: ' Q ' }, { testo: '' }] });
+  assert.equal(n.tipo, 'visita');
+  assert.equal(n.titolo, 'Visita');
+  assert.equal(n.data, '');
+  assert.equal(n.ora, '');
+  assert.deepEqual(n.portare, ['A']);
+  assert.equal(n.ripeti, 0);
+  assert.equal(n.domande.length, 1);
+  assert.equal(n.domande[0].testo, 'Q');
+  assert.ok(n.domande[0].id);
+});

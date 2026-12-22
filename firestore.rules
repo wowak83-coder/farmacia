@@ -132,6 +132,26 @@ service cloud.firestore {
             && (!('terapieIds' in request.resource.data)
                 || request.resource.data.terapieIds.size() <= 50);
         }
+
+        // Agenda (F-12): visite, esami, vaccini, con cosa portare e le domande per il medico.
+        // Con la protezione avanzata restano in chiaro solo data, ora e ripetizione (promemoria).
+        match /appuntamenti/{appId} {
+          allow read: if puoLeggere(userId, profiloId);
+          allow delete: if puoScrivere(userId, profiloId);
+          allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
+            && ((!('cif' in request.resource.data)
+                 && request.resource.data.titolo is string
+                 && request.resource.data.titolo.size() > 0
+                 && request.resource.data.titolo.size() <= 200
+                 && (!('note' in request.resource.data)
+                     || request.resource.data.note.size() <= 2000)
+                 && (!('domande' in request.resource.data)
+                     || request.resource.data.domande.size() <= 50))
+                || cifrato(['tipo', 'titolo', 'luogo', 'medico', 'note', 'portare', 'domande']))
+            && request.resource.data.data is string
+            && request.resource.data.data.size() == 10
+            && (!('ora' in request.resource.data) || request.resource.data.ora.size() <= 5);
+        }
       }
     }
 
