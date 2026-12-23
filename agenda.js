@@ -4,7 +4,8 @@
 // Appuntamento (users/{uid}/profili/{p}/appuntamenti/{id}):
 //   data 'AAAA-MM-GG', ora 'HH:MM' o '', ripeti (mesi, 0 = no) → in chiaro anche con la protezione
 //   tipo, titolo, luogo, medico, note, portare [testi], digiuno bool,
-//   domande [{ id, testo, fatta bool, risposta }] → cifrati con la protezione avanzata
+//   domande [{ id, testo, fatta bool, risposta }], esito (com'è andata) → cifrati con la protezione avanzata
+// I referti della visita sono documenti con appuntamentoId.
 
 export const TIPI_APPUNTAMENTO = [
   { id: 'visita', nome: 'Visita' },
@@ -124,9 +125,55 @@ export function normalizza(d) {
     portare: [...new Set((d.portare || []).map(x => testo(x, 60)).filter(Boolean))].slice(0, 12),
     digiuno: !!d.digiuno,
     ripeti: RIPETI.some(r => r.mesi === Number(d.ripeti)) ? Number(d.ripeti) : 0,
+    esito: testo(d.esito, 2000),
     domande: (d.domande || []).map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
       testo: testo(q.testo, 500), fatta: !!q.fatta, risposta: testo(q.risposta, 1000) })).filter(q => q.testo).slice(0, 50),
   };
   if (!out.titolo) out.titolo = nomeTipo(out.tipo);
   return out;
+}
+
+// Cronologia del profilo (dal più recente): visite ed esami passati, documenti, terapie iniziate e finite.
+// Solo fatti già accaduti (fino a oggi). Ogni voce: { data, tipo: 'app'|'doc'|'inizio'|'fine', id, titolo, sub }.
+export function cronologia({ appuntamenti = [], documenti = [], terapie = [] } = {}, adesso = new Date()) {
+  const oggi = `${adesso.getFullYear()}-${String(adesso.getMonth() + 1).padStart(2, '0')}-${String(adesso.getDate()).padStart(2, '0')}`;
+  const out = [];
+  const titoliApp = new Map();
+  for (const a of appuntamenti) {
+    if (!passato(a, adesso)) continue;
+    titoliApp.set(a.id, a.titolo || nomeTipo(a.tipo));
+    out.push({ data: a.data, ora: a.ora || '', tipo: 'app', id: a.id, titolo: a.titolo || nomeTipo(a.tipo),
+      sub: [nomeTipo(a.tipo), a.medico || a.luogo || ''].filter(Boolean).join(' · '), esito: a.esito || '' });
+  }
+  for (const d of documenti) {
+    if (!dataValida(d.data) || d.data > oggi) continue;
+    out.push({ data: d.data, ora: '', tipo: 'doc', id: d.id, titolo: d.titolo || 'Documento', docTipo: d.tipo || '',
+      sub: [d.medico || '', d.appuntamentoId && titoliApp.has(d.appuntamentoId) ? 'dalla visita' : ''].filter(Boolean).join(' · ') });
+  }
+  for (const t of terapie) {
+    if (dataValida(t.inizio) && t.inizio <= oggi) out.push({ data: t.inizio, ora: '', tipo: 'inizio', id: t.id, titolo: t.nome || 'Terapia', sub: t.cronica ? 'Terapia continuativa iniziata' : 'Terapia iniziata' });
+    if (!t.cronica && dataValida(t.fine) && t.fine < oggi) out.push({ data: t.fine, ora: '', tipo: 'fine', id: t.id, titolo: t.nome || 'Terapia', sub: 'Terapia finita' });
+  }
+  const peso = { fine: 0, inizio: 1, doc: 2, app: 3 };   // stesso giorno: prima la visita, poi il referto, poi la terapia
+  return out.sort((a, b) => b.data.localeCompare(a.data) || (b.ora || '').localeCompare(a.ora || '') || peso[b.tipo] - peso[a.tipo]);
+}
+
+// Raggruppa la cronologia per mese: [{ mese: 'AAAA-MM', voci }]
+export function perMese(voci) {
+  const out = [];
+  for (const v of voci) {
+    const m = v.data.slice(0, 7);
+    if (!out.length || out[out.length - 1].mese !== m) out.push({ mese: m, voci: [] });
+    out[out.length - 1].voci.push(v);
+  }
+  return out;
+}
+
+// Per il PDF del medico: visite ed esami del periodo (dal più recente) e i prossimi appuntamenti.
+export function perRapporto(lista, dal, adesso = new Date(), maxProssimi = 5) {
+  const { prossimi, passati } = dividi(lista, adesso);
+  return {
+    visite: passati.filter(a => a.data >= dal),
+    prossimi: prossimi.filter(a => dataValida(a.data)).slice(0, maxProssimi),
+  };
 }

@@ -226,6 +226,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;}
 .seg button{flex:1;height:34px;border:none;background:none;border-radius:8px;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;}
 .badge-plus{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:2px;}
+.cron-mese{font-size:13px;font-weight:600;color:var(--muted);text-transform:capitalize;margin:0 0 8px;}
+.esito{white-space:pre-wrap;font-size:15px;padding:14px 16px;}
 .seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12);}
 .specie-grid{display:flex;gap:8px;flex-wrap:wrap;}
 .specie-grid .chip.active{background:var(--accent);border-color:var(--accent);}
@@ -510,6 +512,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div>
     <h1 class="page-title">Agenda</h1>
     <div class="page-sub" id="agendaSub"></div>
+  </div>
+  <div class="seg" role="group" aria-label="Vista" id="agendaSeg">
+    <button data-v="app" class="on" onclick="setVistaAgenda('app')">Appuntamenti</button>
+    <button data-v="cron" onclick="setVistaAgenda('cron')">Cronologia</button>
   </div>
   <div id="listaAgenda" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
@@ -3434,9 +3440,9 @@ function startListeners() {
   unsubMed = onSnapshot(medCol(),
     aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); }));
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
-    aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); }));
+    aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
-    aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); }),
+    aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
   if (agendaAttiva()) unsubApp = onSnapshot(appCol(),
     aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); }),
@@ -3913,7 +3919,18 @@ function riprogrammaNotificheNative() {
 // Appuntamenti del profilo aperto: prossimi in alto, passati sotto. Domande per il medico dentro
 // ogni appuntamento, spuntabili anche durante la visita. Promemoria in riprogrammaNotificheNative.
 const MESI_BREVI = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
-let agendaTuttiPassati = false, dettaglioAppId = null;
+let agendaTuttiPassati = false, dettaglioAppId = null, agendaVista = 'app';
+window.setVistaAgenda = v => {
+  agendaVista = v;
+  document.querySelectorAll('#agendaSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  renderAgenda();
+};
+// Documenti e terapie compaiono nella cronologia e (i referti) nel dettaglio della visita.
+function aggiornaAgendaCollegata() {
+  if (!agendaAttiva()) return;
+  if (agendaVista === 'cron') renderAgenda();
+  aggiornaAppDettaglioAperto();
+}
 let appForm = { id: null, createdAt: null, portare: new Set(), digiuno: false, domande: [], riportate: false };
 function quandoApp(a, conGiorno = true) {
   const d = AG.inizio(a);
@@ -3943,6 +3960,7 @@ function rigaAppuntamento(a, passato) {
 function renderAgenda() {
   const lista = document.getElementById('listaAgenda');
   if (!lista || !agendaAttiva()) return;
+  if (agendaVista === 'cron') { renderCronologia(lista); return; }
   const nome = esc(profiloAttivo()?.nome || 'questo profilo');
   const { prossimi, passati } = AG.dividi(appuntamenti, new Date());
   document.getElementById('agendaSub').textContent = prossimi.length
@@ -3962,12 +3980,45 @@ function renderAgenda() {
   }
   lista.innerHTML = html;
 }
-window.apriAppuntamento = id => { dettaglioAppId = id; renderAppDettaglio(); openModal('modalAppDettaglio'); };
+// Cronologia: tutto ciò che è successo al profilo, per mese (visite, referti e documenti, terapie).
+const ICONE_CRON = { app: 'clock', doc: 'doc', inizio: 'pill', fine: 'pill' };
+function renderCronologia(lista) {
+  const nome = esc(profiloAttivo()?.nome || 'questo profilo');
+  const voci = AG.cronologia({ appuntamenti, documenti, terapie }, new Date());
+  document.getElementById('agendaSub').textContent = voci.length ? `Visite, documenti e terapie di ${profiloAttivo()?.nome || 'questo profilo'}` : '';
+  if (!voci.length) {
+    lista.innerHTML = `<div class="empty-state"><div class="empty-icon">${ic('clock')}</div><p>Ancora niente</p><small>Qui compaiono, mese per mese, le visite passate, i referti e le terapie di ${nome}.</small></div>`;
+    return;
+  }
+  lista.innerHTML = AG.perMese(voci).map(({ mese, voci }) => {
+    const [y, m] = mese.split('-').map(Number);
+    const titolo = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+    return `<div><div class="cron-mese">${esc(titolo)}</div><div class="group">${voci.map(v => {
+      const d = v.data.split('-').map(Number)[2];
+      const apri = v.tipo === 'app' ? `apriAppuntamento(${jsArg(v.id)})` : v.tipo === 'doc' ? `apriDocumento(${jsArg(v.id)})` : `apriTerapiaDaCronologia(${jsArg(v.id)})`;
+      const sub = v.tipo === 'app' && v.esito ? v.esito : v.sub;
+      return `<button class="row" onclick="${apri}">
+        <span class="app-data passato"><b>${d}</b><small>${MESI_BREVI[(Number(v.data.slice(5, 7)) || 1) - 1]}</small></span>
+        <span class="doc-ico">${ic(ICONE_CRON[v.tipo] || 'doc', 'sm')}</span>
+        <span class="row-main"><span class="row-title" style="display:block">${esc(v.titolo)}</span><span class="row-sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</span></span>
+      </button>`;
+    }).join('')}</div></div>`;
+  }).join('');
+}
+window.apriTerapiaDaCronologia = id => {
+  const t = terapie.find(x => x.id === id); if (!t) return;
+  if (A.motivoArchivio(t, oggiLocale())) { apriTerapiaArchivio(id); return; }
+  showPage('Terapie');
+  if (!terapieAperte.has(id)) toggleTerapia(id);
+  setTimeout(() => document.getElementById('tc-' + id)?.scrollIntoView({ block: 'center' }), 100);
+};
+window.apriAppuntamento = id => { closeModal('modalDocDettaglio'); dettaglioAppId = id; renderAppDettaglio(); openModal('modalAppDettaglio'); };
 function aggiornaAppDettaglioAperto() { if (document.getElementById('modalAppDettaglio')?.style.display === 'flex') renderAppDettaglio(); }
 function renderAppDettaglio() {
   const a = appuntamenti.find(x => x.id === dettaglioAppId);
   if (!a) { closeModal('modalAppDettaglio'); return; }
   const passato = AG.passato(a, new Date());
+  const iniziato = passato || (AG.inizio(a) && AG.inizio(a) <= new Date());
   document.getElementById('appDetTitolo').textContent = a.titolo || AG.nomeTipo(a.tipo);
   document.getElementById('appDetSub').textContent = AG.nomeTipo(a.tipo) + (passato ? ' · passato' : traQuanto(a) ? ' · ' + traQuanto(a).toLowerCase() : '');
   const righe = [['Quando', quandoApp(a)]];
@@ -3989,13 +4040,61 @@ function renderAppDettaglio() {
       : `<p class="note-text" style="margin:0">Nessuna domanda. Scrivile qui quando ti vengono in mente, così alla visita non le dimentichi.</p>`)
     + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="appDetDomanda" maxlength="500" placeholder="Aggiungi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomanda(${jsArg(a.id)});}"/><button class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomanda(${jsArg(a.id)})">Aggiungi</button></div>`)
     + `</div>`
-    + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '');
+    + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '')
+    + (iniziato ? sezioneEsito(a, ro) : '');
   const prossima = passato ? AG.prossimaData(a) : '';
   document.getElementById('appDetActions').innerHTML = ro ? '' :
-    (prossima ? `<button class="btn btn-primary btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa il prossimo (${esc(fmtGiorno(prossima))})</button>` : '')
+    (prossima ? `<button class="btn btn-primary btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa il prossimo (${esc(fmtGiorno(prossima))})</button>`
+      : passato ? `<button class="btn btn-soft btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa un controllo</button>` : '')
     + `<button class="btn btn-soft btn-full" onclick="apriModificaAppuntamento(${jsArg(a.id)})">Modifica</button>`
     + `<button class="btn btn-danger-soft btn-full" onclick="eliminaAppuntamento(${jsArg(a.id)})">Elimina appuntamento</button>`;
 }
+// Dopo la visita: com'è andata, i referti (documenti collegati) e una nuova terapia.
+let esitoInModifica = null;
+function sezioneEsito(a, ro) {
+  const referti = documenti.filter(d => d.appuntamentoId === a.id);
+  const modifica = !ro && (esitoInModifica === a.id || !a.esito);
+  return `<div><div class="section-title" style="margin:0 0 8px">Com'è andata?</div>`
+    + (modifica
+      ? `<textarea id="appDetEsito" rows="3" maxlength="2000" placeholder="Cosa ha detto il medico, cosa fare adesso">${esc(a.esito || '')}</textarea>
+         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-soft btn-sm" onclick="salvaEsito(${jsArg(a.id)})">Salva</button>${a.esito ? `<button class="btn btn-plain btn-sm" onclick="annullaEsito()">Annulla</button>` : ''}</div>`
+      : a.esito ? `<div class="group esito">${esc(a.esito)}</div>${ro ? '' : `<button class="link-btn" style="font-size:14px;margin-top:6px" onclick="modificaEsito(${jsArg(a.id)})">Modifica</button>`}`
+      : `<p class="note-text" style="margin:0">Niente di scritto.</p>`)
+    + (referti.length ? `<div class="section-title" style="margin:14px 0 8px">Referti e documenti</div><span class="link-chips" style="justify-content:flex-start">${referti.map(d => `<button class="link-chip" onclick="apriDocumento(${jsArg(d.id)})">${esc(d.titolo)}</button>`).join('')}</span>` : '')
+    + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn btn-soft btn-sm" onclick="allegaReferto(${jsArg(a.id)})">${ic('doc', 'sm')}Aggiungi referto</button>
+        <button class="btn btn-soft btn-sm" onclick="terapiaDaVisita(${jsArg(a.id)})">${ic('pill', 'sm')}Nuova terapia</button></div>`)
+    + `</div>`;
+}
+window.modificaEsito = id => { esitoInModifica = id; renderAppDettaglio(); document.getElementById('appDetEsito')?.focus(); };
+window.annullaEsito = () => { esitoInModifica = null; renderAppDettaglio(); };
+window.salvaEsito = async appId => {
+  const a = appuntamenti.find(x => x.id === appId); if (!a) return;
+  const testo = document.getElementById('appDetEsito').value.trim();
+  const { id, createdAt, updatedAt, ...resto } = a;
+  try { esitoInModifica = null; await scriviAppuntamento(id, { ...resto, esito: testo }, createdAt); showToast('Salvato'); }
+  catch (e) { console.error(e); esitoInModifica = appId; showToast('Non salvato: ' + motivoErrore(e)); }
+};
+window.allegaReferto = appId => {
+  const a = appuntamenti.find(x => x.id === appId); if (!a) return;
+  closeModal('modalAppDettaglio');
+  compilaModuloDoc(null);
+  docForm.appuntamentoId = appId;
+  document.getElementById('docTipo').value = a.tipo === 'vaccino' ? 'certificato' : 'referto';
+  aggiornaCampoNre();
+  document.getElementById('docTitolo').value = a.titolo || AG.nomeTipo(a.tipo);
+  document.getElementById('docData').value = a.data || oggiLocale();
+  document.getElementById('docMedico').value = a.medico || a.luogo || '';
+  openModal('modalDoc');
+};
+window.terapiaDaVisita = appId => {
+  const a = appuntamenti.find(x => x.id === appId); if (!a) return;
+  closeModal('modalAppDettaglio');
+  apriNuovaTerapia();
+  const note = document.getElementById('tNote');
+  if (note && document.getElementById('modalTerapia').style.display === 'flex')
+    note.value = `Indicata alla visita del ${fmtGiorno(a.data)}${a.medico ? ' (' + a.medico + ')' : ''}`;
+};
 // Salvataggio sempre del documento intero (con la protezione si riscrive tutto `cif`).
 async function scriviAppuntamento(id, dati, createdAt) {
   const ref = id ? doc(appCol(), id) : doc(appCol());
@@ -4029,12 +4128,12 @@ window.eliminaAppuntamento = async id => {
 window.fissaProssimo = id => {
   const a = appuntamenti.find(x => x.id === id); if (!a) return;
   closeModal('modalAppDettaglio');
-  compilaModuloApp({ ...a, id: null, createdAt: null, data: AG.prossimaData(a), domande: AG.domandeAperte(a).map(q => ({ ...q, risposta: '' })) });
+  compilaModuloApp({ ...a, id: null, createdAt: null, esito: '', data: AG.prossimaData(a), domande: AG.domandeAperte(a).map(q => ({ ...q, risposta: '' })) });
   openModal('modalApp');
 };
 // --- Modulo ---
 function compilaModuloApp(a) {
-  appForm = { id: a?.id || null, createdAt: a?.createdAt || null, portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
+  appForm = { id: a?.id || null, createdAt: a?.createdAt || null, esito: a?.esito || '', portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
     domande: (a?.domande || []).map(q => ({ ...q })), riportate: !!(a?.domande || []).length };
   document.getElementById('appFormTitolo').textContent = appForm.id ? 'Modifica appuntamento' : 'Nuovo appuntamento';
   document.getElementById('appTipo').innerHTML = AG.TIPI_APPUNTAMENTO.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('');
@@ -4104,7 +4203,7 @@ window.salvaAppuntamento = async () => {
     data: document.getElementById('appData').value, ora: document.getElementById('appOra').value,
     luogo: document.getElementById('appLuogo').value, medico: document.getElementById('appMedico').value,
     note: document.getElementById('appNote').value, ripeti: Number(document.getElementById('appRipeti').value) || 0,
-    portare: [...appForm.portare], digiuno: appForm.digiuno, domande: appForm.domande,
+    portare: [...appForm.portare], digiuno: appForm.digiuno, domande: appForm.domande, esito: appForm.esito,
   };
   if (!dati.data) { shake(document.querySelector('#modalApp .modal')); showToast('Scegli il giorno'); return; }
   salvataggioApp = true; const btn = document.getElementById('appSalva'); btn.disabled = true;
@@ -4573,7 +4672,7 @@ window.apriAllegato=(docId,i)=>{
 // --- Dettaglio ---
 let dettaglioDocId=null;
 function aggiornaDocDettaglioAperto(){ if(document.getElementById('modalDocDettaglio').style.display==='flex') renderDocDettaglio(); }
-window.apriDocumento=id=>{ closeModal('modalDettaglio'); dettaglioDocId=id; renderDocDettaglio(); openModal('modalDocDettaglio'); };
+window.apriDocumento=id=>{ closeModal('modalDettaglio'); closeModal('modalAppDettaglio'); dettaglioAppId=null; dettaglioDocId=id; renderDocDettaglio(); openModal('modalDocDettaglio'); };
 window.apriMedDaDocumento=id=>{ closeModal('modalDocDettaglio'); apriDettaglio(id); };
 function renderDocDettaglio(){
   const d=documenti.find(x=>x.id===dettaglioDocId);
@@ -4589,6 +4688,8 @@ function renderDocDettaglio(){
   if(d.validoFino) righe.push(['Valido fino al',`${pillValidita(d)} <span class="row-value">${esc(fmtGiorno(d.validoFino))}</span>`]);
   if(meds.length) righe.push(['Farmaci',`<span class="link-chips">${meds.map(m=>`<button class="link-chip" onclick="apriMedDaDocumento(${jsArg(m.id)})">${esc(m.nome)}</button>`).join('')}</span>`]);
   if(ters.length) righe.push(['Terapie',`<span class="row-value" style="text-align:right">${ters.map(t=>esc(t.nome)).join(', ')}</span>`]);
+  const visita=agendaAttiva()&&d.appuntamentoId?appuntamenti.find(a=>a.id===d.appuntamentoId):null;
+  if(visita) righe.push(['Visita',`<span class="link-chips"><button class="link-chip" onclick="apriAppuntamento(${jsArg(visita.id)})">${esc(visita.titolo||AG.nomeTipo(visita.tipo))}</button></span>`]);
   const allegati=d.allegati||[];
   const body=document.getElementById('docDetBody');
   body.innerHTML=
@@ -4613,7 +4714,7 @@ function liberaAnteprime(){ docForm.allegati.forEach(a=>{ if(a.anteprima) URL.re
 function compilaModuloDoc(d){
   liberaAnteprime();
   docForm={ id:d?.id||null, allegati:(d?.allegati||[]).map(a=>({...a})), rimossi:[],
-    medicinaliIds:new Set(d?.medicinaliIds||[]), terapieIds:new Set(d?.terapieIds||[]), salvataggio:false };
+    medicinaliIds:new Set(d?.medicinaliIds||[]), terapieIds:new Set(d?.terapieIds||[]), appuntamentoId:d?.appuntamentoId||null, salvataggio:false };
   document.getElementById('docFormTitolo').textContent=d?.id?'Modifica documento':'Nuovo documento';
   document.getElementById('docTipo').innerHTML=TIPI_DOC.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join('');
   document.getElementById('docTipo').value=d?.tipo||'ricetta';
@@ -4746,6 +4847,7 @@ window.salvaDocumento=async()=>{
     const medicinaliIds=[...docForm.medicinaliIds].filter(id=>medicinali.some(m=>m.id===id));
     const terapieIds=[...docForm.terapieIds].filter(id=>terapie.some(t=>t.id===id));
     const {allegati:_, ...campi}=dati;
+    if(docForm.appuntamentoId) campi.appuntamentoId=docForm.appuntamentoId;   // referto di una visita dell'agenda
     if(docForm.id) await updateDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,updatedAt:Date.now()});
     else await setDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,createdAt:Date.now(),updatedAt:Date.now()});
     // I file tolti si cancellano solo dopo che il documento è stato salvato.
@@ -5584,7 +5686,7 @@ window.esportaPdf = async () => {
         dati.push({ profilo:pr, terapie:await leggiSnap(ts), medicinali:await leggiSnap(ms) });
       }
       bytes=creaRapportoFamigliaPdf({ profili:dati, giorni:storicoGiorni });
-    }else bytes=creaRapportoPdf({ profilo:p, terapie, medicinali, giorni:storicoGiorni });
+    }else bytes=creaRapportoPdf({ profilo:p, terapie, medicinali, appuntamenti:agendaAttiva()?appuntamenti:null, giorni:storicoGiorni });
     const nomeFile=`Cerottino-${tutti?'famiglia':(normRicerca(p?.nome||'profilo').replace(/ /g,'-')||'profilo')}-${oggiLocale()}.pdf`;
     const titolo=tutti?'Riepilogo terapie di più profili':`Riepilogo terapie di ${p?.nome||''}`;
     // Nelle app: menu Condividi (Mail, WhatsApp, Stampa, File...). Sul sito: condividi o scarica.

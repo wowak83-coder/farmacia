@@ -24,6 +24,9 @@ await prova('titolo vuoto rifiutato', assertFails(setDoc(ref(db(A), 'x'), { ...a
 await prova('cifrato: solo scheletro + cif', assertSucceeds(setDoc(ref(db(A), 'c'), { data: '2027-02-01', ora: '', ripeti: 6, cif: 'c1.' + 'A'.repeat(60), createdAt: 1 })));
 await prova('cifrato con titolo in chiaro rifiutato', assertFails(setDoc(ref(db(A), 'c2'), { data: '2027-02-01', titolo: 'x', cif: 'c1.' + 'A'.repeat(60) })));
 await prova('cifrato con domande in chiaro rifiutato', assertFails(setDoc(ref(db(A), 'c3'), { data: '2027-02-01', domande: [], cif: 'c1.' + 'A'.repeat(60) })));
+await prova('com\'è andata salvato', assertSucceeds(setDoc(ref(db(A), 'e1'), { ...app, esito: 'Tutto bene' })));
+await prova('com\'è andata troppo lungo rifiutato', assertFails(setDoc(ref(db(A), 'e2'), { ...app, esito: 'x'.repeat(2001) })));
+await prova('cifrato con esito in chiaro rifiutato', assertFails(setDoc(ref(db(A), 'c4'), { data: '2027-02-01', esito: 'x', cif: 'c1.' + 'A'.repeat(60) })));
 await prova('familiare in lettura legge', assertSucceeds(getDocs(collection(db(L), 'users', A, 'profili', 'mamma', 'appuntamenti'))));
 await prova('ma non scrive', assertFails(setDoc(ref(db(L), 'l'), app)));
 await prova('familiare con modifica aggiunge', assertSucceeds(setDoc(ref(db(M), 'm'), app)));

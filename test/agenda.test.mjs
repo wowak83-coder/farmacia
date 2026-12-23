@@ -74,3 +74,27 @@ test('normalizza', () => {
   assert.equal(n.domande[0].testo, 'Q');
   assert.ok(n.domande[0].id);
 });
+
+test('cronologia del profilo: visite passate, documenti, terapie', () => {
+  const v = G.cronologia({
+    appuntamenti: [
+      { id: 'a1', tipo: 'visita', titolo: 'Cardiologo', data: '2026-11-10', ora: '09:00', medico: 'Dr. Rossi', esito: 'Tutto bene' },
+      { id: 'a2', tipo: 'esame', titolo: 'Futuro', data: '2027-03-01' },
+    ],
+    documenti: [{ id: 'd1', titolo: 'Referto ECG', data: '2026-11-10', appuntamentoId: 'a1' }, { id: 'd2', titolo: 'Futuro', data: '2027-01-01' }],
+    terapie: [{ id: 't1', nome: 'Cardioaspirina', inizio: '2026-11-10', cronica: true },
+      { id: 't2', nome: 'Antibiotico', inizio: '2026-09-01', fine: '2026-09-07' }],
+  }, adesso);
+  assert.deepEqual(v.map(x => x.tipo + ':' + x.id), ['app:a1', 'doc:d1', 'inizio:t1', 'fine:t2', 'inizio:t2']);
+  assert.equal(v[0].esito, 'Tutto bene');
+  assert.match(v[1].sub, /dalla visita/);
+  assert.deepEqual(G.perMese(v).map(m => m.mese + ':' + m.voci.length), ['2026-11:3', '2026-09:2']);
+});
+
+test('per il PDF: visite del periodo e prossimi', () => {
+  const l = [{ data: '2026-12-01' }, { data: '2026-10-01' }, { data: '2027-01-10' }, { data: '2027-02-10' }];
+  const r = G.perRapporto(l, '2026-11-01', adesso);
+  assert.deepEqual(r.visite.map(a => a.data), ['2026-12-01']);
+  assert.deepEqual(r.prossimi.map(a => a.data), ['2027-01-10', '2027-02-10']);
+  assert.equal(G.normalizza({ esito: '  ok  ' }).esito, 'ok');
+});

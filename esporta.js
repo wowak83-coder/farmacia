@@ -157,7 +157,7 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
       portare: [...(a.portare || []), ...(a.digiuno ? ['digiuno'] : [])].join(', '),
       domande: (a.domande || []).map(q => (q.fatta ? '[x] ' : '[ ] ') + q.testo + (q.risposta ? ' → ' + q.risposta : '')).join(' | ') })),
       [['data', 'Data'], ['ora', 'Ora'], ['tipo', 'Tipo'], ['titolo', 'Titolo'], ['luogo', 'Luogo'], ['medico', 'Medico o struttura'],
-        ['portare', 'Da portare'], ['domande', 'Domande'], ['note', 'Note']]) });
+        ['portare', 'Da portare'], ['domande', 'Domande'], ['esito', "Com'è andata"], ['note', 'Note']]) });
   }
   file.unshift({ nome: 'cerottino-dati.json', dati: JSON.stringify({
     formato: 'cerottino-esportazione', versione: 1, creato: adesso.toISOString(), account,
