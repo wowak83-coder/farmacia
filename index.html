@@ -558,7 +558,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: IMPOSTAZIONI E ACCOUNT -->
 <div class="modal-overlay" id="modalImpostazioni" style="display:none" onclick="closeModalOutside(event,'modalImpostazioni')">
   <div class="modal">
-    <div class="modal-head"><div class="modal-title" id="accountTitolo">Account</div><button class="link-btn" onclick="closeModal('modalImpostazioni')">Fine</button></div>
+    <div class="modal-head"><div class="modal-title" id="accountTitolo" style="-webkit-user-select:none;user-select:none;-webkit-touch-callout:none">Account</div><button class="link-btn" onclick="closeModal('modalImpostazioni')">Fine</button></div>
     <div class="group">
       <div class="account-head"><div class="account-avatar" id="accountIniziale" aria-hidden="true">·</div><span class="row-main"><div class="row-title" id="accountEmail">—</div><div class="row-sub" id="accountProvider"></div></span></div>
     </div>
@@ -2243,7 +2243,7 @@ function docCol() { return collection(db, profiloPath(), 'documenti'); }
 function appCol() { return collection(db, profiloPath(), 'appuntamenti'); }
 
 // Agenda salute (F-12) in rilascio silenzioso: spenta per tutti finché AGENDA_PER_TUTTI resta false.
-// Chi la prova la accende su questo telefono tenendo premuto 2 secondi il titolo "Account" (o con ?agenda=1 sul sito).
+// Chi la prova la accende su questo telefono tenendo premuto 10 secondi il titolo "Account" (o con ?agenda=1 sul sito): così non si accende per sbaglio.
 const AGENDA_PER_TUTTI = false;
 function agendaAttiva() { return AGENDA_PER_TUTTI || localStorage.getItem('farm_agenda') === '1'; }
 try { if (new URLSearchParams(location.search).get('agenda') === '1') localStorage.setItem('farm_agenda', '1'); } catch (_) {}
@@ -2267,7 +2267,7 @@ setTimeout(() => {
   const t = document.getElementById('accountTitolo'); let tm = null;
   if (!t) return;
   const via = () => { clearTimeout(tm); tm = null; };
-  t.addEventListener('pointerdown', () => { via(); tm = setTimeout(() => { tm = null; cambiaAgenda(); }, 2000); });
+  t.addEventListener('pointerdown', () => { via(); tm = setTimeout(() => { tm = null; cambiaAgenda(); }, 10000); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => t.addEventListener(e, via));
 });
 
