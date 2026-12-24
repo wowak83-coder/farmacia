@@ -70,13 +70,15 @@ export function promemoria(a, adesso = new Date()) {
 
 // Testo della notifica. Anonimo di base (compare a telefono bloccato); con i dettagli il titolo e l'ora.
 export function testoPromemoria(a, tipo, { dettagli = false, profilo = '' } = {}) {
-  const quando = tipo === 'vigilia' ? 'domani' : 'oggi';
+  // "2 ore prima" di un appuntamento tra mezzanotte e le 2 suona il giorno prima (LIM-001): lì è "tra 2 ore".
+  const notte = tipo === 'prima' && oraValida(a.ora) && Number(a.ora.slice(0, 2)) < ORE_PRIMA;
+  const quando = tipo === 'vigilia' ? 'domani' : notte ? `tra ${ORE_PRIMA} ore` : 'oggi';
   if (!dettagli) return {
     title: 'Cerottino',
     body: `Hai un appuntamento ${quando}.` + (tipo === 'vigilia' && a.digiuno ? ' Ricorda il digiuno.' : ''),
   };
   const titolo = (a.titolo || nomeTipo(a.tipo)) + (profilo ? ` · ${profilo}` : '');
-  const parti = [`${quando === 'domani' ? 'Domani' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
+  const parti = [`${quando === 'domani' ? 'Domani' : notte ? 'Stanotte' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
   if (a.luogo) parti.push(a.luogo);
   let body = parti.join(', ') + '.';
   if (tipo === 'vigilia' && a.digiuno) body += ' Ricorda il digiuno.';
@@ -86,9 +88,11 @@ export function testoPromemoria(a, tipo, { dettagli = false, profilo = '' } = {}
 }
 
 // Data dopo `mesi` mesi (fine mese gestita: 31 gennaio + 1 mese = 28/29 febbraio).
-export function aggiungiMesi(data, mesi) {
+// giorno: il giorno da tenere quando il mese prima era più corto (dal 31/01: 28/02, poi 31/03).
+export function aggiungiMesi(data, mesi, giorno = 0) {
   if (!dataValida(data)) return '';
-  const [y, m, g] = data.split('-').map(Number);
+  const [y, m, g0] = data.split('-').map(Number);
+  const g = Math.max(g0, Number(giorno) || 0);
   const tot = m - 1 + Number(mesi || 0);
   const ny = y + Math.floor(tot / 12), nm = ((tot % 12) + 12) % 12;
   const ultimo = new Date(ny, nm + 1, 0).getDate();
@@ -98,7 +102,7 @@ export function aggiungiMesi(data, mesi) {
 // Il prossimo appuntamento suggerito, se l'appuntamento si ripete.
 export function prossimaData(a) {
   const mesi = Number(a?.ripeti) || 0;
-  return mesi > 0 ? aggiungiMesi(a.data, mesi) : '';
+  return mesi > 0 ? aggiungiMesi(a.data, mesi, a.giorno) : '';
 }
 
 export const domandeAperte = a => (a?.domande || []).filter(q => q && q.testo && !q.fatta);
@@ -122,14 +126,17 @@ export function normalizza(d) {
     luogo: testo(d.luogo, 200),
     medico: testo(d.medico, 200),
     note: testo(d.note, 2000),
-    portare: [...new Set((d.portare || []).map(x => testo(x, 60)).filter(Boolean))].slice(0, 12),
+    portare: [...new Set((Array.isArray(d.portare) ? d.portare : []).map(x => testo(x, 60)).filter(Boolean))].slice(0, 12),
     digiuno: !!d.digiuno,
     ripeti: RIPETI.some(r => r.mesi === Number(d.ripeti)) ? Number(d.ripeti) : 0,
     esito: testo(d.esito, 2000),
-    domande: (d.domande || []).map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
+    domande: (Array.isArray(d.domande) ? d.domande : []).filter(q => q && typeof q === 'object').map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
       testo: testo(q.testo, 500), fatta: !!q.fatta, risposta: testo(q.risposta, 1000) })).filter(q => q.testo).slice(0, 50),
   };
   if (!out.titolo) out.titolo = nomeTipo(out.tipo);
+  // Giorno originale di un appuntamento che si ripete, solo se la data è stata accorciata a fine mese (LIM-004).
+  const gg = Math.round(Number(d.giorno) || 0), giornoData = out.data ? Number(out.data.slice(8)) : 0;
+  if (out.ripeti && gg > giornoData && gg <= 31 && out.data && giornoData === new Date(+out.data.slice(0, 4), +out.data.slice(5, 7), 0).getDate()) out.giorno = gg;
   return out;
 }
 
@@ -185,8 +192,11 @@ export function domandaEsito(a, adesso = new Date()) {
   const d = inizio(a);
   if (!d || String(a?.esito || '').trim()) return null;
   const sera = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO, 0);
-  let quando = oraValida(a.ora) ? new Date(Math.max(sera.getTime(), d.getTime() + 3 * 3600000)) : sera;
-  if (quando > new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO_MAX, 0))
+  // Tra le 20 e le 22 (LIM-008: prima una visita alle 19:01 saltava alla mattina dopo); la mattina dopo
+  // solo se alle 22 la visita sarebbe iniziata da meno di un'ora.
+  const max = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO_MAX, 0);
+  let quando = oraValida(a.ora) ? new Date(Math.min(max.getTime(), Math.max(sera.getTime(), d.getTime() + 3 * 3600000))) : sera;
+  if (oraValida(a.ora) && quando.getTime() < d.getTime() + 3600000)
     quando = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, ORA_ESITO_MATTINA, 0);
   return quando > adesso ? quando : null;
 }

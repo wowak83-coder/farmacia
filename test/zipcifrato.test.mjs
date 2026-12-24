@@ -17,7 +17,7 @@ test('voce AE-2: andata e ritorno, password sbagliata, file alterato', async () 
   assert.deepEqual(await decifraVoce(v, 'password-lunga'), dati);
   await assert.rejects(decifraVoce(v, 'altra'), e => e.code === 'password');
   v[30] ^= 1;
-  await assert.rejects(decifraVoce(v, 'password-lunga'), e => e.code === 'password');
+  await assert.rejects(decifraVoce(v, 'password-lunga'), e => e.code === 'danneggiato');
 });
 
 test('ZIP protetto: nomi nascosti, si legge solo con la password', async () => {

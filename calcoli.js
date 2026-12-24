@@ -82,15 +82,14 @@ function unitaGiorno(t, m, giorno) {
 }
 
 // ---- SCORTE ----
-// Stessa logica di prima (date UTC come nel calcolo originale), ma con i dati passati come argomenti.
-function isoUtc(d) { return d.toISOString().split('T')[0]; }
+// Date locali (LIM-031): con UTC tra mezzanotte e le 2 una terapia finita ieri contava ancora.
 function terapiaInCorso(t, oggiStr) {
   if (!t.attiva || t.archiviata) return false;
   if (!t.cronica && t.fine && t.fine < oggiStr) return false;
   return true;
 }
 export function consumoGiornaliero(medId, terapie, adesso = new Date()) {
-  const oggi = isoUtc(adesso);
+  const oggi = isoLocale(adesso);
   let tot = 0;
   terapie.forEach(t => {
     if (!terapiaInCorso(t, oggi)) return;
@@ -220,7 +219,7 @@ export function scorteBasseAlBisogno(med, terapie, adesso = new Date()) {
   if (s === null) return false;
   let soglia = 0;
   for (const t of terapie || []) {
-    if (!terapiaInCorso(t, isoUtc(adesso))) continue;
+    if (!terapiaInCorso(t, isoLocale(adesso))) continue;
     for (const m of t.medicinali || []) if (m.medId === med.id && m.bisogno)
       soglia = Math.max(soglia, (parseFloat(m.posQxDose) || 1) * (maxGiornoDi(m) || 1));
   }

@@ -177,13 +177,15 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
             guard SveglieDosi.permesso() == "concesso" else { call.resolve(["programmate": 0]); return }
             SveglieDosi.cancella(tranneAttive: true)
             var n = 0
+            var fatte: [Double] = []   // orari (ms) delle sveglie riuscite: le altre dosi avranno la notifica
             for (quando, dati) in sveglie where quando > Date() {
                 do {
                     try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti)
                     n += 1
+                    fatte.append((quando.timeIntervalSince1970 * 1000).rounded())
                 } catch { print("Sveglia non programmata: \(error)") }
             }
-            call.resolve(["programmate": n])
+            call.resolve(["programmate": n, "fatte": fatte])
         }
     }
 

@@ -3,6 +3,7 @@
 // Gratis per tutti. Funzioni senza Firebase, così si provano con "npm test".
 
 import { volteAlGiorno, maxGiornoDi } from './calcoli.js';
+import { normalizza as normalizzaAppuntamento } from './agenda.js';
 import { cifraVoce, decifraVoce, EXTRA_AES } from './zipcifrato.js';
 
 // Riga "Farmaci e dosi" del CSV: al bisogno, a scalare (fase per fase) o a orari fissi.
@@ -84,7 +85,9 @@ export async function creaZipProtetto(file, password, data = new Date()) {
 export function csv(righe, colonne) {
   const cella = v => {
     const s = v == null ? '' : Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
-    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    // Una cella che inizia con = + - @ (o tab/a capo) diventerebbe una formula in Excel (LIM-071): apostrofo davanti.
+    const t = typeof v !== 'number' && /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+    return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   return '﻿' + [colonne.map(c => c[1]).join(';'), ...righe.map(r => colonne.map(c => cella(r[c[0]])).join(';'))].join('\r\n') + '\r\n';
 }
@@ -244,10 +247,20 @@ export function leggiEsportazione(mappa) {
   let j;
   try { j = JSON.parse(new TextDecoder().decode(mappa.get(nomeJson))); } catch { throw new Error('cerottino-dati.json non è leggibile'); }
   if (j?.formato !== 'cerottino-esportazione') throw new Error('il file non è un\'esportazione di Cerottino');
-  if (!(j.versione >= 1 && j.versione <= 1)) throw new Error('esportazione di una versione più nuova: aggiorna l\'app');
+  if (Number(j.versione) > 1) throw new Error('esportazione di una versione più nuova: aggiorna l\'app');
+  if (Number(j.versione) !== 1) throw new Error('versione del file non riconosciuta: scegli lo ZIP creato da "Esporta tutti i miei dati"');
   const profili = (Array.isArray(j.profili) ? j.profili : []).map(p => {
     const { medicinali = [], terapie = [], documenti = [], appuntamenti = [], ...profilo } = p || {};
-    return { profilo, medicinali: lista(medicinali), terapie: lista(terapie), documenti: lista(documenti), appuntamenti: lista(appuntamenti) };
+    // Un file modificato a mano non deve rompere l'app (LIM-067): terapie senza createdAt sparirebbero
+    // dall'elenco (ordinato per createdAt), appuntamenti con campi strani bloccherebbero l'Agenda.
+    const ora = Date.now();
+    return { profilo, medicinali: lista(medicinali),
+      terapie: lista(terapie).map(t => Number.isFinite(t.createdAt) || t.createdAt?.seconds ? t : { ...t, createdAt: ora }),
+      documenti: lista(documenti),
+      appuntamenti: lista(appuntamenti).map(a => {
+        const n = normalizzaAppuntamento(a);
+        return n.data ? { ...n, id: a.id, createdAt: Number.isFinite(a.createdAt) ? a.createdAt : ora, updatedAt: ora } : null;
+      }).filter(Boolean) };
   }).filter(p => typeof p.profilo.nome === 'string' && p.profilo.nome.trim());
   const nuovo = profili.some(p => p.documenti.some(d => (d.allegati || []).some(a => a?.file)));
   const elenco = nomiAllegati(profili, nuovo ? null : n => mappa.has(radice + n));

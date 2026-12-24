@@ -65,7 +65,7 @@ export async function decifraVoce(voce, password) {
   const k = await chiavi(password, voce.subarray(0, 16));
   if (k.verifica[0] !== voce[16] || k.verifica[1] !== voce[17]) throw Object.assign(new Error('password sbagliata'), { code: 'password' });
   const cifrato = voce.subarray(18, voce.length - 10), atteso = await firma(k.hmac, cifrato), firmato = voce.subarray(voce.length - 10);
-  if (atteso.some((x, i) => x !== firmato[i])) throw Object.assign(new Error('password sbagliata o file alterato'), { code: 'password' });
+  if (atteso.some((x, i) => x !== firmato[i])) throw Object.assign(new Error('file danneggiato'), { code: 'danneggiato' });
   return await ctr(k.aes, cifrato);
 }
 

@@ -119,3 +119,11 @@ test('campi di un documento: scheletro in chiaro, il resto in cif', async () => 
   // un campo in chiaro scritto da altri non sovrascrive quello cifrato
   assert.equal((await K.decifraCampi(k, { ...c, nome: 'falso' })).nome, 'Farmaco A');
 });
+
+test('passphrase: gli spazi all\'inizio e alla fine non contano (LIM-058)', async () => {
+  const K = await import('../cripto.js');
+  const { cassaforte } = await K.creaCassaforte('  cavallo batteria graffetta corretta  ', { iterazioni: 100000 });
+  assert.ok(await K.apriConPassphrase(cassaforte, 'cavallo batteria graffetta corretta'));
+  assert.ok(await K.apriConPassphrase(cassaforte, '  cavallo batteria graffetta corretta  '));
+  await assert.rejects(K.apriConPassphrase(cassaforte, 'cavallo batteria graffetta'));
+});

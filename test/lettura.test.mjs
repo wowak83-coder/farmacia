@@ -80,3 +80,26 @@ test('referto senza la parola "referto": basta il nome dell\'esame', () => {
   const d = leggiDocumento('U.O. Radiologia\nData esame: 10/12/2026\nECOGRAFIA ADDOME SUPERIORE\nIl medico refertante Dott. Luigi Bianchi', oggi);
   assert.deepEqual([d.tipo, d.titolo], ['referto', 'Ecografia addome superiore']);
 });
+
+test('casi limite del test del 24/12', () => {
+  // AIT-02: titolo senza "è confermata", luogo senza il medico
+  const a = leggiAppuntamento('Gentile utente, la prenotazione per VISITA CARDIOLOGICA è confermata per il 15/01/2027 alle ore 9:40 presso Poliambulatorio Centro, Via Garibaldi 12, ambulatorio Dott. Paolo Rossi. Grazie', oggi);
+  assert.equal(a.titolo, 'Visita cardiologica');
+  assert.equal(a.luogo, 'Poliambulatorio Centro, Via Garibaldi 12');
+  assert.equal(a.medico, 'Dott. Paolo Rossi');
+  // AIT-04: nome dell'esame dopo l'etichetta
+  assert.equal(leggiDocumento('Laboratorio Analisi\nData: 15/11/2026\nEsame: Emocromo completo\nEmoglobina 14', oggi).titolo, 'Emocromo completo');
+  // LIM-016: data di nascita e anno a 2 cifre lontano
+  assert.equal(leggiAppuntamento('Paziente nato il 03/05/48. Visita oculistica', oggi).data, '');
+  assert.equal(leggiAppuntamento('Visita oculistica il 03/05/48', oggi).data, '');
+  // LIM-017: ora d'invio dell'SMS
+  assert.equal(leggiAppuntamento('SMS inviato alle 08:12. Visita dermatologica il 20/01/2027 ore 10:30', oggi).ora, '10:30');
+  // LIM-018: niente medici inventati da DR... e PROF...
+  assert.equal(leggiAppuntamento('DRENAGGIO LINFATICO il 20/01/2027', oggi).medico, '');
+  assert.equal(leggiDocumento('PROFILO LIPIDICO\nColesterolo 180\nData 01/12/2026', oggi).medico, '');
+  // LIM-019: 29/02 senza anno va al prossimo anno bisestile
+  assert.deepEqual(trovaDate('il 29/02', new Date(2027, 0, 10)).map(x => x.data), ['2028-02-29']);
+  // LIM-022 e LIM-023: date incomplete o numeri di versione
+  assert.deepEqual(trovaDate('12/01/202', oggi), []);
+  assert.deepEqual(trovaDate('versione 2.1.10 del programma', oggi), []);
+});

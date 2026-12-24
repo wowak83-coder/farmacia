@@ -52,3 +52,25 @@ test('BUG-47: la copia e l\'importazione non portano i familiari del profilo', (
   const json = file.find(f => f.nome === 'cerottino-dati.json').dati;
   assert.equal(/membri|Bea|ABCD2345/.test(json), false);
 });
+
+test('CSV: le formule non partono in Excel (LIM-071)', async () => {
+  const { csv } = await import('../esporta.js');
+  const out = csv([{ a: '=HYPERLINK("x")', b: '+39 333', c: -2, d: '@SUM(A1)' }], [['a', 'A'], ['b', 'B'], ['c', 'C'], ['d', 'D']]);
+  const riga = out.split('\r\n')[1];
+  assert.equal(riga, `"'=HYPERLINK(""x"")";'+39 333;-2;'@SUM(A1)`);
+});
+
+test('import: file modificato a mano non rompe terapie e agenda (LIM-067)', async () => {
+  const { leggiEsportazione } = await import('../esporta.js');
+  const j = { formato: 'cerottino-esportazione', versione: 1, profili: [{ nome: 'Io',
+    terapie: [{ id: 't1', nome: 'X' }],
+    appuntamenti: [{ id: 'a1', data: '2027-01-10', ora: '25:00', domande: 'una stringa' }, { id: 'a2', data: 'boh' }] }] };
+  const mappa = new Map([['cerottino-dati.json', new TextEncoder().encode(JSON.stringify(j))]]);
+  const e = leggiEsportazione(mappa);
+  assert.ok(Number.isFinite(e.profili[0].terapie[0].createdAt));
+  assert.equal(e.profili[0].appuntamenti.length, 1);
+  assert.equal(e.profili[0].appuntamenti[0].ora, '');
+  assert.deepEqual(e.profili[0].appuntamenti[0].domande, []);
+  const v0 = new Map([['cerottino-dati.json', new TextEncoder().encode(JSON.stringify({ ...j, versione: 0 }))]]);
+  assert.throws(() => leggiEsportazione(v0), /non riconosciuta/);
+});

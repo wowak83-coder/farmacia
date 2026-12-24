@@ -196,11 +196,11 @@ export function correggiOcr(s) {
 export function dataDaTesto(s, conParola = false) {
   s = correggiOcr(s);
   let m;
-  if ((m = s.match(/(?<!\d)(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4}|\d{2})(?!\d)/))) return meseAnno(m[2], m[3]);
-  if ((m = s.match(/(?<!\d)(20[1-4]\d)\s*[\/\-. ]\s*(\d{1,2})(?!\d)/))) return meseAnno(m[2], m[1]);
-  if ((m = s.match(/(?<!\d)(\d{1,2})\s*[\/\-. ]\s*(20[1-4]\d)(?!\d)/))) return meseAnno(m[1], m[2]);
+  if ((m = s.match(/(?:^|\D)(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4}|\d{2})(?!\d)/))) return meseAnno(m[2], m[3]);
+  if ((m = s.match(/(?:^|\D)(20[1-4]\d)\s*[\/\-. ]\s*(\d{1,2})(?!\d)/))) return meseAnno(m[2], m[1]);
+  if ((m = s.match(/(?:^|\D)(\d{1,2})\s*[\/\-. ]\s*(20[1-4]\d)(?!\d)/))) return meseAnno(m[1], m[2]);
   if ((m = s.match(/(GEN|JAN|FEB|MAR|APR|MAG|MAY|GIU|JUN|LUG|JUL|AGO|AUG|SET|SEP|OTT|OCT|NOV|DIC|DEC)[A-Z]*\.?\s*[\/\-. ]?\s*(20\d{2}|\d{2})(?!\d)/))) return meseAnno(MESI[m[1]], m[2]);
-  if ((m = s.match(/(?<!\d)(\d{1,2})\s*[\/\-.]\s*(\d{2})(?!\d)/))) return meseAnno(m[1], m[2]);
+  if ((m = s.match(/(?:^|\D)(\d{1,2})\s*[\/\-.]\s*(\d{2})(?!\d)/))) return meseAnno(m[1], m[2]);
   if (conParola) {
     if ((m = s.match(/^\W*(\d{1,2})\s+(\d{2})(?!\d)/))) return meseAnno(m[1], m[2]);            // SCAD 03 27
     if ((m = s.match(/^\W*(0[1-9]|1[0-2])(20[1-4]\d)(?!\d)/))) return meseAnno(m[1], m[2]);      // SCAD 032027
@@ -227,7 +227,7 @@ export function scadenzaDaTesti(testi) {
     const c = correggiOcr(r);
     // riga corta con solo la data ("10 2027", "03/27"), oppure una data con l'anno a 4 cifre ovunque nella riga
     if (/^[\s\d\/\-.A-Z]{4,14}$/.test(r) && /\d{2}/.test(c)) { const d = dataDaTesto(r); if (d) { date.push(d); continue; } }
-    const m = c.match(/(?<!\d)(\d{1,2})\s*[\/\-.]\s*(20[1-4]\d)(?!\d)|(?<!\d)(20[1-4]\d)\s*[\/\-.]\s*(\d{1,2})(?!\d)/);
+    const m = c.match(/(?:^|\D)(\d{1,2})\s*[\/\-.]\s*(20[1-4]\d)(?!\d)|(?:^|\D)(20[1-4]\d)\s*[\/\-.]\s*(\d{1,2})(?!\d)/);
     if (m) { const d = m[1] ? meseAnno(m[1], m[2]) : meseAnno(m[4], m[3]); if (d) date.push(d); }
   }
   return date.length ? date.sort().pop() : '';
