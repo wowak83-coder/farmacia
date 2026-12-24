@@ -2,15 +2,83 @@
 //  - uso umano: open data AIFA (CC BY 4.0), file catalogo/aifa.json  -> npm run catalogo
 //  - uso veterinario: open data del Ministero della Salute (IODL 2.0), file catalogo/vet.json -> npm run catalogo:vet
 // I file vengono scaricati solo la prima volta che servono e poi restano in memoria.
+// Nelle app i file sono inclusi; una volta alla settimana l'app controlla sul sito se c'è un catalogo più
+// nuovo (aggiornato ogni mese da GitHub) e lo salva sul telefono (IndexedDB): vedi aggiornaCatalogoRemoto.
 
 let catalogo = null, caricamento = null;
 let perAic = null;      // codice AIC -> [farmaco, codConfezione, descrizione]
 let gruppi = null;      // farmaci con lo stesso nome e principio attivo (es. importazioni parallele) uniti
 let perGtin = null;     // GTIN (14 cifre) -> codice AIC, solo veterinari (i farmaci umani non lo pubblicano)
 let versioneVet = '';
+let sospesi = new Set(); // AIC delle confezioni sospese da AIFA
 
-const scarica = nome => fetch(new URL('catalogo/' + nome, document.baseURI))
+const scaricaIncluso = nome => fetch(new URL('catalogo/' + nome, document.baseURI))
   .then(r => { if (!r.ok) throw new Error('Catalogo non disponibile'); return r.json(); });
+
+// ---- Catalogo più recente salvato sul telefono (solo app) ----
+export const SITO_CATALOGO = 'https://www.cerottino.it/catalogo/';
+const nativo = () => !!globalThis.window?.Capacitor?.isNativePlatform?.();
+function db() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open('cerottino-catalogo', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('file');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+}
+async function idb(modo, fn) {
+  const d = await db();
+  try {
+    return await new Promise((ok, ko) => {
+      const tx = d.transaction('file', modo); const st = tx.objectStore('file');
+      const r = fn(st); tx.oncomplete = () => ok(r?.result); tx.onerror = () => ko(tx.error);
+    });
+  } finally { d.close(); }
+}
+const leggiSalvato = nome => idb('readonly', st => st.get(nome)).catch(() => null);
+const salva = (nome, valore) => idb('readwrite', st => st.put(valore, nome));
+
+// Data più recente tra due "AAAA-MM-GG" (stringhe confrontabili).
+export const piuNuovo = (a, b) => String(a || '') > String(b || '');
+
+// Il file incluso nell'app, oppure la copia scaricata dal sito se è più recente.
+async function scarica(nome) {
+  if (!nativo()) return scaricaIncluso(nome);
+  const salvato = await leggiSalvato(nome);
+  if (salvato?.testo) {
+    const inclusi = await scaricaIncluso('versione.json').catch(() => ({}));
+    const chiave = nome.replace('.json', '');
+    if (piuNuovo(salvato.v, inclusi[chiave])) {
+      try { return JSON.parse(salvato.testo); } catch (e) { console.warn('Catalogo salvato illeggibile', e); }
+    }
+  }
+  return scaricaIncluso(nome);
+}
+
+// Controlla sul sito se c'è un catalogo più nuovo di quello in uso e, se sì, lo scarica per il prossimo avvio
+// (o lo usa subito se il catalogo non è ancora stato caricato). Al massimo una volta ogni 7 giorni.
+export async function aggiornaCatalogoRemoto({ forza = false } = {}) {
+  if (!nativo()) return false;     // sul sito ci pensa il service worker
+  const CHIAVE = 'farm_catalogo_controllo';
+  const ultimo = Number(localStorage.getItem(CHIAVE) || 0);
+  if (!forza && Date.now() - ultimo < 7 * 86400000) return false;
+  const remoto = await (await fetch(SITO_CATALOGO + 'versione.json', { cache: 'no-store' })).json();
+  localStorage.setItem(CHIAVE, String(Date.now()));
+  const inclusi = await scaricaIncluso('versione.json').catch(() => ({}));
+  let nuovi = false;
+  for (const chiave of ['aifa', 'vet']) {
+    const salvato = await leggiSalvato(chiave + '.json');
+    const attuale = piuNuovo(salvato?.v, inclusi[chiave]) ? salvato.v : inclusi[chiave];
+    if (!piuNuovo(remoto[chiave], attuale)) continue;
+    const r = await fetch(SITO_CATALOGO + chiave + '.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('Catalogo ' + chiave + ': HTTP ' + r.status);
+    const testo = await r.text();
+    const j = JSON.parse(testo);          // deve essere un catalogo valido prima di salvarlo
+    if (!Array.isArray(j.f) || j.f.length < (chiave === 'aifa' ? 5000 : 500)) throw new Error('Catalogo ' + chiave + ' incompleto');
+    await salva(chiave + '.json', { v: j.v, testo });
+    nuovi = true;
+  }
+  return nuovi;
+}
 
 // Aggiunge i veterinari al catalogo umano: i loro testi vanno in coda alla tabella t, quindi gli indici si spostano.
 function unisciVet(c, vet) {
@@ -31,7 +99,7 @@ export function caricaCatalogo() {
   if (!caricamento) {
     // Se manca il file dei veterinari il catalogo umano funziona lo stesso.
     caricamento = Promise.all([scarica('aifa.json'), scarica('vet.json').catch(() => null)])
-      .then(([c, vet]) => { if (vet) unisciVet(c, vet); catalogo = c; indicizza(); return c; })
+      .then(([c, vet]) => { if (vet) unisciVet(c, vet); catalogo = c; sospesi = new Set(c.s || []); indicizza(); return c; })
       .catch(e => { caricamento = null; throw e; });
   }
   return caricamento;
@@ -76,7 +144,7 @@ function voce(f, codC, descr) {
   const aic = String(f[0]).padStart(6, '0') + String(codC).padStart(3, '0');
   return {
     aic, nome: f[1], principio: f[2], forma: catalogo.t[f[4]] || '', descrizione: descr,
-    omeopatico: f[5] === 1, fornitura: f[6], foglietto: linkFoglietto(f),
+    omeopatico: f[5] === 1, fornitura: f[6], foglietto: linkFoglietto(f), sospeso: sospesi.has(aic),
     veterinario: f[5] === 3, specie: f[5] === 3 ? catalogo.t[f[8]] : '', atc: f[5] === 3 ? f[9] : ''
   };
 }
@@ -84,6 +152,22 @@ function voce(f, codC, descr) {
 export function trovaAic(aic) {
   const x = perAic?.get(aic);
   return x ? voce(...x) : null;
+}
+
+// Stato di una confezione salvata rispetto al catalogo in uso:
+// null = catalogo non ancora caricato o codice mancante, 'autorizzata', 'sospesa' oppure 'assente'
+// (non più nell'elenco: revocata, ritirata o non più in commercio).
+export function statoAic(aic) {
+  if (!perAic || !/^\d{9}$/.test(String(aic || ''))) return null;
+  if (!perAic.has(aic)) return 'assente';
+  return sospesi.has(aic) ? 'sospesa' : 'autorizzata';
+}
+
+// Link al foglietto calcolato dal catalogo in uso (se l'azienda titolare cambia, il link salvato
+// quando si è aggiunto il farmaco non funziona più). Se il catalogo non lo conosce, resta quello salvato.
+export function fogliettoAttuale(salvato, aic) {
+  const v = perAic && aic ? trovaAic(String(aic)) : null;
+  return v?.foglietto || salvato || '';
 }
 
 // Confezione veterinaria dal GTIN del Data Matrix (quando il Ministero lo riporta).

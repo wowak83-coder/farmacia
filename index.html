@@ -1898,7 +1898,7 @@ import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegat
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail,
   linkWithCredential, sendEmailVerification } = fbAuth;
-import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
+import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile, statoAic, fogliettoAttuale, aggiornaCatalogoRemoto } from './catalogo.js';
 import { scansiona, cambiaDiagnostica } from './scanner.js';
 import * as calc from './calcoli.js';
 import * as A from './archivio.js';
@@ -2218,6 +2218,8 @@ async function avviaApp() {
   initAvvisi();
   preparaAzioniNotifiche().then(() => setTimeout(() => { const a = azioniInAttesa; azioniInAttesa = []; a.forEach(azioneNotifica); }, 1500));
   setTimeout(preparaOrologio, 1500);
+  // App: una volta alla settimana controlliamo se sul sito c'è un catalogo AIFA più nuovo.
+  if (isNative) setTimeout(() => aggiornaCatalogoRemoto().catch(e => console.warn('Catalogo:', e)), 8000);
   apriInvitoDaLink();
   requestNotifPerm();
   avviaSpazio();
@@ -2539,6 +2541,7 @@ async function chiudiSessione() {
   localStorage.removeItem(CHIAVE_RIMANDI);
   localStorage.removeItem('farm_codici');
   localStorage.removeItem('farm_blocco');
+  if (isNative) import('./foglietti.js').then(f => f.svuotaFoglietti(Filesystem)).catch(() => {});
   blocco.attivo = false;
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
@@ -3967,6 +3970,18 @@ function renderArmadietto() {
 function aggiornaDettaglioAperto(){ if(document.getElementById('modalDettaglio').style.display==='flex') renderDettaglio(); }
 let dettaglioMedId=null;
 window.apriDettaglio = id => { dettaglioMedId=id; renderDettaglio(); openModal('modalDettaglio'); };
+// Avviso se la confezione salvata non è più autorizzata secondo il catalogo AIFA in uso.
+// Il farmaco resta nell'armadietto: è dell'utente, decide lui (o il farmacista) cosa farne.
+function avvisoCatalogo(m){
+  const st=statoAic(m.aic);
+  if(st!=='assente'&&st!=='sospesa') return '';
+  const vet=!!m.veterinario;
+  const quando=fmtDateFull(vet?(versioneCatalogoVet()||versioneCatalogo()):versioneCatalogo());
+  const testo=st==='sospesa'
+    ? `AIFA indica questa confezione come <b>sospesa</b> (catalogo aggiornato al ${esc(quando)}). Prima di usarla chiedi al farmacista o al medico.`
+    : `Questa confezione non è più nell'elenco dei farmaci autorizzati ${vet?'del Ministero della Salute':'AIFA'} (aggiornato al ${esc(quando)}): potrebbe essere stata ritirata, sostituita o non essere più in commercio. Prima di usarla chiedi al farmacista o al medico.`;
+  return `<div class="group" role="note" style="padding:14px 16px;font-size:15px;color:var(--ink);background:#FFF4E5">${testo}</div>`;
+}
 function renderDettaglio(){
   const m=medicinali.find(x=>x.id===dettaglioMedId);
   if(!m){ closeModal('modalDettaglio'); return; }
@@ -3994,11 +4009,16 @@ function renderDettaglio(){
     const cls=g<=3?'crit':g<=sogliaMed(m)?'warn':'';
     stock=`<div class="group" style="padding:14px 16px"><div class="row-between"><span style="font-size:15px;font-weight:600">Scorte</span><span style="font-size:15px;color:var(--muted)">${testoGiorniScorte(g).replace(/^f/,'F')}</span></div><div class="stock-bar"><div class="stock-fill ${cls}" style="width:${pct}%"></div></div></div>`;
   }
+  // Il link al foglietto si ricalcola dal catalogo in uso: se l'azienda titolare è cambiata dopo
+  // l'aggiunta del farmaco, quello salvato allora non funziona più.
+  if(m.aic&&!versioneCatalogo()) caricaCatalogo().then(aggiornaDettaglioAperto).catch(()=>{});
+  const fogl=fogliettoAttuale(m.foglietto,m.aic);
   document.getElementById('detBody').innerHTML=
     `<div class="group">${righe.map(([k,v])=>`<div class="row" style="cursor:default"><span class="row-main">${k}</span>${v}</div>`).join('')}</div>`+
     stock+
     (m.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted)">${esc(m.note)}</div>`:'')+
-    (m.foglietto&&/^https:\/\/api\.aifa\.gov\.it\//.test(m.foglietto)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(m.foglietto)}" target="_blank" rel="noopener" onclick="return apriFoglietto(event,${jsArg(m.foglietto)})"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
+    avvisoCatalogo(m)+
+    (fogl&&/^https:\/\/api\.aifa\.gov\.it\//.test(fogl)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(fogl)}" target="_blank" rel="noopener" onclick="return apriFoglietto(event,${jsArg(fogl)})"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
   const docs=ordinaDocumenti(documenti.filter(d=>(d.medicinaliIds||[]).includes(m.id)));
   document.getElementById('detBody').insertAdjacentHTML('beforeend',
     `<div><div class="section-title" style="margin:0 0 8px">Documenti</div><div class="group">${docs.map(rigaDocumento).join('')}
@@ -4232,7 +4252,14 @@ window.apriFoglietto=async (ev,url)=>{
   ev?.preventDefault?.();
   let fallito=false;
   await mostraNelVisore('Foglietto illustrativo','pdf',async()=>{
-    try{ const { scaricaPdfNativo }=await import('./visorepdf.js'); return await scaricaPdfNativo(url); }
+    try{
+      const { scaricaPdfNativo }=await import('./visorepdf.js');
+      const { apriConCache }=await import('./foglietti.js');
+      const r=await apriConCache(url,scaricaPdfNativo,Filesystem);
+      // Copia salvata in passato perché ora AIFA non risponde: lo diciamo.
+      if(r.salvatoIl) document.getElementById('visoreNome').textContent=`Foglietto (copia del ${fmtDateFull(new Date(r.salvatoIl).toISOString().slice(0,10))})`;
+      return r.bytes;
+    }
     catch(e){ fallito=true; throw e; }
   });
   if(fallito){ chiudiVisore(); window.open(url,'_blank'); }
