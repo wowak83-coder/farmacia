@@ -99,8 +99,20 @@ func testoConto(_ c: ContoGiorno?) -> String {
     return "Oggi \(c.prese) di \(c.previste)"
 }
 
+/// "domani" solo per domani (BUG-51: prima ogni giorno dopo oggi diceva "domani"); poi il giorno della settimana.
+func giornoRelativo(_ giorno: String, oggi: String, lungo: Bool = false) -> String {
+    let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+    guard let g = f.date(from: giorno), let o = f.date(from: oggi) else { return "" }
+    let giorni = Calendar.current.dateComponents([.day], from: o, to: g).day ?? 0
+    if giorni == 0 { return lungo ? "Oggi" : "oggi" }
+    if giorni == 1 { return lungo ? "Domani" : "domani" }
+    let w = DateFormatter(); w.locale = Locale(identifier: "it_IT"); w.dateFormat = lungo ? "EEEE" : "EEE"
+    let t = w.string(from: g)
+    return lungo ? t.prefix(1).uppercased() + t.dropFirst() : t
+}
+
 func testoQuando(_ o: OrarioDose, oggi: String) -> String {
-    o.giorno == oggi ? o.ora : "domani \(o.ora)"
+    o.giorno == oggi ? o.ora : "\(giornoRelativo(o.giorno, oggi: oggi)) \(o.ora)"
 }
 
 func testoDosi(_ o: OrarioDose) -> String {
@@ -119,7 +131,7 @@ struct VistaPiccola: View {
             if m.vuoto {
                 Text("Apri Cerottino per vedere le prossime dosi").font(.footnote).foregroundColor(.secondary)
             } else if let p = m.prossime.first {
-                Text(p.giorno == m.oggi ? "Prossima dose" : "Domani").font(.caption).foregroundColor(.secondary)
+                Text(p.giorno == m.oggi ? "Prossima dose" : giornoRelativo(p.giorno, oggi: m.oggi, lungo: true)).font(.caption).foregroundColor(.secondary)
                 Text(p.ora).font(.system(size: 34, weight: .bold, design: .rounded)).minimumScaleFactor(0.7)
                 Text(testoDosi(p)).font(.caption).lineLimit(1)
             } else {
@@ -181,7 +193,7 @@ struct VistaRettangolare: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let p = m.prossime.first {
-                Text(p.giorno == m.oggi ? "Prossima dose" : "Domani").font(.caption).widgetAccentable()
+                Text(p.giorno == m.oggi ? "Prossima dose" : giornoRelativo(p.giorno, oggi: m.oggi, lungo: true)).font(.caption).widgetAccentable()
                 Text(p.ora).font(.headline)
             } else {
                 Text("Cerottino").font(.caption).widgetAccentable()

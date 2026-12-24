@@ -6374,7 +6374,19 @@ window.updateFase=(medId,i,campo,v)=>{const f=terapiaForm.selectedMeds[medId]?.f
 window.toggleOrarioFase=(medId,i,o)=>{const f=terapiaForm.selectedMeds[medId]?.fasi?.[i];if(!f)return;
   f.orari=f.orari.includes(o)?f.orari.filter(x=>x!==o):[...f.orari,o];renderTMedDetails();};
 window.setBisognoForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d.bisogno=!!on;renderTMedDetails();};
-window.updateFormField=(medId,field,value)=>{if(terapiaForm.selectedMeds[medId])terapiaForm.selectedMeds[medId][field]=value;};
+window.updateFormField=(medId,field,value)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d[field]=value;
+  // "Volte al giorno" propone subito altrettanti orari (si cambiano o si tolgono uno per uno).
+  if(field==='dosi'&&!d.bisogno&&!d.fasi?.length){const n=Math.min(Math.max(Math.round(value)||0,0),12);if(n&&n!==d.alarms.filter(Boolean).length){d.alarms=orariProposti(d.alarms.filter(Boolean),n);renderTMedDetails();}}};
+// Orari distribuiti tra le 8 e le 20 (1: 08:00; 2: 08 e 20; 3: 08, 14, 20; 5: 08, 11, 14, 17, 20…).
+// Tiene quelli già scelti; se sono troppi toglie gli ultimi aggiunti.
+function orariProposti(attuali,n){
+  if(attuali.length>=n) return attuali.slice(0,n);
+  const passo=n>1?720/(n-1):0, base=Array.from({length:n},(_,i)=>{const m=480+Math.round(i*passo/15)*15;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;});
+  const out=[...attuali];
+  for(const o of base){ if(out.length>=n) break; if(!out.includes(o)) out.push(o); }
+  while(out.length<n) out.push(orarioLibero(out));
+  return out.sort();
+}
 window.updateFormAlarm=(medId,idx,value)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;const prima=d.alarms[idx];d.alarms[idx]=value;
   // Fasi (F-11): l'orario cambiato prende il posto del vecchio solo se il vecchio non c'è più tra gli orari
   // (con due "08:00" se ne cambia uno solo, e l'altro resta scelto nelle fasi).

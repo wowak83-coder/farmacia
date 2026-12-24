@@ -48,7 +48,7 @@ public class WidgetCerottino extends AppWidgetProvider {
                         long quando = o.optLong("quando");
                         if (quando <= adesso) continue;
                         testoProssima = o.optString("ora");
-                        if (!oggi.equals(o.optString("giorno"))) etichetta = "Domani";
+                        if (!oggi.equals(o.optString("giorno"))) etichetta = giornoRelativo(o.optString("giorno"), adesso);
                         JSONArray nomi = o.optJSONArray("nomi");
                         if (nomi != null && nomi.length() > 0) {
                             StringBuilder b = new StringBuilder();
@@ -101,6 +101,23 @@ public class WidgetCerottino extends AppWidgetProvider {
     @Override
     public void onDisabled(Context c) {
         programma(c, 0);
+    }
+
+    /** "Domani" solo per domani (BUG-51), poi il giorno della settimana ("Sabato"). */
+    private static String giornoRelativo(String giorno, long adesso) {
+        Calendar k = Calendar.getInstance();
+        k.setTimeInMillis(adesso);
+        k.add(Calendar.DAY_OF_MONTH, 1);
+        if (giorno.equals(giorno(k.getTimeInMillis()))) return "Domani";
+        try {
+            String[] p = giorno.split("-");
+            Calendar g = Calendar.getInstance();
+            g.set(Integer.parseInt(p[0]), Integer.parseInt(p[1]) - 1, Integer.parseInt(p[2]));
+            String t = g.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.ITALIAN);
+            return t == null ? "Prossima dose" : t.substring(0, 1).toUpperCase(Locale.ITALIAN) + t.substring(1);
+        } catch (RuntimeException e) {
+            return "Prossima dose";
+        }
     }
 
     private static String giorno(long ms) {
