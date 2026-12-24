@@ -1340,7 +1340,10 @@ function scrivi(p) {
   const attesa = navigator.onLine === false ? 0 : 8000;
   let finito = false;
   scrittureInAttesa++;
-  p.then(() => { finito = true; }, e => { finito = true; console.error('Scrittura:', e); }).finally(() => { scrittureInAttesa--; });
+  p.then(() => { finito = true; }, e => { finito = true; console.error('Scrittura:', e); }).finally(() => {
+    scrittureInAttesa--;
+    if (!scrittureInAttesa && document.getElementById('dbStatusText')?.textContent === 'Da sincronizzare') setStatus('connected', 'Sincronizzato');
+  });
   return Promise.race([p, new Promise(ok => setTimeout(() => {
     if (!finito && Date.now() - avvisoCodaMostrato > 5000) {
       avvisoCodaMostrato = Date.now();
@@ -1467,7 +1470,11 @@ window.sbloccaProtezione = async () => {
   err.textContent = '';
   const valore = document.getElementById(modoSbloccoAttuale === 'pass' ? 'sblPass' : 'sblRec').value;
   if (!valore.trim()) { err.textContent = modoSbloccoAttuale === 'pass' ? 'Scrivi la passphrase.' : 'Scrivi la chiave di recupero.'; return; }
-  if (modoSbloccoAttuale === 'rec' && !K.normalizzaRecupero(valore)) { err.textContent = String(valore).replace(/[\s-]/g, '').length !== 24 ? 'La chiave di recupero ha 24 caratteri, a gruppi di 4.' : 'Controlla i caratteri: nella chiave non ci sono 0, O, 1, I, L e U.'; return; }
+  if (modoSbloccoAttuale === 'rec' && !K.normalizzaRecupero(valore)) { const pulita = String(valore).replace(/[\s-]/g, '').toUpperCase();
+    // Prima i caratteri che nella chiave non ci sono (LIM-062), poi la lunghezza.
+    err.textContent = /[01OILU]/.test(pulita) ? 'Controlla i caratteri: nella chiave non ci sono 0, O, 1, I, L e U.'
+      : /[^0-9A-Z]/.test(pulita) ? 'La chiave di recupero ha solo lettere e numeri.'
+      : `La chiave di recupero ha 24 caratteri: ne hai scritti ${pulita.length}.`; return; }
   btn.disabled = true; btn.textContent = 'Controllo…';
   try {
     const k = modoSbloccoAttuale === 'pass' ? await K.apriConPassphrase(prot.cassaforte, valore) : await K.apriConRecupero(prot.cassaforte, valore);
@@ -4308,15 +4315,18 @@ window.aggiungiACalendario = async appId => {
 // Salvataggio sempre del documento intero (con la protezione si riscrive tutto `cif`).
 // Un appuntamento nuovo si scrive intero; uno esistente solo nei campi cambiati, così una spunta o un
 // esito scritti su un altro telefono (o offline) non vengono cancellati da questa modifica (LIM-011).
-async function scriviAppuntamento(id, dati, createdAt) {
+// base: l'appuntamento com'era quando si è aperto il modulo. Si scrivono solo i campi cambiati rispetto a lì,
+// così le modifiche fatte nel frattempo da un familiare restano (LIM-011); le domande si uniscono una per una.
+async function scriviAppuntamento(id, dati, createdAt, base) {
   const ref = id ? doc(appCol(), id) : doc(appCol());
   const nuovi = AG.normalizza(dati);
   const prima = id ? appuntamenti.find(x => x.id === id) : null;
   if (!prima) { await setDoc(ref, { ...nuovi, createdAt: createdAt || Date.now(), updatedAt: Date.now() }); return ref.id; }
-  const vecchi = AG.normalizza(prima);
+  const vecchi = AG.normalizza(base || prima);
   const cambi = {};
   for (const k of new Set([...Object.keys(nuovi), ...Object.keys(vecchi)]))
     if (JSON.stringify(nuovi[k]) !== JSON.stringify(vecchi[k])) cambi[k] = k in nuovi ? nuovi[k] : deleteField();
+  if (cambi.domande && base) cambi.domande = AG.unisciDomande(vecchi.domande, nuovi.domande, AG.normalizza(prima).domande);
   if (Object.keys(cambi).length) await updateDoc(ref, { ...cambi, updatedAt: Date.now() });
   return ref.id;
 }
@@ -4352,7 +4362,7 @@ window.fissaProssimo = id => {
 };
 // --- Modulo ---
 function compilaModuloApp(a, preset = {}) {
-  appForm = { id: a?.id || null, createdAt: a?.createdAt || null, esito: a?.esito || '', giorno: a?.giorno || 0, portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
+  appForm = { id: a?.id || null, base: a ? JSON.parse(JSON.stringify(a)) : null, createdAt: a?.createdAt || null, esito: a?.esito || '', giorno: a?.giorno || 0, portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
     domande: (a?.domande || []).map(q => ({ ...q })), riportate: !!(a?.domande || []).length };
   document.getElementById('appFormTitolo').textContent = appForm.id ? 'Modifica appuntamento' : 'Nuovo appuntamento';
   document.getElementById('appLeggiBtn').style.display = appForm.id ? 'none' : '';
@@ -4429,7 +4439,7 @@ window.salvaAppuntamento = async () => {
   salvataggioApp = true; const btn = document.getElementById('appSalva'); btn.disabled = true;
   try {
     const nuovo = !appForm.id;
-    const id = await scriviAppuntamento(appForm.id, dati, appForm.createdAt);
+    const id = await scriviAppuntamento(appForm.id, dati, appForm.createdAt, appForm.base);
     closeModal('modalApp');
     showToast(nuovo ? 'Appuntamento salvato' : 'Appuntamento aggiornato');
     if (nuovo && isNative) requestNotifPerm();
@@ -4548,7 +4558,8 @@ function esc(v){ return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 function jsArg(v){ return esc(JSON.stringify(v??'')); }
 // Il colore del profilo finisce in uno style: accettiamo solo #RRGGBB.
 function safeColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'')?c:COLORS[0]; }
-function setStatus(cls,txt){ const el=document.getElementById('dbStatus');el.className='db-status '+cls;document.getElementById('dbStatusText').textContent=txt; }
+// "Sincronizzato" solo se non ci sono modifiche ancora da inviare (LIM-074: offline restava "Sincronizzato").
+function setStatus(cls,txt){ if(txt==='Sincronizzato'&&scrittureInAttesa>0){cls='syncing';txt='Da sincronizzare';} const el=document.getElementById('dbStatus');el.className='db-status '+cls;document.getElementById('dbStatusText').textContent=txt; }
 function showToast(msg){ if(Date.now()-bloccoLetturaIl<1500) return; mostraToast(msg); }
 function mostraToast(msg){ const t=document.getElementById('syncToast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200); }
 // Un farmaco con scadenza "01/2027" si può usare per tutto gennaio: scade alla mezzanotte del 1° febbraio.

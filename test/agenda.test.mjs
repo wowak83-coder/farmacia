@@ -147,3 +147,13 @@ test('promemoria e "com\'è andata" ai bordi (LIM-001, LIM-008)', () => {
   assert.equal(G.domandaEsito({ data: '2027-03-10', ora: '21:30' }, adesso).getHours(), 9);
   assert.equal(G.domandaEsito({ data: '2027-03-10', ora: '10:00' }, adesso).getHours(), 20);
 });
+
+test('domande cambiate da due persone insieme (LIM-011)', () => {
+  const q = (id, testo, fatta = false) => ({ id, testo, fatta, risposta: '' });
+  const base = [q('a', 'Uno'), q('b', 'Due')];
+  const attuali = [q('a', 'Uno', true), q('b', 'Due'), q('c', 'Di A')];   // A ha spuntato a e aggiunto c
+  // B non ha toccato le domande: restano quelle di A
+  assert.deepEqual(G.unisciDomande(base, base, attuali), attuali);
+  // B ha tolto b e aggiunto d
+  assert.deepEqual(G.unisciDomande(base, [q('a', 'Uno'), q('d', 'Di B')], attuali).map(x => x.id + x.fatta), ['atrue', 'cfalse', 'dfalse']);
+});
