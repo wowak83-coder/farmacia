@@ -70,13 +70,15 @@ export function promemoria(a, adesso = new Date()) {
 
 // Testo della notifica. Anonimo di base (compare a telefono bloccato); con i dettagli il titolo e l'ora.
 export function testoPromemoria(a, tipo, { dettagli = false, profilo = '' } = {}) {
-  const quando = tipo === 'vigilia' ? 'domani' : 'oggi';
+  // "2 ore prima" di un appuntamento tra mezzanotte e le 2 suona il giorno prima (LIM-001): lì è "tra 2 ore".
+  const notte = tipo === 'prima' && oraValida(a.ora) && Number(a.ora.slice(0, 2)) < ORE_PRIMA;
+  const quando = tipo === 'vigilia' ? 'domani' : notte ? `tra ${ORE_PRIMA} ore` : 'oggi';
   if (!dettagli) return {
     title: 'Cerottino',
     body: `Hai un appuntamento ${quando}.` + (tipo === 'vigilia' && a.digiuno ? ' Ricorda il digiuno.' : ''),
   };
   const titolo = (a.titolo || nomeTipo(a.tipo)) + (profilo ? ` · ${profilo}` : '');
-  const parti = [`${quando === 'domani' ? 'Domani' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
+  const parti = [`${quando === 'domani' ? 'Domani' : notte ? 'Stanotte' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
   if (a.luogo) parti.push(a.luogo);
   let body = parti.join(', ') + '.';
   if (tipo === 'vigilia' && a.digiuno) body += ' Ricorda il digiuno.';
@@ -190,8 +192,11 @@ export function domandaEsito(a, adesso = new Date()) {
   const d = inizio(a);
   if (!d || String(a?.esito || '').trim()) return null;
   const sera = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO, 0);
-  let quando = oraValida(a.ora) ? new Date(Math.max(sera.getTime(), d.getTime() + 3 * 3600000)) : sera;
-  if (quando > new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO_MAX, 0))
+  // Tra le 20 e le 22 (LIM-008: prima una visita alle 19:01 saltava alla mattina dopo); la mattina dopo
+  // solo se alle 22 la visita sarebbe iniziata da meno di un'ora.
+  const max = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO_MAX, 0);
+  let quando = oraValida(a.ora) ? new Date(Math.min(max.getTime(), Math.max(sera.getTime(), d.getTime() + 3 * 3600000))) : sera;
+  if (oraValida(a.ora) && quando.getTime() < d.getTime() + 3600000)
     quando = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, ORA_ESITO_MATTINA, 0);
   return quando > adesso ? quando : null;
 }

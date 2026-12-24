@@ -103,7 +103,7 @@ test('"com\'è andata?" la sera della visita', () => {
   const a = { data: '2026-12-22', ora: '10:00' };
   assert.equal(+G.domandaEsito(a, adesso), +new Date(2026, 11, 22, 20, 0));
   assert.equal(+G.domandaEsito({ data: '2026-12-22', ora: '18:30' }, adesso), +new Date(2026, 11, 22, 21, 30));
-  assert.equal(+G.domandaEsito({ data: '2026-12-22', ora: '19:30' }, adesso), +new Date(2026, 11, 23, 9, 0));
+  assert.equal(+G.domandaEsito({ data: '2026-12-22', ora: '19:30' }, adesso), +new Date(2026, 11, 22, 22, 0));
   assert.equal(+G.domandaEsito({ data: '2026-12-23' }, adesso), +new Date(2026, 11, 23, 20, 0));
   assert.equal(G.domandaEsito({ ...a, esito: 'fatto' }, adesso), null);
   assert.equal(G.domandaEsito({ data: '2026-12-21' }, adesso), null);
@@ -135,4 +135,15 @@ test('ripeti ogni mese dal 31: 28/02 e poi di nuovo 31/03 (LIM-004)', async () =
   // giorno tenuto solo se la data è stata accorciata a fine mese
   assert.equal(AG.normalizza({ titolo: 'x', data: '2027-02-15', ripeti: 1, giorno: 31 }).giorno, undefined);
   assert.equal(AG.normalizza({ titolo: 'x', data: '2027-02-28', ripeti: 0, giorno: 31 }).giorno, undefined);
+});
+
+test('promemoria e "com\'è andata" ai bordi (LIM-001, LIM-008)', () => {
+  const a = { data: '2027-03-10', ora: '00:00', titolo: 'Prelievo' };
+  assert.equal(G.testoPromemoria(a, 'prima').body, 'Hai un appuntamento tra 2 ore.');
+  assert.equal(G.testoPromemoria(a, 'prima', { dettagli: true }).body, 'Stanotte alle 00:00.');
+  const adesso = new Date(2027, 2, 1);
+  assert.equal(G.domandaEsito({ data: '2027-03-10', ora: '19:00' }, adesso).getHours(), 22);
+  assert.equal(G.domandaEsito({ data: '2027-03-10', ora: '19:01' }, adesso).getHours(), 22);
+  assert.equal(G.domandaEsito({ data: '2027-03-10', ora: '21:30' }, adesso).getHours(), 9);
+  assert.equal(G.domandaEsito({ data: '2027-03-10', ora: '10:00' }, adesso).getHours(), 20);
 });

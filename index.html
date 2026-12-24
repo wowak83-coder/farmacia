@@ -56,8 +56,9 @@ svg.i.xs{width:16px;height:16px;}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 
 /* TAB BAR */
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--border);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);}
-.nav-btn{flex:1;max-width:240px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0 10px;background:none;border:none;color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--border);display:flex;justify-content:center;padding:0 calc(4px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(4px + env(safe-area-inset-left));}
+/* testo grande (LIM-081): le etichette non toccano i bordi e si stringono invece di uscire */
+.nav-btn{flex:1;min-width:0;max-width:240px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px 10px;letter-spacing:-.01em;overflow:hidden;background:none;border:none;color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;}
 .nav-btn.active{color:var(--accent);}
 
 /* PAGES */
@@ -494,6 +495,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
     <input type="search" id="terCerca" placeholder="Cerca nelle terapie" aria-label="Cerca nelle terapie" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaTerapie()" onkeydown="if(event.key==='Escape'){this.value='';cercaTerapie();this.blur();}"/>
   </div>
+  <div id="avvisoNotifiche" class="group" role="note" style="display:none;padding:14px 16px;font-size:15px;background:#FFF4E5">Le notifiche di Cerottino sono disattivate: i promemoria delle dosi non arriveranno. Attivale in Impostazioni › Cerottino › Notifiche.</div>
   <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
   <div id="aderenzaWrap"></div>
   <div id="listaTerapie" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -3579,12 +3581,22 @@ async function requestNotifPerm() {
       const p = await LocalNotifications.checkPermissions();
       if (p.display === 'prompt' || p.display === 'prompt-with-rationale') await LocalNotifications.requestPermissions();
     } catch (e) { console.error(e); }
+    controllaPermessoNotifiche();
     return;
   }
   if (!('Notification' in window)) return;
   if (Notification.permission === 'default') await Notification.requestPermission();
   riprogrammaNotificheNative();
 }
+// Notifiche negate (LIM-040): in Terapie lo diciamo, altrimenti si scopre solo quando una dose salta.
+async function controllaPermessoNotifiche() {
+  if (!isNative) return;
+  try {
+    const p = await LocalNotifications.checkPermissions();
+    document.getElementById('avvisoNotifiche').style.display = p.display === 'denied' ? '' : 'none';
+  } catch (e) { console.error(e); }
+}
+if (isNative) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') controllaPermessoNotifiche(); });
 // Notifiche anonime: sulla schermata bloccata chiunque può leggerle, quindi di base
 // non mostrano il nome del farmaco né del familiare. Chi vuole i dettagli li attiva in Account
 // (impostazione di questo dispositivo).
@@ -3653,7 +3665,11 @@ async function azioneNotifica(e) {
   if (ex.u && ex.u !== uid) { showToast('Questa notifica era per un altro account'); return; }
   if (e.actionId === 'rimanda') {
     const quando = new Date(Date.now() + MINUTI_RIMANDO * 60000);
-    const nuova = { id: ID_RIMANDO + Math.floor(Date.now() / 1000) % 100, title: n.title || NOTIF_ANONIME.titolo, body: n.body || NOTIF_ANONIME.dose,
+    // Un id libero tra quelli dei rimandi (LIM-038: secondi % 100 poteva sovrascrivere un rimando in attesa).
+    const usati = new Set(await LocalNotifications.getPending().then(r => r.notifications.map(x => x.id)).catch(() => []));
+    let idRimando = ID_RIMANDO + Math.floor(Date.now() / 1000) % 100;
+    for (let i = 0; i < 100 && usati.has(idRimando); i++) idRimando = ID_RIMANDO + (idRimando - ID_RIMANDO + 1) % 100;
+    const nuova = { id: idRimando, title: n.title || NOTIF_ANONIME.titolo, body: n.body || NOTIF_ANONIME.dose,
       schedule: { at: quando, allowWhileIdle: true }, actionTypeId: n.actionTypeId || AZIONI_DOSE, extra: ex };
     try {
       await LocalNotifications.schedule({ notifications: [isAndroid ? perAndroid(nuova, await sveglieEsatteConcesse()) : nuova] });
@@ -3851,7 +3867,9 @@ async function programmaSveglie(gruppi, adesso) {
   if (!isNative || isAndroid || !Sveglia || !svegliaAttiva()) return new Set();
   try {
     const sveglie = creaSveglie(gruppi, adesso, { u: uid });
-    const { programmate } = await Sveglia.programma({ sveglie, titolo: TITOLO_SVEGLIA, minutiRimando: MINUTI_RIMANDO });
+    const { programmate, fatte } = await Sveglia.programma({ sveglie, titolo: TITOLO_SVEGLIA, minutiRimando: MINUTI_RIMANDO });
+    // Se qualche sveglia non va, la notifica arriva solo per quelle dosi (LIM-086: prima per tutte, quindi doppie).
+    if (Array.isArray(fatte)) return new Set(fatte.map(Number));
     return programmate === sveglie.length ? new Set(sveglie.map(s => s.quando)) : new Set();
   } catch (e) {
     if (!/not implemented/i.test(e?.message || '')) console.error('Sveglie:', e);
@@ -3925,7 +3943,12 @@ function riprogrammaNotificheNative() {
             if (!giorno) return;
             const [y, mo, g] = giorno.split('-').map(Number);
             let quando = new Date(y, mo - 1, g, 9, 0);
-            if (quando <= adesso) quando = new Date(adesso.getTime() + 60 * 60 * 1000); // già in soglia: tra un'ora
+            // Già in soglia: alle 9 o alle 18, la prima che viene (LIM-033: "tra un'ora" si spostava a ogni apertura
+            // dell'app e chi la apre spesso non lo riceveva mai).
+            if (quando <= adesso) {
+              const [ay, am, ad] = [adesso.getFullYear(), adesso.getMonth(), adesso.getDate()];
+              quando = [new Date(ay, am, ad, 9), new Date(ay, am, ad, 18), new Date(ay, am, ad + 1, 9)].find(x => x > adesso);
+            }
             const gg = calc.giorniScorte(med, terP, adesso);
             const testo = dettagli ? {
               title: `Chiedi la ricetta per ${med.nome}` + (molti ? ` · ${p.nome}` : ''),
@@ -3984,6 +4007,7 @@ function riprogrammaNotificheNative() {
       await togliRimandiPresi(voci);
       const pending = await LocalNotifications.getPending();
       const daTogliere = pending.notifications.filter(n => !(n.id >= ID_RIMANDO && n.id < ID_RIMANDO + 100));
+      const rimandiInAttesa = pending.notifications.length - daTogliere.length;   // contano nel limite di 64 (LIM-039)
       if (daTogliere.length) {
         await LocalNotifications.cancel({ notifications: daTogliere.map(n => ({ id: n.id })) });
       }
@@ -3992,9 +4016,12 @@ function riprogrammaNotificheNative() {
       const ric = ricette.slice(0, 8).map((n, i) => ({ ...n, id: 1000 + i }));
       // Agenda: i 12 promemoria più vicini (id 1100-1111).
       const app = promApp.sort((x, y) => x.schedule.at - y.schedule.at).slice(0, 12).map((n, i) => ({ ...n, id: 1100 + i }));
+      // Più di 12 appuntamenti in arrivo: dopo l'ultimo programmato, un avviso per aprire l'app (LIM-009).
+      if (promApp.length > 12) app.push({ id: 1112, title: 'Cerottino', body: 'Apri Cerottino per continuare a ricevere i promemoria degli appuntamenti.',
+        schedule: { at: new Date(+app[11].schedule.at + 60 * 1000), allowWhileIdle: true } });
       // e i 4 "com'è andata?" più vicini (id 1120-1123).
       const esiti = promEsito.sort((x, y) => x.schedule.at - y.schedule.at).slice(0, 4).map((n, i) => ({ ...n, id: 1120 + i }));
-      const posti = 64 - ric.length - app.length - esiti.length - 1;
+      const posti = 64 - ric.length - app.length - esiti.length - rimandiInAttesa - 2;
       const dosi = calc.prossimeDosi(voci, adesso, { giorni: 14, max: 400 });
       aggiornaWidget(voci, dosi, adesso, dettagli);
       const dosiNotifiche = [];
@@ -4077,7 +4104,7 @@ function rigaAppuntamento(a, passato) {
     : aperte && !passato ? `<span class="pill pill-gray">${aperte === 1 ? '1 domanda' : aperte + ' domande'}</span>` : '';
   return `<button class="row" onclick="apriAppuntamento(${jsArg(a.id)})">
     <span class="app-data${passato ? ' passato' : ''}">${d ? `<b>${d.getDate()}</b><small>${MESI_BREVI[d.getMonth()]}</small>` : '<b>?</b>'}</span>
-    <span class="row-main"><span class="row-title" style="display:block">${esc(a.titolo || AG.nomeTipo(a.tipo))}</span><span class="row-sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></span>
+    <span class="row-main" style="min-width:0"><span class="row-title" style="display:block;white-space:normal;overflow-wrap:anywhere">${esc(a.titolo || AG.nomeTipo(a.tipo))}</span><span class="row-sub" style="display:block;white-space:normal">${sub}</span></span>
     ${pill}
   </button>`;
 }
@@ -4435,20 +4462,20 @@ function applicaDocumento(r) {
   if (r.data && document.getElementById('docData').value === oggiLocale()) document.getElementById('docData').value = '';
   return compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre]]);
 }
-function esitoLettura(n, r) {
+function esitoLettura(n, r, fonte = 'testo') {
   const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre'].some(k => r[k]);
   return n ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}: controllali prima di salvare.`
     : trovato ? 'I campi che ho letto sono già compilati: svuota quelli che vuoi farmi riscrivere.'
-    : 'Non ho trovato niente da compilare in questo testo.';
+    : `Non ho trovato niente da compilare in questo ${fonte === 'file' ? 'file' : fonte === 'foto' ? 'foto' : 'testo'}.`.replace('questo foto', 'questa foto');
 }
-async function compilaDaTesto(testo) {
+async function compilaDaTesto(testo, fonte = 'testo') {
   const stato = document.getElementById('lgStato');
-  if (!testo.trim()) { stato.textContent = 'Incolla prima un testo.'; return; }
+  if (!testo.trim()) { stato.textContent = fonte === 'foto' ? 'Non ho trovato testo in questa foto.' : 'Incolla prima un testo.'; return; }
   stato.textContent = 'Leggo…';
   const r = await analizzaTesto(testo, leggiPer);
   const n = r ? (leggiPer === 'app' ? applicaAppuntamento(r) : applicaDocumento(r)) : 0;
   if (n) { closeModal('modalLeggi'); showToast(esitoLettura(n)); }
-  else stato.textContent = esitoLettura(0, r);
+  else stato.textContent = esitoLettura(0, r, fonte);
 }
 window.leggiTesto = () => compilaDaTesto(document.getElementById('lgTesto').value);
 window.leggiFoto = async input => {
@@ -4459,7 +4486,7 @@ window.leggiFoto = async input => {
   try {
     const testo = await testoDaBlob(await preparaFoto(f), 'img');
     document.getElementById('lgTesto').value = testo;
-    await compilaDaTesto(testo);
+    await compilaDaTesto(testo, 'foto');
   } catch (e) { console.error(e); stato.textContent = e?.foto ? e.message + '.' : 'Non riesco a leggere questa foto.'; }
 };
 window.compilaDaAllegato = async () => {
@@ -4468,8 +4495,11 @@ window.compilaDaAllegato = async () => {
   const btn = document.getElementById('docLeggiBtn'); btn.disabled = true; const prima = btn.textContent; btn.textContent = 'Leggo…';
   try {
     const blob = a.blob || await (await fetch(await urlAllegato(a))).blob();
-    const r = await analizzaTesto(await testoDaBlob(blob, a.tipo), 'doc');
-    showToast(esitoLettura(r ? applicaDocumento(r) : 0, r));
+    const testo = await testoDaBlob(blob, a.tipo);
+    // PDF senza testo (LIM-027): di solito è una scansione, va letto come foto.
+    if (!String(testo || '').trim()) { showToast(a.tipo === 'pdf' ? 'In questo PDF non c\'è testo da leggere: forse è una scansione' : 'Non ho trovato testo in questo file'); return; }
+    const r = await analizzaTesto(testo, 'doc');
+    showToast(esitoLettura(r ? applicaDocumento(r) : 0, r, 'file'));
   } catch (e) { console.error(e); showToast(e?.foto ? e.message : 'Non riesco a leggere questo file'); }
   finally { btn.disabled = false; btn.textContent = prima; }
 };
@@ -6691,7 +6721,7 @@ window.toggleOrarioFase=(medId,i,o)=>{const f=terapiaForm.selectedMeds[medId]?.f
 window.setBisognoForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d.bisogno=!!on;renderTMedDetails();};
 window.updateFormField=(medId,field,value)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;d[field]=value;
   // "Volte al giorno" propone subito altrettanti orari (si cambiano o si tolgono uno per uno).
-  if(field==='dosi'&&!d.bisogno&&!d.fasi?.length){const n=Math.min(Math.max(Math.round(value)||0,0),12);if(n&&n!==d.alarms.filter(Boolean).length){d.alarms=orariProposti(d.alarms.filter(Boolean),n);renderTMedDetails();}}};
+  if(field==='dosi'&&!d.bisogno&&!d.fasi?.length){const n=Math.min(Math.max(Math.round(value)||0,0),MAX_ORARI);if(Math.round(value)>MAX_ORARI){d.dosi=MAX_ORARI;showToast(`Al massimo ${MAX_ORARI} volte al giorno`);setTimeout(renderTMedDetails);}if(n&&n!==d.alarms.filter(Boolean).length){d.alarms=orariProposti(d.alarms.filter(Boolean),n);renderTMedDetails();}}};
 // Orari distribuiti tra le 8 e le 20 (1: 08:00; 2: 08 e 20; 3: 08, 14, 20; 5: 08, 11, 14, 17, 20…).
 // Tiene quelli già scelti; se sono troppi toglie gli ultimi aggiunti.
 function orariProposti(attuali,n){
@@ -6707,8 +6737,13 @@ window.updateFormAlarm=(medId,idx,value)=>{const d=terapiaForm.selectedMeds[medI
   // (con due "08:00" se ne cambia uno solo, e l'altro resta scelto nelle fasi).
   if(d.fasi?.length&&prima!==value){const resta=d.alarms.includes(prima);d.fasi.forEach(f=>{if(!f.orari.includes(prima))return;if(!resta)f.orari=f.orari.filter(o=>o!==prima);if(!f.orari.includes(value))f.orari.push(value);});renderTMedDetails();}};
 // Un orario nuovo che non c'è ancora (08:00, poi 20:00, 14:00...): due orari uguali confondono le fasi.
-function orarioLibero(lista){return ['08:00','20:00','14:00','12:00','18:00','22:00','10:00','16:00'].find(o=>!lista.includes(o))||'08:00';}
-window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=orarioLibero(d.alarms);d.alarms.push(o);d.dosi=d.alarms.filter(Boolean).length;(d.fasi||[]).forEach(f=>{if(!f.orari.includes(o))f.orari.push(o);});renderTMedDetails();}};
+// Fino a 20 orari al giorno (LIM-029). Oltre i preferiti, il primo orario libero ogni mezz'ora.
+const MAX_ORARI=20;
+function orarioLibero(lista){
+  const tutti=Array.from({length:48},(_,i)=>`${String(Math.floor(i/2)).padStart(2,'0')}:${i%2?'30':'00'}`);
+  return ['08:00','20:00','14:00','12:00','18:00','22:00','10:00','16:00',...tutti.slice(12),...tutti.slice(0,12)].find(o=>!lista.includes(o))||'08:00';
+}
+window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d&&d.alarms.filter(Boolean).length>=MAX_ORARI){showToast(`Al massimo ${MAX_ORARI} orari al giorno`);return;}if(d){const o=orarioLibero(d.alarms);d.alarms.push(o);d.dosi=d.alarms.filter(Boolean).length;(d.fasi||[]).forEach(f=>{if(!f.orari.includes(o))f.orari.push(o);});renderTMedDetails();}};
 window.removeFormAlarm=(medId,idx)=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=d.alarms[idx];d.alarms.splice(idx,1);if(d.alarms.filter(Boolean).length)d.dosi=d.alarms.filter(Boolean).length;if(!d.alarms.includes(o))(d.fasi||[]).forEach(f=>{f.orari=f.orari.filter(x=>x!==o);});renderTMedDetails();}};
 
 window.salvaTerapia = () => unSalvataggio('ter','tSalva',salvaTerapiaOra);
