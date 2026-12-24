@@ -513,7 +513,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div id="listaDocumenti" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
 
-<!-- AGENDA (F-12): visite, esami, vaccini e domande per il medico. In prova: compare solo con agendaAttiva(). -->
+<!-- AGENDA (F-12): visite, esami, vaccini e domande per il medico. Compare con agendaAttiva() (accesa per tutti). -->
 <main class="page" id="pageAgenda">
   <div>
     <h1 class="page-title">Agenda</h1>
@@ -650,6 +650,26 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <!-- MODAL: SCHEDA DI EMERGENZA (modifica) -->
+<!-- MODAL: LIBRETTO DELL'ANIMALE (F-18) -->
+<div class="modal-overlay" id="modalLibretto" style="display:none;z-index:220" onclick="closeModalOutside(event,'modalLibretto')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Libretto">
+    <div class="modal-head"><div class="modal-title" id="libTitolo">Libretto</div><button class="link-btn" onclick="closeModal('modalLibretto')">Chiudi</button></div>
+    <div class="form-col">
+      <div class="field"><label for="libMicrochip">Microchip</label><div style="display:flex;gap:8px"><input type="text" id="libMicrochip" inputmode="numeric" maxlength="20" autocomplete="off" spellcheck="false" placeholder="15 cifre" style="flex:1;min-width:0"/><button type="button" class="btn btn-soft btn-sm" style="height:46px" onclick="salvaMicrochip()">Salva</button></div></div>
+      <div class="section-title" style="margin:6px 0 -4px">Peso</div>
+      <div class="form-row">
+        <div class="field"><label for="libPeso">Peso (kg)</label><input type="text" id="libPeso" inputmode="decimal" maxlength="10" placeholder="Es. 12,4"/></div>
+        <div class="field"><label for="libData">Data</label><input type="date" id="libData"/></div>
+      </div>
+      <button type="button" class="btn btn-primary btn-full" onclick="aggiungiPesoLibretto()">Aggiungi il peso</button>
+      <div id="libGrafico"></div>
+      <div id="libPesi"></div>
+      <p class="note-text" style="margin:0">Il peso serve a te e al veterinario per vedere l'andamento. Le dosi dei farmaci le decide il veterinario.</p>
+      <p class="note-text" style="margin:0;color:var(--danger,#c62828)" id="libErr" role="alert"></p>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalEmergenza" style="display:none;z-index:220" onclick="closeModalOutside(event,'modalEmergenza')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Scheda di emergenza">
     <div class="modal-head"><div class="modal-title">Scheda di emergenza</div><button class="link-btn" onclick="closeModal('modalEmergenza')">Annulla</button></div>
@@ -1118,6 +1138,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="field"><label for="docTipo">Tipo</label><select id="docTipo" onchange="aggiornaCampoNre()"></select></div>
       <div class="field" id="docNreWrap"><label for="docNre">Codice NRE della ricetta elettronica</label><div style="display:flex;gap:8px"><input type="text" id="docNre" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facoltativo, es. 1200A1234567890" style="flex:1;min-width:0"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="scansionaNre()" aria-label="Scansiona il codice NRE"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scansiona</button></div></div>
+      <div class="form-row" id="docRevWrap" style="display:none">
+        <div class="field"><label for="docRevNumero">Numero ricetta (REV)</label><input type="text" id="docRevNumero" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Facoltativo"/></div>
+        <div class="field" style="max-width:120px"><label for="docRevPin">PIN</label><input type="text" id="docRevPin" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false"/></div>
+      </div>
       <div class="field"><label for="docTitolo">Titolo</label><input type="text" id="docTitolo" maxlength="200" placeholder="Es. Esami del sangue, Ricetta Eutirox"/></div>
       <div class="form-row">
         <div class="field"><label for="docData">Data</label><input type="date" id="docData"/></div>
@@ -2032,6 +2056,7 @@ import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as DONA from './dona.js';
 import * as AG from './agenda.js';
+import * as AN from './animali.js';
 import * as LT from './lettura.js';
 import * as K from './cripto.js';
 import * as P from './protezione.js';
@@ -2309,9 +2334,10 @@ function terCol() { return collection(db, profiloPath(), 'terapie'); }
 function docCol() { return collection(db, profiloPath(), 'documenti'); }
 function appCol() { return collection(db, profiloPath(), 'appuntamenti'); }
 
-// Agenda salute (F-12) in rilascio silenzioso: spenta per tutti finché AGENDA_PER_TUTTI resta false.
-// Chi la prova la accende su questo telefono tenendo premuto 10 secondi il titolo "Account" (o con ?agenda=1 sul sito): così non si accende per sbaglio.
-const AGENDA_PER_TUTTI = false;
+// Agenda salute (F-12), integratori (F-17) e lettura di SMS e referti (F-16): accese per tutti dal 24/12.
+// Con AGENDA_PER_TUTTI = false tornerebbero nascoste, visibili solo dove si tengono premuti 10 secondi
+// il titolo "Account" (o con ?agenda=1 sul sito).
+const AGENDA_PER_TUTTI = true;
 function agendaAttiva() { return AGENDA_PER_TUTTI || localStorage.getItem('farm_agenda') === '1'; }
 try { if (new URLSearchParams(location.search).get('agenda') === '1') localStorage.setItem('farm_agenda', '1'); } catch (_) {}
 function mostraAgenda() {
@@ -2480,6 +2506,17 @@ const PASSI_GUIDA=[
     </div>`, html:true },
   { ill:()=>`<div class="guida-ill">${ic('doc')}</div>`, titolo:'Documenti e archivio',
     testo:'Fotografa ricette, referti e certificati, o allega un PDF. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
+  { ill:()=>`<div class="guida-ill">${ic('steth')}</div>`, titolo:'Agenda',
+    testo:()=>`<p>Nella scheda Agenda segni visite, esami e vaccini: data, ora, luogo, cosa portare e se serve il digiuno. Ti ricordiamo l'appuntamento il giorno prima e 2 ore prima${isNative?', e la sera ti chiediamo "Com\'è andata?"':''}.</p>
+    <div class="guida-steps">
+      <div class="step"><span class="step-num">1</span><span>Scrivi le <b>domande per il medico</b> e spuntale durante la visita</span></div>
+      <div class="step"><span class="step-num">2</span><span>Con <b>Compila da SMS o foto</b> incolli il messaggio del CUP${isNative?' o fotografi il foglio':''}: data, ora e luogo si compilano da soli, sul telefono</span></div>
+      <div class="step"><span class="step-num">3</span><span>Dopo la visita collega il referto e, se serve, crea la nuova terapia. In <b>Cronologia</b> ritrovi tutto</span></div>
+    </div>`, html:true },
+  { ill:()=>`<div class="guida-ill">${ic('box')}</div>`, titolo:'Integratori',
+    testo:'Creatina, proteine, vitamine: con + scegli "Aggiungi un integratore" e indica in grammi, misurini o compresse quanto ne prendi. Tocchi "Ho preso" quando capita, o fissi degli orari se vuoi il promemoria. Vedi quanto ne hai preso oggi e quando sta finendo.' },
+  { ill:()=>`<div class="guida-ill">${ic('paw')}</div>`, titolo:'Animali',
+    testo:'Crea un profilo Animale per il tuo cane o gatto: trovi i farmaci veterinari nel catalogo del Ministero. In Contatti c\'è il suo libretto con microchip, peso nel tempo e i prossimi vaccini e antiparassitari, che puoi fissare in Agenda. Nelle ricette salvi numero e PIN della ricetta veterinaria elettronica, da mandare alla farmacia.' },
   { ill:()=>`<div class="guida-ill">${ic('user')}</div>`, titolo:'Condividi con la famiglia',
     testo:()=>`<div class="guida-steps">
       <div class="step"><span class="step-num">1</span><span>Tocca il profilo in alto, la matita accanto a quello da condividere e <b>Invita un familiare</b></span></div>
@@ -3560,7 +3597,7 @@ function startListeners() {
     aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
   if (agendaAttiva()) unsubApp = onSnapshot(appCol(),
-    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireAppuntamento(); }),
+    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireAppuntamento(); if (isAnimale(profiloAttivo())) renderContatti(); }),
     e => console.error('Agenda:', e));
   renderAgenda();
 }
@@ -4314,14 +4351,14 @@ window.fissaProssimo = id => {
   openModal('modalApp');
 };
 // --- Modulo ---
-function compilaModuloApp(a) {
+function compilaModuloApp(a, preset = {}) {
   appForm = { id: a?.id || null, createdAt: a?.createdAt || null, esito: a?.esito || '', giorno: a?.giorno || 0, portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
     domande: (a?.domande || []).map(q => ({ ...q })), riportate: !!(a?.domande || []).length };
   document.getElementById('appFormTitolo').textContent = appForm.id ? 'Modifica appuntamento' : 'Nuovo appuntamento';
   document.getElementById('appLeggiBtn').style.display = appForm.id ? 'none' : '';
-  document.getElementById('appTipo').innerHTML = AG.TIPI_APPUNTAMENTO.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('');
-  document.getElementById('appTipo').value = a?.tipo || 'visita';
-  document.getElementById('appTitolo').value = a?.titolo || '';
+  document.getElementById('appTipo').innerHTML = AG.tipiPer(isAnimale(profiloAttivo()) || a?.tipo === 'antiparassitario').map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('');
+  document.getElementById('appTipo').value = a?.tipo || preset.tipo || 'visita';
+  document.getElementById('appTitolo').value = a?.titolo || preset.titolo || '';
   document.getElementById('appData').value = a?.data || '';
   document.getElementById('appOra').value = a?.ora || '';
   document.getElementById('appLuogo').value = a?.luogo || '';
@@ -4329,7 +4366,7 @@ function compilaModuloApp(a) {
   document.getElementById('appNote').value = a?.note || '';
   document.getElementById('appNuovaDomanda').value = '';
   document.getElementById('appRipeti').innerHTML = AG.RIPETI.map(r => `<option value="${r.mesi}">${esc(r.nome)}</option>`).join('');
-  document.getElementById('appRipeti').value = String(a?.ripeti || 0);
+  document.getElementById('appRipeti').value = String(a?.ripeti || preset.ripeti || 0);
   const medici = [...new Set([...appuntamenti.map(x => x.medico), ...documenti.map(x => x.medico)].filter(Boolean))].slice(0, 30);
   document.getElementById('appMedici').innerHTML = medici.map(m => `<option value="${esc(m)}"></option>`).join('');
   renderPortareForm(); renderDomandeForm(); aggiornaRiporta();
@@ -4368,9 +4405,9 @@ window.riportaDomande = () => {
   appForm.domande.push(...q.map(x => ({ ...x, id: idCasuale().slice(0, 10), fatta: false, risposta: '' })));
   appForm.riportate = true; renderDomandeForm(); aggiornaRiporta();
 };
-window.apriNuovoAppuntamento = () => {
+window.apriNuovoAppuntamento = (preset) => {
   if (soloLettura()) { showToast('Questo profilo è solo da vedere'); return; }
-  compilaModuloApp(null); openModal('modalApp');
+  compilaModuloApp(null, preset || {}); openModal('modalApp');
   setTimeout(() => document.getElementById('appTitolo').focus(), 300);
 };
 window.apriModificaAppuntamento = id => {
@@ -5004,6 +5041,7 @@ function renderDocDettaglio(){
   const ters=(d.terapieIds||[]).map(id=>terapie.find(t=>t.id===id)).filter(Boolean);
   const righe=[['Data',`<span class="row-value">${esc(fmtGiorno(d.data)||'—')}</span>`]];
   if(d.medico) righe.push(['Medico',`<span class="row-value" style="text-align:right">${esc(d.medico)}</span>`]);
+  if(d.tipo==='ricetta'&&d.rev?.numero) righe.push(['Ricetta veterinaria',`<span class="row-value" style="font-variant-numeric:tabular-nums;user-select:all;text-align:right">N. ${esc(d.rev.numero)}<br>PIN ${esc(d.rev.pin)}</span>`]);
   if(d.tipo==='ricetta'&&d.nre) righe.push(['Codice NRE',`<span class="row-value" style="font-variant-numeric:tabular-nums;user-select:all">${esc(d.nre)}</span>`]);
   if(d.validoFino) righe.push(['Valido fino al',`${pillValidita(d)} <span class="row-value">${esc(fmtGiorno(d.validoFino))}</span>`]);
   if(meds.length) righe.push(['Farmaci',`<span class="link-chips">${meds.map(m=>`<button class="link-chip" onclick="apriMedDaDocumento(${jsArg(m.id)})">${esc(m.nome)}</button>`).join('')}</span>`]);
@@ -5044,6 +5082,8 @@ function compilaModuloDoc(d){
   document.getElementById('docMedico').value=d?.medico||'';
   document.getElementById('docNote').value=d?.note||'';
   document.getElementById('docNre').value=d?.nre||(d?.tipo==='ricetta'?C.trovaNre(d?.note):'');
+  document.getElementById('docRevNumero').value=d?.rev?.numero||'';
+  document.getElementById('docRevPin').value=d?.rev?.pin||'';
   aggiornaCampoNre();
   document.getElementById('docStato').textContent='';
   document.getElementById('docSalva').disabled=false;
@@ -5142,7 +5182,14 @@ window.salvaDocumento=async()=>{
   };
   const nreScritto=document.getElementById('docNre').value.trim();
   dati.nre=dati.tipo==='ricetta'?C.normalizzaNre(nreScritto):'';
-  if(dati.tipo==='ricetta'&&nreScritto&&!dati.nre){ showToast('Il codice NRE ha 15 caratteri, es. 1200A1234567890'); shake(document.getElementById('docNre')); return; }
+  if(dati.tipo==='ricetta'&&nreScritto&&!dati.nre&&!isAnimale(profiloAttivo())){ showToast('Il codice NRE ha 15 caratteri, es. 1200A1234567890'); shake(document.getElementById('docNre')); return; }
+  if(isAnimale(profiloAttivo())){
+    dati.nre='';
+    const rev=dati.tipo==='ricetta'?C.normalizzaRev(document.getElementById('docRevNumero').value,document.getElementById('docRevPin').value):null;
+    if(rev===false){ showToast('Scrivi numero della ricetta e PIN, solo cifre'); shake(document.getElementById('docRevWrap')); return; }
+    dati.rev=rev||deleteField();
+    if(!docForm.id&&!rev) delete dati.rev;
+  }
   const errore=validaDocumento(dati);
   if(errore){ showToast(errore); if(!dati.titolo) shake(document.getElementById('docTitolo')); return; }
   const stato=document.getElementById('docStato');
@@ -6212,7 +6259,7 @@ const CAMPI_MED = ['mNome','mScadenza','mQuantita','mNote','mLotto'];
 function titoloCase(s){ return String(s||'').toLowerCase().replace(/(^|[\s\-(/])([a-zà-ù])/g,(m,a,b)=>a+b.toUpperCase()); }
 function mostraPasso(p){
   document.getElementById('addScelta').style.display=p==='scelta'?'flex':'none';
-  // Integratori (F-17): per ora solo dove è acceso l'interruttore delle funzioni in prova (come l'Agenda).
+  // Integratori (F-17): con le altre funzioni dell'Agenda (agendaAttiva, accesa per tutti).
   document.getElementById('btnAggIntegratore').style.display=agendaAttiva()?'':'none';
   document.getElementById('mIntegratoreWrap').style.display=p==='modulo'&&!addStato.voce&&(agendaAttiva()||document.getElementById('mIntegratore').checked)?'flex':'none';
   document.getElementById('addModulo').style.display=p==='modulo'?'flex':'none';
@@ -6924,6 +6971,7 @@ function renderContatti() {
   if (!body || !p) return;
   document.getElementById('contattiSub').textContent = profili.indexOf(p) !== 0 ? `Per ${p.nome}` : '';
   body.innerHTML =
+    (isAnimale(p) ? cardLibretto(p) : '') +
     cardEmergenza(p) +
     `<div class="section-title" style="margin:4px 0 -8px">Farmacia e ${nomeMedico(p)}</div>` +
     cardContatto('farmacia', p) + cardContatto('medico', p) +
@@ -6933,6 +6981,70 @@ function renderContatti() {
       <a class="row" href="${esc(F.LINK_TURNI)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('clock', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie di turno</span><span class="row-sub" style="display:block;white-space:normal">Sul sito di Federfarma: i turni li decidono le ASL di ogni provincia</span></span>${CHEVRON}</a>
     </div>`;
 }
+
+// --- Libretto dell'animale (F-18): microchip, peso, prossimi vaccini e antiparassitari dall'Agenda ---
+function cardLibretto(p) {
+  const l = p.libretto || {}, u = AN.ultimoPeso(l), r = AN.prossimiRichiami(appuntamenti, oggiLocale());
+  const kg = n => fmtNum(n) + ' kg';
+  const righe = [
+    l.microchip ? ['Microchip', `<span style="font-variant-numeric:tabular-nums;user-select:all">${esc(l.microchip)}</span>`] : null,
+    u ? ['Peso', `${esc(kg(u.kg))} <span style="color:var(--muted)">al ${esc(fmtDateFull(u.data))}${u.diff ? ` (${u.diff > 0 ? '+' : ''}${esc(fmtNum(u.diff))})` : ''}</span>`] : null,
+    ['Prossimo vaccino', r.vaccino ? esc(fmtDateFull(r.vaccino.data)) : '<span style="color:var(--muted)">non fissato</span>'],
+    ['Antiparassitario', r.antiparassitario ? esc(fmtDateFull(r.antiparassitario.data)) : '<span style="color:var(--muted)">non fissato</span>'],
+  ].filter(Boolean);
+  const ro = soloLettura();
+  return `<div class="ct-card"><div class="ct-head"><span class="ct-ico">${ic('paw')}</span><span class="row-main"><div class="ct-nome">Libretto di ${esc(p.nome)}</div></span>
+      ${ro ? '' : `<button class="ct-mod" aria-label="Modifica il libretto" onclick="apriLibretto()">${ic('edit', 'sm')}</button>`}</div>
+    <div class="ct-info">${righe.map(([k, v]) => `<div class="row-between" style="padding:3px 0"><span>${k}</span><span style="text-align:right">${v}</span></div>`).join('')}</div>
+    ${ro ? '' : `<div class="ct-azioni">
+      <button class="btn btn-soft btn-sm" onclick="apriLibretto()">${ic('plus', 'sm')}Peso</button>
+      ${agendaAttiva() ? `<button class="btn btn-soft btn-sm" onclick="nuovoRichiamo('vaccino')">${ic('plus', 'sm')}Vaccino</button>
+      <button class="btn btn-soft btn-sm" onclick="nuovoRichiamo('antiparassitario')">${ic('plus', 'sm')}Antiparassitario</button>` : ''}
+    </div>`}</div>`;
+}
+window.nuovoRichiamo = tipo => {
+  showPage('Agenda');
+  apriNuovoAppuntamento(tipo === 'vaccino' ? { tipo, titolo: 'Richiamo vaccino', ripeti: 12 } : { tipo, titolo: 'Antiparassitario', ripeti: 1 });
+};
+window.apriLibretto = () => {
+  const p = profiloAttivo(); if (!p) return;
+  if (soloLettura()) { showToast('Questo profilo è solo da vedere'); return; }
+  document.getElementById('libTitolo').textContent = `Libretto di ${p.nome}`;
+  document.getElementById('libMicrochip').value = p.libretto?.microchip || '';
+  document.getElementById('libPeso').value = '';
+  document.getElementById('libData').value = oggiLocale();
+  document.getElementById('libErr').textContent = '';
+  renderPesi();
+  openModal('modalLibretto');
+};
+function renderPesi() {
+  const p = profiloAttivo(); const pesi = AN.pulisciLibretto(p?.libretto).pesi;
+  const g = AN.puntiGrafico(pesi.slice(-24), 300, 110, 12);
+  document.getElementById('libGrafico').innerHTML = g.length ? `<svg viewBox="0 0 300 110" role="img" aria-label="Andamento del peso" style="width:100%;height:auto;background:var(--card,#fff);border-radius:12px">
+      <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points="${g.map(x => x.x + ',' + x.y).join(' ')}"/>
+      ${g.map(x => `<circle cx="${x.x}" cy="${x.y}" r="3.5" fill="var(--accent)"/>`).join('')}</svg>` : '';
+  document.getElementById('libPesi').innerHTML = pesi.length ? `<div class="group">${pesi.slice().reverse().slice(0, 30).map(x =>
+    `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(fmtNum(x.kg))} kg</span><span class="row-sub" style="display:block">${esc(fmtDateFull(x.data))}</span></span><button class="btn-x" aria-label="Togli il peso del ${esc(fmtDateFull(x.data))}" onclick="togliPesoLibretto(${jsArg(x.data)})">${ic('trash', 'sm')}</button></div>`).join('')}</div>` : '';
+}
+async function salvaLibretto(libretto) {
+  const p = profiloAttivo(); if (!p) return false;
+  try { await updateDoc(doc(db, profiloPath()), { libretto }); p.libretto = libretto; renderPesi(); renderContatti(); return true; }
+  catch (e) { console.error(e); document.getElementById('libErr').textContent = 'Non salvato: ' + motivoErrore(e); return false; }
+}
+window.salvaMicrochip = async () => {
+  const mc = AN.normalizzaMicrochip(document.getElementById('libMicrochip').value);
+  if (mc === null) { document.getElementById('libErr').textContent = 'Il microchip è fatto solo di cifre (di solito 15).'; return; }
+  const l = { ...AN.pulisciLibretto(profiloAttivo()?.libretto) }; if (mc) l.microchip = mc; else delete l.microchip;
+  if (await salvaLibretto(l)) showToast(mc ? 'Microchip salvato' : 'Microchip tolto');
+};
+window.aggiungiPesoLibretto = async () => {
+  const kg = AN.pesoDa(document.getElementById('libPeso').value), data = document.getElementById('libData').value;
+  if (!kg) { document.getElementById('libErr').textContent = 'Scrivi il peso in kg, es. 12,4'; shake(document.getElementById('libPeso')); return; }
+  if (!data || data > oggiLocale()) { document.getElementById('libErr').textContent = 'Scegli una data fino a oggi.'; return; }
+  document.getElementById('libErr').textContent = '';
+  if (await salvaLibretto(AN.aggiungiPeso(profiloAttivo()?.libretto, data, kg))) { document.getElementById('libPeso').value = ''; showToast('Peso aggiunto'); }
+};
+window.togliPesoLibretto = async data => { await salvaLibretto(AN.togliPeso(profiloAttivo()?.libretto, data)); };
 
 // --- Modifica di un contatto ---
 let contattoChi = 'farmacia';
@@ -6980,11 +7092,11 @@ function pazienteMsg(p) {
 }
 function testoMsg() {
   const p = profiloAttivo();
-  return C.messaggio({ destinatario: msg.a, scopo: msg.scopo, farmaci: msg.farmaci, nre: msg.nre, paziente: pazienteMsg(p), animale: isAnimale(p) });
+  return C.messaggio({ destinatario: msg.a, scopo: msg.scopo, farmaci: msg.farmaci, nre: msg.nre, rev: msg.rev, paziente: pazienteMsg(p), animale: isAnimale(p) });
 }
 window.apriMessaggio = (opz = {}) => {
   const a = opz.a || 'farmacia';
-  msg = { a, scopo: opz.scopo || C.SCOPI[a][0].id, farmaci: opz.farmaci || [], nre: opz.nre || '', modificato: false };
+  msg = { a, scopo: opz.scopo || C.SCOPI[a][0].id, farmaci: opz.farmaci || [], nre: opz.nre || '', rev: opz.rev || null, modificato: false };
   msg.testo = testoMsg();
   ['modalDettaglio', 'modalDocDettaglio'].forEach(closeModal);
   renderMessaggio();
@@ -7029,7 +7141,7 @@ window.scriviPerFarmaco = (id, a) => {
 window.inviaRicetta = id => {
   const d = documenti.find(x => x.id === id); if (!d) return;
   const farmaci = (d.medicinaliIds || []).map(i => medicinali.find(m => m.id === i)?.nome).filter(Boolean);
-  apriMessaggio({ a: 'farmacia', scopo: 'ricetta', farmaci, nre: d.nre || C.trovaNre(d.note) });
+  apriMessaggio({ a: 'farmacia', scopo: 'ricetta', farmaci, nre: d.nre || C.trovaNre(d.note), rev: d.rev || null });
 };
 // Codice NRE dal promemoria cartaceo della ricetta (codici a barre in alto) o dal testo stampato.
 window.scansionaNre = async () => {
@@ -7038,9 +7150,13 @@ window.scansionaNre = async () => {
   if (r.errore) { showToast(r.errore === 'permesso' ? 'Consenti la fotocamera in Impostazioni › Cerottino' : 'Fotocamera non disponibile'); return; }
   if (r.nre) { document.getElementById('docNre').value = r.nre; showToast('Codice NRE letto'); }
 };
+// Per gli animali la ricetta è la REV (numero + PIN) invece dell'NRE (F-18).
 window.aggiornaCampoNre = () => {
+  const ricetta = document.getElementById('docTipo').value === 'ricetta', animale = isAnimale(profiloAttivo());
   const w = document.getElementById('docNreWrap');
-  if (w) w.style.display = document.getElementById('docTipo').value === 'ricetta' ? '' : 'none';
+  if (w) w.style.display = ricetta && !animale ? '' : 'none';
+  const r = document.getElementById('docRevWrap');
+  if (r) r.style.display = ricetta && animale ? '' : 'none';
 };
 
 // --- Scheda di emergenza ---
