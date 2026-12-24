@@ -142,7 +142,7 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
   profili = profili.map(p => ({ ...p, documenti: (p.documenti || []).map(d => ({ ...d,
     allegati: (d.allegati || []).map((a, i) => { const n = nomeDi.get(`${p.profilo.id}/${d.id}/${i}`); return n ? { ...a, file: n } : a; }) })) }));
   const indice = [];
-  for (const [i, { profilo, medicinali = [], terapie = [], documenti = [] }] of profili.entries()) {
+  for (const [i, { profilo, medicinali = [], terapie = [], documenti = [], appuntamenti = [] }] of profili.entries()) {
     const dir = dirs[i];
     indice.push({ dir, profilo });
     file.push({ nome: `${dir}/farmaci.csv`, dati: csv(medicinali, [['nome', 'Nome'], ['principio', 'Principio attivo'], ['confezione', 'Confezione'],
@@ -152,10 +152,17 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
       [['nome', 'Nome'], ['inizio', 'Inizio'], ['fine', 'Fine'], ['cronica', 'Continuativa'], ['attiva', 'Attiva'], ['farmaci', 'Farmaci e dosi'], ['note', 'Note']]) });
     file.push({ nome: `${dir}/documenti.csv`, dati: csv(documenti.map(d => ({ ...d, file: (d.allegati || []).length })),
       [['tipo', 'Tipo'], ['titolo', 'Titolo'], ['data', 'Data'], ['medico', 'Medico o struttura'], ['validoFino', 'Valido fino al'], ['note', 'Note'], ['file', 'File allegati']]) });
+    // Agenda (F-12): solo se c'è qualcosa, così le copie di chi non la usa restano come prima.
+    if (appuntamenti.length) file.push({ nome: `${dir}/agenda.csv`, dati: csv(appuntamenti.map(a => ({ ...a,
+      portare: [...(a.portare || []), ...(a.digiuno ? ['digiuno'] : [])].join(', '),
+      domande: (a.domande || []).map(q => (q.fatta ? '[x] ' : '[ ] ') + q.testo + (q.risposta ? ' → ' + q.risposta : '')).join(' | ') })),
+      [['data', 'Data'], ['ora', 'Ora'], ['tipo', 'Tipo'], ['titolo', 'Titolo'], ['luogo', 'Luogo'], ['medico', 'Medico o struttura'],
+        ['portare', 'Da portare'], ['domande', 'Domande'], ['esito', "Com'è andata"], ['note', 'Note']]) });
   }
   file.unshift({ nome: 'cerottino-dati.json', dati: JSON.stringify({
     formato: 'cerottino-esportazione', versione: 1, creato: adesso.toISOString(), account,
-    profili: profili.map(({ profilo, medicinali, terapie, documenti }) => ({ ...senzaFamiglia(profilo), medicinali, terapie, documenti })),
+    profili: profili.map(({ profilo, medicinali, terapie, documenti, appuntamenti }) => ({ ...senzaFamiglia(profilo), medicinali, terapie, documenti,
+      ...(appuntamenti?.length ? { appuntamenti } : {}) })),
   }, null, 2) });
   file.unshift({ nome: 'LEGGIMI.txt', dati: [
     'Esportazione dei dati di Cerottino',
@@ -239,8 +246,8 @@ export function leggiEsportazione(mappa) {
   if (j?.formato !== 'cerottino-esportazione') throw new Error('il file non è un\'esportazione di Cerottino');
   if (!(j.versione >= 1 && j.versione <= 1)) throw new Error('esportazione di una versione più nuova: aggiorna l\'app');
   const profili = (Array.isArray(j.profili) ? j.profili : []).map(p => {
-    const { medicinali = [], terapie = [], documenti = [], ...profilo } = p || {};
-    return { profilo, medicinali: lista(medicinali), terapie: lista(terapie), documenti: lista(documenti) };
+    const { medicinali = [], terapie = [], documenti = [], appuntamenti = [], ...profilo } = p || {};
+    return { profilo, medicinali: lista(medicinali), terapie: lista(terapie), documenti: lista(documenti), appuntamenti: lista(appuntamenti) };
   }).filter(p => typeof p.profilo.nome === 'string' && p.profilo.nome.trim());
   const nuovo = profili.some(p => p.documenti.some(d => (d.allegati || []).some(a => a?.file)));
   const elenco = nomiAllegati(profili, nuovo ? null : n => mappa.has(radice + n));
@@ -264,6 +271,7 @@ export function riepilogoImport(profili) {
     farmaci: somma(p => p.medicinali.length),
     terapie: somma(p => p.terapie.length),
     documenti: somma(p => p.documenti.length),
+    appuntamenti: somma(p => (p.appuntamenti || []).length),
     file: somma(p => p.documenti.reduce((s, d) => s + (d.allegati || []).length, 0)),
   };
 }

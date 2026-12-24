@@ -10,6 +10,9 @@ export const SCHELETRO = {
   medicinale: ['quantita', 'unita', 'scadenza', 'soglia', 'ricetta', 'ricettaChiesta', 'dataAggiornaScorte', 'scorteTs', 'createdAt', 'updatedAt'],
   terapia: ['cronica', 'inizio', 'fine', 'attiva', 'archiviata', 'pausaDal', 'pause', 'prese', 'bisogno', 'medicinali', 'createdAt', 'updatedAt'],
   documento: ['data', 'validoFino', 'allegati', 'medicinaliIds', 'terapieIds', 'archiviato', 'archiviatoIl', 'createdAt', 'updatedAt'],
+  // Agenda (F-12): giorno, ora e ripetizione restano in chiaro (promemoria); il resto (tipo, titolo, luogo,
+  // medico, note, cosa portare, domande) va in `cif`.
+  appuntamento: ['data', 'ora', 'ripeti', 'createdAt', 'updatedAt'],
 };
 // Dentro le liste: dei farmaci di una terapia restano orari, fasi e quantità (servono ai promemoria
 // e alle scorte), degli allegati percorso e dimensione (servono allo spazio). Il resto va in `cif`.
@@ -25,7 +28,7 @@ export function tipoDaPercorso(path) {
   const p = String(path || '').split('/');
   if (p[0] !== 'users' || p[2] !== 'profili') return null;
   if (p.length === 4) return 'profilo';
-  if (p.length === 6) return { medicinali: 'medicinale', terapie: 'terapia', documenti: 'documento' }[p[4]] || null;
+  if (p.length === 6) return { medicinali: 'medicinale', terapie: 'terapia', documenti: 'documento', appuntamenti: 'appuntamento' }[p[4]] || null;
   return null;
 }
 

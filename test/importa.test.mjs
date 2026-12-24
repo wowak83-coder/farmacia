@@ -32,7 +32,7 @@ test('export → import: dati e allegati tornano al loro posto', async () => {
   assert.deepEqual([...e.fileAllegato('p1', 'd1', 0)], [1, 9, 9]);
   assert.deepEqual([...e.fileAllegato('p1', 'd1', 1)], [2, 9, 9]);
   assert.deepEqual([...e.fileAllegato('p1', 'd2', 0)], [3, 9, 9]);
-  assert.deepEqual(riepilogoImport(e.profili), { profili: 2, farmaci: 1, terapie: 1, documenti: 2, file: 3 });
+  assert.deepEqual(riepilogoImport(e.profili), { profili: 2, farmaci: 1, terapie: 1, documenti: 2, appuntamenti: 0, file: 3 });
 });
 
 test('file allegato non scaricato: gli altri restano giusti', async () => {
@@ -83,4 +83,22 @@ test('id non validi scartati e Timestamp convertiti', async () => {
   const e = leggiEsportazione(await leggiZip(creaZip([{ nome: 'cerottino-dati.json', dati: JSON.stringify(j) }])));
   assert.deepEqual(e.profili[0].medicinali.map(m => m.id), ['ok']);
   assert.deepEqual(puliscoDati({ a: { seconds: 2, nanoseconds: 5e8 }, b: [1, { c: 'x' }] }), { a: 2500, b: [1, { c: 'x' }] });
+});
+
+test('agenda (F-12): appuntamenti nella copia e di nuovo all\'import', async () => {
+  const d = dati();
+  d[0].appuntamenti = [{ id: 'ap1', data: '2027-01-10', ora: '09:30', tipo: 'visita', titolo: 'Cardiologo', digiuno: true,
+    portare: ['Impegnativa'], domande: [{ id: 'q1', testo: 'Posso correre?', fatta: true, risposta: 'Sì' }] }];
+  const mappa = await leggiZip(zipEsportazione(d));
+  const nomi = [...mappa.keys()];
+  assert.ok(nomi.some(n => n.endsWith('/agenda.csv')), 'agenda.csv solo dove ci sono appuntamenti');
+  assert.equal(nomi.filter(n => n.endsWith('/agenda.csv')).length, 1);
+  const csv = new TextDecoder().decode(mappa.get(nomi.find(n => n.endsWith('/agenda.csv'))));
+  assert.match(csv, /Cardiologo/);
+  assert.match(csv, /Impegnativa, digiuno/);
+  assert.match(csv, /\[x\] Posso correre\? → Sì/);
+  const e = leggiEsportazione(mappa);
+  assert.equal(e.profili[0].appuntamenti[0].titolo, 'Cardiologo');
+  assert.deepEqual(e.profili[1].appuntamenti, []);
+  assert.equal(riepilogoImport(e.profili).appuntamenti, 1);
 });
