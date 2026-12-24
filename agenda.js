@@ -1,0 +1,179 @@
+// Agenda salute (F-12): appuntamenti di un profilo (visite, esami, vaccini, controlli),
+// cosa portare, domande per il medico e promemoria. Solo logica: niente DOM, niente Firebase.
+//
+// Appuntamento (users/{uid}/profili/{p}/appuntamenti/{id}):
+//   data 'AAAA-MM-GG', ora 'HH:MM' o '', ripeti (mesi, 0 = no) → in chiaro anche con la protezione
+//   tipo, titolo, luogo, medico, note, portare [testi], digiuno bool,
+//   domande [{ id, testo, fatta bool, risposta }], esito (com'è andata) → cifrati con la protezione avanzata
+// I referti della visita sono documenti con appuntamentoId.
+
+export const TIPI_APPUNTAMENTO = [
+  { id: 'visita', nome: 'Visita' },
+  { id: 'esame', nome: 'Esame' },
+  { id: 'vaccino', nome: 'Vaccino' },
+  { id: 'controllo', nome: 'Controllo' },
+  { id: 'ospedale', nome: 'Terapia in ospedale' },
+  { id: 'altro', nome: 'Altro' },
+];
+export const PORTARE = ['Impegnativa', 'Esami precedenti', 'Tessera sanitaria', 'Elenco dei farmaci', 'Libretto vaccinale'];
+export const RIPETI = [
+  { mesi: 0, nome: 'No' }, { mesi: 1, nome: 'Ogni mese' }, { mesi: 3, nome: 'Ogni 3 mesi' },
+  { mesi: 6, nome: 'Ogni 6 mesi' }, { mesi: 12, nome: 'Ogni anno' },
+];
+export const ORA_VIGILIA = 18;      // promemoria del giorno prima, alle 18
+export const ORE_PRIMA = 2;         // e 2 ore prima (se c'è l'ora)
+export const ORA_SENZA_ORARIO = 8;  // senza ora: la mattina stessa alle 8
+
+export const nomeTipo = id => TIPI_APPUNTAMENTO.find(t => t.id === id)?.nome || 'Appuntamento';
+
+const dataValida = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const oraValida = s => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || ''));
+
+// Inizio dell'appuntamento (ora locale). Senza ora vale tutta la giornata: per "passato" conta la fine.
+export function inizio(a) {
+  if (!dataValida(a?.data)) return null;
+  const [y, m, g] = a.data.split('-').map(Number);
+  const [h, mi] = oraValida(a.ora) ? a.ora.split(':').map(Number) : [0, 0];
+  return new Date(y, m - 1, g, h, mi);
+}
+export function passato(a, adesso = new Date()) {
+  const d = inizio(a);
+  if (!d) return false;
+  const fine = oraValida(a.ora) ? new Date(d.getTime() + 60 * 60 * 1000) : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+  return fine < adesso;
+}
+
+// Prossimi (dal più vicino) e passati (dal più recente). Senza data valida finiscono tra i prossimi, in fondo.
+export function dividi(lista, adesso = new Date()) {
+  const prossimi = [], passati = [];
+  for (const a of lista || []) (passato(a, adesso) ? passati : prossimi).push(a);
+  const t = a => inizio(a)?.getTime() ?? Infinity;
+  prossimi.sort((a, b) => t(a) - t(b));
+  passati.sort((a, b) => t(b) - t(a));
+  return { prossimi, passati };
+}
+
+// Quando suonano i promemoria: il giorno prima alle 18 e 2 ore prima (o la mattina alle 8 se non c'è l'ora).
+// Solo quelli ancora nel futuro.
+export function promemoria(a, adesso = new Date()) {
+  const d = inizio(a);
+  if (!d) return [];
+  const out = [];
+  const vigilia = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, ORA_VIGILIA, 0);
+  if (vigilia > adesso) out.push({ quando: vigilia, tipo: 'vigilia' });
+  const prima = oraValida(a.ora)
+    ? new Date(d.getTime() - ORE_PRIMA * 60 * 60 * 1000)
+    : new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_SENZA_ORARIO, 0);
+  if (prima > adesso && prima > vigilia) out.push({ quando: prima, tipo: 'prima' });
+  return out;
+}
+
+// Testo della notifica. Anonimo di base (compare a telefono bloccato); con i dettagli il titolo e l'ora.
+export function testoPromemoria(a, tipo, { dettagli = false, profilo = '' } = {}) {
+  const quando = tipo === 'vigilia' ? 'domani' : 'oggi';
+  if (!dettagli) return {
+    title: 'Cerottino',
+    body: `Hai un appuntamento ${quando}.` + (tipo === 'vigilia' && a.digiuno ? ' Ricorda il digiuno.' : ''),
+  };
+  const titolo = (a.titolo || nomeTipo(a.tipo)) + (profilo ? ` · ${profilo}` : '');
+  const parti = [`${quando === 'domani' ? 'Domani' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
+  if (a.luogo) parti.push(a.luogo);
+  let body = parti.join(', ') + '.';
+  if (tipo === 'vigilia' && a.digiuno) body += ' Ricorda il digiuno.';
+  const porta = (a.portare || []).filter(Boolean);
+  if (tipo === 'vigilia' && porta.length) body += ' Porta: ' + porta.join(', ').toLowerCase() + '.';
+  return { title: titolo, body };
+}
+
+// Data dopo `mesi` mesi (fine mese gestita: 31 gennaio + 1 mese = 28/29 febbraio).
+export function aggiungiMesi(data, mesi) {
+  if (!dataValida(data)) return '';
+  const [y, m, g] = data.split('-').map(Number);
+  const tot = m - 1 + Number(mesi || 0);
+  const ny = y + Math.floor(tot / 12), nm = ((tot % 12) + 12) % 12;
+  const ultimo = new Date(ny, nm + 1, 0).getDate();
+  const d = new Date(ny, nm, Math.min(g, ultimo));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+// Il prossimo appuntamento suggerito, se l'appuntamento si ripete.
+export function prossimaData(a) {
+  const mesi = Number(a?.ripeti) || 0;
+  return mesi > 0 ? aggiungiMesi(a.data, mesi) : '';
+}
+
+export const domandeAperte = a => (a?.domande || []).filter(q => q && q.testo && !q.fatta);
+
+// Domande ancora senza risposta dell'ultimo appuntamento passato dello stesso tipo e medico (o, se non c'è,
+// dell'ultimo passato): si propongono quando se ne crea uno nuovo.
+export function domandeDaRiportare(lista, nuovo = {}, adesso = new Date()) {
+  const { passati } = dividi(lista, adesso);
+  const stesso = passati.find(a => a.tipo === nuovo.tipo && (a.medico || '') === (nuovo.medico || ''));
+  return domandeAperte(stesso || passati[0]);
+}
+
+// Pulisce i dati del modulo prima di salvarli.
+export function normalizza(d) {
+  const testo = (s, n) => String(s || '').trim().slice(0, n);
+  const out = {
+    tipo: TIPI_APPUNTAMENTO.some(t => t.id === d.tipo) ? d.tipo : 'visita',
+    titolo: testo(d.titolo, 200),
+    data: dataValida(d.data) ? d.data : '',
+    ora: oraValida(d.ora) ? d.ora : '',
+    luogo: testo(d.luogo, 200),
+    medico: testo(d.medico, 200),
+    note: testo(d.note, 2000),
+    portare: [...new Set((d.portare || []).map(x => testo(x, 60)).filter(Boolean))].slice(0, 12),
+    digiuno: !!d.digiuno,
+    ripeti: RIPETI.some(r => r.mesi === Number(d.ripeti)) ? Number(d.ripeti) : 0,
+    esito: testo(d.esito, 2000),
+    domande: (d.domande || []).map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
+      testo: testo(q.testo, 500), fatta: !!q.fatta, risposta: testo(q.risposta, 1000) })).filter(q => q.testo).slice(0, 50),
+  };
+  if (!out.titolo) out.titolo = nomeTipo(out.tipo);
+  return out;
+}
+
+// Cronologia del profilo (dal più recente): visite ed esami passati, documenti, terapie iniziate e finite.
+// Solo fatti già accaduti (fino a oggi). Ogni voce: { data, tipo: 'app'|'doc'|'inizio'|'fine', id, titolo, sub }.
+export function cronologia({ appuntamenti = [], documenti = [], terapie = [] } = {}, adesso = new Date()) {
+  const oggi = `${adesso.getFullYear()}-${String(adesso.getMonth() + 1).padStart(2, '0')}-${String(adesso.getDate()).padStart(2, '0')}`;
+  const out = [];
+  const titoliApp = new Map();
+  for (const a of appuntamenti) {
+    if (!passato(a, adesso)) continue;
+    titoliApp.set(a.id, a.titolo || nomeTipo(a.tipo));
+    out.push({ data: a.data, ora: a.ora || '', tipo: 'app', id: a.id, titolo: a.titolo || nomeTipo(a.tipo),
+      sub: [nomeTipo(a.tipo), a.medico || a.luogo || ''].filter(Boolean).join(' · '), esito: a.esito || '' });
+  }
+  for (const d of documenti) {
+    if (!dataValida(d.data) || d.data > oggi) continue;
+    out.push({ data: d.data, ora: '', tipo: 'doc', id: d.id, titolo: d.titolo || 'Documento', docTipo: d.tipo || '',
+      sub: [d.medico || '', d.appuntamentoId && titoliApp.has(d.appuntamentoId) ? 'dalla visita' : ''].filter(Boolean).join(' · ') });
+  }
+  for (const t of terapie) {
+    if (dataValida(t.inizio) && t.inizio <= oggi) out.push({ data: t.inizio, ora: '', tipo: 'inizio', id: t.id, titolo: t.nome || 'Terapia', sub: t.cronica ? 'Terapia continuativa iniziata' : 'Terapia iniziata' });
+    if (!t.cronica && dataValida(t.fine) && t.fine < oggi) out.push({ data: t.fine, ora: '', tipo: 'fine', id: t.id, titolo: t.nome || 'Terapia', sub: 'Terapia finita' });
+  }
+  const peso = { fine: 0, inizio: 1, doc: 2, app: 3 };   // stesso giorno: prima la visita, poi il referto, poi la terapia
+  return out.sort((a, b) => b.data.localeCompare(a.data) || (b.ora || '').localeCompare(a.ora || '') || peso[b.tipo] - peso[a.tipo]);
+}
+
+// Raggruppa la cronologia per mese: [{ mese: 'AAAA-MM', voci }]
+export function perMese(voci) {
+  const out = [];
+  for (const v of voci) {
+    const m = v.data.slice(0, 7);
+    if (!out.length || out[out.length - 1].mese !== m) out.push({ mese: m, voci: [] });
+    out[out.length - 1].voci.push(v);
+  }
+  return out;
+}
+
+// Per il PDF del medico: visite ed esami del periodo (dal più recente) e i prossimi appuntamenti.
+export function perRapporto(lista, dal, adesso = new Date(), maxProssimi = 5) {
+  const { prossimi, passati } = dividi(lista, adesso);
+  return {
+    visite: passati.filter(a => a.data >= dal),
+    prossimi: prossimi.filter(a => dataValida(a.data)).slice(0, maxProssimi),
+  };
+}

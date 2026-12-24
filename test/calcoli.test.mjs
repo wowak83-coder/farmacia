@@ -108,3 +108,14 @@ test('scorte: la pausa e l\'archivio non restituiscono le dosi già prese', asyn
   // Quantità 0 è una quantità vera, non "non la seguo"
   assert.equal(scorteReali({ id: 'm1', quantita: 0 }, [], adesso), 0);
 });
+
+test('PDF per il medico con le visite dell\'agenda', () => {
+  const adesso = new Date(2026, 11, 20, 10, 0);
+  const bytes = creaRapportoPdf({ profilo: { nome: 'Mamma' }, terapie: [], medicinali: [], giorni: 30, adesso,
+    appuntamenti: [{ tipo: 'visita', titolo: 'Ecografia', data: '2026-12-10', esito: 'Nella norma', domande: [{ testo: 'Sport', risposta: 'Si' }] },
+      { tipo: 'visita', titolo: 'Dermatologo', data: '2027-01-15', ora: '10:00' }] });
+  const s = Buffer.from(bytes).toString('latin1');
+  for (const t of ['VISITE ED ESAMI NEL PERIODO', 'Ecografia', 'Nella norma', 'PROSSIMI APPUNTAMENTI', 'Dermatologo']) assert.ok(s.includes(t), t);
+  const senza = Buffer.from(creaRapportoPdf({ profilo: { nome: 'Mamma' }, terapie: [], medicinali: [], giorni: 30, adesso })).toString('latin1');
+  assert.ok(!senza.includes('PROSSIMI APPUNTAMENTI'));
+});

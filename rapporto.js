@@ -3,6 +3,7 @@
 // Con Plus: periodi lunghi (6-12 mesi, grafico per settimana e tabella per mese)
 // e un solo PDF con più profili (creaRapportoFamigliaPdf).
 import { DocumentoPdf, larghezzaTesto, aCapo } from './pdf.js';
+import { perRapporto, nomeTipo } from './agenda.js';
 import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, MAX_GIORNO_PREDEFINITO, volteAlGiorno } from './calcoli.js';
 
 const ACCENTO = '#1F6F55', GRIGIO = '#5F6863', CHIARO = '#9AA19D', LINEA = '#E6E8E5';
@@ -45,9 +46,10 @@ export function perMese(giorni) {
   return [...m.values()];
 }
 
-export function creaRapportoPdf({ profilo, terapie, medicinali, giorni = 30, adesso = new Date() }) {
+// appuntamenti (facoltativo, Agenda F-12): visite ed esami del periodo con com'è andata, e i prossimi.
+export function creaRapportoPdf({ profilo, terapie, medicinali, appuntamenti = null, giorni = 30, adesso = new Date() }) {
   const doc = new DocumentoPdf();
-  scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso });
+  scriviProfilo(doc, { profilo, terapie, medicinali, appuntamenti, giorni, adesso });
   return doc.salva({ piede: `Cerottino · ${profilo?.nome || ''} · generato il ${dataNum(isoLocale(adesso))}` });
 }
 
@@ -85,7 +87,7 @@ export function creaRapportoFamigliaPdf({ profili, giorni = 30, adesso = new Dat
   return doc.salva({ piede: `Cerottino · più profili · generato il ${dataNum(oggi)}` });
 }
 
-function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
+function scriviProfilo(doc, { profilo, terapie, medicinali, appuntamenti = null, giorni, adesso }) {
   const oggi = isoLocale(adesso);
   const dal = aggiungiGiorni(oggi, -(giorni - 1));
   const st = storico(terapie, medicinali, dal, oggi, adesso);
@@ -140,6 +142,31 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, giorni, adesso }) {
     });
     doc.y += 8;
   });
+
+  // Agenda: visite ed esami nel periodo (con com'è andata e le risposte del medico) e i prossimi.
+  const ag = appuntamenti ? perRapporto(appuntamenti, dal, adesso) : { visite: [], prossimi: [] };
+  if (ag.visite.length) {
+    sezione('Visite ed esami nel periodo');
+    ag.visite.forEach(a => {
+      doc.spazio(36);
+      doc.paragrafo(`${dataNum(a.data)} · ${a.titolo || nomeTipo(a.tipo)}`, { size: 10.5, bold: true });
+      const chi = [nomeTipo(a.tipo), a.medico, a.luogo].filter(Boolean).join(' · ');
+      if (chi) doc.paragrafo(chi, { size: 9, colore: GRIGIO });
+      if (a.esito) doc.paragrafo(`Com'è andata: ${a.esito}`, { x: X + 10, larghezza: W - 10, size: 9.5 });
+      (a.domande || []).filter(q => q?.testo && q.risposta).forEach(q =>
+        doc.paragrafo(`D: ${q.testo} — R: ${q.risposta}`, { x: X + 10, larghezza: W - 10, size: 9, colore: GRIGIO }));
+      doc.y += 6;
+    });
+  }
+  if (ag.prossimi.length) {
+    sezione('Prossimi appuntamenti');
+    ag.prossimi.forEach(a => {
+      doc.spazio(18);
+      const dove = [a.medico, a.luogo].filter(Boolean).join(' · ');
+      doc.paragrafo(`${dataNum(a.data)}${a.ora ? ' ore ' + a.ora : ''} · ${a.titolo || nomeTipo(a.tipo)}${dove ? ' · ' + dove : ''}`, { size: 10 });
+    });
+    doc.y += 4;
+  }
 
   // Aderenza
   sezione('Aderenza nel periodo');
