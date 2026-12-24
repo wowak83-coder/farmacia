@@ -1,0 +1,51 @@
+# Aggiorna ogni mese il catalogo dei farmaci (AIFA + veterinari del Ministero della Salute).
+# Scarica gli open data, rigenera catalogo/aifa.json, vet.json e versione.json, fa girare le prove
+# e, se tutto va bene, salva il risultato su main: il sito (GitHub Pages) si aggiorna da solo e
+# le app iPhone/Android scaricano il nuovo catalogo da www.cerottino.it alla settimana successiva.
+# Se AIFA pubblica un file parziale (meno del 90% delle confezioni attuali) o le prove falliscono,
+# non cambia niente e GitHub manda un'email di errore.
+# Si può far partire anche a mano: Actions → "Catalogo farmaci" → Run workflow.
+name: Catalogo farmaci
+
+on:
+  schedule:
+    - cron: '0 4 3 * *'   # il 3 di ogni mese alle 4:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: catalogo
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Catalogo AIFA
+        run: npm run catalogo
+      - name: Catalogo veterinari
+        run: npm run catalogo:vet
+      - name: Prove
+        run: npm test
+      - name: Salva su main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- catalogo; then echo "Catalogo già aggiornato"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalogo
+          git commit -m "Catalogo farmaci aggiornato al $(date -u +%F)"
+          git push origin HEAD:main
+          # Le modifiche fatte da un'azione a volte non fanno ripartire la pubblicazione del sito: la chiediamo noi.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || echo "Pubblicazione del sito non richiesta (partirà comunque col prossimo cambiamento)"
