@@ -2671,7 +2671,7 @@ window.rispostaPassword = v => {
   if (r) r(v || null);
 };
 
-async function chiudiSessione() {
+async function chiudiSessione({ esciNativo = true } = {}) {
   // Il blocco con Face ID vale per chi è entrato: uscendo si spegne, chi rientra lo riattiva da Account.
   localStorage.removeItem(CHIAVE_RIMANDI);
   localStorage.removeItem('farm_codici');
@@ -2698,7 +2698,7 @@ async function chiudiSessione() {
       const pending = await LocalNotifications.getPending();
       if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
     } catch (e) { console.error(e); }
-    try { await FirebaseAuthentication.signOut(); } catch (e) { console.error(e); }
+    if (esciNativo) try { await FirebaseAuthentication.signOut(); } catch (e) { console.error(e); }
   } else await inviaSveglieWeb([]);
 }
 
@@ -2772,13 +2772,20 @@ async function confermaIdentita(user) {
       const token = OAuthProvider.credentialFromResult(res)?.accessToken;
       return token ? { token, nativo: false } : null;
     }
-    // Nell'app l'accesso si fa anche nel Firebase nativo (skipNativeAuth: false): solo il SDK iOS può
-    // revocare un codice che Apple ha emesso per l'app (il SDK web lo manda col Services ID del sito e Apple lo rifiuta).
+    // Nell'app l'accesso si fa nel Firebase nativo (skipNativeAuth: false): solo il SDK iOS può revocare
+    // un codice che Apple ha emesso per l'app (il SDK web lo manda col Services ID del sito e Apple lo rifiuta).
+    // La credenziale di Apple vale una volta sola: riusarla anche nel SDK web dà "Duplicate credential
+    // received" (BUG-17). Quindi niente riautenticazione web: l'accesso nativo appena fatto basta anche
+    // per cancellare l'account (FirebaseAuthentication.deleteUser), mentre i dati si cancellano con la
+    // sessione web, che non ha bisogno di un accesso recente.
     const r = await senzaSfocatura(() => FirebaseAuthentication.signInWithApple({ skipNativeAuth: false }));
-    const cred = new OAuthProvider('apple.com').credential({ idToken: r.credential?.idToken, rawNonce: r.credential?.nonce });
-    await reauthenticateWithCredential(user, cred);
-    const codice = r.credential?.authorizationCode;
-    return codice ? { token: codice, nativo: true } : null;
+    if (r.user?.uid !== user.uid) {
+      // Un altro ID Apple: l'accesso nativo ha aperto (o creato) un altro account. Lo chiudiamo senza toccare niente.
+      if (r.additionalUserInfo?.isNewUser) await FirebaseAuthentication.deleteUser().catch(() => {});
+      await FirebaseAuthentication.signOut().catch(() => {});
+      throw new Error('hai confermato con un ID Apple diverso da quello di questo account');
+    }
+    return { token: r.credential?.authorizationCode || null, nativo: true };
   }
   if (isNative) {
     const r = await senzaSfocatura(() => FirebaseAuthentication.signInWithGoogle());
@@ -2791,6 +2798,7 @@ async function confermaIdentita(user) {
 
 // Revoca il collegamento "Accedi con Apple" (linea guida Apple 5.1.1(v)). Restituisce true se è riuscita.
 async function revocaApple({ token, nativo }) {
+  if (!token) return false;
   try {
     if (nativo) await FirebaseAuthentication.revokeAccessToken({ token });
     else await fbAuth.revokeAccessToken(auth, token);
@@ -2811,6 +2819,8 @@ window.eliminaAccount = async () => {
   try {
     stato('Conferma il tuo account…');
     const codiceApple = await confermaIdentita(user);
+    // Con Apple nell'app l'account si cancella dal Firebase nativo, dove è appena stato fatto l'accesso.
+    const eliminaNativo = !!codiceApple?.nativo;
     stato('Elimino i dati…');
     // Fermiamo i listener: altrimenti, rimasti senza profili, ne ricreerebbe uno.
     stopListeners();
@@ -2830,8 +2840,14 @@ window.eliminaAccount = async () => {
     // Apple chiede di revocare anche il collegamento "Accedi con Apple".
     const appleRevocato = codiceApple ? await revocaApple(codiceApple) : true;
     stato('Elimino l\'account…');
-    await chiudiSessione();
-    await deleteUser(user);
+    await chiudiSessione({ esciNativo: !eliminaNativo });
+    if (eliminaNativo) {
+      await FirebaseAuthentication.deleteUser();
+      await FirebaseAuthentication.signOut().catch(() => {});
+      await signOut(auth).catch(() => {});
+    } else {
+      await deleteUser(user);
+    }
     await svuotaCopiaLocale();
     Object.keys(localStorage).filter(k => k.startsWith('farm_')).forEach(k => localStorage.removeItem(k));
     alert('Account eliminato. Tutti i tuoi dati sono stati cancellati.' + (appleRevocato ? '' :
