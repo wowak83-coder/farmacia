@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- Nell'app (iPhone/Android) la pagina non si ingrandisce con doppio tocco o pizzico: è un'app, non un sito.
+     Nel browser resta lo zoom normale. Il doppio tocco è tolto ovunque con touch-action: manipulation. -->
+<script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');</script>
+<script src="testo-ios.js"></script>
+<style>html{touch-action:manipulation;}</style>
+<title>Licenze — Cerottino</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-itunes-app" content="app-id=6846639026">
+<meta name="theme-color" content="#F5F6F4">
+<meta name="color-scheme" content="light">
+<style>
+  :root{--bg:#F5F6F4;--card:#fff;--ink:#17201C;--muted:#5F6863;--accent:#1F6F55;--line:#EEF0ED;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:16px;}
+  .wrap{max-width:720px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));}
+  .back{display:inline-block;color:var(--accent);text-decoration:none;font-size:17px;padding:6px 0 12px;}
+  h1{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.2;}
+  .updated{color:var(--muted);font-size:14px;margin:6px 0 20px;}
+  section{background:var(--card);border-radius:16px;padding:18px 20px;margin-bottom:14px;}
+  h2{font-size:18px;font-weight:650;margin-bottom:8px;}
+  p+p,p+ul,ul+p{margin-top:8px;}
+  ul{padding-left:20px;}
+  li+li{margin-top:4px;}
+  a{color:var(--accent);}
+  table{width:100%;border-collapse:collapse;font-size:15px;}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-weight:650;}
+  .lic{white-space:nowrap;color:var(--muted);}
+  small{color:var(--muted);}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="index.html">‹ Torna all'app</a>
+  <h1>Licenze</h1>
+  <div class="updated">Cerottino · aggiornata il 24 dicembre 2026</div>
+
+  <section>
+    <h2>Dati</h2>
+    <ul>
+      <li><strong>Farmaci per uso umano</strong>: <a href="https://www.aifa.gov.it/open-data">open data dell'Agenzia Italiana del Farmaco (AIFA)</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/deed.it">Creative Commons Attribuzione 4.0 (CC BY 4.0)</a>. I dati sono stati convertiti in un formato compatto per l'app, senza cambiarne il contenuto. I fogli illustrativi si aprono dal sito dell'AIFA.</li>
+      <li><strong>Farmaci veterinari</strong> e <strong>elenco delle farmacie</strong>: <a href="https://www.dati.salute.gov.it">open data del Ministero della Salute</a>, licenza <a href="https://www.dati.gov.it/content/italian-open-data-license-v20">Italian Open Data License 2.0 (IODL 2.0)</a>.</li>
+    </ul>
+    <p>AIFA e Ministero della Salute non sono collegati a Cerottino e non lo approvano né lo sponsorizzano.</p>
+  </section>
+
+  <section>
+    <h2>Software open source</h2>
+    <p>Cerottino usa queste librerie, che ringraziamo. Ognuna resta dei suoi autori ed è distribuita con la sua licenza.</p>
+    <table>
+      <thead><tr><th>Libreria</th><th>Licenza</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://github.com/ionic-team/capacitor">Capacitor (core, iOS, Android)</a><br><small>© 2017-present Drifty Co.</small></td><td class="lic">MIT</td></tr>
+        <tr><td><a href="https://github.com/ionic-team/capacitor-plugins">Plugin Capacitor: App, Filesystem, Geolocation, Local Notifications, Privacy Screen, Share</a><br><small>© 2020-present Ionic</small></td><td class="lic">MIT</td></tr>
+        <tr><td><a href="https://github.com/capawesome-team/capacitor-firebase">Capacitor Firebase Authentication e Messaging</a><br><small>© Robin Genz / Capawesome</small></td><td class="lic">Apache 2.0</td></tr>
+        <tr><td><a href="https://github.com/Cap-go/capacitor-native-biometric">Capacitor Native Biometric (Face ID, Touch ID)</a><br><small>© Capgo, usato senza modifiche; il codice sorgente è al link</small></td><td class="lic">MPL 2.0</td></tr>
+        <tr><td><a href="https://github.com/firebase/firebase-js-sdk">Firebase JavaScript SDK</a><br><small>© Google LLC</small></td><td class="lic">Apache 2.0</td></tr>
+        <tr><td><a href="https://github.com/firebase/firebase-ios-sdk">Firebase iOS e Android SDK, Google Sign-In (inclusi dai plugin)</a><br><small>© Google LLC</small></td><td class="lic">Apache 2.0</td></tr>
+        <tr><td><a href="https://github.com/mozilla/pdf.js">pdf.js (visore dei PDF)</a><br><small>© Mozilla Foundation</small></td><td class="lic">Apache 2.0</td></tr>
+        <tr><td><a href="https://github.com/Sec-ant/zxing-wasm">zxing-wasm (lettura di codici a barre e Data Matrix)</a><br><small>© 2023 Ze-Zheng Wu</small></td><td class="lic">MIT</td></tr>
+        <tr><td><a href="https://github.com/zxing-cpp/zxing-cpp">zxing-cpp (incluso in zxing-wasm)</a><br><small>© ZXing authors</small></td><td class="lic">Apache 2.0</td></tr>
+      </tbody>
+    </table>
+    <p>Testi completi delle licenze: <a href="https://opensource.org/license/mit">MIT</a> · <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> · <a href="https://www.mozilla.org/MPL/2.0/">MPL 2.0</a>. Il software è fornito "così com'è", senza garanzie, come previsto da queste licenze.</p>
+  </section>
+
+  <section>
+    <h2>Caratteri, icone e immagini</h2>
+    <p>I testi usano i caratteri di sistema del telefono o del computer (per esempio San Francisco su iPhone e Roboto su Android): non distribuiamo caratteri di terzi. Il logo, le icone e le illustrazioni sono originali di Cerottino. Non usiamo foto di archivio.</p>
+  </section>
+
+  <section>
+    <h2>Marchi</h2>
+    <p>Apple, iPhone, Face ID, Touch ID e App Store sono marchi di Apple Inc. Google, Android, Google Play e Firebase sono marchi di Google LLC. Sono citati solo per indicare con cosa funziona Cerottino.</p>
+  </section>
+</main>
+</body>
+</html>

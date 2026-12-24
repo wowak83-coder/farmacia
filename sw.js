@@ -1,6 +1,6 @@
-const CACHE = 'farmacia-v69';
+const CACHE = 'farmacia-v70';
 const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js',
-  './codici.js', './catalogo.js', './scanner.js', './documenti.js',
+  './codici.js', './catalogo.js', './foglietti.js', './scanner.js', './documenti.js',
   './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js', './famiglia.js', './avvisi.js', './widget.js', './contatti.js', './farmacie.js', './visorepdf.js', './testo-ios.js', './dona.js', './agenda.js', './cripto.js', './protezione.js', './zipcifrato.js', './lib/aesjs/aes.js'];
 
 // Promemoria del sito: l'app manda ogni volta l'elenco completo (SET_ALARMS), che sostituisce il precedente.

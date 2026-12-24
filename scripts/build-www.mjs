@@ -4,7 +4,7 @@ import { rmSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, r
 // Tutti i moduli .js della radice (tranne il service worker, che nelle app non serve): un modulo
 // nuovo dimenticato in un elenco scritto a mano bloccava l'intera app (build 19 senza dona.js).
 const moduli = readdirSync('.').filter(f => f.endsWith('.js') && f !== 'sw.js').sort();
-const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', ...moduli,
+const files = ['index.html', 'login.html', 'privacy.html', 'termini.html', 'licenze.html', ...moduli,
   'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon.png'];
 
 rmSync('www', { recursive: true, force: true });

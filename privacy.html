@@ -39,10 +39,10 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
 </script>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <a class="back" href="index.html">‹ Torna all'app</a>
   <h1>Informativa sulla privacy</h1>
-  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata</div>
+  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata; il 24 dicembre 2026 aggiunta la sezione sui cookie</div>
 
   <section>
     <h2>In breve</h2>
@@ -157,9 +157,24 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
     <p>Se si verificasse una violazione dei dati che mette a rischio i tuoi diritti, la notificheremo al Garante entro 72 ore e, quando il rischio è elevato, avviseremo anche te.</p>
   </section>
 
+  <section id="cookie">
+    <h2>Cookie e memoria del dispositivo</h2>
+    <p>Cerottino <strong>non usa cookie di profilazione, pubblicitari o di statistica</strong>, e nessuno strumento di analisi o tracciamento. Per questo non ti mostriamo un banner dei cookie.</p>
+    <p>Usiamo solo la memoria tecnica del browser o del telefono, indispensabile per far funzionare il servizio che hai chiesto:</p>
+    <ul>
+      <li><strong>sessione di accesso</strong> (Firebase Authentication, nella memoria IndexedDB): ti tiene collegato al tuo account;</li>
+      <li><strong>copia dei tuoi dati</strong> nelle app iOS e Android (IndexedDB): li apri anche senza rete;</li>
+      <li><strong>preferenze</strong> di questo dispositivo (localStorage): per esempio blocco con Face ID, notifiche dettagliate, guida già vista, consenso già dato;</li>
+      <li><strong>file del sito e catalogo dei farmaci</strong> (cache del browser; nelle app, il catalogo aggiornato scaricato da www.cerottino.it): l'app si apre più in fretta e funziona offline;</li>
+      <li><strong>foglietti illustrativi già aperti</strong> (solo app iOS e Android, nella cache dell'app): li riapri subito anche senza rete; dopo 30 giorni vengono riscaricati da AIFA e si cancellano quando esci dall'account.</li>
+    </ul>
+    <p>Questi strumenti tecnici non richiedono consenso (art. 122 del Codice privacy e linee guida del Garante sui cookie). Restano sul tuo dispositivo finché esci dall'account, elimini l'app o cancelli i dati del browser.</p>
+    <p>Se accedi dal sito con Google o Apple, la finestra di accesso si apre sulle loro pagine (e su farmacia-di-casa-eu.firebaseapp.com, il servizio di accesso di Firebase), che possono usare propri cookie tecnici secondo le loro informative.</p>
+  </section>
+
   <section>
     <h2>Contenuti di terzi</h2>
-    <p>L'elenco dei farmaci viene dai dati aperti dell'<strong>AIFA</strong> (licenza CC BY 4.0) e, per i farmaci veterinari, del <strong>Ministero della Salute</strong> (licenza IODL 2.0); è incluso nell'app: cercare un farmaco non invia nulla. Il link "Bugiardino" apre il sito dell'AIFA, che ha una propria informativa.</p>
+    <p>L'elenco dei farmaci viene dai dati aperti dell'<strong>AIFA</strong> (licenza CC BY 4.0) e, per i farmaci veterinari, del <strong>Ministero della Salute</strong> (licenza IODL 2.0); è incluso nell'app: cercare un farmaco non invia nulla. Il link "Bugiardino" apre il sito dell'AIFA, che ha una propria informativa. Dati, librerie e licenze usati sono elencati nella pagina <a href="licenze.html">Licenze</a>.</p>
   </section>
 
   <section>
@@ -211,6 +226,6 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
     <h2>Modifiche</h2>
     <p>Se cambiamo questa informativa in modo rilevante, te lo chiederemo di nuovo nell'app prima di continuare.</p>
   </section>
-</div>
+</main>
 </body>
 </html>

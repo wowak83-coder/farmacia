@@ -6,7 +6,7 @@
 // Stesso formato compatto di catalogo/aifa.json (vedi build-catalog.mjs), così catalogo.js li unisce:
 //   f: [codFarmaco, nome, principiAttivi, 0, iForma, 3 (= veterinario), fornitura, [codConf, iDescr, ...], iSpecie, atc]
 //   g: [gtin, aic, gtin, aic, ...]   codici GTIN delle confezioni, quando il Ministero li riporta
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 
 const PAGINA = 'https://www.dati.salute.gov.it/it/dataset/farmaci-veterinari/';
 const OUT = 'catalogo/vet.json';
@@ -122,4 +122,10 @@ const oggi = new Date().toISOString().slice(0, 10);
 const out = { v: oggi, fonte: 'Ministero della Salute, open data "Farmaci veterinari" (IODL 2.0)', t: testi, f: [...farmaci.values()], g: gtin };
 mkdirSync('catalogo', { recursive: true });
 writeFileSync(OUT, JSON.stringify(out));
+{ // versione letta dalle app per sapere se c'è un catalogo più nuovo
+  const p = 'catalogo/versione.json';
+  const ver = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {};
+  ver.vet = oggi;
+  writeFileSync(p, JSON.stringify(ver) + '\n');
+}
 console.log(`✓ ${OUT}: ${farmaci.size} farmaci, ${n} confezioni, ${gtin.length / 2} GTIN, ${(JSON.stringify(out).length / 1e6).toFixed(1)} MB`);

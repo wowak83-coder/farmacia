@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{
-  --bg:#F5F6F4;--card:#FFFFFF;--ink:#17201C;--muted:#5F6863;--faint:#9AA19D;
+  --bg:#F5F6F4;--card:#FFFFFF;--ink:#17201C;--muted:#5F6863;--faint:#7E8681;
   --line:#EEF0ED;--border:#E6E8E5;--fill:#EEF0ED;
   --accent:#1F6F55;--accent-dark:#16513E;--accent-soft:#E6F2EC;--accent-tint:#F3F9F6;
   --warn:#8A5300;--warn-soft:#FFF1DB;
@@ -178,7 +178,7 @@ a.row{color:inherit;text-decoration:none;}
 .adh-bars span.vuoto{height:3px;}
 .adh-bars span i{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:3px;}
 .adh-bars span i.warn{background:#D08A1A;} .adh-bars span i.crit{background:var(--danger);}
-.adh-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:6px;}
+.adh-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px;}
 .day-label{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--muted);margin:20px 4px 8px;}
 .dose.missed .row-title{color:var(--danger);}
 input[type="checkbox"].switch{display:block;width:51px;height:31px;border-radius:999px;border:none;background:#D9DDD9;position:relative;cursor:pointer;flex-shrink:0;transition:background .2s;}
@@ -279,9 +279,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .search-box input{padding-left:40px;}
 .arm-search input{background:var(--fill);border-color:transparent;height:40px;font-size:17px;}
 .arm-search input:focus{background:var(--card);border-color:var(--accent);}
-.or-sep{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--faint);}
+.or-sep{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);}
 .or-sep::before,.or-sep::after{content:"";flex:1;height:1px;background:var(--border);}
-.aifa-note{font-size:12px;color:var(--faint);text-align:center;line-height:1.4;}
+.aifa-note{font-size:12px;color:var(--muted);text-align:center;line-height:1.4;}
 .aifa-msg{font-size:15px;color:var(--muted);padding:14px 16px;}
 .row .tag{font-size:11px;font-weight:600;color:var(--muted);background:var(--fill);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px;}
 .row-title.wrap{white-space:normal;font-size:15px;font-weight:400;line-height:1.35;}
@@ -336,6 +336,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .step:last-child{margin-bottom:0;}
 .step-num{background:var(--accent-soft);color:var(--accent);width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;}
 .btn-chrome{display:inline-flex;align-items:center;justify-content:center;height:50px;padding:0 28px;background:var(--accent);color:#fff;border-radius:14px;font-size:17px;font-weight:600;text-decoration:none;}
+/* Testo solo per VoiceOver / TalkBack */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 /* Blocco app (Face ID / Touch ID): copre tutto finché non si sblocca */
 .blocco{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:10000;gap:16px;padding:32px;text-align:center;}
 .blocco.on{display:flex;}
@@ -355,7 +357,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .guida{border-radius:20px;max-width:440px;padding:16px 20px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:min(560px,88vh);}
 .guida::before{display:none;}
 .guida-top{display:flex;justify-content:space-between;align-items:center;min-height:36px;}
-.guida-count{font-size:13px;font-weight:600;color:var(--faint);letter-spacing:.04em;}
+.guida-count{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em;}
 .guida-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:12px 4px;touch-action:pan-y;}
 .guida-ill{width:96px;height:96px;border-radius:28px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:6px;}
 .guida-ill svg.i{width:44px;height:44px;stroke-width:1.5;}
@@ -447,9 +449,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <div class="sync-toast" id="syncToast"></div>
 
 <header class="topbar">
-  <button class="profile-pill" onclick="openModal('modalProfili')" aria-label="Cambia profilo">
-    <span class="profile-avatar" id="headerAvatar" style="background:#2F5D8A">?</span>
-    <span class="profile-name" id="headerProfileName">Caricamento…</span>
+  <button class="profile-pill" onclick="openModal('modalProfili')">
+    <span class="profile-avatar" id="headerAvatar" style="background:#2F5D8A" aria-hidden="true">?</span>
+    <span class="sr-only">Profilo: </span><span class="profile-name" id="headerProfileName">Caricamento…</span><span class="sr-only">, cambia profilo</span>
     <svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
   </button>
   <div class="topbar-right">
@@ -549,7 +551,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: PROFILI -->
 <div class="modal-overlay" id="modalProfili" style="display:none" onclick="closeModalOutside(event,'modalProfili')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Profili">
     <div class="modal-head"><div class="modal-title">Profili</div><button class="link-btn" onclick="closeModal('modalProfili')">Fine</button></div>
     <div class="group" id="profileList"></div>
     <div id="profiliCondivisiWrap"></div>
@@ -563,7 +565,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: IMPOSTAZIONI E ACCOUNT -->
 <div class="modal-overlay" id="modalImpostazioni" style="display:none" onclick="closeModalOutside(event,'modalImpostazioni')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Account">
     <div class="modal-head"><div class="modal-title" id="accountTitolo" style="-webkit-user-select:none;user-select:none;-webkit-touch-callout:none">Account</div><button class="link-btn" onclick="closeModal('modalImpostazioni')">Fine</button></div>
     <div class="group">
       <div class="account-head"><div class="account-avatar" id="accountIniziale" aria-hidden="true">·</div><span class="row-main"><div class="row-title" id="accountEmail">—</div><div class="row-sub" id="accountProvider"></div></span></div>
@@ -598,6 +600,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button class="row" onclick="scegliImport()" id="btnImportaDati"><span class="row-main"><span class="row-title" style="display:block">Importa i dati da una copia</span><span class="row-sub" style="display:block;white-space:normal" id="importaStato">Rimette lo ZIP di "Esporta tutti i miei dati", anche in un account nuovo</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <input type="file" id="fileImport" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="importaDati(this)"/>
       <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a class="row" href="licenze.html"><span class="row-main row-title">Licenze</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="row" href="mailto:info@cerottino.it?subject=Assistenza%20Cerottino"><span class="row-main"><span class="row-title" style="display:block">Scrivi all'assistenza</span><span class="row-sub" style="display:block;white-space:normal">info@cerottino.it · non mandarci dati sanitari</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
     <p class="note-text">Cerottino ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
@@ -611,7 +614,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: CONTATTO (la mia farmacia / il mio medico) -->
 <div class="modal-overlay" id="modalContatto" style="display:none;z-index:220" onclick="closeModalOutside(event,'modalContatto')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ctTitolo">
     <div class="modal-head"><div class="modal-title" id="ctTitolo">La mia farmacia</div><button class="link-btn" onclick="closeModal('modalContatto')">Annulla</button></div>
     <div id="ctTrova"></div>
     <form class="form-col" onsubmit="event.preventDefault();salvaContatto()" novalidate>
@@ -633,7 +636,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: MESSAGGIO GIÀ SCRITTO -->
 <div class="modal-overlay" id="modalMessaggio" style="display:none;z-index:220" onclick="closeModalOutside(event,'modalMessaggio')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Scrivi">
     <div class="modal-head"><div class="modal-title">Scrivi</div><button class="link-btn" onclick="closeModal('modalMessaggio')">Chiudi</button></div>
     <div class="seg" role="group" aria-label="A chi" id="msgA"></div>
     <div class="chips" id="msgScopi" style="margin-top:14px"></div>
@@ -644,7 +647,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: SCHEDA DI EMERGENZA (modifica) -->
 <div class="modal-overlay" id="modalEmergenza" style="display:none;z-index:220" onclick="closeModalOutside(event,'modalEmergenza')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Scheda di emergenza">
     <div class="modal-head"><div class="modal-title">Scheda di emergenza</div><button class="link-btn" onclick="closeModal('modalEmergenza')">Annulla</button></div>
     <div class="modal-sub" id="emSub"></div>
     <form class="form-col" onsubmit="event.preventDefault();salvaEmergenza()" novalidate>
@@ -675,7 +678,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: FARMACIE VICINE -->
 <div class="modal-overlay" id="modalFarmacie" style="display:none;z-index:215" onclick="closeModalOutside(event,'modalFarmacie')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Farmacie vicine">
     <div class="modal-head"><div class="modal-title">Farmacie vicine</div><button class="link-btn" onclick="closeModal('modalFarmacie')">Chiudi</button></div>
     <button class="btn btn-soft btn-full" id="frPosizione" onclick="farmacieDaPosizione()"></button>
     <div class="search-box" style="margin-top:12px">
@@ -689,7 +692,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: SPAZIO E CEROTTINO PLUS -->
 <div class="modal-overlay" id="modalPlus" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalPlus')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plusTitolo">
     <div class="modal-head"><div class="modal-title" id="plusTitolo">Spazio e Plus</div><button class="link-btn" id="plusChiudi" onclick="closeModal('modalPlus')">Fine</button></div>
     <div class="group" style="padding:14px 16px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="row-title" id="plusPiano">Piano gratuito</span><span class="row-sub" id="plusUso">—</span></div>
@@ -703,7 +706,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: CAMBIA PASSWORD (solo account con email e password) -->
 <div class="modal-overlay" id="modalCambiaPassword" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalCambiaPassword')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Cambia password">
     <div class="modal-head"><div class="modal-title">Cambia password</div><button class="link-btn" onclick="closeModal('modalCambiaPassword')">Annulla</button></div>
     <form class="form-col" onsubmit="event.preventDefault();salvaPassword()" novalidate>
       <input type="email" autocomplete="username" id="cpUtente" style="display:none" aria-hidden="true" tabindex="-1"/>
@@ -720,7 +723,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: AGGIUNGI PASSWORD (account con solo Apple o Google) -->
 <div class="modal-overlay" id="modalAggiungiPassword" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalAggiungiPassword')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Email e password">
     <div class="modal-head"><div class="modal-title">Email e password</div><button class="link-btn" onclick="closeModal('modalAggiungiPassword')">Annulla</button></div>
     <form class="form-col" onsubmit="event.preventDefault();salvaNuovaPassword()" novalidate>
       <p class="note-text" style="margin:0">Scegli una password: potrai accedere anche con <b id="apEmail"></b> e questa password, dal sito e dall'app Android. L'accesso di adesso continua a funzionare.</p>
@@ -736,7 +739,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: CAMBIA EMAIL (solo account con email e password) -->
 <div class="modal-overlay" id="modalCambiaEmail" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalCambiaEmail')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Cambia email">
     <div class="modal-head"><div class="modal-title">Cambia email</div><button class="link-btn" onclick="closeModal('modalCambiaEmail')">Annulla</button></div>
     <form class="form-col" onsubmit="event.preventDefault();salvaEmail()" novalidate>
       <p class="note-text" style="margin:0">Ti mandiamo un link al nuovo indirizzo: l'email cambia solo quando lo apri. Poi dovrai accedere di nuovo con la nuova email.</p>
@@ -750,7 +753,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: CONFERMA CON LA PASSWORD (prima di eliminare l'account) -->
 <div class="modal-overlay" id="modalChiediPassword" style="display:none;z-index:220">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Conferma che sei tu">
     <div class="modal-head"><div class="modal-title">Conferma che sei tu</div><button class="link-btn" onclick="rispostaPassword(null)">Annulla</button></div>
     <form class="form-col" onsubmit="event.preventDefault();rispostaPassword(document.getElementById('cpwValore').value)" novalidate>
       <p class="note-text" style="margin:0" id="cpwTesto">Scrivi la password del tuo account.</p>
@@ -763,7 +766,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: DOSE PRESA? (dopo "Spegni" sulla sveglia). Finestra dell'app e non confirm(): la finestra di sistema
      poteva essere chiusa da Face ID senza risposta, e iOS faceva chiudere l'app. -->
 <div class="modal-overlay" id="modalDosePresa" style="display:none;z-index:230">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Hai preso la dose?">
     <div class="modal-head"><div class="modal-title">Hai preso la dose?</div></div>
     <div class="form-col">
       <p class="note-text" style="margin:0" id="dpTesto"></p>
@@ -775,7 +778,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: PASSWORD DELLA COPIA DEI DATI (ZIP AES-256), per esportare e per importare -->
 <div class="modal-overlay" id="modalPasswordZip" style="display:none;z-index:225">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pzTitolo">
     <div class="modal-head"><div class="modal-title" id="pzTitolo">Proteggi la copia</div><button class="link-btn" onclick="rispostaPasswordZip(null)">Annulla</button></div>
     <form class="form-col" onsubmit="event.preventDefault();rispostaPasswordZip(true)" novalidate>
       <p class="note-text" style="margin:0" id="pzTesto"></p>
@@ -790,7 +793,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: SBLOCCO PROTEZIONE AVANZATA (non si chiude toccando fuori: senza chiave l'app non può leggere i dati) -->
 <div class="modal-overlay" id="modalSblocca" style="display:none;z-index:260">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Sblocca i tuoi dati">
     <div class="modal-head"><div class="modal-title">Sblocca i tuoi dati</div></div>
     <form class="form-col" onsubmit="event.preventDefault();sbloccaProtezione()" novalidate>
       <p class="note-text" style="margin:0" id="sblTesto">Hai attivato la protezione avanzata: su questo dispositivo serve la tua passphrase, solo la prima volta.</p>
@@ -806,7 +809,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: PROTEZIONE AVANZATA (attivazione e stato) -->
 <div class="modal-overlay" id="modalProtezione" style="display:none;z-index:220" onclick="if(!protezioneOccupata())closeModalOutside(event,'modalProtezione')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Protezione avanzata">
     <div class="modal-head"><div class="modal-title">Protezione avanzata</div><button class="link-btn" id="protChiudi" onclick="closeModal('modalProtezione')">Chiudi</button></div>
     <div class="form-col" id="protCorpo"></div>
   </div>
@@ -814,7 +817,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: CONFERMA USCITA -->
 <div class="modal-overlay" id="modalEsci" style="display:none;z-index:220" onclick="closeModalOutside(event,'modalEsci')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Vuoi uscire?">
     <div class="modal-head"><div class="modal-title">Vuoi uscire?</div><button class="link-btn" onclick="closeModal('modalEsci')">Annulla</button></div>
     <p class="note-text" style="margin-top:0">I tuoi profili, farmaci, terapie e documenti restano salvati: li ritrovi quando rientri.</p>
     <p class="note-text" id="esciAccesso"></p>
@@ -828,7 +831,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: ELIMINA ACCOUNT, SECONDA CONFERMA -->
 <div class="modal-overlay" id="modalEliminaConferma" style="display:none;z-index:230" onclick="closeModalOutside(event,'modalEliminaConferma')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Sei proprio sicuro?">
     <div class="modal-head"><div class="modal-title">Sei proprio sicuro?</div><button class="link-btn" onclick="closeModal('modalEliminaConferma')">Annulla</button></div>
     <p class="note-text" style="margin-top:0" id="eliminaRiepilogo"></p>
     <p class="note-text"><b>Non potremo recuperarli in nessun modo</b>, nemmeno scrivendo all'assistenza.</p>
@@ -842,7 +845,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: ELIMINA ACCOUNT -->
 <div class="modal-overlay" id="modalEliminaAccount" style="display:none" onclick="closeModalOutside(event,'modalEliminaAccount')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Elimina account">
     <div class="modal-head"><div class="modal-title">Elimina account</div><button class="link-btn" id="btnAnnullaElimina" onclick="closeModal('modalEliminaAccount')">Annulla</button></div>
     <p class="note-text" style="margin-top:0">Verranno cancellati per sempre, da questo telefono e dai nostri server:</p>
     <ul class="note-text" style="padding-left:22px">
@@ -868,7 +871,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: CONSENSO PRIVACY (bloccante, una volta per versione dell'informativa) -->
 <div class="modal-overlay" id="modalConsenso" style="display:none">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Prima di iniziare">
     <div class="modal-head"><div class="modal-title">Prima di iniziare</div></div>
     <p class="note-text" style="margin-top:0">Cerottino conserva i farmaci, le terapie e i documenti sanitari (ricette, referti, con le loro foto e PDF) che inserisci per te e per i tuoi familiari. Sono <strong>dati relativi alla salute</strong>: per trattarli ci serve il tuo consenso esplicito.</p>
     <ul class="note-text" style="padding-left:22px">
@@ -889,7 +892,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: NUOVO PROFILO -->
 <div class="modal-overlay" id="modalNuovoProfilo" style="display:none" onclick="closeModalOutside(event,'modalNuovoProfilo')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pTitolo">
     <div class="modal-head"><div class="modal-title" id="pTitolo">Nuovo profilo</div><button class="link-btn" onclick="closeModal('modalNuovoProfilo')">Annulla</button></div>
     <div class="form-col">
       <div class="seg" role="group" aria-label="Tipo di profilo">
@@ -921,7 +924,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: FARMACO AL BISOGNO (F-10) -->
 <div class="modal-overlay" id="modalBisogno" style="display:none" onclick="closeModalOutside(event,'modalBisogno')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bsTitolo">
     <div class="modal-head"><div class="modal-title" id="bsTitolo">Farmaco</div><button class="link-btn" onclick="closeModal('modalBisogno')">Annulla</button></div>
     <div class="form-col">
       <p class="note-text" style="margin:0 4px" id="bsDosaggio"></p>
@@ -940,7 +943,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: AVVISI IN FAMIGLIA -->
 <div class="modal-overlay" id="modalAvvisi" style="display:none" onclick="closeModalOutside(event,'modalAvvisi')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Avvisi in famiglia">
     <div class="modal-head"><div class="modal-title">Avvisi in famiglia</div><button class="link-btn" onclick="closeModal('modalAvvisi')">Fine</button></div>
     <p class="note-text" style="margin:0 4px 12px" id="avvSpiega"></p>
     <div id="avvLista"></div>
@@ -950,7 +953,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: INVITA UN FAMILIARE -->
 <div class="modal-overlay" id="modalInvito" style="display:none" onclick="closeModalOutside(event,'modalInvito')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="invTitolo">
     <div class="modal-head"><div class="modal-title" id="invTitolo">Invita un familiare</div><button class="link-btn" onclick="closeModal('modalInvito')">Fine</button></div>
     <div class="form-col">
       <p class="note-text" style="margin:0 4px 12px" id="invSpiega"></p>
@@ -974,7 +977,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: CODICE DI INVITO -->
 <div class="modal-overlay" id="modalCodice" style="display:none" onclick="closeModalOutside(event,'modalCodice')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Codice di invito">
     <div class="modal-head"><div class="modal-title">Codice di invito</div><button class="link-btn" onclick="closeModal('modalCodice')">Annulla</button></div>
     <div class="form-col">
       <div class="field"><label for="codInput">Codice</label><input type="text" id="codInput" placeholder="Es. ABCD2345" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="codiceCambiato()"/></div>
@@ -989,7 +992,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: MEDICINALE -->
 <div class="modal-overlay" id="modalMed" style="display:none" onclick="closeModalOutside(event,'modalMed')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitolo">
     <div class="modal-head"><div class="modal-title" id="mTitolo">Aggiungi farmaco</div><button class="link-btn" onclick="closeModal('modalMed')">Annulla</button></div>
     <div class="form-col" id="addScelta">
       <button class="scan-cta" onclick="avviaScansione()">
@@ -1041,7 +1044,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: DETTAGLIO MEDICINALE -->
 <div class="modal-overlay" id="modalDettaglio" style="display:none" onclick="closeModalOutside(event,'modalDettaglio')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detNome">
     <div class="modal-head"><div class="modal-title" id="detNome"></div><button class="link-btn" onclick="closeModal('modalDettaglio')">Chiudi</button></div>
     <div class="modal-sub" id="detSub"></div>
     <div id="detBody" style="display:flex;flex-direction:column;gap:16px"></div>
@@ -1051,7 +1054,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: NON MI SERVE PIÙ (F-14) -->
 <div class="modal-overlay" id="modalNonServe" style="display:none" onclick="closeModalOutside(event,'modalNonServe')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nsTitolo">
     <div class="modal-head"><div class="modal-title" id="nsTitolo">Non mi serve più</div><button class="link-btn" onclick="closeModal('modalNonServe')">Chiudi</button></div>
     <div id="nsBody" style="display:flex;flex-direction:column;gap:16px"></div>
     <div class="modal-actions" id="nsActions"></div>
@@ -1060,7 +1063,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: AGGIORNA SCORTE -->
 <div class="modal-overlay" id="modalScorte" style="display:none" onclick="closeModalOutside(event,'modalScorte')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Aggiorna scorte">
     <div class="modal-head"><div class="modal-title">Aggiorna scorte</div><button class="link-btn" onclick="closeModal('modalScorte')">Annulla</button></div>
     <div class="modal-sub" id="scorteModalNome"></div>
     <div class="form-col">
@@ -1078,7 +1081,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: DOCUMENTO (nuovo / modifica) -->
 <div class="modal-overlay" id="modalDoc" style="display:none" onclick="closeModalOutside(event,'modalDoc')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="docFormTitolo">
     <div class="modal-head"><div class="modal-title" id="docFormTitolo">Nuovo documento</div><button class="link-btn" id="docAnnulla" onclick="closeModal('modalDoc')">Annulla</button></div>
     <div class="form-col">
       <div class="field">
@@ -1112,7 +1115,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: STORICO DOSI -->
 <!-- MODAL: ARCHIVIO (terapie concluse, documenti passati) -->
 <div class="modal-overlay" id="modalArchivio" style="display:none" onclick="closeModalOutside(event,'modalArchivio')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Archivio">
     <div class="modal-head"><div class="modal-title">Archivio</div><button class="link-btn" onclick="closeModal('modalArchivio')">Chiudi</button></div>
     <div class="modal-sub" id="archSub"></div>
     <div class="seg" role="group" aria-label="Sezione" id="archSeg">
@@ -1125,7 +1128,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: TERAPIA NELL'ARCHIVIO -->
 <div class="modal-overlay" id="modalTerArchivio" style="display:none" onclick="closeModalOutside(event,'modalTerArchivio')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="terArchTitolo">
     <div class="modal-head"><div class="modal-title" id="terArchTitolo"></div><button class="link-btn" onclick="closeModal('modalTerArchivio')">Chiudi</button></div>
     <div class="modal-sub" id="terArchSub"></div>
     <div id="terArchBody" style="display:flex;flex-direction:column;gap:16px"></div>
@@ -1134,7 +1137,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <div class="modal-overlay" id="modalStorico" style="display:none" onclick="closeModalOutside(event,'modalStorico')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Storico dosi">
     <div class="modal-head"><div class="modal-title">Storico dosi</div><button class="link-btn" onclick="closeModal('modalStorico')">Chiudi</button></div>
     <div class="seg" role="group" aria-label="Periodo" id="storicoPeriodo">
       <button data-g="7" onclick="setPeriodoStorico(7)">7 giorni</button>
@@ -1156,7 +1159,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: DETTAGLIO DOCUMENTO -->
 <div class="modal-overlay" id="modalDocDettaglio" style="display:none" onclick="closeModalOutside(event,'modalDocDettaglio')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="docDetTitolo">
     <div class="modal-head"><div class="modal-title" id="docDetTitolo"></div><button class="link-btn" onclick="closeModal('modalDocDettaglio')">Chiudi</button></div>
     <div class="modal-sub" id="docDetSub"></div>
     <div id="docDetBody" style="display:flex;flex-direction:column;gap:16px"></div>
@@ -1166,7 +1169,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: APPUNTAMENTO (dettaglio) -->
 <div class="modal-overlay" id="modalAppDettaglio" style="display:none" onclick="closeModalOutside(event,'modalAppDettaglio')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="appDetTitolo">
     <div class="modal-head"><div class="modal-title" id="appDetTitolo"></div><button class="link-btn" onclick="closeModal('modalAppDettaglio')">Chiudi</button></div>
     <div class="modal-sub" id="appDetSub"></div>
     <div id="appDetBody" style="display:flex;flex-direction:column;gap:16px"></div>
@@ -1176,7 +1179,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: APPUNTAMENTO (nuovo / modifica) -->
 <div class="modal-overlay" id="modalApp" style="display:none" onclick="closeModalOutside(event,'modalApp')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="appFormTitolo">
     <div class="modal-head"><div class="modal-title" id="appFormTitolo">Nuovo appuntamento</div><button class="link-btn" onclick="closeModal('modalApp')">Annulla</button></div>
     <div class="form-col">
       <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta()"></select></div>
@@ -1217,7 +1220,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- MODAL: TERAPIA -->
 <div class="modal-overlay" id="modalTerapia" style="display:none" onclick="closeModalOutside(event,'modalTerapia')">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tTitolo">
     <div class="modal-head"><div class="modal-title" id="tTitolo">Nuova terapia</div><button class="link-btn" onclick="closeModal('modalTerapia')">Annulla</button></div>
     <div class="form-col">
       <div class="field"><label for="tNome">Nome della terapia</label><input type="text" id="tNome" placeholder="Es. Antibiotico dopo l'intervento"/></div>
@@ -1967,7 +1970,7 @@ import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegat
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail,
   linkWithCredential, sendEmailVerification } = fbAuth;
-import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile } from './catalogo.js';
+import { caricaCatalogo, versioneCatalogo, cerca, confezioni, trovaAic, trovaGtin, versioneCatalogoVet, nomeBreve, quantitaDa, categoriaDa, descrizioneLeggibile, statoAic, fogliettoAttuale, aggiornaCatalogoRemoto } from './catalogo.js';
 import { scansiona, cambiaDiagnostica } from './scanner.js';
 import * as calc from './calcoli.js';
 import * as A from './archivio.js';
@@ -2075,7 +2078,7 @@ if (isNative) {
 
 // Nell'app le pagine informative si aprono sopra l'app: tornare con "Torna all'app" ricaricava tutto
 // e a volte l'app restava su "Caricamento…" (BUG-57). Sul web restano link normali.
-const PAGINE_INFO = /(^|\/)(privacy|termini|supporto)\.html(#.*)?$/;
+const PAGINE_INFO = /(^|\/)(privacy|termini|supporto|licenze)\.html(#.*)?$/;
 window.chiudiPaginaInfo = () => {
   document.getElementById('paginaInfo').style.display = 'none';
   document.getElementById('paginaInfoFrame').src = 'about:blank';
@@ -2350,6 +2353,8 @@ async function avviaApp() {
   initAvvisi();
   preparaAzioniNotifiche().then(() => setTimeout(() => { const a = azioniInAttesa; azioniInAttesa = []; a.forEach(azioneNotifica); }, 1500));
   setTimeout(preparaOrologio, 1500);
+  // App: una volta alla settimana controlliamo se sul sito c'è un catalogo AIFA più nuovo.
+  if (isNative) setTimeout(() => aggiornaCatalogoRemoto().catch(e => console.warn('Catalogo:', e)), 8000);
   apriInvitoDaLink();
   requestNotifPerm();
   avviaSpazio();
@@ -2671,6 +2676,7 @@ async function chiudiSessione() {
   localStorage.removeItem(CHIAVE_RIMANDI);
   localStorage.removeItem('farm_codici');
   localStorage.removeItem('farm_blocco');
+  if (isNative) import('./foglietti.js').then(f => f.svuotaFoglietti(Filesystem)).catch(() => {});
   blocco.attivo = false;
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
@@ -4455,6 +4461,18 @@ function renderArmadietto() {
 function aggiornaDettaglioAperto(){ if(document.getElementById('modalDettaglio').style.display==='flex') renderDettaglio(); }
 let dettaglioMedId=null;
 window.apriDettaglio = id => { dettaglioMedId=id; renderDettaglio(); openModal('modalDettaglio'); };
+// Avviso se la confezione salvata non è più autorizzata secondo il catalogo AIFA in uso.
+// Il farmaco resta nell'armadietto: è dell'utente, decide lui (o il farmacista) cosa farne.
+function avvisoCatalogo(m){
+  const st=statoAic(m.aic);
+  if(st!=='assente'&&st!=='sospesa') return '';
+  const vet=!!m.veterinario;
+  const quando=fmtDateFull(vet?(versioneCatalogoVet()||versioneCatalogo()):versioneCatalogo());
+  const testo=st==='sospesa'
+    ? `AIFA indica questa confezione come <b>sospesa</b> (catalogo aggiornato al ${esc(quando)}). Prima di usarla chiedi al farmacista o al medico.`
+    : `Questa confezione non è più nell'elenco dei farmaci autorizzati ${vet?'del Ministero della Salute':'AIFA'} (aggiornato al ${esc(quando)}): potrebbe essere stata ritirata, sostituita o non essere più in commercio. Prima di usarla chiedi al farmacista o al medico.`;
+  return `<div class="group" role="note" style="padding:14px 16px;font-size:15px;color:var(--ink);background:#FFF4E5">${testo}</div>`;
+}
 function renderDettaglio(){
   const m=medicinali.find(x=>x.id===dettaglioMedId);
   if(!m){ closeModal('modalDettaglio'); return; }
@@ -4482,11 +4500,16 @@ function renderDettaglio(){
     const cls=g<=3?'crit':g<=sogliaMed(m)?'warn':'';
     stock=`<div class="group" style="padding:14px 16px"><div class="row-between"><span style="font-size:15px;font-weight:600">Scorte</span><span style="font-size:15px;color:var(--muted)">${testoGiorniScorte(g).replace(/^f/,'F')}</span></div><div class="stock-bar"><div class="stock-fill ${cls}" style="width:${pct}%"></div></div></div>`;
   }
+  // Il link al foglietto si ricalcola dal catalogo in uso: se l'azienda titolare è cambiata dopo
+  // l'aggiunta del farmaco, quello salvato allora non funziona più.
+  if(m.aic&&!versioneCatalogo()) caricaCatalogo().then(aggiornaDettaglioAperto).catch(()=>{});
+  const fogl=fogliettoAttuale(m.foglietto,m.aic);
   document.getElementById('detBody').innerHTML=
     `<div class="group">${righe.map(([k,v])=>`<div class="row" style="cursor:default"><span class="row-main">${k}</span>${v}</div>`).join('')}</div>`+
     stock+
     (m.note?`<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted)">${esc(m.note)}</div>`:'')+
-    (m.foglietto&&/^https:\/\/api\.aifa\.gov\.it\//.test(m.foglietto)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(m.foglietto)}" target="_blank" rel="noopener" onclick="return apriFoglietto(event,${jsArg(m.foglietto)})"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
+    avvisoCatalogo(m)+
+    (fogl&&/^https:\/\/api\.aifa\.gov\.it\//.test(fogl)?`<a class="group row" style="text-decoration:none;color:var(--ink)" href="${esc(fogl)}" target="_blank" rel="noopener" onclick="return apriFoglietto(event,${jsArg(fogl)})"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title">Foglietto illustrativo</span>${m.confezione?`<span class="row-sub" style="display:block;white-space:normal">${esc(m.confezione)}</span>`:''}</span><span class="chev">${ic('chev','sm')}</span></a>`:'');
   const docs=ordinaDocumenti(documenti.filter(d=>(d.medicinaliIds||[]).includes(m.id)));
   document.getElementById('detBody').insertAdjacentHTML('beforeend',
     `<div><div class="section-title" style="margin:0 0 8px">Documenti</div><div class="group">${docs.map(rigaDocumento).join('')}
@@ -4720,7 +4743,14 @@ window.apriFoglietto=async (ev,url)=>{
   ev?.preventDefault?.();
   let fallito=false;
   await mostraNelVisore('Foglietto illustrativo','pdf',async()=>{
-    try{ const { scaricaPdfNativo }=await import('./visorepdf.js'); return await scaricaPdfNativo(url); }
+    try{
+      const { scaricaPdfNativo }=await import('./visorepdf.js');
+      const { apriConCache }=await import('./foglietti.js');
+      const r=await apriConCache(url,scaricaPdfNativo,Filesystem);
+      // Copia salvata in passato perché ora AIFA non risponde: lo diciamo.
+      if(r.salvatoIl) document.getElementById('visoreNome').textContent=`Foglietto (copia del ${fmtDateFull(new Date(r.salvatoIl).toISOString().slice(0,10))})`;
+      return r.bytes;
+    }
     catch(e){ fallito=true; throw e; }
   });
   if(fallito){ chiudiVisore(); window.open(url,'_blank'); }
@@ -5903,7 +5933,7 @@ function renderTerArchivio(){
   const r=A.riepilogoTerapia(t,medicinali);
   const durata=A.durataGiorni(A.inizioTerapia(t),A.fineEffettiva(t));
   const righe=[
-    ['Periodo',esc(periodoTerapia(t))+(durata?` <span style="color:var(--faint)">(${durata===1?'1 giorno':durata+' giorni'})</span>`:'')],
+    ['Periodo',esc(periodoTerapia(t))+(durata?` <span style="color:var(--muted)">(${durata===1?'1 giorno':durata+' giorni'})</span>`:'')],
     ['Tipo',t.cronica?'Continuativa':'Con data di fine'],
     ['Dosi prese',r.previste?`<span class="pill pill-${classePct(r.percentuale)==='crit'?'exp':classePct(r.percentuale)}">${r.percentuale}%</span> ${r.prese} su ${r.previste}`:'Nessun orario segnato'],
   ];
@@ -5914,7 +5944,7 @@ function renderTerArchivio(){
       <span class="row-title" style="display:block;white-space:normal">${esc(info?.nome||m.nome||'Farmaco')}</span>
       <span class="row-sub" style="display:block">${testoDosaggio(m,info,t)}</span>
       ${orari?`<span class="row-sub" style="display:block">${orari}</span>`:''}
-      ${info?'':'<span class="row-sub" style="display:block;color:var(--faint)">Non è più nell\'armadietto</span>'}
+      ${info?'':'<span class="row-sub" style="display:block;color:var(--muted)">Non è più nell\'armadietto</span>'}
     </span></div>`;
   }).join('');
   const docs=ordinaDocumenti(documenti.filter(d=>(d.terapieIds||[]).includes(t.id)));
