@@ -42,7 +42,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
 <main class="wrap">
   <a class="back" href="index.html">‹ Torna all'app</a>
   <h1>Informativa sulla privacy</h1>
-  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata; il 24 dicembre 2026 aggiunta la sezione sui cookie</div>
+  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata; il 24 dicembre 2026 aggiunte la sezione sui cookie e le sezioni su agenda, integratori, lettura di SMS e documenti e dati degli animali</div>
 
   <section>
     <h2>In breve</h2>
@@ -66,7 +66,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
     <h2>Quali dati trattiamo</h2>
     <ul>
       <li><strong>Dati dell'account</strong>: indirizzo email, nome e identificativo forniti da Google o Apple quando accedi; se ti registri con email e password, l'indirizzo email, se l'hai confermato e la data di creazione dell'account. La password non la conosciamo: Firebase la conserva solo in forma cifrata non reversibile (hash) e non la può leggere nessuno.</li>
-      <li><strong>Dati che inserisci</strong>: nomi dei profili (per esempio "Mamma"), farmaci con quantità, scadenze, lotto, codici della confezione e note; terapie con dosi, orari, date e farmaci assunti (lo storico delle dosi segnate come prese, per gli ultimi 13 mesi circa); se lo indichi, quali farmaci richiedono la ricetta e quando l'hai chiesta; documenti sanitari (ricette, referti, piani terapeutici, certificati) con tipo, titolo, data, medico o struttura, note e i farmaci o le terapie collegati. Sono <strong>dati relativi alla salute</strong> ai sensi dell'art. 9 del GDPR.</li>
+      <li><strong>Dati che inserisci</strong>: nomi dei profili (per esempio "Mamma"), farmaci con quantità, scadenze, lotto, codici della confezione e note; terapie con dosi, orari, date e farmaci assunti (lo storico delle dosi segnate come prese, per gli ultimi 13 mesi circa); se lo indichi, quali farmaci richiedono la ricetta e quando l'hai chiesta; documenti sanitari (ricette, referti, piani terapeutici, certificati, ricette veterinarie elettroniche con numero e PIN) con tipo, titolo, data, medico o struttura, note e i farmaci o le terapie collegati; integratori e quanto ne prendi; appuntamenti (visite, esami, vaccini) con data, ora, luogo, medico, cosa portare, le domande per il medico con le risposte e "com'è andata". Sono <strong>dati relativi alla salute</strong> ai sensi dell'art. 9 del GDPR.</li>
       <li><strong>Foto e PDF allegati ai documenti</strong>: le immagini o i file che scegli di allegare. Possono contenere dati molto delicati (codice fiscale, diagnosi, esiti di esami): alleghi solo ciò che vuoi conservare. Prima dell'invio le foto vengono ridotte sul telefono e ripulite dai metadati, compresa la posizione GPS.</li>
       <li><strong>Contatti e scheda di emergenza</strong>: se li inserisci, nome, telefono, WhatsApp, email, indirizzo e orari della tua farmacia e del tuo medico o veterinario; allergie, gruppo sanguigno, patologie, data di nascita, altre informazioni utili ai soccorritori e i nomi e numeri delle persone da chiamare in caso di emergenza. Anche questi sono dati relativi alla salute (e, per le persone da chiamare, dati di terzi: inseriscili solo se sono d'accordo).</li>
       <li><strong>Consenso</strong>: data e versione dell'informativa e dei <a href="termini.html">termini d'uso</a> che hai accettato.</li>
@@ -109,6 +109,21 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
       <li>La notifica contiene solo il nome del profilo e l'orario della dose, mai il nome del farmaco. Passa dai servizi di notifica di Apple (APNs) o Google (Firebase Cloud Messaging).</li>
       <li>Puoi spegnere l'avviso in qualsiasi momento dalla stessa schermata.</li>
     </ul>
+  </section>
+
+  <section>
+    <h2>Agenda, integratori e lettura di SMS e documenti</h2>
+    <ul>
+      <li><strong>Agenda</strong>: gli appuntamenti si salvano come gli altri dati del profilo. I promemoria (il giorno prima, 2 ore prima e la sera "Com'è andata?") sono notifiche locali programmate sul telefono e, di base, non mostrano il nome della visita né del profilo. Puoi spegnere "Com'è andata?" in Account.</li>
+      <li><strong>Aggiungi al calendario</strong>: solo se lo tocchi, Cerottino passa al calendario del telefono titolo, data, ora, luogo e cosa portare. Domande, note ed esito non escono dall'app. Da quel momento l'evento è del tuo calendario (e del servizio che lo sincronizza, per esempio iCloud o Google), alle sue condizioni.</li>
+      <li><strong>Integratori</strong>: li tratti come i farmaci; quanto ne prendi resta nello storico del profilo.</li>
+      <li><strong>Compila da SMS, foto o PDF</strong>: il testo che incolli, la foto o il PDF vengono letti <strong>solo sul telefono</strong> (riconoscimento del testo di Apple e, dove c'è, Apple Intelligence sul dispositivo). Non inviamo nulla a noi né a servizi di intelligenza artificiale esterni. Cerottino compila solo i campi vuoti e non dà interpretazioni mediche: controlla sempre i dati prima di salvare.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Dati degli animali</h2>
+    <p>Per i profili di animali puoi salvare specie, peso nel tempo, microchip, allergie, vaccini, trattamenti antiparassitari e le ricette veterinarie elettroniche (numero e PIN). Con numero e PIN la farmacia può consegnare il farmaco: tienili per te, condividi il profilo solo con chi deve ritirarlo e, se vuoi, attiva la protezione avanzata.</p>
   </section>
 
   <section>

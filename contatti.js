@@ -102,6 +102,13 @@ export function normalizzaNre(s) {
   const t = String(s || '').toUpperCase().replace(/[\s\-.]/g, '');
   return /^[0-9A-Z]{15}$/.test(t) && (t.match(/\d/g) || []).length >= 10 ? t : '';
 }
+// Ricetta veterinaria elettronica (REV, obbligatoria dal 2019): la farmacia chiede numero della ricetta e PIN.
+// Formati tenuti larghi (cifre, spazi e trattini tolti): numero 8-20 cifre, PIN 3-8 cifre.
+export function normalizzaRev(numero, pin) {
+  const n = String(numero || '').replace(/[\s\-.]/g, ''), p = String(pin || '').replace(/\s/g, '');
+  if (!n && !p) return null;
+  return /^\d{8,20}$/.test(n) && /^\d{3,8}$/.test(p) ? { numero: n, pin: p } : false;
+}
 export function trovaNre(testo) {
   const m = String(testo || '').toUpperCase().match(/\b\d{3,5}\s?A\s?[\d\s]{9,14}\d\b/g) || [];
   for (const x of m) { const n = normalizzaNre(x); if (n) return n; }
@@ -133,7 +140,8 @@ export const SCOPI = {
 // Testo pronto. opz: { destinatario: 'farmacia'|'medico', scopo, farmaci: [nomi], nre, paziente, firma, animale }
 // paziente = per chi è (nome del profilo) se diverso da chi scrive; firma = chi scrive (facoltativa).
 export function messaggio(opz) {
-  const { destinatario = 'farmacia', scopo, farmaci = [], nre = '', paziente = '', firma = '', animale = false } = opz || {};
+  const { destinatario = 'farmacia', scopo, farmaci = [], nre = '', rev = null, paziente = '', firma = '', animale = false } = opz || {};
+  const revTxt = rev?.numero && rev?.pin ? `numero ${rev.numero}, PIN ${rev.pin}` : '';
   const cosa = elenco(farmaci);
   const nreOk = normalizzaNre(nre);
   const per = paziente ? (animale ? ` per ${paziente}` : ` per ${paziente}`) : '';
@@ -143,6 +151,7 @@ export function messaggio(opz) {
     else righe.push(`avrei bisogno della ricetta${cosa ? ` per ${cosa}` : ''}${per}. ${animale ? 'Grazie.' : 'Può mandarmi il codice NRE della ricetta elettronica? Grazie.'}`);
   } else {
     if (scopo === 'disponibile') righe.push(`avete disponibile ${cosa || 'questo farmaco'}? Grazie.`);
+    else if (scopo === 'ricetta' && revTxt) righe.push(`vi mando la ricetta veterinaria elettronica${cosa ? ` per ${cosa}` : ''}${per}: ${revTxt}. Me la potete preparare? Grazie.`);
     else if (scopo === 'ricetta') righe.push(`vi mando la ricetta elettronica${cosa ? ` per ${cosa}` : ''}${per}${nreOk ? `: codice NRE ${nreOk}` : ''}. Me la potete preparare? Passo a ritirarla con la tessera sanitaria. Grazie.`);
     else righe.push(`vorrei prenotare ${cosa || 'un farmaco'}${per}${nreOk ? ` (ricetta elettronica, NRE ${nreOk})` : ''}. Mi fate sapere quando posso passare a ritirarlo? Grazie.`);
   }

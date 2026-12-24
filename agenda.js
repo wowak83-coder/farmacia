@@ -13,8 +13,10 @@ export const TIPI_APPUNTAMENTO = [
   { id: 'vaccino', nome: 'Vaccino' },
   { id: 'controllo', nome: 'Controllo' },
   { id: 'ospedale', nome: 'Terapia in ospedale' },
+  { id: 'antiparassitario', nome: 'Antiparassitario o sverminazione', animali: true },   // F-18, solo per animali
   { id: 'altro', nome: 'Altro' },
 ];
+export const tipiPer = animale => TIPI_APPUNTAMENTO.filter(t => !t.animali || animale);
 export const PORTARE = ['Impegnativa', 'Esami precedenti', 'Tessera sanitaria', 'Elenco dei farmaci', 'Libretto vaccinale'];
 export const RIPETI = [
   { mesi: 0, nome: 'No' }, { mesi: 1, nome: 'Ogni mese' }, { mesi: 3, nome: 'Ogni 3 mesi' },
