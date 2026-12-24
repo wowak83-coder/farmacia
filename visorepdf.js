@@ -53,3 +53,28 @@ export async function scaricaPdfNativo(url) {
   if (!(out[0] === 0x25 && out[1] === 0x50 && out[2] === 0x44 && out[3] === 0x46)) throw new Error('non è un PDF');
   return out;
 }
+
+// F-16: testo di un PDF (i PDF del Fascicolo e dei laboratori di solito ce l'hanno), prime pagine.
+export async function testoPdf(data, maxPagine = 4) {
+  const lib = await caricaPdfjs();
+  const pdf = await lib.getDocument({ data, isEvalSupported: false }).promise;
+  const righe = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, maxPagine); n++) {
+    const c = await (await pdf.getPage(n)).getTextContent();
+    let riga = '';
+    for (const it of c.items) { riga += it.str; if (it.hasEOL) { righe.push(riga); riga = ''; } else riga += ' '; }
+    if (riga.trim()) righe.push(riga);
+  }
+  return righe.join('\n').replace(/[ \t]+/g, ' ');
+}
+// PDF senza testo (una scansione): la prima pagina come JPEG in base64, da far leggere al telefono.
+export async function primaPaginaJpeg(data) {
+  const lib = await caricaPdfjs();
+  const pdf = await lib.getDocument({ data, isEvalSupported: false }).promise;
+  const pagina = await pdf.getPage(1);
+  const vista = pagina.getViewport({ scale: 2 });
+  const tela = document.createElement('canvas');
+  tela.width = vista.width; tela.height = vista.height;
+  await pagina.render({ canvasContext: tela.getContext('2d'), viewport: vista }).promise;
+  return tela.toDataURL('image/jpeg', 0.85).split(',')[1];
+}

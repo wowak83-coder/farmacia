@@ -1108,6 +1108,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
           <button class="btn btn-soft btn-sm" onclick="document.getElementById('docFileCamera').click()">Scatta foto</button>
           <button class="btn btn-plain btn-sm" onclick="document.getElementById('docFileScegli').click()">Scegli foto o PDF</button>
         </div>
+        <div class="form-row" id="docLeggiWrap" style="display:none">
+          <button class="btn btn-soft btn-sm" id="docLeggiBtn" onclick="compilaDaAllegato()">Compila dal file</button>
+          <button class="btn btn-plain btn-sm" onclick="apriLeggi('doc')">Incolla il testo</button>
+        </div>
       </div>
       <div class="field"><label for="docTipo">Tipo</label><select id="docTipo" onchange="aggiornaCampoNre()"></select></div>
       <div class="field" id="docNreWrap"><label for="docNre">Codice NRE della ricetta elettronica</label><div style="display:flex;gap:8px"><input type="text" id="docNre" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facoltativo, es. 1200A1234567890" style="flex:1;min-width:0"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="scansionaNre()" aria-label="Scansiona il codice NRE"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scansiona</button></div></div>
@@ -1192,11 +1196,29 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: COMPILA DA UN TESTO (F-16) -->
+<div class="modal-overlay" id="modalLeggi" style="display:none;z-index:240" onclick="closeModalOutside(event,'modalLeggi')">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="lgTitolo">
+    <div class="modal-head"><div class="modal-title" id="lgTitolo">Compila da un testo</div><button class="link-btn" onclick="closeModal('modalLeggi')">Annulla</button></div>
+    <div class="form-col">
+      <p class="note-text" style="margin:0" id="lgSpiega"></p>
+      <div class="field"><label for="lgTesto">Testo</label><textarea id="lgTesto" rows="6" maxlength="8000" placeholder="Incolla qui il testo"></textarea></div>
+      <input type="file" id="lgFoto" accept="image/*" style="display:none" onchange="leggiFoto(this)"/>
+      <button type="button" class="btn btn-plain btn-full" id="lgFotoBtn" onclick="document.getElementById('lgFoto').click()">Leggi da una foto</button>
+      <p class="note-text" style="margin:0;font-weight:600" id="lgStato" role="status"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" id="lgCompila" onclick="leggiTesto()">Compila</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: APPUNTAMENTO (nuovo / modifica) -->
 <div class="modal-overlay" id="modalApp" style="display:none" onclick="closeModalOutside(event,'modalApp')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="appFormTitolo">
     <div class="modal-head"><div class="modal-title" id="appFormTitolo">Nuovo appuntamento</div><button class="link-btn" onclick="closeModal('modalApp')">Annulla</button></div>
     <div class="form-col">
+      <button type="button" class="btn btn-soft btn-full" id="appLeggiBtn" onclick="apriLeggi('app')">Compila da SMS o foto</button>
       <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta()"></select></div>
       <div class="field"><label for="appTitolo">Titolo</label><input type="text" id="appTitolo" maxlength="200" placeholder="Es. Visita cardiologica, Esami del sangue"/></div>
       <div class="form-row">
@@ -1278,7 +1300,7 @@ import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, on
   from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
-import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
@@ -1995,6 +2017,7 @@ import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as DONA from './dona.js';
 import * as AG from './agenda.js';
+import * as LT from './lettura.js';
 import * as K from './cripto.js';
 import * as P from './protezione.js';
 import * as AVV from './avvisi.js';
@@ -4235,6 +4258,7 @@ function compilaModuloApp(a) {
   appForm = { id: a?.id || null, createdAt: a?.createdAt || null, esito: a?.esito || '', portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
     domande: (a?.domande || []).map(q => ({ ...q })), riportate: !!(a?.domande || []).length };
   document.getElementById('appFormTitolo').textContent = appForm.id ? 'Modifica appuntamento' : 'Nuovo appuntamento';
+  document.getElementById('appLeggiBtn').style.display = appForm.id ? 'none' : '';
   document.getElementById('appTipo').innerHTML = AG.TIPI_APPUNTAMENTO.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('');
   document.getElementById('appTipo').value = a?.tipo || 'visita';
   document.getElementById('appTitolo').value = a?.titolo || '';
@@ -4315,6 +4339,103 @@ window.salvaAppuntamento = async () => {
     if (!nuovo) apriAppuntamento(id);
   } catch (e) { console.error(e); showToast(`Non salvato (${motivoErrore(e)}). Riprova.`); }
   finally { salvataggioApp = false; btn.disabled = false; }
+};
+
+// ---- LETTURA DA SMS, FOTO E PDF (F-16) ----
+// Il testo (incollato, di un PDF o riconosciuto in una foto da Vision) si legge sul telefono con le regole
+// di lettura.js e, dove c'è Apple Intelligence, con il modello sul telefono: niente esce dal dispositivo.
+// Si compilano solo i campi vuoti; la persona controlla e salva. Nessuna interpretazione di esiti o valori.
+let leggiPer = null;
+window.apriLeggi = per => {
+  leggiPer = per;
+  document.getElementById('lgTitolo').textContent = per === 'app' ? 'Compila da SMS o foto' : 'Compila da un testo';
+  document.getElementById('lgSpiega').textContent = (per === 'app'
+    ? 'Incolla l\'SMS di prenotazione o il testo del foglio del CUP'
+    : 'Incolla il testo del referto o della ricetta') + (Lettore ? ', oppure fai leggere una foto.' : '.') + ' Lo leggo qui sul telefono, non lo mando a nessuno.';
+  document.getElementById('lgTesto').value = '';
+  document.getElementById('lgStato').textContent = '';
+  document.getElementById('lgFotoBtn').style.display = Lettore ? '' : 'none';
+  openModal('modalLeggi');
+};
+const base64DaBlob = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(blob); });
+async function testoDaBlob(blob, tipo) {
+  if (tipo === 'pdf') {
+    const { testoPdf, primaPaginaJpeg } = await import('./visorepdf.js');
+    const dati = new Uint8Array(await blob.arrayBuffer());
+    let t = await testoPdf(dati.slice());
+    if (t.replace(/\s/g, '').length < 30 && Lettore) t = (await Lettore.testoDaImmagine({ immagine: await primaPaginaJpeg(dati.slice()) }))?.testo || '';
+    return t;
+  }
+  if (!Lettore) throw Object.assign(new Error('Le foto si leggono nell\'app per iPhone'), { foto: true });
+  return (await Lettore.testoDaImmagine({ immagine: await base64DaBlob(blob) }))?.testo || '';
+}
+async function analizzaTesto(testo, per) {
+  let r = per === 'app' ? LT.leggiAppuntamento(testo, new Date()) : LT.leggiDocumento(testo, new Date());
+  if (!r) return null;
+  if (Lettore) {
+    try {
+      const m = await Lettore.estrai({ istruzioni: per === 'app' ? LT.ISTRUZIONI_APPUNTAMENTO : LT.ISTRUZIONI_DOCUMENTO, testo });
+      if (m?.esito === 'ok') r = LT.unisci(r, LT.jsonDaRisposta(m.risposta), testo, per === 'app' ? ['titolo', 'data', 'ora', 'luogo', 'medico'] : ['titolo', 'data', 'medico']);
+    } catch (e) { console.error('Modello sul telefono:', e); }
+  }
+  return r;
+}
+// Mette i valori letti solo nei campi vuoti. Restituisce quanti campi ha compilato.
+function compilaCampi(coppie) {
+  let n = 0;
+  for (const [id, v] of coppie) { const el = document.getElementById(id); if (v && el && !el.value) { el.value = v; n++; } }
+  return n;
+}
+function applicaAppuntamento(r) {
+  const vuoto = !document.getElementById('appTitolo').value;
+  if (vuoto && r.tipo) document.getElementById('appTipo').value = r.tipo;
+  let n = compilaCampi([['appTitolo', r.titolo], ['appData', r.data], ['appOra', r.ora], ['appLuogo', r.luogo], ['appMedico', r.medico], ['appNote', r.note]]);
+  for (const p of r.portare || []) if (!appForm.portare.has(p)) { appForm.portare.add(p); n++; }
+  if (r.digiuno && !appForm.digiuno) { appForm.digiuno = true; n++; }
+  renderPortareForm(); aggiornaRiporta();
+  return n;
+}
+function applicaDocumento(r) {
+  const vuoto = !document.getElementById('docTitolo').value;
+  if (vuoto && r.tipo && r.tipo !== 'altro') { document.getElementById('docTipo').value = r.tipo; aggiornaCampoNre(); }
+  // La data di un documento nuovo parte da oggi: quella letta la sostituisce.
+  if (r.data && document.getElementById('docData').value === oggiLocale()) document.getElementById('docData').value = '';
+  return compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre]]);
+}
+function esitoLettura(n) {
+  return n ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}: controllali prima di salvare.` : 'Non ho trovato niente da compilare in questo testo.';
+}
+async function compilaDaTesto(testo) {
+  const stato = document.getElementById('lgStato');
+  if (!testo.trim()) { stato.textContent = 'Incolla prima un testo.'; return; }
+  stato.textContent = 'Leggo…';
+  const r = await analizzaTesto(testo, leggiPer);
+  const n = r ? (leggiPer === 'app' ? applicaAppuntamento(r) : applicaDocumento(r)) : 0;
+  if (n) { closeModal('modalLeggi'); showToast(esitoLettura(n)); }
+  else stato.textContent = esitoLettura(0);
+}
+window.leggiTesto = () => compilaDaTesto(document.getElementById('lgTesto').value);
+window.leggiFoto = async input => {
+  const f = input.files?.[0]; input.value = '';
+  if (!f) return;
+  const stato = document.getElementById('lgStato');
+  stato.textContent = 'Leggo la foto…';
+  try {
+    const testo = await testoDaBlob(await preparaFoto(f), 'img');
+    document.getElementById('lgTesto').value = testo;
+    await compilaDaTesto(testo);
+  } catch (e) { console.error(e); stato.textContent = e?.foto ? e.message + '.' : 'Non riesco a leggere questa foto.'; }
+};
+window.compilaDaAllegato = async () => {
+  const a = docForm.allegati.find(x => x.tipo === 'pdf') || docForm.allegati.find(x => x.tipo === 'img' && Lettore);
+  if (!a) { showToast('Aggiungi prima una foto o un PDF'); return; }
+  const btn = document.getElementById('docLeggiBtn'); btn.disabled = true; const prima = btn.textContent; btn.textContent = 'Leggo…';
+  try {
+    const blob = a.blob || await (await fetch(await urlAllegato(a))).blob();
+    const r = await analizzaTesto(await testoDaBlob(blob, a.tipo), 'doc');
+    showToast(esitoLettura(r ? applicaDocumento(r) : 0));
+  } catch (e) { console.error(e); showToast(e?.foto ? e.message : 'Non riesco a leggere questo file'); }
+  finally { btn.disabled = false; btn.textContent = prima; }
 };
 
 // ---- UTILS ----
@@ -4868,6 +4989,9 @@ window.apriModificaDocumento=id=>{
 };
 function renderAllegatiForm(){
   const el=document.getElementById('docAllegatiForm');
+  // F-16: compilare i campi leggendo il file (PDF ovunque, foto solo nell'app per iPhone) o un testo incollato.
+  document.getElementById('docLeggiWrap').style.display=agendaAttiva()&&!docForm.id?'':'none';
+  document.getElementById('docLeggiBtn').style.display=docForm.allegati.some(a=>a.tipo==='pdf'||Lettore)?'':'none';
   el.innerHTML=docForm.allegati.map((a,i)=>tesseraAllegato(a,i,true)).join('')+
     (docForm.allegati.length?'':`<button class="thumb add" onclick="document.getElementById('docFileScegli').click()">${ic('plus')}Aggiungi</button>`);
   caricaMiniature(el, docForm.allegati);
