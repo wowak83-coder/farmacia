@@ -5,6 +5,8 @@ import WatchConnectivity
 import AlarmKit
 import AppIntents
 import SwiftUI
+import EventKit
+import EventKitUI
 
 /// Collegamento tra l'app e il widget della schermata Home / del blocco schermo (F-05),
 /// e con l'app per Apple Watch.
@@ -357,5 +359,52 @@ struct PresaDoseIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         Orologio.shared.accodaPresa(SveglieDosi.conConferma(dati))
         return .result()
+    }
+}
+
+// MARK: - Agenda: "Aggiungi al calendario" (F-12)
+
+/// Apre la schermata di sistema per creare un evento, già compilata: la persona controlla e tocca
+/// "Aggiungi". Da iOS 17 questa schermata non chiede alcun permesso sul calendario (l'app non legge
+/// né vede gli eventi). Prima di iOS 17 risponde "nonDisponibile" e l'app offre il file .ics.
+/// Sta in questo file per non cambiare il progetto Xcode.
+@objc(CalendarioPlugin)
+public class CalendarioPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelegate {
+    public let identifier = "CalendarioPlugin"
+    public let jsName = "Calendario"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "aggiungi", returnType: CAPPluginReturnPromise)
+    ]
+    private let archivio = EKEventStore()
+    private var chiamata: CAPPluginCall?
+
+    @objc func aggiungi(_ call: CAPPluginCall) {
+        guard #available(iOS 17.0, *) else { call.resolve(["esito": "nonDisponibile"]); return }
+        guard let inizio = call.getDouble("inizio"), let fine = call.getDouble("fine") else {
+            call.reject("Data mancante"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let vc = self.bridge?.viewController else { call.resolve(["esito": "nonDisponibile"]); return }
+            let evento = EKEvent(eventStore: self.archivio)
+            evento.title = call.getString("titolo") ?? "Appuntamento"
+            evento.startDate = Date(timeIntervalSince1970: inizio / 1000)
+            evento.endDate = Date(timeIntervalSince1970: fine / 1000)
+            evento.isAllDay = call.getBool("tuttoIlGiorno") ?? false
+            if let luogo = call.getString("luogo"), !luogo.isEmpty { evento.location = luogo }
+            if let note = call.getString("note"), !note.isEmpty { evento.notes = note }
+            let editor = EKEventEditViewController()
+            editor.eventStore = self.archivio
+            editor.event = evento
+            editor.editViewDelegate = self
+            self.chiamata?.resolve(["esito": "annullato"])
+            self.chiamata = call
+            vc.present(editor, animated: true)
+        }
+    }
+
+    public func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
+        controller.dismiss(animated: true)
+        chiamata?.resolve(["esito": action == .saved ? "aggiunto" : "annullato"])
+        chiamata = nil
     }
 }

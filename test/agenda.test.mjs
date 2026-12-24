@@ -98,3 +98,28 @@ test('per il PDF: visite del periodo e prossimi', () => {
   assert.deepEqual(r.prossimi.map(a => a.data), ['2027-01-10', '2027-02-10']);
   assert.equal(G.normalizza({ esito: '  ok  ' }).esito, 'ok');
 });
+
+test('"com\'è andata?" la sera della visita', () => {
+  const a = { data: '2026-12-22', ora: '10:00' };
+  assert.equal(+G.domandaEsito(a, adesso), +new Date(2026, 11, 22, 20, 0));
+  assert.equal(+G.domandaEsito({ data: '2026-12-22', ora: '18:30' }, adesso), +new Date(2026, 11, 22, 21, 30));
+  assert.equal(+G.domandaEsito({ data: '2026-12-22', ora: '19:30' }, adesso), +new Date(2026, 11, 23, 9, 0));
+  assert.equal(+G.domandaEsito({ data: '2026-12-23' }, adesso), +new Date(2026, 11, 23, 20, 0));
+  assert.equal(G.domandaEsito({ ...a, esito: 'fatto' }, adesso), null);
+  assert.equal(G.domandaEsito({ data: '2026-12-21' }, adesso), null);
+  assert.doesNotMatch(JSON.stringify(G.testoEsito({ titolo: 'Cardiologo' })), /Cardiologo/);
+  assert.match(G.testoEsito({ titolo: 'Cardiologo' }, { dettagli: true }).title, /Cardiologo/);
+});
+
+test('evento per il calendario e file .ics', () => {
+  const ev = G.eventoCalendario({ titolo: 'Cardiologo; controllo', data: '2027-01-10', ora: '09:30', luogo: 'Ospedale', digiuno: true, portare: ['Impegnativa'],
+    domande: [{ testo: 'segreto' }], note: 'privata' });
+  assert.equal(ev.fine - ev.inizio, 3600000);
+  assert.equal(ev.note, 'Da portare: a digiuno, Impegnativa');
+  const ics = G.fileIcs(ev, 'x1');
+  assert.match(ics, /DTSTART:20270110T093000\r\n/);
+  assert.match(ics, /SUMMARY:Cardiologo\\; controllo/);
+  assert.doesNotMatch(ics, /segreto|privata/);
+  const tutto = G.fileIcs(G.eventoCalendario({ data: '2027-01-31', tipo: 'esame' }), 'x2');
+  assert.match(tutto, /DTSTART;VALUE=DATE:20270131\r\nDTEND;VALUE=DATE:20270201/);
+});

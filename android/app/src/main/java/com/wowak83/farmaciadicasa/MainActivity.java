@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Plugin scritti per Cerottino (non arrivano da npm): vanno registrati prima di super.onCreate.
         registerPlugin(WidgetPlugin.class);
+        registerPlugin(CalendarioPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

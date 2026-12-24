@@ -12,6 +12,7 @@ class CerottinoViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ScannerPlugin())
         bridge?.registerPluginInstance(WidgetPlugin())
         bridge?.registerPluginInstance(SvegliaPlugin())
+        bridge?.registerPluginInstance(CalendarioPlugin())
         // Le finestre di conferma di Capacitor hanno i pulsanti "Cancel" / "Ok" scritti in inglese:
         // alert e confirm li mostriamo noi in italiano, tutto il resto va al delegato di Capacitor.
         if let webView = webView {

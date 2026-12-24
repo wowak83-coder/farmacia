@@ -177,3 +177,53 @@ export function perRapporto(lista, dal, adesso = new Date(), maxProssimi = 5) {
     prossimi: prossimi.filter(a => dataValida(a.data)).slice(0, maxProssimi),
   };
 }
+
+// "Com'è andata?" (F-12): la sera della visita, se non è ancora scritto. Alle 20, o 3 ore dopo l'inizio
+// se la visita è tardi (al massimo alle 22); oltre, la mattina dopo alle 9. Solo se nel futuro.
+export const ORA_ESITO = 20, ORA_ESITO_MAX = 22, ORA_ESITO_MATTINA = 9;
+export function domandaEsito(a, adesso = new Date()) {
+  const d = inizio(a);
+  if (!d || String(a?.esito || '').trim()) return null;
+  const sera = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO, 0);
+  let quando = oraValida(a.ora) ? new Date(Math.max(sera.getTime(), d.getTime() + 3 * 3600000)) : sera;
+  if (quando > new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO_MAX, 0))
+    quando = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, ORA_ESITO_MATTINA, 0);
+  return quando > adesso ? quando : null;
+}
+export function testoEsito(a, { dettagli = false, profilo = '' } = {}) {
+  const body = 'Segna cosa ti hanno detto, finché lo ricordi.';
+  if (!dettagli) return { title: 'Com\'è andato l\'appuntamento?', body };
+  return { title: `Com'è andata? · ${a.titolo || nomeTipo(a.tipo)}${profilo ? ' · ' + profilo : ''}`, body };
+}
+
+// Evento per il calendario del telefono (o file .ics sul sito). Senza ora: tutto il giorno.
+// Le domande e le note restano in Cerottino: nel calendario solo titolo, luogo e cosa portare.
+export function eventoCalendario(a) {
+  const d = inizio(a);
+  if (!d) return null;
+  const tutto = !oraValida(a.ora);
+  const fine = tutto ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) : new Date(d.getTime() + 3600000);
+  const porta = [...(a.digiuno ? ['a digiuno'] : []), ...(a.portare || [])];
+  return {
+    titolo: a.titolo || nomeTipo(a.tipo),
+    luogo: [a.luogo, a.medico].filter(Boolean).join(' · '),
+    note: porta.length ? 'Da portare: ' + porta.join(', ') : '',
+    inizio: d.getTime(), fine: fine.getTime(), tuttoIlGiorno: tutto,
+  };
+}
+const dueCifre = n => String(n).padStart(2, '0');
+const icsTesto = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+export function fileIcs(ev, uid = 'cerottino', adesso = new Date()) {
+  const loc = t => { const d = new Date(t); return `${d.getFullYear()}${dueCifre(d.getMonth() + 1)}${dueCifre(d.getDate())}`; };
+  const ora = t => { const d = new Date(t); return `${loc(t)}T${dueCifre(d.getHours())}${dueCifre(d.getMinutes())}00`; };
+  const utc = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const righe = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cerottino//Agenda//IT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:${uid}@cerottino.it`, `DTSTAMP:${utc(adesso)}`,
+    ev.tuttoIlGiorno ? `DTSTART;VALUE=DATE:${loc(ev.inizio)}` : `DTSTART:${ora(ev.inizio)}`,
+    ev.tuttoIlGiorno ? `DTEND;VALUE=DATE:${loc(ev.fine)}` : `DTEND:${ora(ev.fine)}`,
+    `SUMMARY:${icsTesto(ev.titolo)}`];
+  if (ev.luogo) righe.push(`LOCATION:${icsTesto(ev.luogo)}`);
+  if (ev.note) righe.push(`DESCRIPTION:${icsTesto(ev.note)}`);
+  righe.push('END:VEVENT', 'END:VCALENDAR');
+  return righe.join('\r\n') + '\r\n';
+}
