@@ -582,6 +582,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
       <label class="row" id="rigaSveglie" style="display:none" onclick="apriSveglieAndroid()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria all'ora esatta</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglie">Permesso "Sveglie e promemoria" di Android</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
       <label class="row" id="rigaSveglia" for="swSveglia" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria come sveglia</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglia">Suona anche in silenzioso finché non tocchi Rimanda o Spegni</span></span><input type="checkbox" class="switch" id="swSveglia" onchange="setSveglia(this.checked)"/></label>
+      <label class="row" id="rigaEsito" for="swEsito" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Chiedimi com'è andata la visita</span><span class="row-sub" style="display:block;white-space:normal">La sera dell'appuntamento, se non l'hai ancora scritto</span></span><input type="checkbox" class="switch" id="swEsito" onchange="setDomandaEsito(this.checked)"/></label>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
     </div>
     <div class="group" style="margin-top:12px">
@@ -1259,7 +1260,7 @@ import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, on
   from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
-import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
@@ -2120,6 +2121,8 @@ if (isAndroid && App) {
 
 async function preparaImpostazioniSicurezza() {
   document.getElementById('swNotifDettagli').checked = notificheDettagliate();
+  document.getElementById('rigaEsito').style.display = isNative && agendaAttiva() ? '' : 'none';
+  document.getElementById('swEsito').checked = domandaEsitoAttiva();
   aggiornaRigaSveglia();
   const sw = document.getElementById('swBlocco');
   if (!isNative) {
@@ -2266,6 +2269,34 @@ function cambiaAgenda() {
   if (currentProfiloId) startListeners();
   riprogrammaNotificheNative();
   showToast(on ? 'Agenda (in prova) attivata su questo telefono' : 'Agenda nascosta');
+}
+// "Com'è andata?" la sera della visita: si può spegnere (per telefono) in Account.
+function domandaEsitoAttiva() { return localStorage.getItem('farm_agenda_esito') !== '0'; }
+window.setDomandaEsito = on => {
+  if (on) localStorage.removeItem('farm_agenda_esito'); else localStorage.setItem('farm_agenda_esito', '0');
+  riprogrammaNotificheNative();
+  showToast(on ? 'Ti chiederò com\'è andata la sera della visita' : 'Niente più domanda dopo le visite');
+};
+// Tocco sulla notifica "com'è andata?": apre l'appuntamento, anche di un altro profilo (appena i dati arrivano).
+let appDaAprire = null;
+function apriAppuntamentoDaNotifica(ex) {
+  if (ex.u && uid && ex.u !== uid) return;
+  appDaAprire = ex;
+  if (!uid) return;   // all'avvio ci pensa l'ascoltatore degli appuntamenti
+  provaAprireAppuntamento();
+}
+function provaAprireAppuntamento() {
+  if (!appDaAprire || !agendaAttiva()) return;
+  const owner = appDaAprire.owner || uid;
+  if (appDaAprire.profilo && (appDaAprire.profilo !== currentProfiloId || owner !== proprietario())) {
+    // Avvio a freddo dal tocco: si passa al profilo giusto una volta sola.
+    if (!appDaAprire.cambiato && uid) { appDaAprire.cambiato = true; switchProfilo(appDaAprire.profilo, owner, true); }
+    return;
+  }
+  if (!appuntamenti.some(a => a.id === appDaAprire.appuntamento)) { appDaAprire = null; return; }   // eliminato nel frattempo
+  const id = appDaAprire.appuntamento; appDaAprire = null;
+  showPage('Agenda'); apriAppuntamento(id);
+  setTimeout(() => document.getElementById('appDetEsito')?.focus(), 300);
 }
 // Dopo il resto del modulo (paginaCorrente e showPage devono esistere già).
 setTimeout(() => {
@@ -3445,7 +3476,7 @@ function startListeners() {
     aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
   if (agendaAttiva()) unsubApp = onSnapshot(appCol(),
-    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); }),
+    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireAppuntamento(); }),
     e => console.error('Agenda:', e));
   renderAgenda();
 }
@@ -3525,6 +3556,8 @@ async function preparaAzioniNotifiche() {
       { id: AZIONI_SOLO_RIMANDA, actions: [rimanda] },
     ] });
     await LocalNotifications.addListener('localNotificationActionPerformed', e => {
+      // "Com'è andata?" (agenda): il tocco apre l'appuntamento.
+      if (e?.notification?.extra?.appuntamento) { apriAppuntamentoDaNotifica(e.notification.extra); return; }
       if (e?.actionId !== 'presa' && e?.actionId !== 'rimanda') return;
       // All'avvio a freddo l'accesso può non essere ancora pronto: l'azione aspetta avviaApp.
       if (uid && unsubProfili) azioneNotifica(e); else azioniInAttesa.push(e);
@@ -3787,6 +3820,7 @@ function riprogrammaNotificheNative() {
       const notifiche = [];
       const ricette = [];
       const promApp = [];   // agenda (F-12): giorno prima e 2 ore prima
+      const promEsito = []; // agenda: "com'è andata?" la sera della visita
       const voci = [];   // terapie di tutti i profili, per i promemoria delle app
       const adesso = new Date();
       const dettagli = notificheDettagliate();
@@ -3826,6 +3860,12 @@ function riprogrammaNotificheNative() {
             for (const a of apps) for (const x of AG.promemoria(a, adesso)) {
               if (x.quando - adesso > 60 * 86400000) continue;
               promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: x.quando, allowWhileIdle: true } });
+            }
+            if (domandaEsitoAttiva()) for (const a of apps) {
+              const q = AG.domandaEsito(a, adesso);
+              if (!q || q - adesso > 60 * 86400000) continue;
+              promEsito.push({ ...AG.testoEsito(a, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: q, allowWhileIdle: true },
+                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
             }
           } catch (e) { console.error('Promemoria agenda:', e); }
         }
@@ -3870,7 +3910,9 @@ function riprogrammaNotificheNative() {
       const ric = ricette.slice(0, 8).map((n, i) => ({ ...n, id: 1000 + i }));
       // Agenda: i 12 promemoria più vicini (id 1100-1111).
       const app = promApp.sort((x, y) => x.schedule.at - y.schedule.at).slice(0, 12).map((n, i) => ({ ...n, id: 1100 + i }));
-      const posti = 64 - ric.length - app.length - 1;
+      // e i 4 "com'è andata?" più vicini (id 1120-1123).
+      const esiti = promEsito.sort((x, y) => x.schedule.at - y.schedule.at).slice(0, 4).map((n, i) => ({ ...n, id: 1120 + i }));
+      const posti = 64 - ric.length - app.length - esiti.length - 1;
       const dosi = calc.prossimeDosi(voci, adesso, { giorni: 14, max: 400 });
       aggiornaWidget(voci, dosi, adesso, dettagli);
       const dosiNotifiche = [];
@@ -3901,7 +3943,7 @@ function riprogrammaNotificheNative() {
         dosiNotifiche.push({ id: 999, title: 'Cerottino', body: 'Apri Cerottino per continuare a ricevere i promemoria delle dosi.',
           schedule: { at: new Date(+ultima.schedule.at + 60 * 1000), allowWhileIdle: true } });
       }
-      let tutte = [...dosiNotifiche, ...ric, ...app];
+      let tutte = [...dosiNotifiche, ...ric, ...app, ...esiti];
       if (isAndroid && tutte.length) {
         await preparaCanaleAndroid();
         await chiediSveglieUnaVolta();
@@ -4043,8 +4085,10 @@ function renderAppDettaglio() {
     + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '')
     + (iniziato ? sezioneEsito(a, ro) : '');
   const prossima = passato ? AG.prossimaData(a) : '';
-  document.getElementById('appDetActions').innerHTML = ro ? '' :
-    (prossima ? `<button class="btn btn-primary btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa il prossimo (${esc(fmtGiorno(prossima))})</button>`
+  const calendario = !passato && AG.inizio(a)
+    ? `<button class="btn btn-soft btn-full" onclick="aggiungiACalendario(${jsArg(a.id)})">${ic('clock', 'sm')}Aggiungi al calendario</button>` : '';
+  document.getElementById('appDetActions').innerHTML = ro ? calendario :
+    calendario + (prossima ? `<button class="btn btn-primary btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa il prossimo (${esc(fmtGiorno(prossima))})</button>`
       : passato ? `<button class="btn btn-soft btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa un controllo</button>` : '')
     + `<button class="btn btn-soft btn-full" onclick="apriModificaAppuntamento(${jsArg(a.id)})">Modifica</button>`
     + `<button class="btn btn-danger-soft btn-full" onclick="eliminaAppuntamento(${jsArg(a.id)})">Elimina appuntamento</button>`;
@@ -4094,6 +4138,24 @@ window.terapiaDaVisita = appId => {
   const note = document.getElementById('tNote');
   if (note && document.getElementById('modalTerapia').style.display === 'flex')
     note.value = `Indicata alla visita del ${fmtGiorno(a.data)}${a.medico ? ' (' + a.medico + ')' : ''}`;
+};
+// "Aggiungi al calendario": nelle app la schermata di sistema già compilata (nessun permesso,
+// la persona controlla e salva); se non c'è (app vecchia, iOS prima del 17, sito) un file .ics.
+// Nel calendario vanno solo titolo, luogo e cosa portare: domande e note restano in Cerottino.
+window.aggiungiACalendario = async appId => {
+  const a = appuntamenti.find(x => x.id === appId); if (!a) return;
+  const ev = AG.eventoCalendario(a); if (!ev) return;
+  if (isNative && Calendario) {
+    try {
+      const r = await Calendario.aggiungi(ev);
+      if (r?.esito === 'aggiunto') showToast('Aggiunto al calendario');
+      if (r?.esito && r.esito !== 'nonDisponibile') return;
+    } catch (e) { console.warn('Calendario nativo non disponibile:', e); }
+  }
+  try {
+    const nome = (normRicerca(ev.titolo).replace(/ /g, '-') || 'appuntamento') + '.ics';
+    await salvaOCondividi(new TextEncoder().encode(AG.fileIcs(ev, a.id)), nome, 'text/calendar', ev.titolo);
+  } catch (e) { if (e?.name !== 'AbortError') { console.error(e); showToast('Non riesco a creare l\'evento'); } }
 };
 // Salvataggio sempre del documento intero (con la protezione si riscrive tutto `cif`).
 async function scriviAppuntamento(id, dati, createdAt) {

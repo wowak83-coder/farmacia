@@ -65,7 +65,7 @@ export const storage = getStorage(app);
 // NativeBiometric: blocco con Face ID / Touch ID / impronta. PrivacyScreen: nasconde i dati nell'elenco app aperte.
 // App: tasto "Indietro" di Android.
 let FirebaseAuthentication = null, FirebaseMessaging = null, LocalNotifications = null, Filesystem = null, Share = null,
-  NativeBiometric = null, PrivacyScreen = null, App = null, Widget = null, Sveglia = null;
+  NativeBiometric = null, PrivacyScreen = null, App = null, Widget = null, Sveglia = null, Calendario = null;
 if (isNative) {
   const { registerPlugin } = await import('./vendor/capacitor-core.js');
   FirebaseAuthentication = registerPlugin('FirebaseAuthentication');
@@ -81,5 +81,7 @@ if (isNative) {
   Widget = registerPlugin('Widget');
   // Promemoria come sveglia (F-13, iPhone con iOS 26): plugin scritto per Cerottino.
   Sveglia = registerPlugin('Sveglia');
+  // Agenda (F-12): "Aggiungi al calendario" con la schermata di sistema, senza permessi.
+  Calendario = registerPlugin('Calendario');
 }
-export { FirebaseAuthentication, FirebaseMessaging, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia };
+export { FirebaseAuthentication, FirebaseMessaging, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario };
