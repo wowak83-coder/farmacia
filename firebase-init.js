@@ -65,7 +65,7 @@ export const storage = getStorage(app);
 // NativeBiometric: blocco con Face ID / Touch ID / impronta. PrivacyScreen: nasconde i dati nell'elenco app aperte.
 // App: tasto "Indietro" di Android.
 let FirebaseAuthentication = null, FirebaseMessaging = null, LocalNotifications = null, Filesystem = null, Share = null,
-  NativeBiometric = null, PrivacyScreen = null, App = null, Widget = null, Sveglia = null, Calendario = null;
+  NativeBiometric = null, PrivacyScreen = null, App = null, Widget = null, Sveglia = null, Calendario = null, Lettore = null;
 if (isNative) {
   const { registerPlugin } = await import('./vendor/capacitor-core.js');
   FirebaseAuthentication = registerPlugin('FirebaseAuthentication');
@@ -83,5 +83,7 @@ if (isNative) {
   Sveglia = registerPlugin('Sveglia');
   // Agenda (F-12): "Aggiungi al calendario" con la schermata di sistema, senza permessi.
   Calendario = registerPlugin('Calendario');
+  // F-16: testo dalle foto (Vision) e campi estratti dal modello sul telefono. Solo iOS: altrove manca.
+  if (!isAndroid) Lettore = registerPlugin('Lettore');
 }
-export { FirebaseAuthentication, FirebaseMessaging, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario };
+export { FirebaseAuthentication, FirebaseMessaging, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore };

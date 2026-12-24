@@ -4,13 +4,13 @@
 // e un solo PDF con più profili (creaRapportoFamigliaPdf).
 import { DocumentoPdf, larghezzaTesto, aCapo } from './pdf.js';
 import { perRapporto, nomeTipo } from './agenda.js';
-import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, MAX_GIORNO_PREDEFINITO, volteAlGiorno } from './calcoli.js';
+import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, maxGiornoDi, volteAlGiorno } from './calcoli.js';
 
 const ACCENTO = '#1F6F55', GRIGIO = '#5F6863', CHIARO = '#9AA19D', LINEA = '#E6E8E5';
 const ROSSO = '#B02A20', AMBRA = '#8A5300';
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const GIORNI_SETT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-const SINGOLARE = { compresse: 'compressa', capsule: 'capsula', bustine: 'bustina', fiale: 'fiala', cerotti: 'cerotto', pezzi: 'pezzo', erogazioni: 'erogazione' };
+const SINGOLARE = { compresse: 'compressa', capsule: 'capsula', bustine: 'bustina', fiale: 'fiala', cerotti: 'cerotto', pezzi: 'pezzo', erogazioni: 'erogazione', misurini: 'misurino' };
 
 const num = n => String(Math.round((parseFloat(n) || 0) * 10) / 10).replace('.', ',');
 const unita = (n, u) => (parseFloat(n) === 1 && SINGOLARE[u]) ? SINGOLARE[u] : (u || '');
@@ -132,7 +132,7 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, appuntamenti = null,
       const dose = m.fasi?.length
         ? `A scalare in ${giorniFasi} giorni: ` + m.fasi.map((f, i) => `fase ${i + 1} ${parseInt(f.giorni) || 1} gg, ${num(f.q)} ${unita(f.q, info?.unita)} ${(Array.isArray(f.orari) ? f.orari : m.alarms || []).length} ${(Array.isArray(f.orari) ? f.orari : m.alarms || []).length === 1 ? 'volta' : 'volte'} al giorno`).join('; ')
         : m.bisogno
-        ? `Al bisogno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)} per volta, al massimo ${parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO} in 24 ore${parseFloat(m.intervalloOre) > 0 ? `, almeno ${num(m.intervalloOre)} ore tra una e l'altra` : ''}`
+        ? `Al bisogno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)} per volta, ${maxGiornoDi(m) ? `al massimo ${maxGiornoDi(m)} in 24 ore` : 'senza un massimo'}${parseFloat(m.intervalloOre) > 0 ? `, almeno ${num(m.intervalloOre)} ore tra una e l'altra` : ''}`
         : `${volteAlGiorno(m)} ${volteAlGiorno(m) === 1 ? 'volta' : 'volte'} al giorno, ${num(m.posQxDose)} ${unita(m.posQxDose, info?.unita)}`;
       const orari = (m.alarms || []).length ? ` · ore ${[...m.alarms].sort().join(', ')}` : '';
       const istr = m.posIstr ? ` · ${m.posIstr}` : '';

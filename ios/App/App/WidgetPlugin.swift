@@ -7,6 +7,10 @@ import AppIntents
 import SwiftUI
 import EventKit
 import EventKitUI
+import Vision
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 /// Collegamento tra l'app e il widget della schermata Home / del blocco schermo (F-05),
 /// e con l'app per Apple Watch.
@@ -406,5 +410,64 @@ public class CalendarioPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDeleg
         controller.dismiss(animated: true)
         chiamata?.resolve(["esito": action == .saved ? "aggiunto" : "annullato"])
         chiamata = nil
+    }
+}
+
+// MARK: - Lettura sul telefono (F-16)
+
+/// Riconosce il testo di una foto (Vision) e, dove c'è Apple Intelligence, chiede al modello sul
+/// telefono di estrarre i campi in JSON. Niente esce dal telefono. L'app usa il risultato solo per
+/// precompilare i moduli: la persona controlla e salva. Sta in questo file per non cambiare il progetto Xcode.
+@objc(LettorePlugin)
+public class LettorePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "LettorePlugin"
+    public let jsName = "Lettore"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "testoDaImmagine", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "estrai", returnType: CAPPluginReturnPromise)
+    ]
+
+    /// immagine: JPEG o PNG in base64 (già girata dall'app). Risponde { testo } con una riga per riga letta.
+    @objc func testoDaImmagine(_ call: CAPPluginCall) {
+        guard let b64 = call.getString("immagine"), let dati = Data(base64Encoded: b64),
+              let foto = UIImage(data: dati), let cg = foto.cgImage else {
+            call.reject("Immagine non valida"); return
+        }
+        let richiesta = VNRecognizeTextRequest { req, errore in
+            if let errore = errore { call.reject(errore.localizedDescription); return }
+            let righe = (req.results as? [VNRecognizedTextObservation] ?? []).compactMap { $0.topCandidates(1).first?.string }
+            call.resolve(["testo": righe.joined(separator: "\n")])
+        }
+        richiesta.recognitionLevel = .accurate
+        richiesta.usesLanguageCorrection = true
+        richiesta.recognitionLanguages = ["it-IT", "en-US"]
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { try VNImageRequestHandler(cgImage: cg, options: [:]).perform([richiesta]) }
+            catch { call.reject(error.localizedDescription) }
+        }
+    }
+
+    /// istruzioni + testo al modello di Apple Intelligence sul telefono. Risponde { esito: "ok", risposta }
+    /// oppure { esito: "nonDisponibile" } (iPhone senza Apple Intelligence, spenta, o iOS prima del 26).
+    @objc func estrai(_ call: CAPPluginCall) {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            guard case .available = SystemLanguageModel.default.availability else {
+                call.resolve(["esito": "nonDisponibile"]); return
+            }
+            let richiesta = (call.getString("istruzioni") ?? "") + "\n\nTesto:\n" + String((call.getString("testo") ?? "").prefix(6000))
+            Task {
+                do {
+                    let sessione = LanguageModelSession()
+                    let risposta = try await sessione.respond(to: richiesta)
+                    call.resolve(["esito": "ok", "risposta": risposta.content])
+                } catch {
+                    call.resolve(["esito": "errore", "messaggio": error.localizedDescription])
+                }
+            }
+            return
+        }
+        #endif
+        call.resolve(["esito": "nonDisponibile"])
     }
 }
