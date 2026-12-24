@@ -147,20 +147,31 @@ export function unitaBisognoFinora(med, terapie) {
   return tot;
 }
 // Stato di un farmaco al bisogno adesso: quante volte nelle ultime 24 ore, se si può prendere.
+// Massimo in 24 ore di un farmaco al bisogno. 0 = nessun massimo (integratori, F-17): il modulo
+// prima del 24/12 non permetteva lo 0, quindi un valore vuoto o mancante resta il predefinito.
+export function maxGiornoDi(m) {
+  if (m?.maxGiorno === 0 || m?.maxGiorno === '0') return 0;
+  return Math.max(1, parseInt(m?.maxGiorno) || MAX_GIORNO_PREDEFINITO);
+}
+// Quanto è stato preso oggi (somma delle quantità delle prese al bisogno dalla mezzanotte).
+export function quantitaOggi(t, medId, adesso = new Date()) {
+  const da = new Date(adesso.getFullYear(), adesso.getMonth(), adesso.getDate()).getTime();
+  return preseAlBisogno(t, medId).filter(x => x.ts >= da && x.ts <= adesso.getTime()).reduce((s, x) => s + (parseFloat(x.q) || 0), 0);
+}
 export function statoBisogno(t, m, adesso = new Date()) {
   const ora = adesso.getTime();
-  const max = Math.max(1, parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO);
+  const max = maxGiornoDi(m);
   const intervallo = Math.max(0, parseFloat(m.intervalloOre) || 0);
   const prese = preseAlBisogno(t, m.medId).filter(x => x.ts <= ora);
   const ultime24 = prese.filter(x => x.ts > ora - 86400000);
   const ultima = prese.at(-1) || null;
   // Si può riprendere quando è passato l'intervallo dall'ultima e quando la più vecchia delle ultime 24 ore esce dalla finestra.
   let dalle = ultima && intervallo ? ultima.ts + intervallo * 3600000 : 0;
-  if (ultime24.length >= max) dalle = Math.max(dalle, ultime24[ultime24.length - max].ts + 86400000);
+  if (max && ultime24.length >= max) dalle = Math.max(dalle, ultime24[ultime24.length - max].ts + 86400000);
   return {
     max, intervallo, n24: ultime24.length, ultima,
     troppoPresto: !!ultima && intervallo > 0 && ora < ultima.ts + intervallo * 3600000,
-    superato: ultime24.length >= max,
+    superato: max > 0 && ultime24.length >= max,
     prossima: dalle > ora ? new Date(dalle) : null,
   };
 }
@@ -211,7 +222,7 @@ export function scorteBasseAlBisogno(med, terapie, adesso = new Date()) {
   for (const t of terapie || []) {
     if (!terapiaInCorso(t, isoUtc(adesso))) continue;
     for (const m of t.medicinali || []) if (m.medId === med.id && m.bisogno)
-      soglia = Math.max(soglia, (parseFloat(m.posQxDose) || 1) * (parseInt(m.maxGiorno) || MAX_GIORNO_PREDEFINITO));
+      soglia = Math.max(soglia, (parseFloat(m.posQxDose) || 1) * (maxGiornoDi(m) || 1));
   }
   return soglia > 0 && s <= soglia;
 }

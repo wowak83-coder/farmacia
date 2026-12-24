@@ -27,6 +27,8 @@ export function mesiValidita(scadenza, oggi) {
 export function valutaFarmaco(m, oggi) {
   const mesi = mesiValidita(m?.scadenza, oggi);
   if (mesi !== null && mesi <= 0) return { esito: 'smaltisci', motivo: 'È scaduto: non si può donare' };
+  // Gli integratori (F-17) non sono farmaci: la raccolta RecuperoFarmaci non li accetta.
+  if (m?.tipo === 'integratore') return { esito: 'controlla', motivo: 'È un integratore: la raccolta dei farmaci non lo accetta. Se è chiuso e ancora valido puoi regalarlo a chi lo usa' };
   if (m?.categoria === 'Vaccino') return { esito: 'smaltisci', motivo: 'I vaccini vanno tenuti in frigorifero: non si possono donare' };
   if (m?.specie) return { esito: 'controlla', motivo: 'È un farmaco veterinario: la raccolta di solito accetta solo farmaci per persone, chiedi al farmacista o al veterinario' };
   if (mesi === null) return { esito: 'controlla', motivo: 'Manca la scadenza: controllala sulla confezione' };
