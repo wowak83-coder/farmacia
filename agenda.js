@@ -107,6 +107,19 @@ export function prossimaData(a) {
   return mesi > 0 ? aggiungiMesi(a.data, mesi, a.giorno) : '';
 }
 
+// Domande cambiate da due persone insieme (LIM-011): alle domande attuali si applicano solo le modifiche
+// fatte rispetto a quelle che c'erano quando si è aperto il modulo (aggiunte, tolte, cambiate per id).
+export function unisciDomande(base = [], mie = [], attuali = []) {
+  const b = new Map((base || []).map(q => [q.id, q])), m = new Map((mie || []).map(q => [q.id, q]));
+  const out = [];
+  for (const q of attuali || []) {
+    if (b.has(q.id) && !m.has(q.id)) continue;   // l'ho tolta io
+    const mia = m.get(q.id), vecchia = b.get(q.id);
+    out.push(mia && vecchia && JSON.stringify(mia) !== JSON.stringify(vecchia) ? mia : q);
+  }
+  for (const q of mie || []) if (!b.has(q.id) && !out.some(x => x.id === q.id)) out.push(q);   // aggiunte da me
+  return out;
+}
 export const domandeAperte = a => (a?.domande || []).filter(q => q && q.testo && !q.fatta);
 
 // Domande ancora senza risposta dell'ultimo appuntamento passato dello stesso tipo e medico (o, se non c'è,
