@@ -17,26 +17,34 @@ const taglia = (s, n) => pulito(s).replace(/[\s,;:.\-–]+$/, '').slice(0, n);
 export function trovaDate(testo, oggi = new Date()) {
   const t = String(testo || '');
   const out = [];
-  const aggiungi = (pos, a, m, g) => { if (valida(a, m, g)) out.push({ pos, data: iso(a, m, g) }); };
+  // Date di nascita ("nato il", "data di nascita") e numeri di versione ("versione 2.1.10") non sono appuntamenti.
+  const daSaltare = pos => /(?:nat[oa]|nascita|versione|ver\.?|\bv)\s*(?:il|:)?\s*$/i.test(t.slice(Math.max(0, pos - 22), pos));
+  const aggiungi = (pos, a, m, g, anno2) => { if (valida(a, m, g) && !daSaltare(pos)) out.push({ pos, data: iso(a, m, g), anno2 }); };
+  // Senza anno: la prossima volta che capita da oggi (il 29/02 al prossimo anno bisestile).
   const annoProssimo = (m, g) => {
-    const y = oggi.getFullYear();
-    const d = new Date(y, m - 1, g);
-    return d < new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate()) ? y + 1 : y;
+    const oggi0 = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate());
+    for (let y = oggi.getFullYear(); y < oggi.getFullYear() + 8; y++) if (valida(y, m, g) && new Date(y, m - 1, g) >= oggi0) return y;
+    return oggi.getFullYear();
   };
-  for (const r of t.matchAll(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/g)) aggiungi(r.index, anno4(+r[3]), +r[2], +r[1]);
+  for (const r of t.matchAll(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b(?![.\/\-]\d)/g)) {
+    if (r[3].length === 3) continue;
+    aggiungi(r.index, anno4(+r[3]), +r[2], +r[1], r[3].length === 2);
+  }
   const mesiRe = MESI.map(m => m.slice(0, 3) + `(?:${m.slice(3)})?`).join('|');
   for (const r of t.matchAll(new RegExp(`\\b(\\d{1,2})\\s+(${mesiRe})\\.?(?:\\s+(\\d{4}))?\\b`, 'gi'))) {
     const m = MESI.findIndex(x => x.startsWith(r[2].toLowerCase().slice(0, 3))) + 1;
     aggiungi(r.index, r[3] ? +r[3] : annoProssimo(m, +r[1]), m, +r[1]);
   }
-  for (const r of t.matchAll(/(?<![\d\/.\-])(\d{1,2})\/(\d{1,2})(?![\d\/.\-])/g)) aggiungi(r.index, annoProssimo(+r[2], +r[1]), +r[2], +r[1]);
+  for (const r of t.matchAll(/(?:^|[^\d\/.\-])(\d{1,2})\/(\d{1,2})(?![\d\/.\-])/g)) aggiungi(r.index + 1, annoProssimo(+r[2], +r[1]), +r[2], +r[1]);
   return out.sort((a, b) => a.pos - b.pos).filter((x, i, v) => !v.slice(0, i).some(y => Math.abs(y.pos - x.pos) < 3));
 }
 
 // Ora: "ore 10:30", "alle 10.30", "h 9:00", oppure un orario hh:mm da solo.
 export function trovaOra(testo) {
   const t = String(testo || '');
-  const r = t.match(/\b(?:ore|alle|h)\.?\s*(\d{1,2})[:.](\d{2})\b/i) || t.match(/(?<![\d\/.])\b(\d{1,2}):(\d{2})\b/);
+  // L'ora d'invio dell'SMS ("inviato alle 08:12") non è quella dell'appuntamento.
+  const valide = re => [...t.matchAll(re)].filter(r => !/(?:inviat|ricevut|spedit|generat|stampat|sms)\w*\s*(?:il\s+\S+\s+)?(?:alle|ore|h)?\s*$/i.test(t.slice(Math.max(0, r.index - 25), r.index + (r[0].match(/^\D*/)[0].length))));
+  const r = valide(/\b(?:ore|alle|h)\.?\s*(\d{1,2})[:.](\d{2})\b/gi)[0] || valide(/(?:^|[^\d\/.])(\d{1,2}):(\d{2})\b/g)[0];
   if (!r) return '';
   const h = +r[1], m = +r[2];
   return h < 24 && m < 60 ? `${pad(h)}:${pad(m)}` : '';
@@ -59,7 +67,7 @@ function prestazione(testo) {
     const r = String(testo || '').match(re);
     if (r) {
       // Il nome si ferma prima di data, ora, luogo o medico.
-      const nome = r[0].split(/\s+(?:il|del|per il|in data|alle|ore|presso|c\/o|dott|dr|prof|n\.|numero|\d)/i)[0];
+      const nome = r[0].split(/\s+(?:il|del|della|per|in data|alle|ore|presso|c\/o|dott|dr|prof|n\.|numero|è|e'|sono|sar[àa]|conferma\w*|prenota\w*|fissat\w*|programmat\w*|prevista|previsto|\d)(?=\s|$|\.)/i)[0];
       return { tipo, titolo: maiuscola(taglia(nome, 80).toLowerCase()) };
     }
   }
@@ -67,7 +75,8 @@ function prestazione(testo) {
 }
 
 const NOME = "(?:[A-ZÀ-Ü][a-zà-ü'’]+|[A-ZÀ-Ü]{2,})";
-const MEDICO_RE = new RegExp(`\\b(DOTT|[Dd]ott|DR|[Dd]r|PROF|[Pp]rof)(\\.?\\s?ssa|\\.?\\s?SSA|ore|essore|or|\\.)?\\.?\\s*((?:[A-Z]\\.\\s?)?${NOME}(?:[ ]+${NOME}){0,2})`);
+// Dopo il titolo serve un punto o uno spazio: così "DRENAGGIO" o "PROFILO" non diventano un medico.
+const MEDICO_RE = new RegExp(`\\b(DOTT|[Dd]ott|DR|[Dd]r|PROF|[Pp]rof)(\\.?\\s?ssa|\\.?\\s?SSA|ore|essore|or|\\.)?(?:\\.\\s*|\\s+)((?:[A-Z]\\.\\s?)?${NOME}(?:[ ]+${NOME}){0,2})`);
 function trovaMedico(testo) {
   const r = String(testo || '').match(MEDICO_RE);
   if (!r) return '';
@@ -83,7 +92,15 @@ function trovaLuogo(testo) {
     || t.match(/\b((?:ospedale|poliambulatorio|ambulatorio|casa della (?:salute|comunità)|presidio|ASST|ASL|AUSL|ULSS|centro prelievi|policlinico|clinica)\b[^\n;]{0,100})/i);
   if (!r) return '';
   // Fino al primo punto che chiude la frase (non quello di "Dott." o di un indirizzo come "v.le").
-  return taglia(r[1].split(/\.\s+(?=[A-Z])|,?\s+(?:il|alle|ore|in data)\s+\d/)[0], 120);
+  // Il medico che segue ("ambulatorio Dott. Rossi") non fa parte del luogo.
+  const senzaMedico = r[1].split(/,?\s*(?:\b(?:ambulatorio|studio)\s+)?\b(?:dott|dr|prof)(?:\.?\s?ssa|ore|or)?\.?\s/i)[0];
+  return taglia(senzaMedico.split(/\.\s+(?=[A-Z])|,?\s+(?:il|alle|ore|in data)\s+\d/)[0], 120);
+}
+
+// Nome scritto dopo un'etichetta: "Esame: Emocromo completo", "Prestazione: Visita oculistica".
+function etichettato(t) {
+  const r = String(t || '').match(/\b(?:esame|esami|prestazione|prestazioni|tipo (?:di )?esame|esame richiesto|oggetto)\s*:\s*([^\d\s\n;][^\n;]{2,80})/i);
+  return r ? r[1].split(/\s{2,}|\s+(?:data|del|il)\b/i)[0].trim() : '';
 }
 
 // Appuntamento da un SMS di prenotazione o dal foglio del CUP.
@@ -91,10 +108,12 @@ export function leggiAppuntamento(testo, oggi = new Date()) {
   const t = pulito(testo);
   if (!t) return null;
   const oggiIso = iso(oggi.getFullYear(), oggi.getMonth() + 1, oggi.getDate());
+  // La data dell'appuntamento è la prima da oggi a 3 anni (le altre sono di solito la data dell'SMS
+  // o della prenotazione; una data a 2 cifre come 03/05/48 sarebbe il 2048).
+  const limite = iso(oggi.getFullYear() + 3, oggi.getMonth() + 1, oggi.getDate());
   const date = trovaDate(t, oggi).map(x => x.data);
-  // La data dell'appuntamento è la prima da oggi in poi (le altre sono di solito la data dell'SMS o della prenotazione).
-  const data = date.find(d => d >= oggiIso) || date[0] || '';
-  const p = prestazione(t);
+  const data = date.find(d => d >= oggiIso && d <= limite) || '';
+  const p = prestazione(etichettato(t) || t) || prestazione(t);
   const portare = [];
   if (/impegnativa|ricetta (?:medica|rossa|dematerializzata|elettronica)|prescrizione del medico/i.test(t)) portare.push('Impegnativa');
   if (/tessera sanitaria|tessera (?:ts|cns)|carta regionale/i.test(t)) portare.push('Tessera sanitaria');
@@ -136,7 +155,7 @@ export function leggiDocumento(testo, oggi = new Date()) {
   const daEtichetta = etichetta ? trovaDate(etichetta[1], oggi)[0]?.data : '';
   const data = (daEtichetta && daEtichetta <= oggiIso ? daEtichetta : '') || date.find(d => d <= oggiIso) || '';
   let titolo = '';
-  if (tipo === 'referto') titolo = prestazione(t)?.titolo || (LAB_RE.test(t) ? 'Esami del sangue' : 'Referto');
+  if (tipo === 'referto') titolo = (etichettato(t) ? maiuscola(taglia(etichettato(t), 80).toLowerCase()) : '') || prestazione(t)?.titolo || (LAB_RE.test(t) ? 'Esami del sangue' : 'Referto');
   else if (tipo === 'ricetta') titolo = 'Ricetta';
   else if (tipo === 'piano') titolo = 'Piano terapeutico';
   else if (tipo === 'certificato') titolo = /vaccin/i.test(t) ? 'Certificato di vaccinazione' : 'Certificato';

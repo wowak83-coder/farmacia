@@ -6,6 +6,7 @@
 <!-- Nell'app (iPhone/Android) la pagina non si ingrandisce con doppio tocco o pizzico: è un'app, non un sito.
      Nel browser resta lo zoom normale. Il doppio tocco è tolto ovunque con touch-action: manipulation. -->
 <script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');</script>
+<script>/* iOS 15.0-15.3: manca Array.prototype.at (l'app gira da iOS 15.0) */if(!Array.prototype.at)Object.defineProperty(Array.prototype,'at',{value:function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return this[i];},writable:true,configurable:true});</script>
 <script src="testo-ios.js"></script>
 <style>html{touch-action:manipulation;}</style>
 <title>Cerottino</title>
@@ -1012,7 +1013,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     </div>
     <div class="form-col" id="addModulo" style="display:none">
       <div id="addFonte"></div>
-      <div class="field"><label for="mNome">Nome</label><input type="text" id="mNome" placeholder="Es. Tachipirina 1000 mg"/></div>
+      <div class="field"><label for="mNome">Nome</label><input type="text" id="mNome" maxlength="200" placeholder="Es. Tachipirina 1000 mg"/></div>
       <label class="check-row" for="mIntegratore" id="mIntegratoreWrap" style="justify-content:space-between;display:none"><span><span style="display:block">È un integratore</span><small style="display:block;font-size:13px;color:var(--muted)">Creatina, proteine, vitamine: segni cosa prendi e quanto</small></span><input type="checkbox" class="switch" id="mIntegratore" onchange="cambiaIntegratore()"/></label>
       <div class="form-row">
         <div class="field"><label for="mCategoria">Categoria</label>
@@ -1024,9 +1025,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         </div>
         <div class="field"><label for="mScadenza">Scadenza</label><input type="month" id="mScadenza"/></div>
       </div>
-      <div class="field" id="mLottoWrap" style="display:none"><label for="mLotto">Lotto</label><input type="text" id="mLotto"/></div>
+      <div class="field" id="mLottoWrap" style="display:none"><label for="mLotto">Lotto</label><input type="text" id="mLotto" maxlength="500"/></div>
       <div class="form-row">
-        <div class="field"><label for="mQuantita">Quantità</label><input type="number" id="mQuantita" placeholder="Es. 20" min="0" inputmode="decimal"/></div>
+        <div class="field"><label for="mQuantita">Quantità</label><input type="text" id="mQuantita" placeholder="Es. 20" inputmode="decimal" maxlength="12"/></div>
         <div class="field"><label for="mUnita">Unità</label>
           <select id="mUnita">
             <option value="compresse">Compresse</option><option value="capsule">Capsule</option>
@@ -1037,7 +1038,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="field"><label for="mSoglia">Avvisami quando restano scorte per (giorni)</label><input type="number" id="mSoglia" value="7" min="1" max="60" inputmode="numeric"/></div>
       <label class="check-row" for="mRicetta" id="mRicettaWrap" style="justify-content:space-between"><span><span style="display:block">Serve la ricetta</span><small style="display:block;font-size:13px;color:var(--muted)">Quando sta per finire ti ricordo di chiederla al medico</small></span><input type="checkbox" class="switch" id="mRicetta"/></label>
-      <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" placeholder="Facoltative"/></div>
+      <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" maxlength="2000" placeholder="Facoltative"/></div>
       <div class="modal-actions" style="margin-top:6px">
         <button class="btn btn-primary btn-full" id="mSalva" onclick="salvaMedicinale()">Salva nell'armadietto</button>
       </div>
@@ -1084,7 +1085,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="form-col">
       <div class="field">
         <label for="scorteNuovaQta">Quante ne hai adesso?</label>
-        <input type="number" id="scorteNuovaQta" min="0" step="0.5" placeholder="Es. 30" inputmode="decimal"/>
+        <input type="text" id="scorteNuovaQta" placeholder="Es. 30" inputmode="decimal" maxlength="12"/>
       </div>
       <div style="font-size:14px;color:var(--muted)" id="scorteInfo"></div>
     </div>
@@ -1260,8 +1261,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tTitolo">
     <div class="modal-head"><div class="modal-title" id="tTitolo">Nuova terapia</div><button class="link-btn" onclick="closeModal('modalTerapia')">Annulla</button></div>
     <div class="form-col">
-      <div class="field"><label for="tNome">Nome della terapia</label><input type="text" id="tNome" placeholder="Es. Antibiotico dopo l'intervento"/></div>
-      <div class="field"><label for="tNote">Indicazioni del medico</label><textarea id="tNote" rows="2" placeholder="Es. Prendere a stomaco pieno"></textarea></div>
+      <div class="field"><label for="tNome">Nome della terapia</label><input type="text" id="tNome" maxlength="200" placeholder="Es. Antibiotico dopo l'intervento"/></div>
+      <div class="field"><label for="tNote">Indicazioni del medico</label><textarea id="tNote" rows="2" maxlength="2000" placeholder="Es. Prendere a stomaco pieno"></textarea></div>
       <label class="check-row" for="tCronica"><input type="checkbox" id="tCronica" onchange="toggleCronica();aggiornaFasiForm()"/>Terapia continuativa, senza data di fine</label>
       <div class="form-row" id="tDateWrap">
         <div class="field"><label for="tInizio">Inizio</label><input type="date" id="tInizio" onchange="aggiornaFasiForm()"/></div>
@@ -1305,14 +1306,20 @@ import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging,
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
 let avvisoCodaMostrato = 0;
+// Sul sito le modifiche fatte senza rete restano solo nella pagina: chiudendola si perdono (LIM-074).
+// Finché ce n'è qualcuna in attesa il browser chiede conferma prima di chiudere.
+let scrittureInAttesa = 0;
+if (!isNative) addEventListener('beforeunload', e => { if (scrittureInAttesa > 0) { e.preventDefault(); e.returnValue = ''; } });
 function scrivi(p) {
   const attesa = navigator.onLine === false ? 0 : 8000;
   let finito = false;
-  p.then(() => { finito = true; }, e => { finito = true; console.error('Scrittura:', e); });
+  scrittureInAttesa++;
+  p.then(() => { finito = true; }, e => { finito = true; console.error('Scrittura:', e); }).finally(() => { scrittureInAttesa--; });
   return Promise.race([p, new Promise(ok => setTimeout(() => {
     if (!finito && Date.now() - avvisoCodaMostrato > 5000) {
       avvisoCodaMostrato = Date.now();
-      setTimeout(() => showToast('Salvato sul telefono: si sincronizza quando torna la rete'), 2300);
+      setTimeout(() => showToast(isNative ? 'Salvato sul telefono: si sincronizza quando torna la rete'
+        : 'Salvato in questa pagina: non chiuderla finché non torna la rete'), 2300);
     }
     ok();
   }, attesa))]);
@@ -1434,7 +1441,7 @@ window.sbloccaProtezione = async () => {
   err.textContent = '';
   const valore = document.getElementById(modoSbloccoAttuale === 'pass' ? 'sblPass' : 'sblRec').value;
   if (!valore.trim()) { err.textContent = modoSbloccoAttuale === 'pass' ? 'Scrivi la passphrase.' : 'Scrivi la chiave di recupero.'; return; }
-  if (modoSbloccoAttuale === 'rec' && !K.normalizzaRecupero(valore)) { err.textContent = 'La chiave di recupero ha 24 caratteri, a gruppi di 4.'; return; }
+  if (modoSbloccoAttuale === 'rec' && !K.normalizzaRecupero(valore)) { err.textContent = String(valore).replace(/[\s-]/g, '').length !== 24 ? 'La chiave di recupero ha 24 caratteri, a gruppi di 4.' : 'Controlla i caratteri: nella chiave non ci sono 0, O, 1, I, L e U.'; return; }
   btn.disabled = true; btn.textContent = 'Controllo…';
   try {
     const k = modoSbloccoAttuale === 'pass' ? await K.apriConPassphrase(prot.cassaforte, valore) : await K.apriConRecupero(prot.cassaforte, valore);
@@ -1968,7 +1975,11 @@ window.protAttiva = async () => {
   document.getElementById('protChiudi').style.display = 'none';
   try {
     const protezione = { ...protForm.cassaforte, prova: protForm.prova, stato: 'in-corso', dal: Date.now() };
-    await setDocFS(doc(db, 'users', uid), { protezione }, { merge: true });
+    // Con la rete bloccata la scrittura non finisce mai (LIM-060): dopo 20 s ci si ferma e lo si dice.
+    let attesa;
+    await Promise.race([setDocFS(doc(db, 'users', uid), { protezione }, { merge: true }),
+      new Promise((_, no) => { attesa = setTimeout(() => no(Object.assign(new Error('timeout'), { code: 'senza-risposta' })), 20000); })])
+      .finally(() => clearTimeout(attesa));
     prot.cassaforte = protezione;
     localStorage.setItem('farm_prot_' + uid, JSON.stringify(protezione));
     prot.account = await nonEstraibile(protForm.chiaveAccount);
@@ -1982,7 +1993,9 @@ window.protAttiva = async () => {
     proponiFaceId();
   } catch (e) {
     console.error('Attivazione protezione:', e);
-    err.textContent = 'Attivazione non finita. I dati sono al sicuro: riapri Protezione avanzata e tocca «Completa ora».';
+    err.textContent = e?.code === 'senza-risposta'
+      ? 'Il server non risponde: la protezione non è stata attivata e i dati sono come prima. Chiudi e riprova quando la connessione è stabile.'
+      : 'Attivazione non finita. I dati sono al sicuro: riapri Protezione avanzata e tocca «Completa ora».';
   } finally {
     document.getElementById('protChiudi').style.display = '';
     btn.disabled = false; btn.textContent = 'Attiva la protezione';
@@ -3158,7 +3171,13 @@ window.creaInvito = async () => {
       } catch (e) { if (tentativo >= 2) throw e; }   // codice già esistente (rarissimo): se ne prova un altro
     }
     renderInvito();
-  } catch (e) { console.error(e); err.textContent = 'Codice non creato. Controlla la connessione e riprova.'; }
+  } catch (e) {
+    console.error(e);
+    // Rifiuto delle regole con la rete presente: di solito l'ora del telefono è sbagliata (LIM-056).
+    err.textContent = /permission-denied/.test(String(e?.code)) && navigator.onLine !== false
+      ? 'Codice non creato: controlla che data e ora del telefono siano giuste (automatiche) e riprova.'
+      : 'Codice non creato. Controlla la connessione e riprova.';
+  }
   finally { btn.disabled = false; btn.textContent = 'Crea il codice di invito'; }
 };
 window.condividiInvito = async () => {
@@ -4218,9 +4237,18 @@ window.aggiungiACalendario = async appId => {
   } catch (e) { if (e?.name !== 'AbortError') { console.error(e); showToast('Non riesco a creare l\'evento'); } }
 };
 // Salvataggio sempre del documento intero (con la protezione si riscrive tutto `cif`).
+// Un appuntamento nuovo si scrive intero; uno esistente solo nei campi cambiati, così una spunta o un
+// esito scritti su un altro telefono (o offline) non vengono cancellati da questa modifica (LIM-011).
 async function scriviAppuntamento(id, dati, createdAt) {
   const ref = id ? doc(appCol(), id) : doc(appCol());
-  await setDoc(ref, { ...AG.normalizza(dati), createdAt: createdAt || Date.now(), updatedAt: Date.now() });
+  const nuovi = AG.normalizza(dati);
+  const prima = id ? appuntamenti.find(x => x.id === id) : null;
+  if (!prima) { await setDoc(ref, { ...nuovi, createdAt: createdAt || Date.now(), updatedAt: Date.now() }); return ref.id; }
+  const vecchi = AG.normalizza(prima);
+  const cambi = {};
+  for (const k of new Set([...Object.keys(nuovi), ...Object.keys(vecchi)]))
+    if (JSON.stringify(nuovi[k]) !== JSON.stringify(vecchi[k])) cambi[k] = k in nuovi ? nuovi[k] : deleteField();
+  if (Object.keys(cambi).length) await updateDoc(ref, { ...cambi, updatedAt: Date.now() });
   return ref.id;
 }
 async function cambiaDomande(appId, fn) {
@@ -4250,12 +4278,12 @@ window.eliminaAppuntamento = async id => {
 window.fissaProssimo = id => {
   const a = appuntamenti.find(x => x.id === id); if (!a) return;
   closeModal('modalAppDettaglio');
-  compilaModuloApp({ ...a, id: null, createdAt: null, esito: '', data: AG.prossimaData(a), domande: AG.domandeAperte(a).map(q => ({ ...q, risposta: '' })) });
+  compilaModuloApp({ ...a, id: null, createdAt: null, esito: '', data: AG.prossimaData(a), giorno: Math.max(Number(a.giorno) || 0, Number(String(a.data).slice(8)) || 0), domande: AG.domandeAperte(a).map(q => ({ ...q, risposta: '' })) });
   openModal('modalApp');
 };
 // --- Modulo ---
 function compilaModuloApp(a) {
-  appForm = { id: a?.id || null, createdAt: a?.createdAt || null, esito: a?.esito || '', portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
+  appForm = { id: a?.id || null, createdAt: a?.createdAt || null, esito: a?.esito || '', giorno: a?.giorno || 0, portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
     domande: (a?.domande || []).map(q => ({ ...q })), riportate: !!(a?.domande || []).length };
   document.getElementById('appFormTitolo').textContent = appForm.id ? 'Modifica appuntamento' : 'Nuovo appuntamento';
   document.getElementById('appLeggiBtn').style.display = appForm.id ? 'none' : '';
@@ -4326,7 +4354,7 @@ window.salvaAppuntamento = async () => {
     data: document.getElementById('appData').value, ora: document.getElementById('appOra').value,
     luogo: document.getElementById('appLuogo').value, medico: document.getElementById('appMedico').value,
     note: document.getElementById('appNote').value, ripeti: Number(document.getElementById('appRipeti').value) || 0,
-    portare: [...appForm.portare], digiuno: appForm.digiuno, domande: appForm.domande, esito: appForm.esito,
+    portare: [...appForm.portare], digiuno: appForm.digiuno, domande: appForm.domande, esito: appForm.esito, giorno: appForm.giorno,
   };
   if (!dati.data) { shake(document.querySelector('#modalApp .modal')); showToast('Scegli il giorno'); return; }
   salvataggioApp = true; const btn = document.getElementById('appSalva'); btn.disabled = true;
@@ -4465,7 +4493,9 @@ function ricettaChiesta(med){ return calc.ricettaGiaChiesta(med,oggiLocale()); }
 function testoGiorniScorte(g){ return g===null?'sta finendo':g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
 const SINGOLARE={compresse:'compressa',capsule:'capsula',bustine:'bustina',fiale:'fiala',cerotti:'cerotto',pezzi:'pezzo',erogazioni:'erogazione',misurini:'misurino'};
 function unitaTxt(n,u){ u=u||''; return (parseFloat(n)===1&&SINGOLARE[u])?SINGOLARE[u]:u; }
-function fmtNum(n){ return String(Math.round((parseFloat(n)||0)*10)/10).replace('.',','); }
+// Numero scritto da una persona: accetta la virgola; testo non numerico = NaN (niente "10abc" → 10).
+function numeroDa(v){ const t=String(v??'').trim().replace(',','.'); return t===''||!/^-?(\d+\.?\d*|\.\d+)$/.test(t)?NaN:Number(t); }
+function fmtNum(n){ return String(Math.round((parseFloat(n)||0)*100)/100).replace('.',','); }
 // Giorni che mancano alla fine del mese di scadenza (negativo se già scaduto).
 function giorniAScadenza(s){ if(!s)return null;const[y,m]=s.split('-').map(Number);return Math.ceil((new Date(y,m,0,23,59)-new Date())/86400000); }
 function oggiLocale(){ const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
@@ -5504,7 +5534,7 @@ function htmlBisogno(){
   return `<div class="section-title" style="margin:0">${titolo}</div><div class="group">${v.map(({t,m,info,st})=>`<div class="dose">
       <span class="dose-time" aria-hidden="true">${ic('plus','sm')}</span>
       <span class="row-main"><span class="row-title" style="display:block">${esc(info?.nome||m.nome||'Farmaco')}</span><span class="row-sub" style="display:block;white-space:normal;${st.prossima?'color:var(--warn,#b4532a)':''}">${esc(testoStatoBisogno(st,t,m,info))}</span></span>
-      <button class="btn btn-soft btn-sm" style="height:40px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">${isIntegratore(info)?'Ho preso':'Prendo ora'}</button>
+      ${soloLettura()?'':`<button class="btn btn-soft btn-sm" style="height:40px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">${isIntegratore(info)?'Ho preso':'Prendo ora'}</button>`}
     </div>`).join('')}</div>`;
 }
 function renderOggi(){
@@ -5986,7 +6016,7 @@ function cardTerapia(t){
       <div class="row-main">
         <div style="font-size:17px;font-weight:500">${esc(nome)}</div>
         <div class="row-sub">${testoDosaggio(m,medInfo,t)}</div>
-        ${m.bisogno?`<button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">${isIntegratore(medInfo)?'Ho preso':'Prendo ora'}</button>`:`<div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>`}
+        ${m.bisogno?(soloLettura()?'':`<button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">${isIntegratore(medInfo)?'Ho preso':'Prendo ora'}</button>`):`<div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>`}
       </div>
       <button class="btn-x" aria-label="Togli dalla terapia" onclick="removeMedFromTerapia(${jsArg(t.id)},${jsArg(m.medId)})">${ic('x','sm')}</button>
     </div>`;
@@ -6366,17 +6396,17 @@ async function unSalvataggio(chiave, btnId, fn){
 }
 window.salvaMedicinale = () => unSalvataggio('med','mSalva',salvaMedicinaleOra);
 async function salvaMedicinaleOra() {
-  const nome=document.getElementById('mNome').value.trim();
+  const nome=document.getElementById('mNome').value.trim().slice(0,200);
   if(!nome||!uid||!currentProfiloId){shake(document.querySelector('#modalMed .modal'));return;}
   // Quantità: vuota = non la seguo; 0 è valida (confezione finita); negativa no.
   const qTxt=document.getElementById('mQuantita').value.trim();
-  const quantita=qTxt===''?null:parseFloat(qTxt.replace(',','.'));
-  if(quantita!==null&&(!Number.isFinite(quantita)||quantita<0)){shake(document.querySelector('#modalMed .modal'));showToast('La quantità non può essere negativa');return;}
+  const quantita=qTxt===''?null:numeroDa(qTxt);
+  if(quantita!==null&&(!Number.isFinite(quantita)||quantita<0)){shake(document.querySelector('#modalMed .modal'));showToast(Number.isFinite(quantita)?'La quantità non può essere negativa':'Scrivi la quantità solo con numeri, es. 10,5');return;}
   const sTxt=parseInt(document.getElementById('mSoglia').value,10);
   const soglia=Number.isFinite(sTxt)?Math.min(60,Math.max(1,sTxt)):7;
   if(Number.isFinite(sTxt)&&sTxt!==soglia){ document.getElementById('mSoglia').value=soglia; shake(document.querySelector('#modalMed .modal')); showToast(`L'avviso scorte va da 1 a 60 giorni: ho messo ${soglia}`); return; }
   const integratore=document.getElementById('mIntegratore').checked;
-  const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim(),soglia,ricetta:integratore?false:document.getElementById('mRicetta').checked,createdAt:Date.now()};
+  const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim().slice(0,2000),soglia,ricetta:integratore?false:document.getElementById('mRicetta').checked,createdAt:Date.now()};
   if(integratore) dati.tipo='integratore';
   else if(medInModifica&&isIntegratore(medicinali.find(x=>x.id===medInModifica))) dati.tipo='';
   if(medInModifica){
@@ -6388,7 +6418,16 @@ async function salvaMedicinaleOra() {
     setStatus('syncing','Salvo...');
     try{
       await updateDoc(doc(db,profiloPath(),'medicinali',medInModifica),modifiche);
-      setStatus('connected','Sincronizzato');showToast('Farmaco aggiornato');closeModal('modalMed');
+      // Da integratore a farmaco (LIM-050): "senza massimo" non vale più, torna il massimo predefinito.
+      let massimoRimesso=false;
+      if(dati.tipo===''&&isIntegratore(prima)){
+        for(const t of terapie){
+          if(!(t.medicinali||[]).some(m=>m.medId===medInModifica&&m.bisogno&&m.maxGiorno===0)) continue;
+          const lista=t.medicinali.map(m=>m.medId===medInModifica&&m.bisogno&&m.maxGiorno===0?{...m,maxGiorno:calc.MAX_GIORNO_PREDEFINITO}:m);
+          await updateDoc(doc(terCol(),t.id),{medicinali:lista}).then(()=>{massimoRimesso=true;},e=>console.error('Massimo terapia:',e));
+        }
+      }
+      setStatus('connected','Sincronizzato');showToast(massimoRimesso?`Farmaco aggiornato: nella terapia al massimo ${calc.MAX_GIORNO_PREDEFINITO} volte in 24 ore, puoi cambiarlo`:'Farmaco aggiornato');closeModal('modalMed');
       medInModifica=null;
     }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
     return;
@@ -6472,7 +6511,7 @@ window.apriAggiornaScorte = id => {
 };
 
 window.salvaAggiornaScorte = async () => {
-  const nuovaQta = parseFloat(document.getElementById('scorteNuovaQta').value);
+  const nuovaQta = numeroDa(document.getElementById('scorteNuovaQta').value);
   if(isNaN(nuovaQta)||nuovaQta<0||!aggiornaScorteMedId||!uid||!currentProfiloId){
     shake(document.querySelector('#modalScorte .modal')); return;
   }
@@ -6569,10 +6608,10 @@ function renderTMedDetails(){
         <div class="form-col">${tipo}
           <div class="form-row">
             <div class="field"><label>Massimo in 24 ore</label><input type="number" min="0" max="20" value="${esc(data.maxGiorno)}" placeholder="0 = nessuno" onchange="updateFormField(${id},'maxGiorno',parseInt(this.value))"/></div>
-            <div class="field"><label>Quantità per volta</label><input type="number" min="0.5" step="0.5" value="${esc(data.qxDose)}" onchange="updateFormField(${id},'qxDose',parseFloat(this.value))"/></div>
+            <div class="field"><label>Quantità per volta</label><input type="text" inputmode="decimal" maxlength="8" value="${esc(String(data.qxDose??'').replace('.',','))}" onchange="updateFormField(${id},'qxDose',this.value)"/></div>
           </div>
-          <div class="field"><label>Ore minime tra due dosi (facoltativo)</label><input type="number" min="0" max="72" step="0.5" value="${esc(data.intervalloOre)}" placeholder="Es. 6" onchange="updateFormField(${id},'intervalloOre',this.value)"/></div>
-          <div class="field"><label>Istruzioni</label><input type="text" value="${esc(data.istr)}" placeholder="Es. se la febbre supera 38°" onchange="updateFormField(${id},'istr',this.value)"/></div>
+          <div class="field"><label>Ore minime tra due dosi (facoltativo)</label><input type="text" inputmode="decimal" maxlength="5" value="${esc(String(data.intervalloOre??'').replace('.',','))}" placeholder="Es. 6" onchange="updateFormField(${id},'intervalloOre',this.value)"/></div>
+          <div class="field"><label>Istruzioni</label><input type="text" maxlength="500" value="${esc(data.istr)}" placeholder="Es. se la febbre supera 38°" onchange="updateFormField(${id},'istr',this.value)"/></div>
           <p class="note-text" style="margin:0">Niente promemoria: lo segni con "Prendo ora" quando lo prendi, e Cerottino ti avvisa se superi il massimo o se è troppo presto.</p>
         </div>
       </div>`;
@@ -6581,9 +6620,9 @@ function renderTMedDetails(){
         <div class="form-col">${tipo}
           <div class="form-row" style="${data.fasi?.length?'display:none':''}">
             <div class="field"><label>Volte al giorno</label><input type="number" min="1" max="20" value="${esc(data.dosi)}" onchange="updateFormField(${jsArg(medId)},'dosi',parseFloat(this.value))"/></div>
-            <div class="field"><label>Quantità per volta</label><input type="number" min="0.5" step="0.5" value="${esc(data.qxDose)}" onchange="updateFormField(${jsArg(medId)},'qxDose',parseFloat(this.value))"/></div>
+            <div class="field"><label>Quantità per volta</label><input type="text" inputmode="decimal" maxlength="8" value="${esc(String(data.qxDose??'').replace('.',','))}" onchange="updateFormField(${jsArg(medId)},'qxDose',this.value)"/></div>
           </div>
-          <div class="field"><label>Istruzioni</label><input type="text" value="${esc(data.istr)}" placeholder="Es. a stomaco pieno" onchange="updateFormField(${jsArg(medId)},'istr',this.value)"/></div>
+          <div class="field"><label>Istruzioni</label><input type="text" maxlength="500" value="${esc(data.istr)}" placeholder="Es. a stomaco pieno" onchange="updateFormField(${jsArg(medId)},'istr',this.value)"/></div>
           <div>
             <span class="label">Promemoria</span>
             <div id="alarms-${esc(medId)}">${alarmInputs}</div>
@@ -6610,7 +6649,7 @@ function htmlFasiForm(medId,data){
       <div style="display:flex;justify-content:space-between;align-items:center"><b>Fase ${i+1}</b>${inizioFase?`<span class="row-sub">dal ${esc(fmtGiorno(inizioFase))}</span>`:''}${fasi.length>1?`<button class="btn-x" aria-label="Togli fase ${i+1}" onclick="togliFase(${id},${i})">${ic('x','sm')}</button>`:''}</div>
       <div class="form-row">
         <div class="field"><label>Giorni</label><input type="number" min="1" max="365" value="${esc(f.giorni)}" onchange="updateFase(${id},${i},'giorni',this.value)"/></div>
-        <div class="field"><label>Quantità per volta</label><input type="number" min="0.25" step="0.25" value="${esc(f.q)}" onchange="updateFase(${id},${i},'q',this.value)"/></div>
+        <div class="field"><label>Quantità per volta</label><input type="text" inputmode="decimal" maxlength="8" value="${esc(String(f.q??'').replace('.',','))}" onchange="updateFase(${id},${i},'q',this.value)"/></div>
       </div>
       <div class="alarm-chips" style="margin-top:6px">${chips}</div>
     </div>`;
@@ -6623,7 +6662,7 @@ function htmlFasiForm(medId,data){
 window.aggiornaFasiForm=()=>{if(Object.values(terapiaForm?.selectedMeds||{}).some(d=>d.fasi?.length))renderTMedDetails();};
 window.setScalareForm=(medId,on)=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;
   const tutti=[...(d.alarms||[])].filter(Boolean);
-  d.fasi=on?[{giorni:5,q:d.qxDose||1,orari:[...tutti]},{giorni:5,q:Math.max(0.25,(d.qxDose||1)/2),orari:[...tutti]}]:[];
+  {const q0=numeroDa(d.qxDose)>0?numeroDa(d.qxDose):1;d.fasi=on?[{giorni:5,q:q0,orari:[...tutti]},{giorni:5,q:Math.max(0.25,q0/2),orari:[...tutti]}]:[];}
   renderTMedDetails();};
 window.aggiungiFase=medId=>{const d=terapiaForm.selectedMeds[medId];if(!d)return;const u=d.fasi.at(-1);
   d.fasi.push({giorni:u?.giorni||5,q:u?Math.max(0.25,u.q/2):1,orari:[...(u?.orari||d.alarms||[])]});renderTMedDetails();};
@@ -6666,7 +6705,10 @@ async function salvaTerapiaOra() {
   let fine=cronica?null:document.getElementById('tFine').value;
   if(!inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('Indica la data di inizio');return;}
   if(fine&&inizio&&fine<inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('La fine non può essere prima dell\'inizio');return;}
-  const dosiValide=v=>{const n=parseFloat(v);return Number.isFinite(n)&&n>0?n:1;};
+  const dosiValide=v=>{const n=numeroDa(v);return Number.isFinite(n)&&n>0?n:1;};
+  // Quantità per volta vuota, 0 o negativa (LIM-028): prima diventava 1 senza dirlo.
+  const qSbagliata=Object.values(terapiaForm.selectedMeds).find(d=>d.fasi?.length?d.fasi.some(f=>!(numeroDa(f.q)>0)):!(numeroDa(d.qxDose)>0));
+  if(qSbagliata){shake(document.querySelector('#modalTerapia .modal'));showToast(`${qSbagliata.nome||'Farmaco'}: scrivi quanto prendi ogni volta (un numero maggiore di 0)`);return;}
   const ordinaOrari=a=>[...new Set((a||[]).filter(Boolean))].sort();
   const medicinaliTerapia=Object.entries(terapiaForm.selectedMeds).map(([medId,data])=>data.bisogno
     // Al bisogno (F-10): niente orari, un massimo in 24 ore e, se serve, un intervallo minimo.

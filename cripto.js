@@ -125,7 +125,7 @@ export function nuovaChiaveRecupero() {
   return out.match(/.{4}/g).join('-');
 }
 export function normalizzaRecupero(s) {
-  const t = String(s || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  const t = String(s || '').toUpperCase().replace(/[\s-]/g, '');
   return t.length === 24 && [...t].every(ch => ALFABETO.includes(ch)) ? t : null;
 }
 async function chiaveDaRecupero(codice, sale) {
@@ -144,7 +144,7 @@ export async function creaCassaforte(passphrase, { iterazioni = ITERAZIONI } = {
   const sale = casuali(16), saleRec = casuali(16);
   const cassaforte = {
     v: VERSIONE, iter: iterazioni, sale: b64(sale), saleRec: b64(saleRec),
-    conPassphrase: await chiudiChiave(chiaveAccount, await chiaveDaPassphrase(passphrase, sale, iterazioni)),
+    conPassphrase: await chiudiChiave(chiaveAccount, await chiaveDaPassphrase(String(passphrase).trim(), sale, iterazioni)),
     conRecupero: await chiudiChiave(chiaveAccount, await chiaveDaRecupero(recupero, saleRec)),
   };
   return { chiaveAccount, cassaforte, recupero };
@@ -152,9 +152,14 @@ export async function creaCassaforte(passphrase, { iterazioni = ITERAZIONI } = {
 function controllaCassaforte(k) {
   if (!k || k.v !== VERSIONE || !Number.isInteger(k.iter) || k.iter < 100000) throw new Error('Cassaforte non valida');
 }
+// Gli spazi all'inizio e alla fine non contano (LIM-058): dal 24/12 la chiave nasce dalla passphrase
+// senza spazi. Una cassaforte di prima, creata con gli spazi, si apre ancora scrivendola com'era.
 export async function apriConPassphrase(cassaforte, passphrase) {
   controllaCassaforte(cassaforte);
-  return apriChiave(cassaforte.conPassphrase, await chiaveDaPassphrase(passphrase, daB64(cassaforte.sale), cassaforte.iter));
+  const prova = async p => apriChiave(cassaforte.conPassphrase, await chiaveDaPassphrase(p, daB64(cassaforte.sale), cassaforte.iter));
+  const pulita = String(passphrase).trim();
+  try { return await prova(pulita); }
+  catch (e) { if (pulita === String(passphrase)) throw e; return prova(String(passphrase)); }
 }
 export async function apriConRecupero(cassaforte, codice) {
   controllaCassaforte(cassaforte);
@@ -165,7 +170,7 @@ export async function cambiaPassphrase(cassaforte, chiaveAccount, nuova, { itera
   if (!forzaPassphrase(nuova).ok) throw new Error('Passphrase troppo debole');
   const sale = casuali(16);
   return { ...cassaforte, iter: iterazioni, sale: b64(sale),
-    conPassphrase: await chiudiChiave(chiaveAccount, await chiaveDaPassphrase(nuova, sale, iterazioni)) };
+    conPassphrase: await chiudiChiave(chiaveAccount, await chiaveDaPassphrase(String(nuova).trim(), sale, iterazioni)) };
 }
 export async function nuovoRecupero(cassaforte, chiaveAccount) {
   const recupero = nuovaChiaveRecupero(), saleRec = casuali(16);

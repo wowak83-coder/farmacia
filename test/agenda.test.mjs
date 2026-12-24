@@ -123,3 +123,16 @@ test('evento per il calendario e file .ics', () => {
   const tutto = G.fileIcs(G.eventoCalendario({ data: '2027-01-31', tipo: 'esame' }), 'x2');
   assert.match(tutto, /DTSTART;VALUE=DATE:20270131\r\nDTEND;VALUE=DATE:20270201/);
 });
+
+test('ripeti ogni mese dal 31: 28/02 e poi di nuovo 31/03 (LIM-004)', async () => {
+  const AG = await import('../agenda.js');
+  const a1 = AG.normalizza({ titolo: 'Controllo', data: '2027-01-31', ripeti: 1 });
+  const d2 = AG.prossimaData(a1);
+  assert.equal(d2, '2027-02-28');
+  const a2 = AG.normalizza({ ...a1, data: d2, giorno: 31 });
+  assert.equal(a2.giorno, 31);
+  assert.equal(AG.prossimaData(a2), '2027-03-31');
+  // giorno tenuto solo se la data è stata accorciata a fine mese
+  assert.equal(AG.normalizza({ titolo: 'x', data: '2027-02-15', ripeti: 1, giorno: 31 }).giorno, undefined);
+  assert.equal(AG.normalizza({ titolo: 'x', data: '2027-02-28', ripeti: 0, giorno: 31 }).giorno, undefined);
+});

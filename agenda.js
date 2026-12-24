@@ -86,9 +86,11 @@ export function testoPromemoria(a, tipo, { dettagli = false, profilo = '' } = {}
 }
 
 // Data dopo `mesi` mesi (fine mese gestita: 31 gennaio + 1 mese = 28/29 febbraio).
-export function aggiungiMesi(data, mesi) {
+// giorno: il giorno da tenere quando il mese prima era più corto (dal 31/01: 28/02, poi 31/03).
+export function aggiungiMesi(data, mesi, giorno = 0) {
   if (!dataValida(data)) return '';
-  const [y, m, g] = data.split('-').map(Number);
+  const [y, m, g0] = data.split('-').map(Number);
+  const g = Math.max(g0, Number(giorno) || 0);
   const tot = m - 1 + Number(mesi || 0);
   const ny = y + Math.floor(tot / 12), nm = ((tot % 12) + 12) % 12;
   const ultimo = new Date(ny, nm + 1, 0).getDate();
@@ -98,7 +100,7 @@ export function aggiungiMesi(data, mesi) {
 // Il prossimo appuntamento suggerito, se l'appuntamento si ripete.
 export function prossimaData(a) {
   const mesi = Number(a?.ripeti) || 0;
-  return mesi > 0 ? aggiungiMesi(a.data, mesi) : '';
+  return mesi > 0 ? aggiungiMesi(a.data, mesi, a.giorno) : '';
 }
 
 export const domandeAperte = a => (a?.domande || []).filter(q => q && q.testo && !q.fatta);
@@ -122,14 +124,17 @@ export function normalizza(d) {
     luogo: testo(d.luogo, 200),
     medico: testo(d.medico, 200),
     note: testo(d.note, 2000),
-    portare: [...new Set((d.portare || []).map(x => testo(x, 60)).filter(Boolean))].slice(0, 12),
+    portare: [...new Set((Array.isArray(d.portare) ? d.portare : []).map(x => testo(x, 60)).filter(Boolean))].slice(0, 12),
     digiuno: !!d.digiuno,
     ripeti: RIPETI.some(r => r.mesi === Number(d.ripeti)) ? Number(d.ripeti) : 0,
     esito: testo(d.esito, 2000),
-    domande: (d.domande || []).map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
+    domande: (Array.isArray(d.domande) ? d.domande : []).filter(q => q && typeof q === 'object').map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
       testo: testo(q.testo, 500), fatta: !!q.fatta, risposta: testo(q.risposta, 1000) })).filter(q => q.testo).slice(0, 50),
   };
   if (!out.titolo) out.titolo = nomeTipo(out.tipo);
+  // Giorno originale di un appuntamento che si ripete, solo se la data è stata accorciata a fine mese (LIM-004).
+  const gg = Math.round(Number(d.giorno) || 0), giornoData = out.data ? Number(out.data.slice(8)) : 0;
+  if (out.ripeti && gg > giornoData && gg <= 31 && out.data && giornoData === new Date(+out.data.slice(0, 4), +out.data.slice(5, 7), 0).getDate()) out.giorno = gg;
   return out;
 }
 
