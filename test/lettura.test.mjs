@@ -103,3 +103,23 @@ test('casi limite del test del 24/12', () => {
   assert.deepEqual(trovaDate('12/01/202', oggi), []);
   assert.deepEqual(trovaDate('versione 2.1.10 del programma', oggi), []);
 });
+
+test('SMS CUP con data già passata: la usa e la segnala', () => {
+  const oggi = new Date(2026, 11, 25);
+  const a = leggiAppuntamento('CUP Liguria ricorda appuntamento n.47100087 del 25/11/25, 09:20. Mancata presenza senza comunicare disdetta è sanzionata. Annullare tramite canali prenotazione.', oggi);
+  assert.equal(a.data, '2025-11-25');
+  assert.equal(a.passata, true);
+  assert.equal(a.ora, '09:20');
+  const b = leggiAppuntamento('Visita il 12/01/2027 alle 10:30, prenotata il 20/12/2026', oggi);
+  assert.equal(b.data, '2027-01-12'); assert.equal(b.passata, false);
+  const c = leggiAppuntamento('Visita del 03/03/2024 ore 9:00', oggi);
+  assert.equal(c.data, '');
+  const d = leggiAppuntamento('Prenotato il 01/12/2026 per il 10/12/2026 ore 9:00', oggi);
+  assert.equal(d.data, '');
+});
+
+test('numero di appuntamento nelle note', () => {
+  const a = leggiAppuntamento('CUP Liguria ricorda appuntamento n.47100087 del 12/01/27, 09:20.', oggi);
+  assert.equal(a.note, 'Appuntamento 47100087');
+  assert.equal(a.data, '2027-01-12');
+});

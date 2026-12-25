@@ -112,23 +112,30 @@ export function leggiAppuntamento(testo, oggi = new Date()) {
   // o della prenotazione; una data a 2 cifre come 03/05/48 sarebbe il 2048).
   const limite = iso(oggi.getFullYear() + 3, oggi.getMonth() + 1, oggi.getDate());
   const date = trovaDate(t, oggi).map(x => x.data);
-  const data = date.find(d => d >= oggiIso && d <= limite) || '';
+  let data = date.find(d => d >= oggiIso && d <= limite) || '', passata = false;
+  // Nessuna data futura (SMS letto in ritardo, visita già fatta): se nel testo c'è una sola data
+  // degli ultimi due anni la usiamo lo stesso, e chi compila viene avvisato che è passata.
+  if (!data) {
+    const anno = iso(oggi.getFullYear() - 2, oggi.getMonth() + 1, oggi.getDate());
+    const passate = [...new Set(date.filter(d => d < oggiIso && d >= anno))];
+    if (passate.length === 1) { data = passate[0]; passata = true; }
+  }
   const p = prestazione(etichettato(t) || t) || prestazione(t);
   const portare = [];
   if (/impegnativa|ricetta (?:medica|rossa|dematerializzata|elettronica)|prescrizione del medico/i.test(t)) portare.push('Impegnativa');
   if (/tessera sanitaria|tessera (?:ts|cns)|carta regionale/i.test(t)) portare.push('Tessera sanitaria');
   if (/(?:esami|referti|documentazione) (?:precedenti|clinica|sanitaria)/i.test(t)) portare.push('Esami precedenti');
   if (/elenco dei farmaci|terapia in corso|farmaci assunti/i.test(t)) portare.push('Elenco dei farmaci');
-  const pren = t.match(/\b(?:codice(?: di)? prenotazione|n(?:umero|\.)?\s*(?:di\s+)?prenotazione|prenotazione n\.?|cod\.? pren\.?|pratica n\.?)\s*[:n°.]*\s*([A-Z0-9\-\/]{4,30})/i);
+  const pren = t.match(/\b(?:codice(?: di)? prenotazione|n(?:umero|\.)?\s*(?:di\s+)?prenotazione|prenotazione n\.?|appuntamento n(?:umero|\.|°)?|cod\.? pren\.?|pratica n\.?)\s*[:n°.]*\s*([A-Z0-9\-\/]{4,30})/i);
   const out = {
     tipo: p?.tipo || 'visita',
     titolo: p?.titolo || '',
-    data, ora: trovaOra(t),
+    data, passata, ora: trovaOra(t),
     luogo: trovaLuogo(t),
     medico: trovaMedico(t),
     portare,
     digiuno: /digiun/i.test(t),
-    note: pren ? `Prenotazione ${pren[1]}` : '',
+    note: pren ? `${/appuntamento/i.test(pren[0]) ? 'Appuntamento' : 'Prenotazione'} ${pren[1]}` : '',
   };
   out.trovati = ['titolo', 'data', 'ora', 'luogo', 'medico'].filter(k => out[k]).length + (portare.length ? 1 : 0);
   return out;

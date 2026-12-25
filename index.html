@@ -4534,7 +4534,8 @@ async function compilaDaTesto(testo, fonte = 'testo') {
   stato.textContent = 'Leggo…';
   const r = await analizzaTesto(testo, leggiPer);
   const n = r ? (leggiPer === 'app' ? applicaAppuntamento(r) : applicaDocumento(r)) : 0;
-  if (n) { closeModal('modalLeggi'); showToast(esitoLettura(n)); }
+  const passata = leggiPer === 'app' && r?.passata && r.data && document.getElementById('appData').value === r.data;
+  if (n) { closeModal('modalLeggi'); showToast(passata ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}. La data ${fmtDateFull(r.data)} è già passata: controllala prima di salvare.` : esitoLettura(n)); }
   else stato.textContent = esitoLettura(0, r, fonte);
 }
 window.leggiTesto = () => compilaDaTesto(document.getElementById('lgTesto').value);
