@@ -7039,6 +7039,7 @@ function renderPesi() {
 }
 async function salvaLibretto(libretto) {
   const p = profiloAttivo(); if (!p) return false;
+  document.getElementById('libErr').textContent = '';
   try { await updateDoc(doc(db, profiloPath()), { libretto }); p.libretto = libretto; renderPesi(); renderContatti(); return true; }
   catch (e) { console.error(e); document.getElementById('libErr').textContent = 'Non salvato: ' + motivoErrore(e); return false; }
 }
@@ -7055,7 +7056,11 @@ window.aggiungiPesoLibretto = async () => {
   document.getElementById('libErr').textContent = '';
   if (await salvaLibretto(AN.aggiungiPeso(profiloAttivo()?.libretto, data, kg))) { document.getElementById('libPeso').value = ''; showToast('Peso aggiunto'); }
 };
-window.togliPesoLibretto = async data => { await salvaLibretto(AN.togliPeso(profiloAttivo()?.libretto, data)); };
+window.togliPesoLibretto = async data => {
+  const x = AN.pulisciLibretto(profiloAttivo()?.libretto).pesi?.find(v => v.data === data);
+  if (!confirm(`Togliere il peso${x ? ' di ' + fmtNum(x.kg) + ' kg' : ''} del ${fmtDateFull(data)}?`)) return;
+  if (await salvaLibretto(AN.togliPeso(profiloAttivo()?.libretto, data))) showToast('Peso tolto');
+};
 
 // --- Modifica di un contatto ---
 let contattoChi = 'farmacia';
