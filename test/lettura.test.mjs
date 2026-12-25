@@ -138,3 +138,33 @@ test('specialista, medico scritto a mano e campioni da portare', () => {
   assert.equal(leggiAppuntamento('Visita il 12/01/2027 con dott.ssa bianchi', oggi).medico, 'Dott.ssa Bianchi');
   assert.equal(leggiAppuntamento('Esame urine il 12/01/2027', oggi).portare.includes('Campione di urine'), false);
 });
+
+test('promemoria della ricetta elettronica veterinaria (REV)', () => {
+  const testo = `Ricetta Elettronica Veterinaria - Centro Servizi Nazionale
+Promemoria per l'intestatario
+Numero
+1234567890123456
+PIN
+4821
+Data emissione: 20/12/2026
+La prescrizione è valida fino al 19/01/2027
+Intestatario
+Cognome e Nome ROSSI MARIO
+Veterinario
+Cognome e Nome BIANCHI LAURA
+Struttura AMBULATORIO VETERINARIO SAN ROCCO
+Farmaco: Interceptor`;
+  const d = leggiDocumento(testo, oggi);
+  assert.equal(d.tipo, 'ricetta');
+  assert.equal(d.titolo, 'Ricetta veterinaria');
+  assert.deepEqual(d.rev, { numero: '1234567890123456', pin: '4821' });
+  assert.equal(d.medico, 'Dott. Bianchi Laura');
+  assert.equal(d.data, '2026-12-20');
+  assert.equal(d.nre, '');
+  assert.equal(d.validoFino, '2027-01-19');
+  const senza = leggiDocumento(testo.replace(/Cognome e Nome BIANCHI LAURA\n/, ''), oggi);
+  assert.equal(senza.medico, 'AMBULATORIO VETERINARIO SAN ROCCO');
+  const umana = leggiDocumento('Promemoria per l\'assistito, ricetta elettronica NRE 1200A1234567890 del 10/12/2026', oggi);
+  assert.equal(umana.rev, null);
+  assert.equal(umana.nre, '1200A1234567890');
+});

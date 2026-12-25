@@ -4520,10 +4520,12 @@ function applicaDocumento(r) {
   if (vuoto && r.tipo && r.tipo !== 'altro') { document.getElementById('docTipo').value = r.tipo; aggiornaCampoNre(); }
   // La data di un documento nuovo parte da oggi: quella letta la sostituisce.
   if (r.data && document.getElementById('docData').value === oggiLocale()) document.getElementById('docData').value = '';
-  return compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre]]);
+  // Ricetta veterinaria (REV): numero e PIN solo nei profili animali, dove ci sono i campi.
+  const rev = r.rev && isAnimale(profiloAttivo()) ? [['docRevNumero', r.rev.numero], ['docRevPin', r.rev.pin]] : [];
+  return compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre], ['docValido', r.validoFino], ...rev]);
 }
 function esitoLettura(n, r, fonte = 'testo') {
-  const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre'].some(k => r[k]);
+  const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre', 'rev'].some(k => r[k]);
   return n ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}: controllali prima di salvare.`
     : trovato ? 'I campi che ho letto sono già compilati: svuota quelli che vuoi farmi riscrivere.'
     : `Non ho trovato niente da compilare in questo ${fonte === 'file' ? 'file' : fonte === 'foto' ? 'foto' : 'testo'}.`.replace('questo foto', 'questa foto');

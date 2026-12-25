@@ -179,6 +179,32 @@ export function leggiAppuntamento(testo, oggi = new Date()) {
 const NRE_RE = /\b(\d{4}\s?[A-Z]\s?\d{5}\s?\d{5})\b/;
 const LAB_RE = /emocromo|glicemia|colesterolo|trigliceridi|creatinina|emoglobina|ematocrito|piastrine|leucociti|transaminasi|\bTSH\b|\bPSA\b|azotemia|sideremia|ferritina/i;
 
+// Promemoria della ricetta elettronica veterinaria (REV): "Numero" e "PIN" con le loro cifre (spesso a capo,
+// sotto il codice a barre), il veterinario in "Veterinario › Cognome e Nome", altrimenti la "Struttura".
+// Nel promemoria c'è anche "Cognome e Nome" dell'intestatario: prendiamo solo quello dopo "Veterinario".
+function leggiRev(t) {
+  if (!/ricetta elettronica veterinaria|\bREV\b|veterinari\w*[\s\S]{0,80}ricetta|ricetta[\s\S]{0,80}veterinari/i.test(t)) return null;
+  const cifre = s => (s || '').replace(/\s/g, '');
+  const num = t.match(/\bnumero(?:\s+(?:di\s+)?ricetta)?(?:\s+REV)?\s*[:.]?\s*((?:\d[ ]?){8,20})(?!\d)/i);
+  const pin = t.match(/\bPIN\b\s*[:.]?\s*(\d{3,8})(?!\d)/i);
+  let numero = num ? cifre(num[1]) : '';
+  // Senza etichetta vicina: la sequenza di 12-20 cifre (non una data) è il numero di ricetta.
+  if (!numero) numero = ((t.match(/(?<![\d\/.\-])\d{12,20}(?![\d\/.\-])/) || [])[0]) || '';
+  let veterinario = '';
+  // La sezione "Veterinario": una riga da sola, altrimenti la parola al maschile ("Ricetta Elettronica Veterinaria" no).
+  let sez = t.search(/(?:^|\n)[ \t]*(?:dati del )?veterinari[oa](?: prescrittore)?[ \t]*:?[ \t]*(?=\n|$)/i);
+  if (sez < 0) sez = t.search(/\bveterinario\b/i);
+  const dopo = sez >= 0 ? t.slice(sez) : '';
+  const nome = dopo.match(/cognome\s+e\s+nome\s*[:.]?\s*([A-ZÀ-Üa-zà-ü'’][A-ZÀ-Üa-zà-ü'’ ]{2,60})/i);
+  if (nome) {
+    const n = taglia(nome[1].split(/\s{2,}|\s+(?:codice|cod\.|struttura|indirizzo|telefono|tel\.|n\.|iscri)/i)[0], 60)
+      .toLowerCase().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    if (n.length > 2) veterinario = 'Dott. ' + n;
+  }
+  if (!veterinario) { const st = dopo.match(/struttura\s*[:.]?\s*([^\n]{3,80})/i) || t.match(/struttura\s*[:.]?\s*([^\n]{3,80})/i); if (st) veterinario = taglia(st[1], 80); }
+  return { numero: numero.length >= 8 && numero.length <= 20 ? numero : '', pin: pin ? pin[1] : '', veterinario };
+}
+
 // Documento (referto, ricetta, piano terapeutico, certificato) da un testo.
 export function leggiDocumento(testo, oggi = new Date()) {
   const t = pulito(testo);
@@ -200,8 +226,13 @@ export function leggiDocumento(testo, oggi = new Date()) {
   else if (tipo === 'ricetta') titolo = 'Ricetta';
   else if (tipo === 'piano') titolo = 'Piano terapeutico';
   else if (tipo === 'certificato') titolo = /vaccin/i.test(t) ? 'Certificato di vaccinazione' : 'Certificato';
-  const out = { tipo, titolo, data, medico: trovaMedico(t) || trovaLuogo(t).slice(0, 80), nre };
-  out.trovati = ['data', 'medico', 'nre'].filter(k => out[k]).length + (tipo !== 'altro' ? 1 : 0);
+  const rev = leggiRev(t);
+  // "Valida fino al", "valido fino al", "scadenza": la data fino a cui vale la ricetta o il certificato.
+  const fino = t.match(/\b(?:valid[oaie]\s+fino\s+al?|validit[àa](?:\s+fino\s+al?)?|scadenza(?:\s+(?:ricetta|prescrizione))?|scade\s+il)\s*:?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{1,2}\s+[a-z]+\s+\d{4})/i);
+  const validoFino = fino ? (trovaDate(fino[1], oggi)[0]?.data || '') : '';
+  if (rev) { tipo = 'ricetta'; titolo = 'Ricetta veterinaria'; }
+  const out = { tipo, titolo, data, medico: (rev && rev.veterinario) || trovaMedico(t) || trovaLuogo(t).slice(0, 80), nre: rev ? '' : nre, validoFino, rev: rev && (rev.numero || rev.pin) ? { numero: rev.numero, pin: rev.pin } : null };
+  out.trovati = ['data', 'medico', 'nre'].filter(k => out[k]).length + (tipo !== 'altro' ? 1 : 0) + (out.rev ? 1 : 0);
   return out;
 }
 
@@ -212,7 +243,7 @@ export const ISTRUZIONI_APPUNTAMENTO = 'Estrai dal testo di una prenotazione san
   '{"titolo": nome della prestazione, "data": "AAAA-MM-GG", "ora": "HH:MM", "luogo": struttura e indirizzo, "medico": nome del medico}. ' +
   'Usa stringhe vuote per i campi che non ci sono. Non aggiungere altro.';
 export const ISTRUZIONI_DOCUMENTO = 'Estrai dal testo di un documento sanitario italiano questi campi e rispondi solo con JSON: ' +
-  '{"titolo": nome dell\'esame o del documento, "data": "AAAA-MM-GG" del documento, "medico": medico o struttura}. ' +
+  '{"titolo": nome dell\'esame o del documento, "data": "AAAA-MM-GG" del documento, "medico": medico, veterinario o struttura}. ' +
   'Non riassumere e non interpretare i risultati. Usa stringhe vuote per i campi che non ci sono.';
 
 export function jsonDaRisposta(risposta) {
