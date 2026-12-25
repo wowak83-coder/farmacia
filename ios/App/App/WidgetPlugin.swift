@@ -8,6 +8,7 @@ import SwiftUI
 import EventKit
 import EventKitUI
 import Vision
+import UserNotifications
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -203,6 +204,7 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
                 // Come il "Rimanda" di iOS: parte subito il conto alla rovescia, visibile sul blocco schermo.
                 let id = try await SveglieDosi.programma(quando: quando, titolo: titolo, dati: dati, minutiRimando: minuti, contoSubito: true)
                 SveglieDosi.segnaRimandata(id, quando: quando)
+                SveglieDosi.riserva(id.uuidString, tra: quando.timeIntervalSinceNow)
                 call.resolve(["ok": true, "id": id.uuidString])
             } catch {
                 print("Sveglia rimandata non programmata: \(error)")
@@ -215,6 +217,7 @@ public class SvegliaPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func annulla(_ call: CAPPluginCall) {
         guard #available(iOS 26.0, *), let s = call.getString("id"), let id = UUID(uuidString: s) else { call.resolve(); return }
         try? AlarmManager.shared.cancel(id: id)
+        SveglieDosi.togliRiserva(s)
         var tutte = UserDefaults.standard.dictionary(forKey: SveglieDosi.chiaveRimandate) as? [String: Double] ?? [:]
         tutte.removeValue(forKey: s)
         UserDefaults.standard.set(tutte, forKey: SveglieDosi.chiaveRimandate)
@@ -269,7 +272,7 @@ enum SveglieDosi {
             if tranneAttive, a.state != .scheduled || tenute.contains(a.id.uuidString) { continue }
             try? AlarmManager.shared.cancel(id: a.id)
         }
-        if !tranneAttive { UserDefaults.standard.removeObject(forKey: chiaveRimandate) }
+        if !tranneAttive { UserDefaults.standard.removeObject(forKey: chiaveRimandate); togliRiserve() }
         // Dati delle sveglie che non esistono più: via.
         let vive = Set(((try? AlarmManager.shared.alarms) ?? []).map { $0.id.uuidString })
         let dati = datiSveglie()
@@ -302,6 +305,30 @@ enum SveglieDosi {
         let vive = tutte.filter { $0.value > adesso - 3600 }
         if vive.count != tutte.count { UserDefaults.standard.set(vive, forKey: chiaveRimandate) }
         return Set(vive.keys)
+    }
+
+    // BUG-60: su iOS 26, con l'iPhone bloccato, una sveglia rimandata a volte suona solo quando si sblocca
+    // il telefono (limite di AlarmKit segnalato anche da altri sviluppatori). Per non perdere la dose, a ogni
+    // rimando programmiamo una notifica di riserva 1 minuto dopo la fine del conto alla rovescia. Anonima come
+    // le altre. Si toglie quando la persona tocca "Spegni" o l'app segna la dose (annulla).
+    static let prefissoRiserva = "riserva-"
+    static func riserva(_ sveglia: String, tra secondi: TimeInterval) {
+        let c = UNMutableNotificationContent()
+        c.title = "Cerottino"
+        c.body = "È ora della tua terapia. Apri l'app per i dettagli."
+        c.sound = .default
+        c.interruptionLevel = .timeSensitive
+        let quando = UNTimeIntervalNotificationTrigger(timeInterval: max(60, secondi + 60), repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: prefissoRiserva + sveglia, content: c, trigger: quando))
+    }
+    static func togliRiserva(_ sveglia: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [prefissoRiserva + sveglia])
+    }
+    static func togliRiserve() {
+        UNUserNotificationCenter.current().getPendingNotificationRequests { r in
+            let ids = r.map(\.identifier).filter { $0.hasPrefix(prefissoRiserva) }
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        }
     }
 
     static func segnaRimandata(_ id: UUID, quando: Date) {
@@ -340,8 +367,9 @@ enum SveglieDosi {
                                                        postAlert: TimeInterval(max(1, minutiRimando) * 60)),
             schedule: contoSubito ? nil : .fixed(quando),
             attributes: attributi,
-            stopIntent: PresaDoseIntent(dati: dati),
-            secondaryIntent: nil,
+            stopIntent: PresaDoseIntent(dati: dati, sveglia: id.uuidString),
+            // Il "Rimanda" di iOS: avvia il conto alla rovescia e programma la notifica di riserva (BUG-60).
+            secondaryIntent: RimandaSvegliaIntent(sveglia: id.uuidString, minuti: max(1, minutiRimando)),
             sound: .default)
         _ = try await AlarmManager.shared.schedule(id: id, configuration: configurazione)
         ricordaDati(id, dati)
@@ -358,12 +386,35 @@ struct PresaDoseIntent: LiveActivityIntent {
     static let isDiscoverable: Bool = false
 
     @Parameter(title: "Dosi") var dati: String
+    @Parameter(title: "Sveglia") var sveglia: String?
 
     init() {}
-    init(dati: String) { self.dati = dati }
+    init(dati: String, sveglia: String? = nil) { self.dati = dati; self.sveglia = sveglia }
 
     func perform() async throws -> some IntentResult {
+        if #available(iOS 26.0, *), let sveglia { SveglieDosi.togliRiserva(sveglia) }
         Orologio.shared.accodaPresa(SveglieDosi.conConferma(dati))
+        return .result()
+    }
+}
+
+/// Tasto "Rimanda" della sveglia: fa partire il conto alla rovescia (come farebbe iOS da solo) e programma
+/// una notifica di riserva per quando dovrebbe risuonare (BUG-60). Gira in background, senza aprire l'app.
+@available(iOS 26.0, *)
+struct RimandaSvegliaIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Rimanda la dose"
+    static let openAppWhenRun: Bool = false
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: "Sveglia") var sveglia: String
+    @Parameter(title: "Minuti") var minuti: Int
+
+    init() {}
+    init(sveglia: String, minuti: Int) { self.sveglia = sveglia; self.minuti = minuti }
+
+    func perform() async throws -> some IntentResult {
+        if let id = UUID(uuidString: sveglia) { try? AlarmManager.shared.countdown(id: id) }
+        SveglieDosi.riserva(sveglia, tra: TimeInterval(max(1, minuti) * 60))
         return .result()
     }
 }

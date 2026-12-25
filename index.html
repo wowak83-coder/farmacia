@@ -4228,7 +4228,9 @@ function renderAppDettaglio() {
   const passato = AG.passato(a, new Date());
   const iniziato = passato || (AG.inizio(a) && AG.inizio(a) <= new Date());
   document.getElementById('appDetTitolo').textContent = a.titolo || AG.nomeTipo(a.tipo);
-  document.getElementById('appDetSub').textContent = AG.nomeTipo(a.tipo) + (passato ? ' · passato' : traQuanto(a) ? ' · ' + traQuanto(a).toLowerCase() : '');
+  const quandoSub = passato ? 'passato' : traQuanto(a) ? traQuanto(a).toLowerCase() : '';
+  // Senza titolo il titolo è già il tipo ("Visita"): nel sottotitolo non lo ripetiamo.
+  document.getElementById('appDetSub').textContent = a.titolo ? AG.nomeTipo(a.tipo) + (quandoSub ? ' · ' + quandoSub : '') : (quandoSub ? quandoSub.charAt(0).toUpperCase() + quandoSub.slice(1) : '');
   const righe = [['Quando', quandoApp(a)]];
   if (a.luogo) righe.push(['Dove', a.luogo]);
   if (a.medico) righe.push(['Medico', a.medico]);
@@ -4237,7 +4239,7 @@ function renderAppDettaglio() {
   const ro = soloLettura();
   const domande = (a.domande || []).filter(q => q?.testo);
   document.getElementById('appDetBody').innerHTML =
-    `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default"><span class="row-main">${k}</span><span class="row-value" style="text-align:right">${esc(v)}</span></div>`).join('')}</div>`
+    `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main" style="flex:0 0 auto;margin-right:12px">${k}</span><span class="row-value" style="flex:1;min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere">${esc(v)}</span></div>`).join('')}</div>`
     + (porta.length ? `<div><div class="section-title" style="margin:0 0 8px">Da portare</div><div class="scelte">${porta.map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join('')}</div></div>` : '')
     + `<div><div class="section-title" style="margin:0 0 8px">Domande per il medico</div>`
     + (domande.length ? `<div class="group">${domande.map(q => `<div class="domanda${q.fatta ? ' fatta' : ''}">
@@ -4520,10 +4522,12 @@ function applicaDocumento(r) {
   if (vuoto && r.tipo && r.tipo !== 'altro') { document.getElementById('docTipo').value = r.tipo; aggiornaCampoNre(); }
   // La data di un documento nuovo parte da oggi: quella letta la sostituisce.
   if (r.data && document.getElementById('docData').value === oggiLocale()) document.getElementById('docData').value = '';
-  return compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre]]);
+  // Ricetta veterinaria (REV): numero e PIN solo nei profili animali, dove ci sono i campi.
+  const rev = r.rev && isAnimale(profiloAttivo()) ? [['docRevNumero', r.rev.numero], ['docRevPin', r.rev.pin]] : [];
+  return compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre], ['docValido', r.validoFino], ...rev]);
 }
 function esitoLettura(n, r, fonte = 'testo') {
-  const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre'].some(k => r[k]);
+  const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre', 'rev'].some(k => r[k]);
   return n ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}: controllali prima di salvare.`
     : trovato ? 'I campi che ho letto sono già compilati: svuota quelli che vuoi farmi riscrivere.'
     : `Non ho trovato niente da compilare in questo ${fonte === 'file' ? 'file' : fonte === 'foto' ? 'foto' : 'testo'}.`.replace('questo foto', 'questa foto');
@@ -4534,7 +4538,8 @@ async function compilaDaTesto(testo, fonte = 'testo') {
   stato.textContent = 'Leggo…';
   const r = await analizzaTesto(testo, leggiPer);
   const n = r ? (leggiPer === 'app' ? applicaAppuntamento(r) : applicaDocumento(r)) : 0;
-  if (n) { closeModal('modalLeggi'); showToast(esitoLettura(n)); }
+  const passata = leggiPer === 'app' && r?.passata && r.data && document.getElementById('appData').value === r.data;
+  if (n) { closeModal('modalLeggi'); showToast(passata ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}. La data ${fmtDateFull(r.data)} è già passata: controllala prima di salvare.` : esitoLettura(n)); }
   else stato.textContent = esitoLettura(0, r, fonte);
 }
 window.leggiTesto = () => compilaDaTesto(document.getElementById('lgTesto').value);

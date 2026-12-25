@@ -112,10 +112,11 @@ test('"com\'è andata?" la sera della visita', () => {
 });
 
 test('evento per il calendario e file .ics', () => {
-  const ev = G.eventoCalendario({ titolo: 'Cardiologo; controllo', data: '2027-01-10', ora: '09:30', luogo: 'Ospedale', digiuno: true, portare: ['Impegnativa'],
+  const ev = G.eventoCalendario({ titolo: 'Cardiologo; controllo', data: '2027-01-10', ora: '09:30', luogo: 'Ospedale', medico: 'Dott. Rossi', digiuno: true, portare: ['Impegnativa'],
     domande: [{ testo: 'segreto' }], note: 'privata' });
   assert.equal(ev.fine - ev.inizio, 3600000);
-  assert.equal(ev.note, 'Da portare: a digiuno, Impegnativa');
+  assert.equal(ev.note, 'A digiuno\nDa portare: Impegnativa');
+  assert.equal(ev.luogo, 'Ospedale');
   const ics = G.fileIcs(ev, 'x1');
   assert.match(ics, /DTSTART:20270110T093000\r\n/);
   assert.match(ics, /SUMMARY:Cardiologo\\; controllo/);

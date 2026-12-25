@@ -62,6 +62,24 @@ const PRESTAZIONI = [
   [/visita[^\n,.;]*|consulto[^\n,.;]*|prima visita[^\n,.;]*/i, 'visita'],
   [/controllo[^\n,.;]*/i, 'controllo'],
 ];
+// Lo specialista scritto nel testo ("urologo", "dalla cardiologa") dà il nome della visita.
+const SPECIALISTI = [
+  [/urolog/, 'urologica'], [/cardiolog/, 'cardiologica'], [/dermatolog/, 'dermatologica'], [/oculist|oftalmolog/, 'oculistica'],
+  [/ortoped/, 'ortopedica'], [/neurolog/, 'neurologica'], [/ginecolog/, 'ginecologica'], [/otorino/, 'otorinolaringoiatrica'],
+  [/endocrinolog/, 'endocrinologica'], [/gastroenterolog/, 'gastroenterologica'], [/pneumolog/, 'pneumologica'],
+  [/allergolog/, 'allergologica'], [/reumatolog/, 'reumatologica'], [/nefrolog/, 'nefrologica'], [/diabetolog/, 'diabetologica'],
+  [/fisiatr/, 'fisiatrica'], [/pediatr/, 'pediatrica'], [/psichiatr/, 'psichiatrica'], [/oncolog/, 'oncologica'],
+  [/geriatr/, 'geriatrica'], [/angiolog/, 'angiologica'], [/ematolog/, 'ematologica'], [/odontoiatr|dentist/, 'odontoiatrica'],
+];
+function specialista(testo) {
+  const r = String(testo || '').toLowerCase().match(/\b([a-zà-ü]*(?:log|ist|iatr|ped|otorino)[a-zà-ü]*)\b/g) || [];
+  for (const w of r) {
+    if (!/(?:o|a|i|he|ica|ico|ista|iatra)$/.test(w)) continue;
+    const s = SPECIALISTI.find(([re]) => re.test(w));
+    if (s) return { tipo: 'visita', titolo: 'Visita ' + s[1] };
+  }
+  return null;
+}
 function prestazione(testo) {
   for (const [re, tipo] of PRESTAZIONI) {
     const r = String(testo || '').match(re);
@@ -77,9 +95,21 @@ function prestazione(testo) {
 const NOME = "(?:[A-ZÀ-Ü][a-zà-ü'’]+|[A-ZÀ-Ü]{2,})";
 // Dopo il titolo serve un punto o uno spazio: così "DRENAGGIO" o "PROFILO" non diventano un medico.
 const MEDICO_RE = new RegExp(`\\b(DOTT|[Dd]ott|DR|[Dd]r|PROF|[Pp]rof)(\\.?\\s?ssa|\\.?\\s?SSA|ore|essore|or|\\.)?(?:\\.\\s*|\\s+)((?:[A-Z]\\.\\s?)?${NOME}(?:[ ]+${NOME}){0,2})`);
+// Scritto a mano, tutto minuscolo e senza punto: "dott pivetta", "dr.ssa rossi".
+const MEDICO_MIN_RE = /\b(dott|dr|prof)(\.?\s?ssa|ore|essore|essa)?\.?\s+([a-zà-ü][a-zà-ü'’]{2,}(?:\s+[a-zà-ü][a-zà-ü'’]{2,})?)/i;
+const NON_NOMI = /^(?:il|lo|la|le|gli|di|del|della|dei|in|per|con|che|ore|alle|presso|reparto|ambulatorio|studio)$/i;
 function trovaMedico(testo) {
-  const r = String(testo || '').match(MEDICO_RE);
-  if (!r) return '';
+  const t = String(testo || '');
+  let r = t.match(MEDICO_RE);
+  if (!r) {
+    const m = t.match(MEDICO_MIN_RE);
+    if (!m) return '';
+    const parole = m[3].split(/\s+/).filter((w, i, v) => !NON_NOMI.test(w) && !(i > 0 && NON_NOMI.test(v[i - 1])));
+    if (!parole.length || NON_NOMI.test(m[3].split(/\s+/)[0])) return '';
+    // Una sola parola dopo il titolo, la seconda solo se non è una specialità ("pivetta, urologo").
+    const nomi = parole.slice(0, 2).filter((w, i) => i === 0 || !specialista(w));
+    r = [m[0], m[1], m[2], nomi.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')];
+  }
   const pref = /^p/i.test(r[1]) ? 'Prof.' : /ssa/i.test(r[2] || '') ? 'Dott.ssa' : 'Dott.';
   // I nomi tutti maiuscoli (stampati dai programmi) diventano "Rossi Mario".
   const nome = taglia(r[3], 60).split(/\s+/).map(w => /^[A-ZÀ-Ü]{2,}$/.test(w) ? w.charAt(0) + w.slice(1).toLowerCase() : w).join(' ');
@@ -112,23 +142,34 @@ export function leggiAppuntamento(testo, oggi = new Date()) {
   // o della prenotazione; una data a 2 cifre come 03/05/48 sarebbe il 2048).
   const limite = iso(oggi.getFullYear() + 3, oggi.getMonth() + 1, oggi.getDate());
   const date = trovaDate(t, oggi).map(x => x.data);
-  const data = date.find(d => d >= oggiIso && d <= limite) || '';
-  const p = prestazione(etichettato(t) || t) || prestazione(t);
+  let data = date.find(d => d >= oggiIso && d <= limite) || '', passata = false;
+  // Nessuna data futura (SMS letto in ritardo, visita già fatta): se nel testo c'è una sola data
+  // degli ultimi due anni la usiamo lo stesso, e chi compila viene avvisato che è passata.
+  if (!data) {
+    const anno = iso(oggi.getFullYear() - 2, oggi.getMonth() + 1, oggi.getDate());
+    const passate = [...new Set(date.filter(d => d < oggiIso && d >= anno))];
+    if (passate.length === 1) { data = passate[0]; passata = true; }
+  }
+  let p = prestazione(etichettato(t) || t) || prestazione(t);
+  // "Visita" da sola o "Visita dalla cardiologa": il nome lo dà lo specialista. "Visita oculistica" resta.
+  if (!p || /^(?:prima )?visita(?:$|\s+(?:dal|dalla|dallo|dall['’]|con|presso|da)\b)/i.test(p.titolo)) p = specialista(p?.titolo) || specialista(t) || p;
   const portare = [];
   if (/impegnativa|ricetta (?:medica|rossa|dematerializzata|elettronica)|prescrizione del medico/i.test(t)) portare.push('Impegnativa');
   if (/tessera sanitaria|tessera (?:ts|cns)|carta regionale/i.test(t)) portare.push('Tessera sanitaria');
   if (/(?:esami|referti|documentazione) (?:precedenti|clinica|sanitaria)/i.test(t)) portare.push('Esami precedenti');
   if (/elenco dei farmaci|terapia in corso|farmaci assunti/i.test(t)) portare.push('Elenco dei farmaci');
-  const pren = t.match(/\b(?:codice(?: di)? prenotazione|n(?:umero|\.)?\s*(?:di\s+)?prenotazione|prenotazione n\.?|cod\.? pren\.?|pratica n\.?)\s*[:n°.]*\s*([A-Z0-9\-\/]{4,30})/i);
+  if (/\b(?:con|portare|porti|campione|raccolta|contenitore)\b[^.\n]{0,25}\bfeci\b/i.test(t)) portare.push('Campione di feci');
+  if (/\b(?:con|portare|porti|campione|raccolta|contenitore)\b[^.\n]{0,25}\burine\b/i.test(t)) portare.push('Campione di urine');
+  const pren = t.match(/\b(?:codice(?: di)? prenotazione|n(?:umero|\.)?\s*(?:di\s+)?prenotazione|prenotazione n\.?|appuntamento n(?:umero|\.|°)?|cod\.? pren\.?|pratica n\.?)\s*[:n°.]*\s*([A-Z0-9\-\/]{4,30})/i);
   const out = {
     tipo: p?.tipo || 'visita',
     titolo: p?.titolo || '',
-    data, ora: trovaOra(t),
+    data, passata, ora: trovaOra(t),
     luogo: trovaLuogo(t),
     medico: trovaMedico(t),
     portare,
     digiuno: /digiun/i.test(t),
-    note: pren ? `Prenotazione ${pren[1]}` : '',
+    note: pren ? `${/appuntamento/i.test(pren[0]) ? 'Appuntamento' : 'Prenotazione'} ${pren[1]}` : '',
   };
   out.trovati = ['titolo', 'data', 'ora', 'luogo', 'medico'].filter(k => out[k]).length + (portare.length ? 1 : 0);
   return out;
@@ -137,6 +178,32 @@ export function leggiAppuntamento(testo, oggi = new Date()) {
 // Codice NRE della ricetta elettronica: 4 cifre (regione), una lettera, 10 cifre.
 const NRE_RE = /\b(\d{4}\s?[A-Z]\s?\d{5}\s?\d{5})\b/;
 const LAB_RE = /emocromo|glicemia|colesterolo|trigliceridi|creatinina|emoglobina|ematocrito|piastrine|leucociti|transaminasi|\bTSH\b|\bPSA\b|azotemia|sideremia|ferritina/i;
+
+// Promemoria della ricetta elettronica veterinaria (REV): "Numero" e "PIN" con le loro cifre (spesso a capo,
+// sotto il codice a barre), il veterinario in "Veterinario › Cognome e Nome", altrimenti la "Struttura".
+// Nel promemoria c'è anche "Cognome e Nome" dell'intestatario: prendiamo solo quello dopo "Veterinario".
+function leggiRev(t) {
+  if (!/ricetta elettronica veterinaria|\bREV\b|veterinari\w*[\s\S]{0,80}ricetta|ricetta[\s\S]{0,80}veterinari/i.test(t)) return null;
+  const cifre = s => (s || '').replace(/\s/g, '');
+  const num = t.match(/\bnumero(?:\s+(?:di\s+)?ricetta)?(?:\s+REV)?\s*[:.]?\s*((?:\d[ ]?){8,20})(?!\d)/i);
+  const pin = t.match(/\bPIN\b\s*[:.]?\s*(\d{3,8})(?!\d)/i);
+  let numero = num ? cifre(num[1]) : '';
+  // Senza etichetta vicina: la sequenza di 12-20 cifre (non una data) è il numero di ricetta.
+  if (!numero) numero = ((t.match(/(?<![\d\/.\-])\d{12,20}(?![\d\/.\-])/) || [])[0]) || '';
+  let veterinario = '';
+  // La sezione "Veterinario": una riga da sola, altrimenti la parola al maschile ("Ricetta Elettronica Veterinaria" no).
+  let sez = t.search(/(?:^|\n)[ \t]*(?:dati del )?veterinari[oa](?: prescrittore)?[ \t]*:?[ \t]*(?=\n|$)/i);
+  if (sez < 0) sez = t.search(/\bveterinario\b/i);
+  const dopo = sez >= 0 ? t.slice(sez) : '';
+  const nome = dopo.match(/cognome\s+e\s+nome\s*[:.]?\s*([A-ZÀ-Üa-zà-ü'’][A-ZÀ-Üa-zà-ü'’ ]{2,60})/i);
+  if (nome) {
+    const n = taglia(nome[1].split(/\s{2,}|\s+(?:codice|cod\.|struttura|indirizzo|telefono|tel\.|n\.|iscri)/i)[0], 60)
+      .toLowerCase().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    if (n.length > 2) veterinario = 'Dott. ' + n;
+  }
+  if (!veterinario) { const st = dopo.match(/struttura\s*[:.]?\s*([^\n]{3,80})/i) || t.match(/struttura\s*[:.]?\s*([^\n]{3,80})/i); if (st) veterinario = taglia(st[1], 80); }
+  return { numero: numero.length >= 8 && numero.length <= 20 ? numero : '', pin: pin ? pin[1] : '', veterinario };
+}
 
 // Documento (referto, ricetta, piano terapeutico, certificato) da un testo.
 export function leggiDocumento(testo, oggi = new Date()) {
@@ -159,8 +226,13 @@ export function leggiDocumento(testo, oggi = new Date()) {
   else if (tipo === 'ricetta') titolo = 'Ricetta';
   else if (tipo === 'piano') titolo = 'Piano terapeutico';
   else if (tipo === 'certificato') titolo = /vaccin/i.test(t) ? 'Certificato di vaccinazione' : 'Certificato';
-  const out = { tipo, titolo, data, medico: trovaMedico(t) || trovaLuogo(t).slice(0, 80), nre };
-  out.trovati = ['data', 'medico', 'nre'].filter(k => out[k]).length + (tipo !== 'altro' ? 1 : 0);
+  const rev = leggiRev(t);
+  // "Valida fino al", "valido fino al", "scadenza": la data fino a cui vale la ricetta o il certificato.
+  const fino = t.match(/\b(?:valid[oaie]\s+fino\s+al?|validit[àa](?:\s+fino\s+al?)?|scadenza(?:\s+(?:ricetta|prescrizione))?|scade\s+il)\s*:?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{1,2}\s+[a-z]+\s+\d{4})/i);
+  const validoFino = fino ? (trovaDate(fino[1], oggi)[0]?.data || '') : '';
+  if (rev) { tipo = 'ricetta'; titolo = 'Ricetta veterinaria'; }
+  const out = { tipo, titolo, data, medico: (rev && rev.veterinario) || trovaMedico(t) || trovaLuogo(t).slice(0, 80), nre: rev ? '' : nre, validoFino, rev: rev && (rev.numero || rev.pin) ? { numero: rev.numero, pin: rev.pin } : null };
+  out.trovati = ['data', 'medico', 'nre'].filter(k => out[k]).length + (tipo !== 'altro' ? 1 : 0) + (out.rev ? 1 : 0);
   return out;
 }
 
@@ -171,7 +243,7 @@ export const ISTRUZIONI_APPUNTAMENTO = 'Estrai dal testo di una prenotazione san
   '{"titolo": nome della prestazione, "data": "AAAA-MM-GG", "ora": "HH:MM", "luogo": struttura e indirizzo, "medico": nome del medico}. ' +
   'Usa stringhe vuote per i campi che non ci sono. Non aggiungere altro.';
 export const ISTRUZIONI_DOCUMENTO = 'Estrai dal testo di un documento sanitario italiano questi campi e rispondi solo con JSON: ' +
-  '{"titolo": nome dell\'esame o del documento, "data": "AAAA-MM-GG" del documento, "medico": medico o struttura}. ' +
+  '{"titolo": nome dell\'esame o del documento, "data": "AAAA-MM-GG" del documento, "medico": medico, veterinario o struttura}. ' +
   'Non riassumere e non interpretare i risultati. Usa stringhe vuote per i campi che non ci sono.';
 
 export function jsonDaRisposta(risposta) {

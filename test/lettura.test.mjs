@@ -103,3 +103,68 @@ test('casi limite del test del 24/12', () => {
   assert.deepEqual(trovaDate('12/01/202', oggi), []);
   assert.deepEqual(trovaDate('versione 2.1.10 del programma', oggi), []);
 });
+
+test('SMS CUP con data già passata: la usa e la segnala', () => {
+  const oggi = new Date(2026, 11, 25);
+  const a = leggiAppuntamento('CUP Liguria ricorda appuntamento n.47100087 del 25/11/25, 09:20. Mancata presenza senza comunicare disdetta è sanzionata. Annullare tramite canali prenotazione.', oggi);
+  assert.equal(a.data, '2025-11-25');
+  assert.equal(a.passata, true);
+  assert.equal(a.ora, '09:20');
+  const b = leggiAppuntamento('Visita il 12/01/2027 alle 10:30, prenotata il 20/12/2026', oggi);
+  assert.equal(b.data, '2027-01-12'); assert.equal(b.passata, false);
+  const c = leggiAppuntamento('Visita del 03/03/2024 ore 9:00', oggi);
+  assert.equal(c.data, '');
+  const d = leggiAppuntamento('Prenotato il 01/12/2026 per il 10/12/2026 ore 9:00', oggi);
+  assert.equal(d.data, '');
+});
+
+test('numero di appuntamento nelle note', () => {
+  const a = leggiAppuntamento('CUP Liguria ricorda appuntamento n.47100087 del 12/01/27, 09:20.', oggi);
+  assert.equal(a.note, 'Appuntamento 47100087');
+  assert.equal(a.data, '2027-01-12');
+});
+
+test('specialista, medico scritto a mano e campioni da portare', () => {
+  const a = leggiAppuntamento('CUP Liguria ricorda appuntamento n.47100087 del 25/11/28, 09:20. Mancata presenza senza comunicare disdetta è sanzionata.\nospedale san martino di Genova, via San Martino, dott pivetta, urologo\nvenire digiuni e con le feci e referti precedenti', oggi);
+  assert.equal(a.titolo, 'Visita urologica');
+  assert.equal(a.tipo, 'visita');
+  assert.equal(a.medico, 'Dott. Pivetta');
+  assert.equal(a.data, '2028-11-25');
+  assert.equal(a.digiuno, true);
+  assert.ok(a.portare.includes('Campione di feci'));
+  assert.ok(a.portare.includes('Esami precedenti'));
+  assert.equal(leggiAppuntamento('Visita dalla cardiologa il 12/01/2027 alle 9:00', oggi).titolo, 'Visita cardiologica');
+  assert.equal(leggiAppuntamento('Ecografia addome il 12/01/2027, ambulatorio di cardiologia', oggi).titolo, 'Ecografia addome');
+  assert.equal(leggiAppuntamento('Visita il 12/01/2027 con dott.ssa bianchi', oggi).medico, 'Dott.ssa Bianchi');
+  assert.equal(leggiAppuntamento('Esame urine il 12/01/2027', oggi).portare.includes('Campione di urine'), false);
+});
+
+test('promemoria della ricetta elettronica veterinaria (REV)', () => {
+  const testo = `Ricetta Elettronica Veterinaria - Centro Servizi Nazionale
+Promemoria per l'intestatario
+Numero
+1234567890123456
+PIN
+4821
+Data emissione: 20/12/2026
+La prescrizione è valida fino al 19/01/2027
+Intestatario
+Cognome e Nome ROSSI MARIO
+Veterinario
+Cognome e Nome BIANCHI LAURA
+Struttura AMBULATORIO VETERINARIO SAN ROCCO
+Farmaco: Interceptor`;
+  const d = leggiDocumento(testo, oggi);
+  assert.equal(d.tipo, 'ricetta');
+  assert.equal(d.titolo, 'Ricetta veterinaria');
+  assert.deepEqual(d.rev, { numero: '1234567890123456', pin: '4821' });
+  assert.equal(d.medico, 'Dott. Bianchi Laura');
+  assert.equal(d.data, '2026-12-20');
+  assert.equal(d.nre, '');
+  assert.equal(d.validoFino, '2027-01-19');
+  const senza = leggiDocumento(testo.replace(/Cognome e Nome BIANCHI LAURA\n/, ''), oggi);
+  assert.equal(senza.medico, 'AMBULATORIO VETERINARIO SAN ROCCO');
+  const umana = leggiDocumento('Promemoria per l\'assistito, ricetta elettronica NRE 1200A1234567890 del 10/12/2026', oggi);
+  assert.equal(umana.rev, null);
+  assert.equal(umana.nre, '1200A1234567890');
+});
