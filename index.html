@@ -445,7 +445,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="step"><div class="step-num">3</div><span>Torna qui e ricarica</span></div>
   </div>
   <button class="link-btn" onclick="window.location.reload()">Ricarica</button>
-  <button class="link-btn" onclick="apriGuida()">Scopri come funziona Cerottino</button>
+  <button class="link-btn" onclick="apriGuida(true)">Scopri come funziona Cerottino</button>
 </div>
 
 <div class="sync-toast" id="syncToast"></div>
@@ -2557,8 +2557,21 @@ const PASSI_GUIDA=[
       <div class="step"><span class="step-num">3</span><span>Salva ricette e referti in Documenti</span></div>
     </div><p style="font-size:14px">Puoi rivedere questa guida da Account, in alto a destra.</p>`, html:true },
 ];
-let passoGuida=0;
-const passiGuida=()=>PASSI_GUIDA.filter(p=>!p.soloWeb||!isNative);
+// Guida breve: si apre da sola la prima volta. Quella completa (sopra) si apre da Account › Come funziona Cerottino.
+const PASSI_BREVI=[
+  PASSI_GUIDA[0],
+  { ill:()=>`<div class="guida-ill">${ic('user')}</div>`, titolo:'Tutta la famiglia, anche a quattro zampe',
+    testo:'In alto c\'è il profilo attivo: toccalo per passare a un familiare o crearne uno nuovo. Scegli Persona o Animale: per cani e gatti ci sono i farmaci veterinari, il libretto con vaccini e peso e la ricetta veterinaria.' },
+  { ill:()=>`<div class="guida-ill">${ic('pill')}</div>`, titolo:'Farmaci e terapie',
+    testo:()=>`Con + aggiungi un farmaco${isNative?' inquadrando il codice sulla scatola':''} o lo cerchi nel catalogo: ti avvisiamo quando scade o sta finendo. In Terapie fissi dosi e orari${isNative?' e ricevi il promemoria':''}.` },
+  { ill:()=>`<div class="guida-ill">${ic('steth')}</div>`, titolo:'Agenda e documenti',
+    testo:'In Agenda segni visite ed esami, con le domande per il medico. In Documenti fotografi ricette e referti. Tutto resta in archivio.' },
+  ...PASSI_GUIDA.filter(p=>p.soloWeb),
+  { ill:()=>`<div class="guida-ill">${ic('check')}</div>`, titolo:'Per iniziare',
+    testo:()=>`<p>Aggiungi il primo farmaco con <b>+</b> nell'Armadietto.</p><p style="font-size:14px">Famiglia, integratori, emergenza, sveglie e protezione dei dati: trovi tutto nella <button class="link-btn" style="font-size:14px;padding:0" onclick="apriGuida(false)">guida completa</button>, anche dopo in Account › Come funziona Cerottino.</p>`, html:true },
+];
+let passoGuida=0, guidaBreve=false;
+const passiGuida=()=>(guidaBreve?PASSI_BREVI:PASSI_GUIDA).filter(p=>!p.soloWeb||!isNative);
 const campoGuida=A.campoGuida(isNative);
 const chiaveGuida=()=>'farm_guida_'+(isNative?'':'web_')+uid;
 async function mostraGuidaSeServe(){
@@ -2568,9 +2581,9 @@ async function mostraGuidaSeServe(){
     const vista=snap.exists()?snap.data().guida?.[campoGuida]:null;
     if(!A.guidaDaMostrare(vista)){ localStorage.setItem(chiaveGuida(),String(vista)); return; }
   }catch(e){ console.error('Guida:',e); }
-  apriGuida();
+  apriGuida(true);
 }
-window.apriGuida=()=>{ passoGuida=0; renderGuida(); document.getElementById('modalGuida').style.display='flex'; };
+window.apriGuida=(breve=false)=>{ guidaBreve=!!breve; passoGuida=0; renderGuida(); document.getElementById('modalGuida').style.display='flex'; };
 function renderGuida(){
   const PASSI=passiGuida(), p=PASSI[passoGuida], ultimo=passoGuida===PASSI.length-1;
   const ospite=!uid;   // dal sito, prima di accedere
