@@ -62,6 +62,24 @@ const PRESTAZIONI = [
   [/visita[^\n,.;]*|consulto[^\n,.;]*|prima visita[^\n,.;]*/i, 'visita'],
   [/controllo[^\n,.;]*/i, 'controllo'],
 ];
+// Lo specialista scritto nel testo ("urologo", "dalla cardiologa") dà il nome della visita.
+const SPECIALISTI = [
+  [/urolog/, 'urologica'], [/cardiolog/, 'cardiologica'], [/dermatolog/, 'dermatologica'], [/oculist|oftalmolog/, 'oculistica'],
+  [/ortoped/, 'ortopedica'], [/neurolog/, 'neurologica'], [/ginecolog/, 'ginecologica'], [/otorino/, 'otorinolaringoiatrica'],
+  [/endocrinolog/, 'endocrinologica'], [/gastroenterolog/, 'gastroenterologica'], [/pneumolog/, 'pneumologica'],
+  [/allergolog/, 'allergologica'], [/reumatolog/, 'reumatologica'], [/nefrolog/, 'nefrologica'], [/diabetolog/, 'diabetologica'],
+  [/fisiatr/, 'fisiatrica'], [/pediatr/, 'pediatrica'], [/psichiatr/, 'psichiatrica'], [/oncolog/, 'oncologica'],
+  [/geriatr/, 'geriatrica'], [/angiolog/, 'angiologica'], [/ematolog/, 'ematologica'], [/odontoiatr|dentist/, 'odontoiatrica'],
+];
+function specialista(testo) {
+  const r = String(testo || '').toLowerCase().match(/\b([a-zà-ü]*(?:log|ist|iatr|ped|otorino)[a-zà-ü]*)\b/g) || [];
+  for (const w of r) {
+    if (!/(?:o|a|i|he|ica|ico|ista|iatra)$/.test(w)) continue;
+    const s = SPECIALISTI.find(([re]) => re.test(w));
+    if (s) return { tipo: 'visita', titolo: 'Visita ' + s[1] };
+  }
+  return null;
+}
 function prestazione(testo) {
   for (const [re, tipo] of PRESTAZIONI) {
     const r = String(testo || '').match(re);
@@ -77,9 +95,21 @@ function prestazione(testo) {
 const NOME = "(?:[A-ZÀ-Ü][a-zà-ü'’]+|[A-ZÀ-Ü]{2,})";
 // Dopo il titolo serve un punto o uno spazio: così "DRENAGGIO" o "PROFILO" non diventano un medico.
 const MEDICO_RE = new RegExp(`\\b(DOTT|[Dd]ott|DR|[Dd]r|PROF|[Pp]rof)(\\.?\\s?ssa|\\.?\\s?SSA|ore|essore|or|\\.)?(?:\\.\\s*|\\s+)((?:[A-Z]\\.\\s?)?${NOME}(?:[ ]+${NOME}){0,2})`);
+// Scritto a mano, tutto minuscolo e senza punto: "dott pivetta", "dr.ssa rossi".
+const MEDICO_MIN_RE = /\b(dott|dr|prof)(\.?\s?ssa|ore|essore|essa)?\.?\s+([a-zà-ü][a-zà-ü'’]{2,}(?:\s+[a-zà-ü][a-zà-ü'’]{2,})?)/i;
+const NON_NOMI = /^(?:il|lo|la|le|gli|di|del|della|dei|in|per|con|che|ore|alle|presso|reparto|ambulatorio|studio)$/i;
 function trovaMedico(testo) {
-  const r = String(testo || '').match(MEDICO_RE);
-  if (!r) return '';
+  const t = String(testo || '');
+  let r = t.match(MEDICO_RE);
+  if (!r) {
+    const m = t.match(MEDICO_MIN_RE);
+    if (!m) return '';
+    const parole = m[3].split(/\s+/).filter((w, i, v) => !NON_NOMI.test(w) && !(i > 0 && NON_NOMI.test(v[i - 1])));
+    if (!parole.length || NON_NOMI.test(m[3].split(/\s+/)[0])) return '';
+    // Una sola parola dopo il titolo, la seconda solo se non è una specialità ("pivetta, urologo").
+    const nomi = parole.slice(0, 2).filter((w, i) => i === 0 || !specialista(w));
+    r = [m[0], m[1], m[2], nomi.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')];
+  }
   const pref = /^p/i.test(r[1]) ? 'Prof.' : /ssa/i.test(r[2] || '') ? 'Dott.ssa' : 'Dott.';
   // I nomi tutti maiuscoli (stampati dai programmi) diventano "Rossi Mario".
   const nome = taglia(r[3], 60).split(/\s+/).map(w => /^[A-ZÀ-Ü]{2,}$/.test(w) ? w.charAt(0) + w.slice(1).toLowerCase() : w).join(' ');
@@ -120,12 +150,16 @@ export function leggiAppuntamento(testo, oggi = new Date()) {
     const passate = [...new Set(date.filter(d => d < oggiIso && d >= anno))];
     if (passate.length === 1) { data = passate[0]; passata = true; }
   }
-  const p = prestazione(etichettato(t) || t) || prestazione(t);
+  let p = prestazione(etichettato(t) || t) || prestazione(t);
+  // "Visita" da sola o "Visita dalla cardiologa": il nome lo dà lo specialista. "Visita oculistica" resta.
+  if (!p || /^(?:prima )?visita(?:$|\s+(?:dal|dalla|dallo|dall['’]|con|presso|da)\b)/i.test(p.titolo)) p = specialista(p?.titolo) || specialista(t) || p;
   const portare = [];
   if (/impegnativa|ricetta (?:medica|rossa|dematerializzata|elettronica)|prescrizione del medico/i.test(t)) portare.push('Impegnativa');
   if (/tessera sanitaria|tessera (?:ts|cns)|carta regionale/i.test(t)) portare.push('Tessera sanitaria');
   if (/(?:esami|referti|documentazione) (?:precedenti|clinica|sanitaria)/i.test(t)) portare.push('Esami precedenti');
   if (/elenco dei farmaci|terapia in corso|farmaci assunti/i.test(t)) portare.push('Elenco dei farmaci');
+  if (/\b(?:con|portare|porti|campione|raccolta|contenitore)\b[^.\n]{0,25}\bfeci\b/i.test(t)) portare.push('Campione di feci');
+  if (/\b(?:con|portare|porti|campione|raccolta|contenitore)\b[^.\n]{0,25}\burine\b/i.test(t)) portare.push('Campione di urine');
   const pren = t.match(/\b(?:codice(?: di)? prenotazione|n(?:umero|\.)?\s*(?:di\s+)?prenotazione|prenotazione n\.?|appuntamento n(?:umero|\.|°)?|cod\.? pren\.?|pratica n\.?)\s*[:n°.]*\s*([A-Z0-9\-\/]{4,30})/i);
   const out = {
     tipo: p?.tipo || 'visita',

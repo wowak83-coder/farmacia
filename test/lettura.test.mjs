@@ -123,3 +123,18 @@ test('numero di appuntamento nelle note', () => {
   assert.equal(a.note, 'Appuntamento 47100087');
   assert.equal(a.data, '2027-01-12');
 });
+
+test('specialista, medico scritto a mano e campioni da portare', () => {
+  const a = leggiAppuntamento('CUP Liguria ricorda appuntamento n.47100087 del 25/11/28, 09:20. Mancata presenza senza comunicare disdetta è sanzionata.\nospedale san martino di Genova, via San Martino, dott pivetta, urologo\nvenire digiuni e con le feci e referti precedenti', oggi);
+  assert.equal(a.titolo, 'Visita urologica');
+  assert.equal(a.tipo, 'visita');
+  assert.equal(a.medico, 'Dott. Pivetta');
+  assert.equal(a.data, '2028-11-25');
+  assert.equal(a.digiuno, true);
+  assert.ok(a.portare.includes('Campione di feci'));
+  assert.ok(a.portare.includes('Esami precedenti'));
+  assert.equal(leggiAppuntamento('Visita dalla cardiologa il 12/01/2027 alle 9:00', oggi).titolo, 'Visita cardiologica');
+  assert.equal(leggiAppuntamento('Ecografia addome il 12/01/2027, ambulatorio di cardiologia', oggi).titolo, 'Ecografia addome');
+  assert.equal(leggiAppuntamento('Visita il 12/01/2027 con dott.ssa bianchi', oggi).medico, 'Dott.ssa Bianchi');
+  assert.equal(leggiAppuntamento('Esame urine il 12/01/2027', oggi).portare.includes('Campione di urine'), false);
+});
