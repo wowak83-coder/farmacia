@@ -4228,7 +4228,9 @@ function renderAppDettaglio() {
   const passato = AG.passato(a, new Date());
   const iniziato = passato || (AG.inizio(a) && AG.inizio(a) <= new Date());
   document.getElementById('appDetTitolo').textContent = a.titolo || AG.nomeTipo(a.tipo);
-  document.getElementById('appDetSub').textContent = AG.nomeTipo(a.tipo) + (passato ? ' · passato' : traQuanto(a) ? ' · ' + traQuanto(a).toLowerCase() : '');
+  const quandoSub = passato ? 'passato' : traQuanto(a) ? traQuanto(a).toLowerCase() : '';
+  // Senza titolo il titolo è già il tipo ("Visita"): nel sottotitolo non lo ripetiamo.
+  document.getElementById('appDetSub').textContent = a.titolo ? AG.nomeTipo(a.tipo) + (quandoSub ? ' · ' + quandoSub : '') : (quandoSub ? quandoSub.charAt(0).toUpperCase() + quandoSub.slice(1) : '');
   const righe = [['Quando', quandoApp(a)]];
   if (a.luogo) righe.push(['Dove', a.luogo]);
   if (a.medico) righe.push(['Medico', a.medico]);
@@ -4237,7 +4239,7 @@ function renderAppDettaglio() {
   const ro = soloLettura();
   const domande = (a.domande || []).filter(q => q?.testo);
   document.getElementById('appDetBody').innerHTML =
-    `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default"><span class="row-main">${k}</span><span class="row-value" style="text-align:right">${esc(v)}</span></div>`).join('')}</div>`
+    `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main" style="flex:0 0 auto;margin-right:12px">${k}</span><span class="row-value" style="flex:1;min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere">${esc(v)}</span></div>`).join('')}</div>`
     + (porta.length ? `<div><div class="section-title" style="margin:0 0 8px">Da portare</div><div class="scelte">${porta.map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join('')}</div></div>` : '')
     + `<div><div class="section-title" style="margin:0 0 8px">Domande per il medico</div>`
     + (domande.length ? `<div class="group">${domande.map(q => `<div class="domanda${q.fatta ? ' fatta' : ''}">

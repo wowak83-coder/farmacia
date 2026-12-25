@@ -228,11 +228,12 @@ export function eventoCalendario(a) {
   if (!d) return null;
   const tutto = !oraValida(a.ora);
   const fine = tutto ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) : new Date(d.getTime() + 3600000);
-  const porta = [...(a.digiuno ? ['a digiuno'] : []), ...(a.portare || [])];
+  const porta = a.portare || [];
+  // Il medico resta in Cerottino: il calendario può essere sincronizzato con altri servizi.
   return {
     titolo: a.titolo || nomeTipo(a.tipo),
-    luogo: [a.luogo, a.medico].filter(Boolean).join(' · '),
-    note: porta.length ? 'Da portare: ' + porta.join(', ') : '',
+    luogo: a.luogo || '',
+    note: [a.digiuno ? 'A digiuno' : '', porta.length ? 'Da portare: ' + porta.join(', ') : ''].filter(Boolean).join('\n'),
     inizio: d.getTime(), fine: fine.getTime(), tuttoIlGiorno: tutto,
   };
 }
