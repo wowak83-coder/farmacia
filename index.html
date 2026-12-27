@@ -3987,6 +3987,13 @@ async function attendiSblocco() {
   }
   return false;
 }
+function vaiAlleDosi(v) {
+  document.querySelectorAll('.modal-overlay').forEach(m => { if (m.id !== 'modalDosePresa' && m.style.display === 'flex') m.style.display = 'none'; });
+  const owner = v?.o || uid;
+  if (v?.p && (v.p !== currentProfiloId || owner !== proprietario())) switchProfilo(v.p, owner, true);
+  showPage('Oggi');
+  window.scrollTo?.(0, 0);
+}
 async function presaDaOrologio() {
   if (!isNative || isAndroid || !Widget || !uid) return;
   // Una sola passata alla volta: avvio, ritorno nell'app e avviso dal telefono possono arrivare insieme.
@@ -4008,6 +4015,8 @@ async function presaDaOrologio() {
         }
       }
       await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: x.voci, u: x.u } } });
+      // Dopo il sì alla sveglia si è nell'app: si va su Oggi, dove la dose appare segnata (nel profilo della dose).
+      if (x.chiedi) vaiAlleDosi(x.voci?.[0]);
     }
   } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
   finally { orologioInCorso = false; }
