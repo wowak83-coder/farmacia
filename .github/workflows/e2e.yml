@@ -18,8 +18,14 @@ concurrency:
 
 jobs:
   e2e:
+    # I test sono divisi in 4 parti che girano insieme, ognuna con i suoi emulatori: così si finisce in circa un quarto del tempo.
+    name: e2e (parte ${{ matrix.parte }} di 4)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,14 +44,14 @@ jobs:
         with:
           path: ~/.cache/firebase/emulators
           key: emulatori-${{ hashFiles('package-lock.json') }}
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.parte }}/4
         env:
           CI: '1'
       - name: Resoconto
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: resoconto-e2e
+          name: resoconto-e2e-parte-${{ matrix.parte }}
           path: |
             e2e-report/
             e2e-risultati/
