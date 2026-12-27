@@ -588,6 +588,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
       <label class="row" id="rigaSveglie" style="display:none" onclick="apriSveglieAndroid()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria all'ora esatta</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglie">Permesso "Sveglie e promemoria" di Android</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
       <label class="row" id="rigaSveglia" for="swSveglia" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria come sveglia</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglia">Suona anche in silenzioso finché non tocchi Rimanda o Spegni</span></span><input type="checkbox" class="switch" id="swSveglia" onchange="setSveglia(this.checked)"/></label>
+      <button class="row" id="rigaAvvisiApp" style="display:none" onclick="apriAvvisiPredefiniti()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria degli appuntamenti</span><span class="row-sub" style="display:block;white-space:normal" id="avvisiPredSub"></span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <label class="row" id="rigaEsito" for="swEsito" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Chiedimi com'è andata la visita</span><span class="row-sub" style="display:block;white-space:normal">La sera dell'appuntamento, se non l'hai ancora scritto</span></span><input type="checkbox" class="switch" id="swEsito" onchange="setDomandaEsito(this.checked)"/></label>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
     </div>
@@ -1241,6 +1242,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <!-- MODAL: APPUNTAMENTO (nuovo / modifica) -->
+<div class="modal-overlay" id="modalAvvisiPred" style="display:none" onclick="closeModalOutside(event,'modalAvvisiPred')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Promemoria degli appuntamenti">
+    <div class="modal-head"><div class="modal-title">Promemoria degli appuntamenti</div><button class="link-btn" onclick="closeModal('modalAvvisiPred')">Annulla</button></div>
+    <div class="modal-sub">Quelli che proponiamo per ogni appuntamento nuovo; nel singolo appuntamento li puoi cambiare. Valgono su questo telefono e restano senza nomi sulla schermata di blocco.</div>
+    <div class="field"><div class="scelte" id="predAvvisi"></div></div>
+    <div class="field"><label for="predOraVigilia">Il giorno prima e la settimana prima alle</label><input type="time" id="predOraVigilia"/></div>
+    <button class="btn btn-primary btn-full" onclick="salvaAvvisiPredefiniti()">Salva</button>
+  </div>
+</div>
 <div class="modal-overlay" id="modalApp" style="display:none" onclick="closeModalOutside(event,'modalApp')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="appFormTitolo">
     <div class="modal-head"><div class="modal-title" id="appFormTitolo">Nuovo appuntamento</div><button class="link-btn" onclick="closeModal('modalApp')">Annulla</button></div>
@@ -1256,6 +1266,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div class="field" id="appMedicoWrap"><label for="appMedico" id="appMedicoLabel">Medico o struttura</label><input type="text" id="appMedico" maxlength="200" list="appMedici" placeholder="Facoltativo" oninput="aggiornaRiporta()"/><datalist id="appMedici"></datalist></div>
       <div class="field" id="appPortareWrap"><span class="label">Cosa portare</span><div class="scelte" id="appPortare"></div></div>
       <div class="field"><label for="appRipeti">Si ripete</label><select id="appRipeti"></select></div>
+      <div class="field" id="appAvvisiWrap"><span class="label">Avvisami</span><div class="scelte" id="appAvvisi"></div>
+        <div id="appOraVigiliaWrap" style="display:flex;align-items:center;gap:8px;margin-top:8px"><label for="appOraVigilia" style="margin:0;font-size:14px;color:var(--muted)">Il giorno prima e la settimana prima alle</label><input type="time" id="appOraVigilia" style="width:auto"/></div></div>
       <div class="field" id="appDomandeWrap">
         <span class="label" id="appDomandeLabel">Domande per il medico</span>
         <div class="group" id="appDomandeForm" style="display:none"></div>
@@ -2212,6 +2224,8 @@ if (isAndroid && App) {
 async function preparaImpostazioniSicurezza() {
   document.getElementById('swNotifDettagli').checked = notificheDettagliate();
   document.getElementById('rigaEsito').style.display = isNative && agendaAttiva() ? '' : 'none';
+  document.getElementById('rigaAvvisiApp').style.display = isNative && agendaAttiva() ? '' : 'none';
+  document.getElementById('avvisiPredSub').textContent = AG.descriviAvvisi(avvisiPredefiniti().avvisi, avvisiPredefiniti().oraVigilia);
   document.getElementById('swEsito').checked = domandaEsitoAttiva();
   aggiornaRigaSveglia();
   const sw = document.getElementById('swBlocco');
@@ -4032,9 +4046,10 @@ function riprogrammaNotificheNative() {
           try {
             const apps = appuntamentiDi === chiave ? appuntamenti
               : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'appuntamenti')));
-            for (const a of apps) for (const x of AG.promemoria(a, adesso)) {
+            const predAv = avvisiPredefiniti();
+            for (const a of apps) for (const x of AG.promemoria(a, adesso, predAv)) {
               if (x.quando - adesso > 60 * 86400000) continue;
-              promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: x.quando, allowWhileIdle: true },
+              promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '', ore: x.ore }), schedule: { at: x.quando, allowWhileIdle: true },
                 extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
             }
             if (domandaEsitoAttiva()) for (const a of apps) {
@@ -4249,6 +4264,7 @@ function renderAppDettaglio() {
   if (a.luogo) righe.push(['Dove', a.luogo]);
   if (a.medico) righe.push(['Medico', a.medico]);
   if (a.ripeti) righe.push(['Si ripete', AG.RIPETI.find(r => r.mesi === a.ripeti)?.nome || '']);
+  if (isNative && !passato) { const pr = avvisiPredefiniti(); righe.push(['Avvisi', AG.descriviAvvisi(AG.pulisciAvvisi(a.avvisi) ?? pr.avvisi, AG.oraVigiliaDi(a, pr.oraVigilia))]); }
   const porta = [...(a.digiuno ? ['A digiuno'] : []), ...(a.portare || [])];
   const ro = soloLettura();
   const domande = (a.domande || []).filter(q => q?.testo);
@@ -4419,7 +4435,10 @@ function compilaModuloApp(a, preset = {}) {
   document.getElementById('appRipeti').value = String(a?.ripeti || preset.ripeti || 0);
   const medici = [...new Set([...appuntamenti.map(x => x.medico), ...documenti.map(x => x.medico)].filter(Boolean))].slice(0, 30);
   document.getElementById('appMedici').innerHTML = medici.map(m => `<option value="${esc(m)}"></option>`).join('');
-  renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo();
+  const pred = avvisiPredefiniti();
+  appForm.avvisi = new Set(AG.pulisciAvvisi(a?.avvisi) ?? pred.avvisi);
+  document.getElementById('appOraVigilia').value = AG.oraVigiliaDi(a || {}, pred.oraVigilia);
+  renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo(); renderAvvisiForm();
 }
 // Per un animale si parla di veterinario; l'antiparassitario non ha medico, cosa portare né domande.
 window.aggiornaCampiTipo = () => {
@@ -4428,6 +4447,36 @@ window.aggiornaCampiTipo = () => {
   document.getElementById('appDomandeLabel').textContent = vet ? 'Domande per il veterinario' : 'Domande per il medico';
   for (const id of ['appMedicoWrap', 'appPortareWrap', 'appDomandeWrap']) document.getElementById(id).style.display = tratt ? 'none' : '';
 };
+// ---- Promemoria degli appuntamenti (F-21) ----
+function avvisiPredefiniti() {
+  let av = null; try { av = AG.pulisciAvvisi(JSON.parse(localStorage.getItem('farm_avvisi_app') || 'null')); } catch {}
+  return { avvisi: av ?? AG.AVVISI_PREDEFINITI, oraVigilia: AG.oraVigiliaDi({}, localStorage.getItem('farm_ora_vigilia')) };
+}
+function chipsAvvisi(sel, fn) {
+  return AG.AVVISI.map(x => `<button type="button" class="chip${sel.has(x.id) ? ' active' : ''}" aria-pressed="${sel.has(x.id)}" onclick="${fn}(${jsArg(x.id)})">${esc(x.nome)}</button>`).join('');
+}
+let predSel = new Set();
+window.apriAvvisiPredefiniti = () => {
+  const p = avvisiPredefiniti(); predSel = new Set(p.avvisi);
+  document.getElementById('predOraVigilia').value = p.oraVigilia;
+  renderPred(); openModal('modalAvvisiPred');
+};
+function renderPred() { document.getElementById('predAvvisi').innerHTML = chipsAvvisi(predSel, 'scegliPred') + (predSel.size ? '' : '<p class="note-text" style="margin:6px 0 0">Nessun avviso per gli appuntamenti nuovi.</p>'); }
+window.scegliPred = id => { predSel.has(id) ? predSel.delete(id) : predSel.add(id); renderPred(); };
+window.salvaAvvisiPredefiniti = () => {
+  localStorage.setItem('farm_avvisi_app', JSON.stringify(AG.pulisciAvvisi([...predSel])));
+  const o = document.getElementById('predOraVigilia').value;
+  if (/^\d{2}:\d{2}$/.test(o)) localStorage.setItem('farm_ora_vigilia', o);
+  closeModal('modalAvvisiPred');
+  document.getElementById('avvisiPredSub').textContent = AG.descriviAvvisi(avvisiPredefiniti().avvisi, avvisiPredefiniti().oraVigilia);
+  riprogrammaNotificheNative();
+  showToast('Promemoria salvati');
+};
+function renderAvvisiForm() {
+  document.getElementById('appAvvisi').innerHTML = chipsAvvisi(appForm.avvisi, 'scegliAvviso') + (appForm.avvisi.size ? '' : '<p class="note-text" style="margin:6px 0 0">Nessun avviso per questo appuntamento.</p>');
+  document.getElementById('appOraVigiliaWrap').style.display = appForm.avvisi.has('vigilia') || appForm.avvisi.has('settimana') ? 'flex' : 'none';
+}
+window.scegliAvviso = id => { appForm.avvisi.has(id) ? appForm.avvisi.delete(id) : appForm.avvisi.add(id); renderAvvisiForm(); };
 function renderPortareForm() {
   const voci = [...new Set([...AG.PORTARE, ...appForm.portare])];
   document.getElementById('appPortare').innerHTML =
@@ -4481,6 +4530,7 @@ window.salvaAppuntamento = async () => {
     luogo: document.getElementById('appLuogo').value, medico: document.getElementById('appMedico').value,
     note: document.getElementById('appNote').value, ripeti: Number(document.getElementById('appRipeti').value) || 0,
     portare: [...appForm.portare], digiuno: appForm.digiuno, domande: appForm.domande, esito: appForm.esito, giorno: appForm.giorno,
+    avvisi: AG.pulisciAvvisi([...appForm.avvisi]), oraVigilia: document.getElementById('appOraVigilia').value,
   };
   if (!dati.data) { shake(document.querySelector('#modalApp .modal')); showToast('Scegli il giorno'); return; }
   salvataggioApp = true; const btn = document.getElementById('appSalva'); btn.disabled = true;

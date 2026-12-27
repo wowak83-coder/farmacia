@@ -29,6 +29,9 @@ export const ORA_VIGILIA = 18;      // promemoria del giorno prima, alle 18
 export const ORE_PRIMA = 2;         // e 2 ore prima (se c'è l'ora)
 export const ORA_SENZA_ORARIO = 8;  // senza ora: la mattina stessa alle 8
 
+const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+const MESI_BREVI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const giornoBreve = s => { const [y, m, g] = String(s).split('-').map(Number); const d = new Date(y, m - 1, g); return `${GIORNI[d.getDay()]} ${g} ${MESI_BREVI[m - 1]}`; };
 export const nomeTipo = id => TIPI_APPUNTAMENTO.find(t => t.id === id)?.nome || 'Appuntamento';
 
 const dataValida = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
@@ -58,32 +61,63 @@ export function dividi(lista, adesso = new Date()) {
   return { prossimi, passati };
 }
 
-// Quando suonano i promemoria: il giorno prima alle 18 e 2 ore prima (o la mattina alle 8 se non c'è l'ora).
-// Solo quelli ancora nel futuro.
-export function promemoria(a, adesso = new Date()) {
-  const d = inizio(a);
-  if (!d) return [];
-  const out = [];
-  const vigilia = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, ORA_VIGILIA, 0);
-  if (vigilia > adesso) out.push({ quando: vigilia, tipo: 'vigilia' });
-  const prima = oraValida(a.ora)
-    ? new Date(d.getTime() - ORE_PRIMA * 60 * 60 * 1000)
-    : new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_SENZA_ORARIO, 0);
-  if (prima > adesso && prima > vigilia) out.push({ quando: prima, tipo: 'prima' });
-  return out;
+// Promemoria scelti per ogni appuntamento (F-21). Senza scelta valgono quelli predefiniti (Account, su questo
+// telefono): il giorno prima alle 18 e 2 ore prima, come prima di F-21.
+export const AVVISI = [
+  { id: 'settimana', nome: 'Una settimana prima' },
+  { id: 'vigilia', nome: 'Il giorno prima' },
+  { id: 'mattina', nome: 'La mattina stessa' },
+  { id: 'ore1', nome: '1 ora prima', ore: 1 },
+  { id: 'ore2', nome: '2 ore prima', ore: 2 },
+  { id: 'ore3', nome: '3 ore prima', ore: 3 },
+];
+export const AVVISI_PREDEFINITI = ['vigilia', 'ore2'];
+export const pulisciAvvisi = v => Array.isArray(v) ? AVVISI.map(x => x.id).filter(id => v.includes(id)) : null;
+export const oraVigiliaDi = (a, predefinita) => oraValida(a?.oraVigilia) ? a.oraVigilia : oraValida(predefinita) ? predefinita : `${String(ORA_VIGILIA).padStart(2, '0')}:00`;
+export function descriviAvvisi(avvisi, oraVigilia) {
+  if (!avvisi.length) return 'Nessun avviso';
+  return avvisi.map(id => {
+    const n = AVVISI.find(x => x.id === id)?.nome || '';
+    return id === 'vigilia' || id === 'settimana' ? `${n} alle ${oraVigilia}` : n;
+  }).join(', ');
 }
 
-// Testo della notifica. Anonimo di base (compare a telefono bloccato); con i dettagli il titolo e l'ora.
-export function testoPromemoria(a, tipo, { dettagli = false, profilo = '' } = {}) {
-  // "2 ore prima" di un appuntamento tra mezzanotte e le 2 suona il giorno prima (LIM-001): lì è "tra 2 ore".
-  const notte = tipo === 'prima' && oraValida(a.ora) && Number(a.ora.slice(0, 2)) < ORE_PRIMA;
-  const quando = tipo === 'vigilia' ? 'domani' : notte ? `tra ${ORE_PRIMA} ore` : 'oggi';
+// Quando suonano i promemoria, solo quelli ancora nel futuro e prima dell'appuntamento, dal primo.
+// Senza ora: "N ore prima" diventa la mattina stessa alle 8. `predefiniti` = { avvisi, oraVigilia } di Account.
+export function promemoria(a, adesso = new Date(), predefiniti = {}) {
+  const d = inizio(a);
+  if (!d) return [];
+  const scelti = pulisciAvvisi(a.avvisi) ?? pulisciAvvisi(predefiniti.avvisi) ?? AVVISI_PREDEFINITI;
+  const [hv, mv] = oraVigiliaDi(a, predefiniti.oraVigilia).split(':').map(Number);
+  const giorno = (n, h, m) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - n, h, m);
+  const out = [];
+  for (const id of scelti) {
+    const av = AVVISI.find(x => x.id === id);
+    if (id === 'settimana') out.push({ quando: giorno(7, hv, mv), tipo: 'settimana' });
+    else if (id === 'vigilia') out.push({ quando: giorno(1, hv, mv), tipo: 'vigilia' });
+    else if (id === 'mattina') out.push({ quando: giorno(0, ORA_SENZA_ORARIO, 0), tipo: 'mattina' });
+    else if (av?.ore) out.push(oraValida(a.ora)
+      ? { quando: new Date(d.getTime() - av.ore * 3600000), tipo: 'prima', ore: av.ore }
+      : { quando: giorno(0, ORA_SENZA_ORARIO, 0), tipo: 'prima', ore: av.ore });
+  }
+  // Senza ora l'appuntamento vale tutto il giorno: un avviso della mattina stessa va bene anche dopo la mezzanotte.
+  const limite = oraValida(a.ora) ? d.getTime() : giorno(0, 23, 59).getTime();
+  const visti = new Set();
+  return out.filter(x => x.quando > adesso && x.quando.getTime() < limite)
+    .sort((x, y) => x.quando - y.quando)
+    .filter(x => { const k = x.quando.getTime(); if (visti.has(k)) return false; visti.add(k); return true; });
+}
+
+export function testoPromemoria(a, tipo, { dettagli = false, profilo = '', ore = ORE_PRIMA } = {}) {
+  // "N ore prima" di un appuntamento tra mezzanotte e le N suona il giorno prima (LIM-001): lì è "tra N ore".
+  const notte = tipo === 'prima' && oraValida(a.ora) && Number(a.ora.slice(0, 2)) < ore;
+  const quando = tipo === 'vigilia' ? 'domani' : tipo === 'settimana' ? 'tra una settimana' : notte ? `tra ${ore} ${ore === 1 ? 'ora' : 'ore'}` : 'oggi';
   if (!dettagli) return {
     title: 'Cerottino',
     body: (trattamento(a) ? `Hai un promemoria ${quando === 'domani' ? 'per domani' : quando}.` : `Hai un appuntamento ${quando}.`) + (tipo === 'vigilia' && a.digiuno ? ' Ricorda il digiuno.' : ''),
   };
   const titolo = (a.titolo || nomeTipo(a.tipo)) + (profilo ? ` · ${profilo}` : '');
-  const parti = [`${quando === 'domani' ? 'Domani' : notte ? 'Stanotte' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
+  const parti = [`${quando === 'domani' ? 'Domani' : tipo === 'settimana' ? 'Tra una settimana, ' + giornoBreve(a.data) : notte ? 'Stanotte' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
   if (a.luogo) parti.push(a.luogo);
   let body = parti.join(', ') + '.';
   if (tipo === 'vigilia' && a.digiuno) body += ' Ricorda il digiuno.';
@@ -151,6 +185,9 @@ export function normalizza(d) {
     domande: (Array.isArray(d.domande) ? d.domande : []).filter(q => q && typeof q === 'object').map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
       testo: testo(q.testo, 500), fatta: !!q.fatta, risposta: testo(q.risposta, 1000) })).filter(q => q.testo).slice(0, 50),
   };
+  const av = pulisciAvvisi(d.avvisi);
+  if (av) out.avvisi = av;
+  if (oraValida(d.oraVigilia)) out.oraVigilia = d.oraVigilia;
   if (!out.titolo) out.titolo = nomeTipo(out.tipo);
   // Giorno originale di un appuntamento che si ripete, solo se la data è stata accorciata a fine mese (LIM-004).
   const gg = Math.round(Number(d.giorno) || 0), giornoData = out.data ? Number(out.data.slice(8)) : 0;
