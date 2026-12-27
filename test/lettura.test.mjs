@@ -187,3 +187,14 @@ Data 20/12/2026 Dott. Mario Rossi`, oggi);
   assert.equal(esame.priorita, 'D');
   assert.match(esame.titolo, /^Ecografia addome completo/);
 });
+
+test('fattura (F-20b): tipo e importo', () => {
+  const f = leggiDocumento('Centro Medico San Luca - FATTURA n. 123 del 20/12/2026 Visita cardiologica Dott. Rossi Totale documento € 120,00', oggi);
+  assert.equal(f.tipo, 'fattura');
+  assert.equal(f.importo, '120,00');
+  assert.equal(f.titolo, 'Fattura visita cardiologica');
+  const r = leggiDocumento('Ricevuta fiscale del 18/12/2026 prestazione sanitaria importo pagato 1.050,00', oggi);
+  assert.equal(r.tipo, 'fattura');
+  assert.equal(r.titolo, 'Ricevuta');
+  assert.equal(r.importo, '1.050,00');
+});

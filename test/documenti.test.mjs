@@ -94,3 +94,19 @@ test('impegnativa (F-20): tipo solo per le persone, priorità, da prenotare e pr
   assert.deepEqual(D.promemoriaImpegnativa(base, new Date(2026, 11, 27)), []);
   assert.deepEqual(D.promemoriaImpegnativa({ ...base, validoFino: '2027-01-20', appuntamentoId: 'a1' }, new Date(2026, 11, 27)), []);
 });
+
+test('fattura (F-20b): importo e totale', () => {
+  assert.equal(D.nomeBreveTipo('fattura'), 'Fattura');
+  assert.equal(D.leggiImporto('120,00'), 120);
+  assert.equal(D.leggiImporto('€ 1.234,50'), 1234.5);
+  assert.equal(D.leggiImporto('45.5'), 45.5);
+  assert.equal(D.leggiImporto('abc'), null);
+  assert.equal(D.leggiImporto('12,345'), null);
+  assert.equal(D.leggiImporto(''), null);
+  assert.equal(D.fmtEuro(1234.5).replace(/\s/g, ' '), '€ 1.234,50');
+  assert.equal(D.totaleFatture([{ tipo: 'fattura', importo: 80 }, { tipo: 'fattura', importo: 40.5 }, { tipo: 'fattura' }, { tipo: 'referto', importo: 9 }]), 120.5);
+  const base = { tipo: 'fattura', titolo: 'Fattura visita', data: '2026-12-20' };
+  assert.equal(D.validaDocumento({ ...base, importo: 120 }), null);
+  assert.equal(D.validaDocumento({ ...base, importo: null }), null);
+  assert.equal(D.validaDocumento({ ...base, importo: -1 }), 'L\'importo non è valido');
+});
