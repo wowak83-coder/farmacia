@@ -168,3 +168,22 @@ Farmaco: Interceptor`;
   assert.equal(umana.rev, null);
   assert.equal(umana.nre, '1200A1234567890');
 });
+
+test('impegnativa (F-20): si distingue dalla ricetta dei farmaci', () => {
+  const imp = leggiDocumento(`SERVIZIO SANITARIO NAZIONALE Ricetta elettronica - Promemoria per l'assistito
+Codice NRE 0300A1234567890  Priorità della prestazione: B
+Quesito diagnostico: dolore toracico
+Prestazioni: VISITA CARDIOLOGICA 89.7
+Data 20/12/2026 Dott. Mario Rossi`, oggi);
+  assert.equal(imp.tipo, 'impegnativa');
+  assert.equal(imp.titolo, 'Visita cardiologica');
+  assert.equal(imp.priorita, 'B');
+  assert.equal(imp.nre, '0300A1234567890');
+  const ric = leggiDocumento('Ricetta elettronica Promemoria per l\'assistito NRE 0300A1234567890 Farmaco: EUTIROX 50 confezioni 2 AIC 012345678 del 20/12/2026', oggi);
+  assert.equal(ric.tipo, 'ricetta');
+  assert.equal(ric.priorita, '');
+  const esame = leggiDocumento('Impegnativa per ecografia addome completo, priorità D, del 18/12/2026', oggi);
+  assert.equal(esame.tipo, 'impegnativa');
+  assert.equal(esame.priorita, 'D');
+  assert.match(esame.titolo, /^Ecografia addome completo/);
+});

@@ -71,3 +71,26 @@ test('le foto si riducono a 2000 px sul lato lungo e non si ingrandiscono', () =
   assert.equal(D.fmtDimensione(300 * 1024), '300 KB');
   assert.equal(D.fmtDimensione(2.5 * 1024 * 1024), '2,5 MB');
 });
+
+test('impegnativa (F-20): tipo solo per le persone, priorità, da prenotare e promemoria', () => {
+  assert.ok(D.tipiDocPer(false).some(t => t.id === 'impegnativa'));
+  assert.ok(!D.tipiDocPer(true).some(t => t.id === 'impegnativa'));
+  assert.equal(D.nomeBreveTipo('impegnativa'), 'Impegnativa');
+  assert.equal(D.prioritaDi('B').entro, 'entro 10 giorni');
+  assert.equal(D.prioritaDi('X'), null);
+  const base = { tipo: 'impegnativa', titolo: 'Visita cardiologica', data: '2026-12-20' };
+  assert.equal(D.validaDocumento({ ...base, priorita: 'Z' }), 'La priorità non è valida');
+  assert.equal(D.validaDocumento({ ...base, priorita: 'D' }), null);
+  const oggi = '2026-12-27';
+  assert.equal(D.daPrenotare(base, oggi), true);
+  assert.equal(D.daPrenotare({ ...base, appuntamentoId: 'a1' }, oggi), false);
+  assert.equal(D.daPrenotare({ ...base, validoFino: '2026-12-26' }, oggi), false);
+  assert.equal(D.daPrenotare({ ...base, archiviato: true }, oggi), false);
+  assert.equal(D.daPrenotare({ ...base, tipo: 'ricetta' }, oggi), false);
+  // 7 giorni prima e il giorno prima, alle 10; solo le date future.
+  const q = D.promemoriaImpegnativa({ ...base, validoFino: '2027-01-20' }, new Date(2026, 11, 27, 12));
+  assert.deepEqual(q.map(x => [x.getMonth(), x.getDate(), x.getHours()]), [[0, 13, 10], [0, 19, 10]]);
+  assert.equal(D.promemoriaImpegnativa({ ...base, validoFino: '2027-01-02' }, new Date(2026, 11, 27, 12)).length, 1);
+  assert.deepEqual(D.promemoriaImpegnativa(base, new Date(2026, 11, 27)), []);
+  assert.deepEqual(D.promemoriaImpegnativa({ ...base, validoFino: '2027-01-20', appuntamentoId: 'a1' }, new Date(2026, 11, 27)), []);
+});

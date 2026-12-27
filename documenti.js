@@ -10,6 +10,7 @@
 
 export const TIPI_DOC = [
   { id: 'ricetta', nome: 'Ricetta', breve: 'Ricetta', plurale: 'Ricette' },
+  { id: 'impegnativa', nome: 'Impegnativa (visita o esame)', breve: 'Impegnativa', plurale: 'Impegnative', persone: true },
   { id: 'referto', nome: 'Referto o esame', breve: 'Referto', plurale: 'Referti ed esami' },
   { id: 'piano', nome: 'Piano terapeutico', breve: 'Piano terapeutico', plurale: 'Piani terapeutici' },
   { id: 'certificato', nome: 'Certificato o vaccinazione', breve: 'Certificato', plurale: 'Certificati e vaccinazioni' },
@@ -19,6 +20,34 @@ export const MAX_ALLEGATI = 10;
 export const MAX_BYTES = 15 * 1024 * 1024;   // stesso limite delle regole di Storage
 export const LATO_MAX = 2000;                // le foto vengono ridotte a questo lato massimo
 export const GIORNI_AVVISO_VALIDITA = 7;
+// Tipi che si possono scegliere: l'impegnativa (prescrizione di visite ed esami del SSN) solo per le persone.
+export const tipiDocPer = animale => TIPI_DOC.filter(t => !(animale && t.persone));
+
+// Classe di priorità dell'impegnativa (F-20), come è scritta sulla ricetta: il tempo entro cui
+// la prestazione dovrebbe essere fatta secondo il Piano nazionale per il governo delle liste d'attesa.
+export const PRIORITA = [
+  { id: 'U', nome: 'U · Urgente', entro: 'entro 72 ore' },
+  { id: 'B', nome: 'B · Breve', entro: 'entro 10 giorni' },
+  { id: 'D', nome: 'D · Differibile', entro: 'entro 30 giorni (visite) o 60 giorni (esami)' },
+  { id: 'P', nome: 'P · Programmata', entro: 'entro 120 giorni' },
+];
+export const prioritaDi = id => PRIORITA.find(p => p.id === id) || null;
+
+// Impegnativa ancora da prenotare: senza appuntamento collegato, non archiviata e non scaduta.
+export function daPrenotare(d, oggi) {
+  if (d?.tipo !== 'impegnativa' || d.appuntamentoId || d.archiviato === true) return false;
+  const g = giorniA(d.validoFino, oggi);
+  return g === null || g >= 0;
+}
+// Promemoria di un'impegnativa da prenotare che sta per scadere: 7 giorni prima e il giorno prima, alle 10.
+// Restituisce le date future (Date), al massimo due. Senza "valido fino al" niente promemoria.
+export const ORA_AVVISO_IMPEGNATIVA = 10;
+export function promemoriaImpegnativa(d, adesso = new Date()) {
+  const oggi = `${adesso.getFullYear()}-${String(adesso.getMonth() + 1).padStart(2, '0')}-${String(adesso.getDate()).padStart(2, '0')}`;
+  if (!daPrenotare(d, oggi) || !/^\d{4}-\d{2}-\d{2}$/.test(d.validoFino || '')) return [];
+  const [y, m, g] = d.validoFino.split('-').map(Number);
+  return [7, 1].map(n => new Date(y, m - 1, g - n, ORA_AVVISO_IMPEGNATIVA)).filter(q => q > adesso);
+}
 
 function tipoDi(id) { return TIPI_DOC.find(t => t.id === id) || TIPI_DOC[TIPI_DOC.length - 1]; }
 export function nomeTipo(id) { return tipoDi(id).nome; }
@@ -106,6 +135,7 @@ export function validaDocumento(d) {
   if (!TIPI_DOC.some(t => t.id === d.tipo)) return 'Scegli il tipo di documento';
   if (!String(d.titolo || '').trim()) return 'Scrivi un titolo';
   if (String(d.titolo).length > 200) return 'Il titolo è troppo lungo';
+  if (d.priorita && !prioritaDi(d.priorita)) return 'La priorità non è valida';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data || '')) return 'Indica la data del documento';
   if (d.validoFino && !/^\d{4}-\d{2}-\d{2}$/.test(d.validoFino)) return 'La data di validità non è valida';
   if (d.validoFino && d.validoFino < d.data) return 'La validità non può finire prima della data del documento';
