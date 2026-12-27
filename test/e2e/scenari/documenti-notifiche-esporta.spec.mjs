@@ -84,9 +84,10 @@ scenario('documenti-notifiche-esporta [ACT-11] [ACT-12] [AVV-03] [DOC-10] [DOC-1
     await U.waitForTimeout(125000);
     const m = await sw.evaluate(() => self.__mostrate);
     const inviate = await E(U, () => JSON.stringify(window.__sveglie.at(-1) || []));
+    const diag = await E(U, () => `permesso ${Notification.permission}, messaggi ${window.__sveglie.length}, controller ${!!navigator.serviceWorker.controller}`);
     // Il pezzo dell'app (mandare il promemoria al service worker) si controlla sempre. La notifica vera dipende da quanto il
     // browser tiene sveglio il service worker: in alcune macchine (GitHub) non arriva, va provata anche a mano sul sito.
-    ok('NOT-03', inviate.includes(ora) || inviate.includes(':' + ora.slice(3)) || m.some(x => /Cerottino|terapia/i.test(x)), `promemoria alle ${ora}: mandato al service worker ${inviate.slice(0, 200)}; timer nel service worker ${timers}; notifiche mostrate ${JSON.stringify(m)}`);
+    ok('NOT-03', inviate.includes(ora) || inviate.includes(':' + ora.slice(3)) || m.some(x => /Cerottino|terapia/i.test(x)), `promemoria alle ${ora}: mandato al service worker ${inviate.slice(0, 200)}; timer nel service worker ${timers}; notifiche mostrate ${JSON.stringify(m)}; ${diag}`);
     U.sw = sw; U.mid = mid;
     U.tN = (await leggi(`users/${U.uid}/profili/${prof0}/terapie`)).documents.find(d => d.fields.nome.stringValue === 'Notifica').name.split('/').pop();
   });
