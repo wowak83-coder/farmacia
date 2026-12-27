@@ -14,6 +14,7 @@ export const TIPI_DOC = [
   { id: 'referto', nome: 'Referto o esame', breve: 'Referto', plurale: 'Referti ed esami' },
   { id: 'piano', nome: 'Piano terapeutico', breve: 'Piano terapeutico', plurale: 'Piani terapeutici' },
   { id: 'certificato', nome: 'Certificato o vaccinazione', breve: 'Certificato', plurale: 'Certificati e vaccinazioni' },
+  { id: 'fattura', nome: 'Fattura o ricevuta', breve: 'Fattura', plurale: 'Fatture e ricevute' },
   { id: 'altro', nome: 'Altro', breve: 'Documento', plurale: 'Altri' },
 ];
 export const MAX_ALLEGATI = 10;
@@ -31,6 +32,23 @@ export const PRIORITA = [
   { id: 'D', nome: 'D · Differibile', entro: 'entro 30 giorni (visite) o 60 giorni (esami)' },
   { id: 'P', nome: 'P · Programmata', entro: 'entro 120 giorni' },
 ];
+// Importo di una fattura o ricevuta (F-20b): "45,50", "€ 1.234,00", "45.5" → numero, altrimenti null.
+export function leggiImporto(testo) {
+  let t = String(testo ?? '').replace(/[€\s]|EUR/gi, '');
+  if (!t) return null;
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else t = t.replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const n = Math.round(Number(t) * 100) / 100;
+  return n >= 0 && n <= 100000 ? n : null;
+}
+export function fmtEuro(n) {
+  const [int, dec] = Math.abs(Number(n) || 0).toFixed(2).split('.');
+  return (Number(n) < 0 ? '-' : '') + '€ ' + int.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + dec;
+}
+// Somma degli importi delle fatture (quelli che ci sono).
+export const totaleFatture = docs => Math.round(docs.filter(d => d?.tipo === 'fattura' && typeof d.importo === 'number').reduce((s, d) => s + d.importo, 0) * 100) / 100;
+
 export const prioritaDi = id => PRIORITA.find(p => p.id === id) || null;
 
 // Impegnativa ancora da prenotare: senza appuntamento collegato, non archiviata e non scaduta.
@@ -136,6 +154,7 @@ export function validaDocumento(d) {
   if (!String(d.titolo || '').trim()) return 'Scrivi un titolo';
   if (String(d.titolo).length > 200) return 'Il titolo è troppo lungo';
   if (d.priorita && !prioritaDi(d.priorita)) return 'La priorità non è valida';
+  if (d.importo != null && !(typeof d.importo === 'number' && d.importo >= 0 && d.importo <= 100000)) return 'L\'importo non è valido';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data || '')) return 'Indica la data del documento';
   if (d.validoFino && !/^\d{4}-\d{2}-\d{2}$/.test(d.validoFino)) return 'La data di validità non è valida';
   if (d.validoFino && d.validoFino < d.data) return 'La validità non può finire prima della data del documento';

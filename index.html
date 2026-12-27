@@ -1246,6 +1246,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div class="field" id="docNreWrap"><label for="docNre">Codice NRE della ricetta elettronica</label><div style="display:flex;gap:8px"><input type="text" id="docNre" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facoltativo, es. 1200A1234567890" style="flex:1;min-width:0"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="scansionaNre()" aria-label="Scansiona il codice NRE"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scansiona</button></div></div>
       <div class="field" id="docPrioritaWrap" style="display:none"><label for="docPriorita">Priorità</label><select id="docPriorita" onchange="aggiornaNotaPriorita()"><option value="">Non indicata</option></select>
         <p class="note-text" id="docPrioritaNota" style="margin:6px 0 0"></p></div>
+      <div class="field" id="docImportoWrap" style="display:none"><label for="docImporto">Importo pagato (€)</label><input type="text" id="docImporto" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="Es. 120,00"/></div>
       <div class="form-row" id="docRevWrap" style="display:none">
         <div class="field"><label for="docRevNumero">Numero ricetta (REV)</label><input type="text" id="docRevNumero" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Facoltativo"/></div>
         <div class="field" style="max-width:120px"><label for="docRevPin">PIN</label><input type="text" id="docRevPin" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false"/></div>
@@ -2179,7 +2180,7 @@ window.riprendiCifratura = async () => {
 };
 
 import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
-import { TIPI_DOC, tipiDocPer, PRIORITA, prioritaDi, daPrenotare, promemoriaImpegnativa, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
+import { TIPI_DOC, tipiDocPer, PRIORITA, prioritaDi, daPrenotare, promemoriaImpegnativa, leggiImporto, fmtEuro, totaleFatture, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail,
@@ -2666,7 +2667,7 @@ const PASSI_GUIDA=[
       <div class="step"><span class="step-num">3</span><span><b>A scalare</b>: fasi con dosi diverse, per esempio 2 compresse per 5 giorni e poi 1. La data di fine si calcola da sola</span></div>
     </div>`, html:true },
   { ill:()=>`<div class="guida-ill">${ic('doc')}</div>`, titolo:'Documenti e archivio',
-    testo:'Fotografa ricette, impegnative, referti e certificati, o allega un PDF. Quando prendi l\'appuntamento per un\'impegnativa, tocca "Ho preso l\'appuntamento": la trovi dentro la visita e, se sta per scadere senza appuntamento, te lo ricordiamo. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
+    testo:'Fotografa ricette, impegnative, referti e certificati, o allega un PDF. Quando prendi l\'appuntamento per un\'impegnativa, tocca "Ho preso l\'appuntamento": la trovi dentro la visita e, se sta per scadere senza appuntamento, te lo ricordiamo. Dopo la visita aggiungi referto e fattura: con "PDF per l\'assicurazione" li mandi tutti insieme. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
   { ill:()=>`<div class="guida-ill">${ic('steth')}</div>`, titolo:'Agenda',
     testo:()=>`<p>Nella scheda Agenda segni visite, esami e vaccini: data, ora, luogo, cosa portare e se serve il digiuno. Ti ricordiamo l'appuntamento il giorno prima e 2 ore prima${isNative?', e la sera ti chiediamo "Com\'è andata?"':''}.</p>
     <div class="guida-steps">
@@ -4502,10 +4503,14 @@ function sezioneEsito(a, ro) {
          <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-soft btn-sm" onclick="salvaEsito(${jsArg(a.id)})">Salva</button>${a.esito ? `<button class="btn btn-plain btn-sm" onclick="annullaEsito()">Annulla</button>` : ''}</div>`
       : a.esito ? `<div class="group esito">${esc(a.esito)}</div>${ro ? '' : `<button class="link-btn" style="font-size:14px;margin-top:6px" onclick="modificaEsito(${jsArg(a.id)})">Modifica</button>`}`
       : `<p class="note-text" style="margin:0">Niente di scritto.</p>`)
-    + (referti.length ? `<div class="section-title" style="margin:14px 0 8px">Referti e documenti</div><span class="link-chips" style="justify-content:flex-start">${referti.map(d => `<button class="link-chip" onclick="apriDocumento(${jsArg(d.id)})">${esc(d.titolo)}</button>`).join('')}</span>` : '')
+    + (referti.length ? `<div class="section-title" style="margin:14px 0 8px">Referti e documenti</div><span class="link-chips" style="justify-content:flex-start">${referti.map(d => `<button class="link-chip" onclick="apriDocumento(${jsArg(d.id)})">${esc(d.titolo)}${d.tipo === 'fattura' && typeof d.importo === 'number' ? ' · ' + esc(fmtEuro(d.importo)) : ''}</button>`).join('')}</span>`
+      + (totaleFatture(referti) > 0 && referti.filter(d => d.tipo === 'fattura').length > 1 ? `<p class="note-text" style="margin:6px 0 0">Totale fatture: ${esc(fmtEuro(totaleFatture(referti)))}</p>` : '') : '')
     + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button class="btn btn-soft btn-sm" onclick="allegaReferto(${jsArg(a.id)})">${ic('doc', 'sm')}Aggiungi referto</button>
+        <button class="btn btn-soft btn-sm" onclick="allegaReferto(${jsArg(a.id)},'fattura')">${ic('doc', 'sm')}Aggiungi fattura</button>
         <button class="btn btn-soft btn-sm" onclick="terapiaDaVisita(${jsArg(a.id)})">${ic('pill', 'sm')}Nuova terapia</button></div>`)
+    + (referti.length || impegnativeDi(a).length ? `<button class="btn btn-soft btn-full" style="margin-top:12px" id="appPdfAss" onclick="pdfAssicurazione(${jsArg(a.id)})">${ic('share', 'sm')}PDF per l'assicurazione</button>
+        <p class="note-text" style="margin:6px 0 0">Un solo PDF con ${impegnativeDi(a).length ? 'impegnativa, ' : ''}referti e fatture di questa visita, da mandare all'assicurazione o al fondo sanitario.</p>` : '')
     + `</div>`;
 }
 // Antiparassitario: "Fatto" con una nota facoltativa (prodotto, reazioni). Si salva in esito ("Fatto" se vuota).
@@ -4530,17 +4535,73 @@ window.salvaEsito = async (appId, fatto = false) => {
   try { esitoInModifica = null; await scriviAppuntamento(id, { ...resto, esito: testo }, createdAt); showToast('Salvato'); }
   catch (e) { console.error(e); esitoInModifica = appId; showToast('Non salvato: ' + motivoErrore(e)); }
 };
-window.allegaReferto = appId => {
+window.allegaReferto = (appId, tipo) => {
   const a = appuntamenti.find(x => x.id === appId); if (!a) return;
   closeModal('modalAppDettaglio');
   compilaModuloDoc(null);
   docForm.appuntamentoId = appId;
-  document.getElementById('docTipo').value = a.tipo === 'vaccino' ? 'certificato' : 'referto';
+  document.getElementById('docTipo').value = tipo || (a.tipo === 'vaccino' ? 'certificato' : 'referto');
   aggiornaCampoNre();
-  document.getElementById('docTitolo').value = a.titolo || AG.nomeTipo(a.tipo);
+  document.getElementById('docTitolo').value = (tipo === 'fattura' ? 'Fattura ' : '') + (a.titolo || AG.nomeTipo(a.tipo)).replace(/^./, c => tipo === 'fattura' ? c.toLowerCase() : c);
   document.getElementById('docData').value = a.data || oggiLocale();
   document.getElementById('docMedico').value = a.medico || a.luogo || '';
   openModal('modalDoc');
+};
+// F-20b: PDF unico per l'assicurazione con impegnativa, referti e fatture della visita.
+// Le foto e le pagine dei PDF diventano JPEG (al massimo 1600 punti di lato) e si mettono in fila.
+const MAX_PAGINE_PDF_VISITA = 40;
+async function jpegDaSorgente(sorgente, w, h) {
+  const s = Math.min(1, 1600 / Math.max(w, h));
+  const tela = document.createElement('canvas');
+  tela.width = Math.round(w * s); tela.height = Math.round(h * s);
+  const cx = tela.getContext('2d');
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, tela.width, tela.height);
+  cx.drawImage(sorgente, 0, 0, tela.width, tela.height);
+  const blob = await new Promise(ok => tela.toBlob(ok, 'image/jpeg', 0.82));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), w: tela.width, h: tela.height };
+}
+async function pagineAllegato(a, restanti) {
+  const blob = await scaricaAllegato(a);
+  if (a.tipo === 'pdf') {
+    const { pagineTele } = await import('./visorepdf.js');
+    const tele = await pagineTele(new Uint8Array(await blob.arrayBuffer()), restanti);
+    const out = [];
+    for (const t of tele) out.push(await jpegDaSorgente(t, t.width, t.height));
+    return out;
+  }
+  const img = await createImageBitmap(blob);
+  try { return [await jpegDaSorgente(img, img.width, img.height)]; } finally { img.close?.(); }
+}
+window.pdfAssicurazione = async appId => {
+  const a = appuntamenti.find(x => x.id === appId); if (!a) return;
+  const btn = document.getElementById('appPdfAss'); if (btn?.disabled) return;
+  if (btn) { btn.disabled = true; btn.dataset.testo = btn.innerHTML; btn.textContent = 'Preparo il PDF…'; }
+  try {
+    const { creaPdfVisita, ordinaPerAssicurazione } = await import('./assicurazione.js');
+    const docs = ordinaPerAssicurazione(documenti.filter(d => d.appuntamentoId === a.id));
+    let restanti = MAX_PAGINE_PDF_VISITA, saltati = 0;
+    const conPagine = [];
+    for (const d of docs) {
+      const pagine = [];
+      for (const al of d.allegati || []) {
+        if (restanti <= 0) { saltati++; continue; }
+        try { const p = await pagineAllegato(al, restanti); pagine.push(...p); restanti -= p.length; }
+        catch (e) { console.error('Allegato non aggiunto:', e); saltati++; }
+      }
+      conPagine.push({ ...d, pagine });
+    }
+    const p = profiloAttivo();
+    const bytes = creaPdfVisita({ profilo: { nome: p?.nome || '' }, documenti: conPagine,
+      visita: { titolo: a.titolo || '', tipoNome: AG.nomeTipo(a.tipo), data: a.data, ora: a.ora || '', medico: a.medico || '', luogo: a.luogo || '' } });
+    const nome = `Cerottino-${normRicerca(a.titolo || AG.nomeTipo(a.tipo)).replace(/ /g, '-') || 'visita'}-${a.data || oggiLocale()}.pdf`;
+    if (saltati) showToast(`${saltati} ${saltati === 1 ? 'file non è stato aggiunto' : 'file non sono stati aggiunti'} (troppe pagine o file non leggibile)`);
+    await salvaOCondividi(bytes, nome, 'application/pdf', `Documenti della visita: ${a.titolo || AG.nomeTipo(a.tipo)}`);
+  } catch (e) {
+    if (e?.name !== 'AbortError' && !/cancel/i.test(e?.message || '')) { console.error(e); showToast('PDF non creato: ' + motivoErrore(e)); }
+  } finally {
+    const b = document.getElementById('appPdfAss');
+    if (b) { b.disabled = false; if (b.dataset.testo) b.innerHTML = b.dataset.testo; }
+  }
 };
 window.terapiaDaVisita = appId => {
   const a = appuntamenti.find(x => x.id === appId); if (!a) return;
@@ -4816,12 +4877,12 @@ function applicaDocumento(r) {
   if (r.data && document.getElementById('docData').value === oggiLocale()) document.getElementById('docData').value = '';
   // Ricetta veterinaria (REV): numero e PIN solo nei profili animali, dove ci sono i campi.
   const rev = r.rev && isAnimale(profiloAttivo()) ? [['docRevNumero', r.rev.numero], ['docRevPin', r.rev.pin]] : [];
-  const n = compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre], ['docPriorita', r.priorita], ['docValido', r.validoFino], ...rev]);
+  const n = compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre], ['docPriorita', r.priorita], ['docImporto', r.importo], ['docValido', r.validoFino], ...rev]);
   aggiornaNotaPriorita();
   return n;
 }
 function esitoLettura(n, r, fonte = 'testo') {
-  const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre', 'rev'].some(k => r[k]);
+  const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre', 'rev', 'importo'].some(k => r[k]);
   return n ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}: controllali prima di salvare.`
     : trovato ? 'I campi che ho letto sono già compilati: svuota quelli che vuoi farmi riscrivere.'
     : `Non ho trovato niente da compilare in questo ${fonte === 'file' ? 'file' : fonte === 'foto' ? 'foto' : 'testo'}.`.replace('questo foto', 'questa foto');
@@ -5373,6 +5434,7 @@ function renderDocDettaglio(){
   if(d.tipo==='ricetta'&&d.rev?.numero) righe.push(['Ricetta veterinaria',`<span class="row-value" style="font-variant-numeric:tabular-nums;user-select:all;text-align:right">N. ${esc(d.rev.numero)}<br>PIN ${esc(d.rev.pin)}</span>`]);
   if((d.tipo==='ricetta'||d.tipo==='impegnativa')&&d.nre) righe.push(['Codice NRE',`<span class="row-value" style="font-variant-numeric:tabular-nums;user-select:all">${esc(d.nre)}</span>`]);
   const pr=d.tipo==='impegnativa'?prioritaDi(d.priorita):null;
+  if(d.tipo==='fattura'&&typeof d.importo==='number') righe.push(['Importo',`<span class="row-value">${esc(fmtEuro(d.importo))}</span>`]);
   if(pr) righe.push(['Priorità',`<span class="row-value" style="text-align:right">${esc(pr.nome)}<br><span style="font-size:13px">${esc(pr.entro)}</span></span>`]);
   if(d.validoFino) righe.push(['Valido fino al',`${pillValidita(d)} <span class="row-value">${esc(fmtGiorno(d.validoFino))}</span>`]);
   if(meds.length) righe.push(['Farmaci',`<span class="link-chips">${meds.map(m=>`<button class="link-chip" onclick="apriMedDaDocumento(${jsArg(m.id)})">${esc(m.nome)}</button>`).join('')}</span>`]);
@@ -5409,6 +5471,7 @@ function compilaModuloDoc(d){
   document.getElementById('docTipo').innerHTML=tipiDocPer(isAnimale(profiloAttivo())&&d?.tipo!=='impegnativa').map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join('');
   document.getElementById('docPriorita').innerHTML='<option value="">Non indicata</option>'+PRIORITA.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('');
   document.getElementById('docPriorita').value=d?.priorita||'';
+  document.getElementById('docImporto').value=typeof d?.importo==='number'?String(d.importo.toFixed(2)).replace('.',','):'';
   document.getElementById('docTipo').value=d?.tipo||'ricetta';
   document.getElementById('docTitolo').value=d?.titolo||'';
   document.getElementById('docData').value=d?.data||oggiLocale();
@@ -5552,6 +5615,9 @@ window.salvaDocumento=async()=>{
   const conNre=dati.tipo==='ricetta'||dati.tipo==='impegnativa';
   dati.nre=conNre?C.normalizzaNre(nreScritto):'';
   dati.priorita=dati.tipo==='impegnativa'?document.getElementById('docPriorita').value:'';
+  const importoScritto=document.getElementById('docImporto').value.trim();
+  dati.importo=dati.tipo==='fattura'&&importoScritto?leggiImporto(importoScritto):null;
+  if(dati.tipo==='fattura'&&importoScritto&&dati.importo===null){ showToast('Scrivi l\'importo in euro, es. 120,00'); shake(document.getElementById('docImporto')); return; }
   if(conNre&&nreScritto&&!dati.nre&&!isAnimale(profiloAttivo())){ showToast('Il codice NRE ha 15 caratteri, es. 1200A1234567890'); shake(document.getElementById('docNre')); return; }
   if(isAnimale(profiloAttivo())){
     dati.nre='';
@@ -7670,6 +7736,8 @@ window.aggiornaCampoNre = () => {
   if (w) w.style.display = (ricetta || tipo === 'impegnativa') && !animale ? '' : 'none';
   const pw = document.getElementById('docPrioritaWrap');
   if (pw) pw.style.display = tipo === 'impegnativa' ? '' : 'none';
+  const iw = document.getElementById('docImportoWrap');
+  if (iw) iw.style.display = tipo === 'fattura' ? '' : 'none';
   aggiornaNotaPriorita();
   const r = document.getElementById('docRevWrap');
   if (r) r.style.display = ricetta && animale ? '' : 'none';

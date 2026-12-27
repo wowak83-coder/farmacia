@@ -117,7 +117,7 @@ service cloud.firestore {
           allow read: if puoLeggere(userId, profiloId);
           allow delete: if puoScrivere(userId, profiloId);
           allow create, update: if puoScrivere(userId, profiloId) && sizeOk()
-            && ((request.resource.data.tipo in ['ricetta', 'impegnativa', 'referto', 'piano', 'certificato', 'altro']
+            && ((request.resource.data.tipo in ['ricetta', 'impegnativa', 'referto', 'piano', 'certificato', 'fattura', 'altro']
                  && request.resource.data.titolo is string
                  && request.resource.data.titolo.size() > 0
                  && request.resource.data.titolo.size() <= 200
