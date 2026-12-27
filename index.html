@@ -91,6 +91,11 @@ svg.i.xs{width:16px;height:16px;}
 .chip.active{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600;}
 .chip .n{opacity:.6;margin-left:2px;}
 
+/* SCHEDA OGGI / ALTRO */
+.indietro-altro{display:inline-flex;align-items:center;gap:2px;padding:0;margin:0 0 2px -4px;font-size:16px}
+.cosa-griglia{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.cosa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:96px;border:0;border-radius:16px;background:var(--card,#fff);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 0 0 1px var(--line) inset}
+.cosa svg{width:30px;height:30px;color:var(--accent)}
 /* NOTICE CARD (scorte) */
 .notice{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--radius);padding:14px 16px;border:none;width:100%;text-align:left;cursor:pointer;}
 .notice-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--warn-soft);color:var(--warn);}
@@ -467,8 +472,19 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </header>
 
+<!-- OGGI: dosi di oggi, prossimo appuntamento, cose da tenere d'occhio. Si apre per prima. -->
+<main class="page active" id="pageOggi">
+  <div>
+    <h1 class="page-title">Oggi</h1>
+    <div class="page-sub" id="oggiSub"></div>
+  </div>
+  <div id="avvisoNotifiche" class="group" role="note" style="display:none;padding:14px 16px;font-size:15px;background:#FFF4E5">Le notifiche di Cerottino sono disattivate: i promemoria delle dosi non arriveranno. Attivale in Impostazioni › Cerottino › Notifiche.</div>
+  <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
+  <div id="oggiRiepilogo" style="display:flex;flex-direction:column;gap:16px"></div>
+</main>
+
 <!-- ARMADIETTO -->
-<main class="page active" id="pageArmadietto">
+<main class="page" id="pageArmadietto">
   <h1 class="page-title">Armadietto</h1>
   <div class="search-box arm-search" id="armCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
@@ -488,22 +504,21 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- TERAPIE -->
 <main class="page" id="pageTerapie">
   <div>
+    <button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna ad Altro"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Altro</button>
     <h1 class="page-title">Terapie</h1>
-    <div class="page-sub" id="oggiSub"></div>
+    <div class="page-sub">Dosi, orari e promemoria. Le dosi di oggi le segni in Oggi.</div>
   </div>
   <div class="search-box arm-search" id="terCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
     <input type="search" id="terCerca" placeholder="Cerca nelle terapie" aria-label="Cerca nelle terapie" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaTerapie()" onkeydown="if(event.key==='Escape'){this.value='';cercaTerapie();this.blur();}"/>
   </div>
-  <div id="avvisoNotifiche" class="group" role="note" style="display:none;padding:14px 16px;font-size:15px;background:#FFF4E5">Le notifiche di Cerottino sono disattivate: i promemoria delle dosi non arriveranno. Attivale in Impostazioni › Cerottino › Notifiche.</div>
-  <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
   <div id="aderenzaWrap"></div>
   <div id="listaTerapie" style="display:flex;flex-direction:column;gap:10px"></div>
 </main>
 
 <!-- DOCUMENTI -->
 <main class="page" id="pageDocumenti">
-  <h1 class="page-title">Documenti</h1>
+  <div><button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna ad Altro"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Altro</button><h1 class="page-title">Documenti</h1></div>
   <div id="spazioAvviso" style="display:none"></div>
   <div class="search-box arm-search" id="docCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
@@ -529,27 +544,32 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- CONTATTI: scheda di emergenza, la mia farmacia, il mio medico, farmacie vicine -->
 <main class="page" id="pageContatti">
   <div>
+    <button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna ad Altro"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Altro</button>
     <h1 class="page-title">Contatti</h1>
     <div class="page-sub" id="contattiSub"></div>
   </div>
   <div id="contattiBody" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
 
+<!-- ALTRO: terapie, documenti, contatti ed emergenza, account -->
+<main class="page" id="pageAltro">
+  <h1 class="page-title">Altro</h1>
+  <div class="group" id="altroLista"></div>
+  <div class="group" id="altroAccount"></div>
+</main>
+
 <nav class="bottom-nav">
-  <button class="nav-btn active" id="navArmadietto" onclick="showPage('Armadietto')">
+  <button class="nav-btn active" id="navOggi" onclick="showPage('Oggi')">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>Oggi
+  </button>
+  <button class="nav-btn" id="navArmadietto" onclick="showPage('Armadietto')">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Armadietto
-  </button>
-  <button class="nav-btn" id="navTerapie" onclick="showPage('Terapie')">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Terapie
-  </button>
-  <button class="nav-btn" id="navDocumenti" onclick="showPage('Documenti')">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>Documenti
   </button>
   <button class="nav-btn" id="navAgenda" onclick="showPage('Agenda')" style="display:none">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Agenda
   </button>
-  <button class="nav-btn" id="navContatti" onclick="showPage('Contatti')">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>Contatti
+  <button class="nav-btn" id="navAltro" onclick="showPage('Altro')">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>Altro
   </button>
 </nav>
 
@@ -1137,6 +1157,19 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     </div>
     <div class="modal-actions">
       <button class="btn btn-plain btn-full" id="scorteSalvaBtn" onclick="salvaAggiornaScorte()">Salva</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: COSA VUOI AGGIUNGERE? -->
+<div class="modal-overlay" id="modalCosa" style="display:none" onclick="closeModalOutside(event,'modalCosa')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Cosa vuoi aggiungere?">
+    <div class="modal-head"><div class="modal-title">Cosa vuoi aggiungere?</div><button class="link-btn" onclick="closeModal('modalCosa')">Annulla</button></div>
+    <div class="cosa-griglia">
+      <button class="cosa" onclick="aggiungiCosa('farmaco')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Farmaco</button>
+      <button class="cosa" onclick="aggiungiCosa('terapia')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Terapia</button>
+      <button class="cosa" id="cosaApp" onclick="aggiungiCosa('appuntamento')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Appuntamento</button>
+      <button class="cosa" onclick="aggiungiCosa('documento')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>Documento</button>
     </div>
   </div>
 </div>
@@ -2267,6 +2300,7 @@ if (isAndroid && App) {
       .filter(m => m.style.display !== 'none' && m.id !== 'modalConsenso')
       .sort((x, y) => (Number(getComputedStyle(y).zIndex) || 0) - (Number(getComputedStyle(x).zIndex) || 0));
     if (aperte.length) { closeModal(aperte[0].id); return; }
+    if (SOTTO_ALTRO.includes(paginaCorrente)) { showPage('Altro'); return; }
     App.minimizeApp();
   });
 }
@@ -2414,7 +2448,7 @@ try { if (new URLSearchParams(location.search).get('agenda') === '1') localStora
 function mostraAgenda() {
   const b = document.getElementById('navAgenda');
   if (b) b.style.display = agendaAttiva() ? '' : 'none';
-  if (!agendaAttiva() && paginaCorrente === 'Agenda') showPage('Armadietto');
+  if (!agendaAttiva() && paginaCorrente === 'Agenda') showPage('Oggi');
 }
 function cambiaAgenda() {
   if (AGENDA_PER_TUTTI) return;
@@ -2639,9 +2673,9 @@ const PASSI_BREVI=[
   { ill:()=>`<div class="guida-ill">${ic('user')}</div>`, titolo:'Tutta la famiglia, anche a quattro zampe',
     testo:'In alto c\'è il profilo attivo: toccalo per passare a un familiare o crearne uno nuovo. Scegli Persona o Animale: per cani e gatti ci sono i farmaci veterinari, il libretto con vaccini e peso e la ricetta veterinaria.' },
   { ill:()=>`<div class="guida-ill">${ic('pill')}</div>`, titolo:'Farmaci e terapie',
-    testo:()=>`Con + aggiungi un farmaco${isNative?' inquadrando il codice sulla scatola':''} o lo cerchi nel catalogo: ti avvisiamo quando scade o sta finendo. In Terapie fissi dosi e orari${isNative?' e ricevi il promemoria':''}.` },
+    testo:()=>`Con + aggiungi un farmaco${isNative?' inquadrando il codice sulla scatola':''} o lo cerchi nel catalogo: ti avvisiamo quando scade o sta finendo. In Terapie (dentro Altro) fissi dosi e orari${isNative?' e ricevi il promemoria':''}; ogni giorno in Oggi trovi le dosi da segnare.` },
   { ill:()=>`<div class="guida-ill">${ic('steth')}</div>`, titolo:'Agenda e documenti',
-    testo:'In Agenda segni visite ed esami, con le domande per il medico. In Documenti fotografi ricette e referti. Tutto resta in archivio.' },
+    testo:'In Agenda segni visite ed esami, con le domande per il medico. In Altro trovi Documenti, dove fotografi ricette e referti, e Contatti con la scheda di emergenza.' },
   ...PASSI_GUIDA.filter(p=>p.soloWeb),
   { ill:()=>`<div class="guida-ill">${ic('check')}</div>`, titolo:'Per iniziare',
     testo:()=>`<p>Aggiungi il primo farmaco con <b>+</b> nell'Armadietto.</p><p style="font-size:14px">Famiglia, integratori, emergenza, sveglie e protezione dei dati: trovi tutto nella <button class="link-btn" style="font-size:14px;padding:0" onclick="apriGuida(false)">guida completa</button>, anche dopo in Account › Come funziona Cerottino.</p>`, html:true },
@@ -3693,7 +3727,7 @@ function startListeners() {
     aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
   if (agendaAttiva()) unsubApp = onSnapshot(appCol(),
-    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); if (isAnimale(profiloAttivo())) renderContatti(); }),
+    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); renderRiepilogoOggi(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); if (isAnimale(profiloAttivo())) renderContatti(); }),
     e => console.error('Agenda:', e));
   renderAgenda();
 }
@@ -4759,20 +4793,25 @@ function renderScorteBanner(){
 }
 
 // ---- NAV ----
-let paginaCorrente='Armadietto';
+let paginaCorrente='Oggi';
+// Quattro schede in basso: Oggi, Armadietto, Agenda, Altro. Terapie, Documenti e Contatti si aprono da Altro
+// (e la scheda Altro resta evidenziata).
+const SOTTO_ALTRO = ['Terapie', 'Documenti', 'Contatti'];
 window.showPage = name => {
   paginaCorrente=name;
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('page'+name).classList.add('active');
-  document.getElementById('nav'+name).classList.add('active');
-  document.getElementById('btnAggiungi').setAttribute('aria-label', name==='Terapie'?'Nuova terapia':name==='Documenti'?'Nuovo documento':name==='Agenda'?'Nuovo appuntamento':'Aggiungi farmaco');
+  document.getElementById('nav'+(SOTTO_ALTRO.includes(name)?'Altro':name)).classList.add('active');
+  if(name==='Altro') renderAltro();
+  if(name==='Oggi') renderRiepilogoOggi();
+  document.getElementById('btnAggiungi').setAttribute('aria-label', name==='Terapie'?'Nuova terapia':name==='Documenti'?'Nuovo documento':name==='Agenda'?'Nuovo appuntamento':name==='Oggi'?'Aggiungi':'Aggiungi farmaco');
   if(name==='Agenda') renderAgenda();
-  document.getElementById('btnAggiungi').style.visibility=name==='Contatti'?'hidden':'';
+  document.getElementById('btnAggiungi').style.visibility=name==='Contatti'||name==='Altro'?'hidden':'';
   if(name==='Contatti') renderContatti();
   window.scrollTo(0,0);
 };
-window.azionePrincipale = () => { if(paginaCorrente==='Terapie') apriNuovaTerapia(); else if(paginaCorrente==='Documenti') apriNuovoDocumento(); else if(paginaCorrente==='Agenda') apriNuovoAppuntamento(); else apriAggiungi(); };
+window.azionePrincipale = () => { if(paginaCorrente==='Oggi') { apriCosaAggiungere(); return; } if(paginaCorrente==='Terapie') apriNuovaTerapia(); else if(paginaCorrente==='Documenti') apriNuovoDocumento(); else if(paginaCorrente==='Agenda') apriNuovoAppuntamento(); else apriAggiungi(); };
 window.cercaArmadietto = () => { armQuery=document.getElementById('armCerca').value; renderArmadietto(); };
 function azzeraRicercaArmadietto(){ armQuery=''; const i=document.getElementById('armCerca'); if(i) i.value=''; }
 window.cercaNelCatalogo = () => {
@@ -5789,13 +5828,19 @@ function htmlBisogno(){
     </div>`).join('')}</div>`;
 }
 function renderOggi(){
+  renderRiepilogoOggi();
   const wrap=document.getElementById('oggiWrap');
   const sub=document.getElementById('oggiSub');
   const dosi=dosiDiOggi();
   const data=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-  if(!dosi.length){ sub.textContent=`Oggi, ${data}`; wrap.innerHTML=htmlBisogno(); return; }
+  if(!dosi.length){
+    sub.textContent=data.charAt(0).toUpperCase()+data.slice(1);
+    const vuoto=!terapie.some(t=>!t.archiviata);
+    wrap.innerHTML=(vuoto?`<div class="group"><button class="row" onclick="showPage('Terapie');apriNuovaTerapia()"><span style="color:var(--accent)">${ic('plus','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Nessuna dose da prendere oggi</span><span class="row-sub" style="display:block;white-space:normal">Aggiungi una terapia e qui trovi le dosi del giorno${isNative?', con il promemoria':''}</span></span>${CHEVRON}</button></div>`:`<div class="group"><div class="row" style="cursor:default"><span class="row-main row-sub">Nessuna dose a orario oggi.</span></div></div>`)+htmlBisogno();
+    return;
+  }
   const prese=dosi.filter(d=>d.presa).length;
-  sub.textContent=`Oggi, ${data} · ${prese} ${prese===1?'dose':'dosi'} su ${dosi.length}`;
+  sub.textContent=`${data.charAt(0).toUpperCase()+data.slice(1)} · ${prese} ${prese===1?'dose presa':'dosi prese'} su ${dosi.length}`;
   const adesso=new Date().toTimeString().slice(0,5);
   // La prossima dose da prendere: la prima non presa da adesso in poi (o l'ultima non presa se sono tutte passate).
   const prossima=dosi.find(d=>!d.presa&&d.ora>=adesso)||[...dosi].reverse().find(d=>!d.presa);
@@ -5811,6 +5856,49 @@ function renderOggi(){
     </div>`;
   }).join('')}</div>`+htmlBisogno();
 }
+
+// --- Scheda Oggi: prossimo appuntamento e cose da tenere d'occhio (F-24) ---
+function renderRiepilogoOggi(){
+  const el=document.getElementById('oggiRiepilogo'); if(!el) return;
+  const parti=[];
+  if(agendaAttiva()){
+    const prossimo=AG.dividi(appuntamenti,new Date()).prossimi[0];
+    parti.push(`<div><div class="section-title" style="margin:0 0 8px">Prossimo appuntamento</div><div class="group">${prossimo?rigaAppuntamento(prossimo,false)
+      :`<button class="row" onclick="showPage('Agenda');apriNuovoAppuntamento()"><span style="color:var(--accent)">${ic('plus','sm')}</span><span class="row-main row-title" style="color:var(--accent)">Segna una visita o un esame</span></button>`}</div></div>`);
+  }
+  const scaduti=medicinali.filter(m=>giorniAScadenza(m.scadenza)!==null&&giorniAScadenza(m.scadenza)<0).length;
+  const inScadenza=medicinali.filter(m=>{const g=giorniAScadenza(m.scadenza);return g!==null&&g>=0&&g<=30;}).length;
+  const scorte=medicinali.filter(m=>isScorteBassa(m)).length;
+  const righe=[];
+  if(scorte) righe.push(`<button class="row" onclick="apriListaSpesa()"><span style="color:var(--warn)">${ic('box','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Da comprare</span><span class="row-sub" style="display:block">${scorte} ${scorte===1?'farmaco sta finendo':'farmaci stanno finendo'} · lista per la farmacia</span></span>${CHEVRON}</button>`);
+  if(inScadenza) righe.push(`<button class="row" onclick="vaiArmadietto('warn')"><span style="color:var(--warn)">${ic('clock','sm')}</span><span class="row-main row-title">${inScadenza} ${inScadenza===1?'farmaco scade':'farmaci scadono'} entro un mese</span>${CHEVRON}</button>`);
+  if(scaduti) righe.push(`<button class="row" onclick="vaiArmadietto('exp')"><span style="color:var(--danger,#B02A20)">${ic('clock','sm')}</span><span class="row-main row-title">${scaduti} ${scaduti===1?'farmaco scaduto':'farmaci scaduti'}</span>${CHEVRON}</button>`);
+  if(righe.length) parti.push(`<div><div class="section-title" style="margin:0 0 8px">Da tenere d'occhio</div><div class="group">${righe.join('')}</div></div>`);
+  parti.push(`<div class="group"><button class="row" onclick="showPage('Terapie')"><span style="color:var(--accent)">${ic('bell','sm')}</span><span class="row-main row-title">Le tue terapie</span>${CHEVRON}</button></div>`);
+  el.innerHTML=parti.join('');
+}
+window.vaiArmadietto = f => { showPage('Armadietto'); if(armFilter!==f) setArmFilter(f); };
+
+// --- Scheda Altro ---
+function renderAltro(){
+  const riga=(icona,titolo,sub,azione)=>`<button class="row" onclick="${azione}"><span style="color:var(--accent)">${ic(icona,'sm')}</span><span class="row-main"><span class="row-title" style="display:block">${titolo}</span>${sub?`<span class="row-sub" style="display:block;white-space:normal">${sub}</span>`:''}</span>${CHEVRON}</button>`;
+  const p=profiloAttivo();
+  document.getElementById('altroLista').innerHTML=
+    riga('bell','Terapie','Dosi, orari, al bisogno, storico per il medico',"showPage('Terapie')")+
+    riga('doc','Documenti','Ricette, referti, certificati',"showPage('Documenti')")+
+    riga('sos',isAnimale(p)?'Contatti e libretto':'Contatti ed emergenza',isAnimale(p)?'Veterinario, farmacia, libretto, farmacie di turno':'Farmacia, medico, scheda di emergenza, farmacie di turno',"showPage('Contatti')");
+  document.getElementById('altroAccount').innerHTML=riga('user','Account e impostazioni','Famiglia, notifiche, dati e privacy, guida',"openModal('modalImpostazioni')");
+}
+
+// --- "Cosa vuoi aggiungere?" dalla scheda Oggi ---
+window.apriCosaAggiungere = () => { document.getElementById('cosaApp').style.display = agendaAttiva() ? '' : 'none'; openModal('modalCosa'); };
+window.aggiungiCosa = cosa => {
+  closeModal('modalCosa');
+  if(cosa==='farmaco'){ showPage('Armadietto'); apriAggiungi(); }
+  else if(cosa==='terapia'){ showPage('Terapie'); apriNuovaTerapia(); }
+  else if(cosa==='appuntamento'){ showPage('Agenda'); apriNuovoAppuntamento(); }
+  else if(cosa==='documento'){ showPage('Documenti'); apriNuovoDocumento(); }
+};
 
 // --- "Prendo ora" per un farmaco al bisogno ---
 let bisognoForm=null;
