@@ -191,9 +191,9 @@ scenario('accesso-account [ACC-03] [ACC-04] [ACC-06] [ACC-07] [ACC-08] [ACC-11] 
     // Firebase si accorge della finestra chiusa solo dopo qualche secondo (controlla ogni 2 s, poi aspetta fino a 8 s).
     await G.waitForFunction(() => !document.getElementById('btnLogin').disabled, null, { timeout: 15000 }).catch(() => {});
     const m = (await testo(G, '#msg')) + ' ' + (await testo(G, '#err'));
-    const dis = await E(G, () => document.getElementById('btnLogin').disabled);
+    const dis = await E(G, () => document.getElementById('btnLogin')?.disabled ?? 'manca il pulsante');
     const apple = await vis(G, '#btnApple');
-    ok('ACC-03', !!pop && !dis, `finestra Google ${pop ? 'aperta e chiusa' : 'non aperta'}; messaggio "${m.trim()}"; pulsante di nuovo usabile: ${!dis}`);
+    ok('ACC-03', !!pop && dis === false, `finestra Google ${pop ? 'aperta e chiusa' : 'non aperta'}; messaggio "${m.trim()}"; pulsante di nuovo usabile: ${dis === false ? true : dis}; pagina ${G.url()}`);
     ok('ACC-19', apple, `sul web c'è il pulsante "Accedi con Apple": ${apple} (l'accesso Apple vero non si prova sugli emulatori; confermato da Fabrizio il 17/12)`);
     await G.context().close();
   });
