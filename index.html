@@ -1187,6 +1187,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: SCEGLI L'IMPEGNATIVA DA COLLEGARE (F-20) -->
+<div class="modal-overlay" id="modalScegliImp" style="display:none" onclick="closeModalOutside(event,'modalScegliImp')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Collega l'impegnativa">
+    <div class="modal-head"><div class="modal-title">Collega l'impegnativa</div><button class="link-btn" onclick="closeModal('modalScegliImp')">Annulla</button></div>
+    <input type="hidden" id="scegliImpApp"/>
+    <div class="group" id="scegliImpLista"></div>
+  </div>
+</div>
+
 <!-- MODAL: FARMACIE DI TURNO (F-23) -->
 <div class="modal-overlay" id="modalTurni" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalTurni')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Farmacie di turno">
@@ -1235,6 +1244,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="field"><label for="docTipo">Tipo</label><select id="docTipo" onchange="aggiornaCampoNre()"></select></div>
       <div class="field" id="docNreWrap"><label for="docNre">Codice NRE della ricetta elettronica</label><div style="display:flex;gap:8px"><input type="text" id="docNre" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facoltativo, es. 1200A1234567890" style="flex:1;min-width:0"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="scansionaNre()" aria-label="Scansiona il codice NRE"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scansiona</button></div></div>
+      <div class="field" id="docPrioritaWrap" style="display:none"><label for="docPriorita">Priorità</label><select id="docPriorita" onchange="aggiornaNotaPriorita()"><option value="">Non indicata</option></select>
+        <p class="note-text" id="docPrioritaNota" style="margin:6px 0 0"></p></div>
       <div class="form-row" id="docRevWrap" style="display:none">
         <div class="field"><label for="docRevNumero">Numero ricetta (REV)</label><input type="text" id="docRevNumero" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Facoltativo"/></div>
         <div class="field" style="max-width:120px"><label for="docRevPin">PIN</label><input type="text" id="docRevPin" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false"/></div>
@@ -2158,7 +2169,7 @@ window.riprendiCifratura = async () => {
 };
 
 import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
-import { TIPI_DOC, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
+import { TIPI_DOC, tipiDocPer, PRIORITA, prioritaDi, daPrenotare, promemoriaImpegnativa, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
   GoogleAuthProvider, OAuthProvider, EmailAuthProvider, updatePassword, verifyBeforeUpdateEmail, sendPasswordResetEmail,
@@ -2439,6 +2450,7 @@ let documenti = [];
 let docFiltro = 'tutti', docQuery = '';
 // Agenda (F-12): appuntamenti del profilo aperto.
 let appuntamenti = [], appuntamentiDi = null, unsubApp = null;
+let documentiDi = null;
 let terQuery = '';
 
 // ---- PATH HELPER ----
@@ -2514,6 +2526,11 @@ function provaAprireDaNotifica() {
     const id = daAprire.farmaco; daAprire = null;
     closeModal('modalAppDettaglio');
     showPage('Armadietto'); apriDettaglio(id);
+  } else if (daAprire.documento) {
+    if (documentiDi !== qui) return;
+    if (!documenti.some(d => d.id === daAprire.documento)) { daAprire = null; return; }
+    const id = daAprire.documento; daAprire = null;
+    showPage('Documenti'); apriDocumento(id);
   } else daAprire = null;
 }
 // Dopo il resto del modulo (paginaCorrente e showPage devono esistere già).
@@ -2639,7 +2656,7 @@ const PASSI_GUIDA=[
       <div class="step"><span class="step-num">3</span><span><b>A scalare</b>: fasi con dosi diverse, per esempio 2 compresse per 5 giorni e poi 1. La data di fine si calcola da sola</span></div>
     </div>`, html:true },
   { ill:()=>`<div class="guida-ill">${ic('doc')}</div>`, titolo:'Documenti e archivio',
-    testo:'Fotografa ricette, referti e certificati, o allega un PDF. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
+    testo:'Fotografa ricette, impegnative, referti e certificati, o allega un PDF. Quando prendi l\'appuntamento per un\'impegnativa, tocca "Ho preso l\'appuntamento": la trovi dentro la visita e, se sta per scadere senza appuntamento, te lo ricordiamo. Le terapie finite e i documenti scaduti passano nell\'archivio con date e dosi: niente va perso. Ogni sezione ha la sua ricerca.' },
   { ill:()=>`<div class="guida-ill">${ic('steth')}</div>`, titolo:'Agenda',
     testo:()=>`<p>Nella scheda Agenda segni visite, esami e vaccini: data, ora, luogo, cosa portare e se serve il digiuno. Ti ricordiamo l'appuntamento il giorno prima e 2 ore prima${isNative?', e la sera ti chiediamo "Com\'è andata?"':''}.</p>
     <div class="guida-steps">
@@ -3741,7 +3758,7 @@ function startListeners() {
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
     aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
-    aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
+    aperti(lista => { documenti = lista; documentiDi = proprietario()+'/'+currentProfiloId; renderDocumenti(); renderRiepilogoOggi(); provaAprireDaNotifica(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
   if (agendaAttiva()) unsubApp = onSnapshot(appCol(),
     aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); renderRiepilogoOggi(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); if (isAnimale(profiloAttivo())) renderContatti(); }),
@@ -3754,7 +3771,7 @@ function stopListeners() {
   if (unsubTer) { unsubTer(); unsubTer = null; }
   if (unsubDoc) { unsubDoc(); unsubDoc = null; }
   if (unsubApp) { unsubApp(); unsubApp = null; }
-  documenti = [];
+  documenti = []; documentiDi = null;
   appuntamenti = []; appuntamentiDi = null;
 }
 
@@ -3785,7 +3802,8 @@ if (isNative) document.addEventListener('visibilitychange', () => { if (document
 // non mostrano il nome del farmaco né del familiare. Chi vuole i dettagli li attiva in Account
 // (impostazione di questo dispositivo).
 const NOTIF_ANONIME = { titolo: 'Cerottino', dose: 'È ora della tua terapia. Apri l\'app per i dettagli.',
-  ricetta: 'Una scorta sta per finire. Apri l\'app per i dettagli.' };
+  ricetta: 'Una scorta sta per finire. Apri l\'app per i dettagli.',
+  impegnativa: 'Un\'impegnativa sta per scadere. Apri l\'app per i dettagli.' };
 function notificheDettagliate() { return localStorage.getItem('farm_notif_dettagli') === '1'; }
 window.setNotificheDettagliate = on => {
   if (on) localStorage.setItem('farm_notif_dettagli', '1'); else localStorage.removeItem('farm_notif_dettagli');
@@ -3836,7 +3854,7 @@ async function preparaAzioniNotifiche() {
     await LocalNotifications.addListener('localNotificationActionPerformed', e => {
       // "Com'è andata?" (agenda): il tocco apre l'appuntamento.
       const exN = e?.notification?.extra || {};
-      if ((exN.appuntamento || exN.farmaco) && e?.actionId !== 'presa' && e?.actionId !== 'rimanda') { apriDaNotifica(exN); return; }
+      if ((exN.appuntamento || exN.farmaco || exN.documento) && e?.actionId !== 'presa' && e?.actionId !== 'rimanda') { apriDaNotifica(exN); return; }
       if (e?.actionId !== 'presa' && e?.actionId !== 'rimanda') return;
       // All'avvio a freddo l'accesso può non essere ancora pronto: l'azione aspetta avviaApp.
       if (uid && unsubProfili) azioneNotifica(e); else azioniInAttesa.push(e);
@@ -4106,6 +4124,7 @@ function riprogrammaNotificheNative() {
       const ricette = [];
       const promApp = [];   // agenda (F-12): giorno prima e 2 ore prima
       const promEsito = []; // agenda: "com'è andata?" la sera della visita
+      const promImp = [];   // impegnative da prenotare che stanno per scadere (F-20)
       const voci = [];   // terapie di tutti i profili, per i promemoria delle app
       const adesso = new Date();
       const dettagli = notificheDettagliate();
@@ -4159,6 +4178,20 @@ function riprogrammaNotificheNative() {
               promEsito.push({ ...AG.testoEsito(a, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: q, allowWhileIdle: true },
                 extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid, esito: true } });
             }
+            const docs = documentiDi === chiave ? documenti
+              : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'documenti')));
+            for (const d of docs) {
+              if (d.tipo !== 'impegnativa') continue;
+              const collegato = d.appuntamentoId && apps.some(a => a.id === d.appuntamentoId);
+              for (const q of promemoriaImpegnativa({ ...d, appuntamentoId: collegato ? d.appuntamentoId : null }, adesso)) {
+                if (q - adesso > 60 * 86400000) continue;
+                const fra = Math.round((new Date(d.validoFino + 'T00:00') - new Date(q.getFullYear(), q.getMonth(), q.getDate())) / 86400000);
+                promImp.push({ ...(dettagli ? { title: `Prenota: ${d.titolo || 'impegnativa'}` + (molti ? ` · ${p.nome}` : ''),
+                    body: `L'impegnativa scade ${fra <= 1 ? 'domani' : `tra ${fra} giorni`} e non hai ancora un appuntamento.` }
+                  : { title: 'Promemoria impegnativa', body: NOTIF_ANONIME.impegnativa }),
+                  schedule: { at: q, allowWhileIdle: true }, extra: { documento: d.id, profilo: p.id, owner: p._owner || uid, u: uid } });
+              }
+            }
           } catch (e) { console.error('Promemoria agenda:', e); }
         }
         terP.forEach(t => {
@@ -4208,7 +4241,9 @@ function riprogrammaNotificheNative() {
         schedule: { at: new Date(+app[11].schedule.at + 60 * 1000), allowWhileIdle: true } });
       // e i 4 "com'è andata?" più vicini (id 1120-1123).
       const esiti = promEsito.sort((x, y) => x.schedule.at - y.schedule.at).slice(0, 4).map((n, i) => ({ ...n, id: 1120 + i }));
-      const posti = 64 - ric.length - app.length - esiti.length - rimandiInAttesa - 2;
+      // e i 4 promemoria delle impegnative più vicini (id 1130-1133).
+      const imp = promImp.sort((x, y) => x.schedule.at - y.schedule.at).slice(0, 4).map((n, i) => ({ ...n, id: 1130 + i }));
+      const posti = 64 - ric.length - app.length - esiti.length - imp.length - rimandiInAttesa - 2;
       const dosi = calc.prossimeDosi(voci, adesso, { giorni: 14, max: 400 });
       aggiornaWidget(voci, dosi, adesso, dettagli);
       const dosiNotifiche = [];
@@ -4239,7 +4274,7 @@ function riprogrammaNotificheNative() {
         dosiNotifiche.push({ id: 999, title: 'Cerottino', body: 'Apri Cerottino per continuare a ricevere i promemoria delle dosi.',
           schedule: { at: new Date(+ultima.schedule.at + 60 * 1000), allowWhileIdle: true } });
       }
-      let tutte = [...dosiNotifiche, ...ric, ...app, ...esiti];
+      let tutte = [...dosiNotifiche, ...ric, ...app, ...esiti, ...imp];
       if (isAndroid && tutte.length) {
         await preparaCanaleAndroid();
         await chiediSveglieUnaVolta();
@@ -4372,6 +4407,7 @@ function renderAppDettaglio() {
   document.getElementById('appDetBody').innerHTML =
     `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main" style="flex:0 0 auto;margin-right:12px">${k}</span><span class="row-value" style="flex:1;min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere">${esc(v)}</span></div>`).join('')}</div>`
     + (porta.length ? `<div><div class="section-title" style="margin:0 0 8px">Da portare</div><div class="scelte">${porta.map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join('')}</div></div>` : '')
+    + sezioneImpegnativa(a, ro, passato)
     + (AG.trattamento(a) ? '' : `<div><div class="section-title" style="margin:0 0 8px">Domande per il ${nomeMedico()}</div>`
     + (domande.length ? `<div class="group">${domande.map(q => `<div class="domanda${q.fatta ? ' fatta' : ''}">
         <button class="spunta" ${ro ? 'disabled' : ''} aria-label="${q.fatta ? 'Segna come da fare' : 'Segna come fatta'}" onclick="spuntaDomanda(${jsArg(a.id)},${jsArg(q.id)})">${q.fatta ? ic('check', 'xs') : ''}</button>
@@ -4392,10 +4428,63 @@ function renderAppDettaglio() {
     + `<button class="btn btn-soft btn-full" onclick="apriModificaAppuntamento(${jsArg(a.id)})">Modifica</button>`
     + `<button class="btn btn-danger-soft btn-full" onclick="eliminaAppuntamento(${jsArg(a.id)})">Elimina appuntamento</button>`;
 }
+// Impegnativa collegata (F-20): la ricetta del medico per la visita o l'esame. Solo per le persone.
+function impegnativeDi(a) { return documenti.filter(d => d.tipo === 'impegnativa' && d.appuntamentoId === a.id); }
+// Da prenotare: senza appuntamento, o con un appuntamento che non c'è più.
+function impegnativaLibera(d) {
+  const collegato = d.appuntamentoId && appuntamenti.some(a => a.id === d.appuntamentoId);
+  return daPrenotare({ ...d, appuntamentoId: collegato ? d.appuntamentoId : null }, oggiLocale());
+}
+function sezioneImpegnativa(a, ro, passato) {
+  if (AG.trattamento(a) || isAnimale(profiloAttivo())) return '';
+  const imp = impegnativeDi(a);
+  if (imp.length) return `<div><div class="section-title" style="margin:0 0 8px">Impegnativa</div><span class="link-chips" style="justify-content:flex-start">${imp.map(d => `<button class="link-chip" onclick="apriDocumento(${jsArg(d.id)})">${esc(d.titolo || 'Impegnativa')}${d.priorita ? ' · ' + esc(d.priorita) : ''}</button>`).join('')}</span></div>`;
+  if (ro || passato) return '';
+  return `<div><button class="btn btn-soft btn-sm" onclick="collegaImpegnativa(${jsArg(a.id)})">${ic('doc', 'sm')}Collega l'impegnativa</button></div>`;
+}
+window.collegaImpegnativa = appId => {
+  const a = appuntamenti.find(x => x.id === appId); if (!a) return;
+  const libere = documenti.filter(impegnativaLibera);
+  if (!libere.length) { nuovaImpegnativaPer(appId); return; }
+  document.getElementById('scegliImpLista').innerHTML = libere.map(d => `<button class="row" onclick="scegliImpegnativa(${jsArg(appId)},${jsArg(d.id)})">
+      <span style="color:var(--accent)">${ic('doc', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">${esc(d.titolo || 'Impegnativa')}</span>
+      <span class="row-sub">${esc([fmtGiorno(d.data), d.priorita ? 'priorità ' + d.priorita : '', d.validoFino ? 'scade il ' + fmtGiorno(d.validoFino) : ''].filter(Boolean).join(' · '))}</span></span></button>`).join('')
+    + `<button class="row" onclick="nuovaImpegnativaPer(${jsArg(appId)})"><span style="color:var(--accent)">${ic('plus', 'sm')}</span><span class="row-main row-title" style="color:var(--accent)">Aggiungi una nuova impegnativa</span></button>`;
+  document.getElementById('scegliImpApp').value = appId;
+  closeModal('modalAppDettaglio');
+  openModal('modalScegliImp');
+};
+window.scegliImpegnativa = async (appId, docId) => {
+  closeModal('modalScegliImp');
+  try { await updateDoc(doc(docCol(), docId), { appuntamentoId: appId, updatedAt: Date.now() }); showToast('Impegnativa collegata'); }
+  catch (e) { console.error(e); showToast('Non salvato: ' + motivoErrore(e)); }
+  apriAppuntamento(appId);
+};
+window.nuovaImpegnativaPer = appId => {
+  const a = appuntamenti.find(x => x.id === appId); if (!a) return;
+  closeModal('modalScegliImp'); closeModal('modalAppDettaglio');
+  compilaModuloDoc(null);
+  docForm.appuntamentoId = appId;
+  document.getElementById('docTipo').value = 'impegnativa';
+  aggiornaCampoNre();
+  document.getElementById('docTitolo').value = a.titolo || AG.nomeTipo(a.tipo);
+  openModal('modalDoc');
+};
+// "Ho preso l'appuntamento" dall'impegnativa: nuovo appuntamento già compilato, poi si collegano.
+let impegnativaPerApp = null;
+window.appuntamentoDaImpegnativa = docId => {
+  const d = documenti.find(x => x.id === docId); if (!d) return;
+  closeModal('modalDocDettaglio');
+  showPage('Agenda');
+  const titolo = d.titolo && d.titolo !== 'Impegnativa' ? d.titolo : '';
+  apriNuovoAppuntamento({ tipo: /visita|consulto|controllo/i.test(titolo) || !titolo ? 'visita' : 'esame', titolo });
+  appForm.portare.add('Impegnativa'); renderPortareForm();
+  impegnativaPerApp = docId;
+};
 // Dopo la visita: com'è andata, i referti (documenti collegati) e una nuova terapia.
 let esitoInModifica = null;
 function sezioneEsito(a, ro) {
-  const referti = documenti.filter(d => d.appuntamentoId === a.id);
+  const referti = documenti.filter(d => d.appuntamentoId === a.id && d.tipo !== 'impegnativa');
   const modifica = !ro && (esitoInModifica === a.id || !a.esito);
   return `<div><div class="section-title" style="margin:0 0 8px">Com'è andata?</div>`
     + (modifica
@@ -4617,6 +4706,7 @@ window.riportaDomande = () => {
 };
 window.apriNuovoAppuntamento = (preset) => {
   if (soloLettura()) { showToast('Questo profilo è solo da vedere'); return; }
+  impegnativaPerApp = null;
   compilaModuloApp(null, preset || {}); openModal('modalApp');
   setTimeout(() => document.getElementById('appTitolo').focus(), 300);
 };
@@ -4640,7 +4730,13 @@ window.salvaAppuntamento = async () => {
   salvataggioApp = true; const btn = document.getElementById('appSalva'); btn.disabled = true;
   try {
     const nuovo = !appForm.id;
+    const impId = nuovo ? impegnativaPerApp : null;
     const id = await scriviAppuntamento(appForm.id, dati, appForm.createdAt, appForm.base);
+    if (impId && documenti.some(d => d.id === impId)) {
+      impegnativaPerApp = null;
+      try { await updateDoc(doc(docCol(), impId), { appuntamentoId: id, updatedAt: Date.now() }); }
+      catch (e) { console.error('Impegnativa non collegata:', e); showToast('Appuntamento salvato, ma l\'impegnativa non è collegata. Collegala dall\'appuntamento.'); }
+    }
     closeModal('modalApp');
     showToast(nuovo ? 'Appuntamento salvato' : 'Appuntamento aggiornato');
     if (nuovo && isNative) requestNotifPerm();
@@ -4705,12 +4801,14 @@ function applicaAppuntamento(r) {
 }
 function applicaDocumento(r) {
   const vuoto = !document.getElementById('docTitolo').value;
-  if (vuoto && r.tipo && r.tipo !== 'altro') { document.getElementById('docTipo').value = r.tipo; aggiornaCampoNre(); }
+  if (vuoto && r.tipo && r.tipo !== 'altro' && document.querySelector(`#docTipo option[value="${r.tipo}"]`)) { document.getElementById('docTipo').value = r.tipo; aggiornaCampoNre(); }
   // La data di un documento nuovo parte da oggi: quella letta la sostituisce.
   if (r.data && document.getElementById('docData').value === oggiLocale()) document.getElementById('docData').value = '';
   // Ricetta veterinaria (REV): numero e PIN solo nei profili animali, dove ci sono i campi.
   const rev = r.rev && isAnimale(profiloAttivo()) ? [['docRevNumero', r.rev.numero], ['docRevPin', r.rev.pin]] : [];
-  return compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre], ['docValido', r.validoFino], ...rev]);
+  const n = compilaCampi([['docTitolo', r.titolo], ['docData', r.data], ['docMedico', r.medico], ['docNre', r.nre], ['docPriorita', r.priorita], ['docValido', r.validoFino], ...rev]);
+  aggiornaNotaPriorita();
+  return n;
 }
 function esitoLettura(n, r, fonte = 'testo') {
   const trovato = r && ['titolo', 'data', 'ora', 'luogo', 'medico', 'nre', 'rev'].some(k => r[k]);
@@ -5263,12 +5361,14 @@ function renderDocDettaglio(){
   const righe=[['Data',`<span class="row-value">${esc(fmtGiorno(d.data)||'—')}</span>`]];
   if(d.medico) righe.push(['Medico',`<span class="row-value" style="text-align:right">${esc(d.medico)}</span>`]);
   if(d.tipo==='ricetta'&&d.rev?.numero) righe.push(['Ricetta veterinaria',`<span class="row-value" style="font-variant-numeric:tabular-nums;user-select:all;text-align:right">N. ${esc(d.rev.numero)}<br>PIN ${esc(d.rev.pin)}</span>`]);
-  if(d.tipo==='ricetta'&&d.nre) righe.push(['Codice NRE',`<span class="row-value" style="font-variant-numeric:tabular-nums;user-select:all">${esc(d.nre)}</span>`]);
+  if((d.tipo==='ricetta'||d.tipo==='impegnativa')&&d.nre) righe.push(['Codice NRE',`<span class="row-value" style="font-variant-numeric:tabular-nums;user-select:all">${esc(d.nre)}</span>`]);
+  const pr=d.tipo==='impegnativa'?prioritaDi(d.priorita):null;
+  if(pr) righe.push(['Priorità',`<span class="row-value" style="text-align:right">${esc(pr.nome)}<br><span style="font-size:13px">${esc(pr.entro)}</span></span>`]);
   if(d.validoFino) righe.push(['Valido fino al',`${pillValidita(d)} <span class="row-value">${esc(fmtGiorno(d.validoFino))}</span>`]);
   if(meds.length) righe.push(['Farmaci',`<span class="link-chips">${meds.map(m=>`<button class="link-chip" onclick="apriMedDaDocumento(${jsArg(m.id)})">${esc(m.nome)}</button>`).join('')}</span>`]);
   if(ters.length) righe.push(['Terapie',`<span class="row-value" style="text-align:right">${ters.map(t=>esc(t.nome)).join(', ')}</span>`]);
   const visita=agendaAttiva()&&d.appuntamentoId?appuntamenti.find(a=>a.id===d.appuntamentoId):null;
-  if(visita) righe.push(['Visita',`<span class="link-chips"><button class="link-chip" onclick="apriAppuntamento(${jsArg(visita.id)})">${esc(visita.titolo||AG.nomeTipo(visita.tipo))}</button></span>`]);
+  if(visita) righe.push([d.tipo==='impegnativa'?'Appuntamento':'Visita',`<span class="link-chips"><button class="link-chip" onclick="apriAppuntamento(${jsArg(visita.id)})">${esc(visita.titolo||AG.nomeTipo(visita.tipo))}</button></span>`]);
   const allegati=d.allegati||[];
   const body=document.getElementById('docDetBody');
   body.innerHTML=
@@ -5278,6 +5378,7 @@ function renderDocDettaglio(){
   caricaMiniature(body, allegati);
   document.getElementById('docDetActions').innerHTML=
     (d.tipo==='ricetta'&&!scaduto?`<button class="btn btn-primary btn-full" onclick="inviaRicetta(${jsArg(d.id)})">${ic('shop','sm')}Invia alla farmacia</button>`:'')+
+    (agendaAttiva()&&!soloLettura()&&daPrenotare(d,oggiD)?`<button class="btn btn-primary btn-full" onclick="appuntamentoDaImpegnativa(${jsArg(d.id)})">${ic('clock','sm')}Ho preso l'appuntamento</button>`:'')+
     `<button class="btn btn-soft btn-full" onclick="apriModificaDocumento(${jsArg(d.id)})">Modifica</button>`+
     (d.archiviato===true
       ?`<button class="btn btn-plain btn-full" onclick="archiviaDocumento(${jsArg(d.id)},false)">${scaduto?'Togli dall\'archivio':'Riporta tra i documenti'}</button>`
@@ -5295,14 +5396,16 @@ function compilaModuloDoc(d){
   docForm={ id:d?.id||null, allegati:(d?.allegati||[]).map(a=>({...a})), rimossi:[],
     medicinaliIds:new Set(d?.medicinaliIds||[]), terapieIds:new Set(d?.terapieIds||[]), appuntamentoId:d?.appuntamentoId||null, salvataggio:false };
   document.getElementById('docFormTitolo').textContent=d?.id?'Modifica documento':'Nuovo documento';
-  document.getElementById('docTipo').innerHTML=TIPI_DOC.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join('');
+  document.getElementById('docTipo').innerHTML=tipiDocPer(isAnimale(profiloAttivo())&&d?.tipo!=='impegnativa').map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join('');
+  document.getElementById('docPriorita').innerHTML='<option value="">Non indicata</option>'+PRIORITA.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+  document.getElementById('docPriorita').value=d?.priorita||'';
   document.getElementById('docTipo').value=d?.tipo||'ricetta';
   document.getElementById('docTitolo').value=d?.titolo||'';
   document.getElementById('docData').value=d?.data||oggiLocale();
   document.getElementById('docValido').value=d?.validoFino||'';
   document.getElementById('docMedico').value=d?.medico||'';
   document.getElementById('docNote').value=d?.note||'';
-  document.getElementById('docNre').value=d?.nre||(d?.tipo==='ricetta'?C.trovaNre(d?.note):'');
+  document.getElementById('docNre').value=d?.nre||(d?.tipo==='ricetta'||d?.tipo==='impegnativa'?C.trovaNre(d?.note):'');
   document.getElementById('docRevNumero').value=d?.rev?.numero||'';
   document.getElementById('docRevPin').value=d?.rev?.pin||'';
   aggiornaCampoNre();
@@ -5402,8 +5505,10 @@ window.salvaDocumento=async()=>{
     allegati:docForm.allegati,
   };
   const nreScritto=document.getElementById('docNre').value.trim();
-  dati.nre=dati.tipo==='ricetta'?C.normalizzaNre(nreScritto):'';
-  if(dati.tipo==='ricetta'&&nreScritto&&!dati.nre&&!isAnimale(profiloAttivo())){ showToast('Il codice NRE ha 15 caratteri, es. 1200A1234567890'); shake(document.getElementById('docNre')); return; }
+  const conNre=dati.tipo==='ricetta'||dati.tipo==='impegnativa';
+  dati.nre=conNre?C.normalizzaNre(nreScritto):'';
+  dati.priorita=dati.tipo==='impegnativa'?document.getElementById('docPriorita').value:'';
+  if(conNre&&nreScritto&&!dati.nre&&!isAnimale(profiloAttivo())){ showToast('Il codice NRE ha 15 caratteri, es. 1200A1234567890'); shake(document.getElementById('docNre')); return; }
   if(isAnimale(profiloAttivo())){
     dati.nre='';
     const rev=dati.tipo==='ricetta'?C.normalizzaRev(document.getElementById('docRevNumero').value,document.getElementById('docRevPin').value):null;
@@ -5893,6 +5998,11 @@ function renderRiepilogoOggi(){
   if(scorte) righe.push(`<button class="row" onclick="apriListaSpesa()"><span style="color:var(--warn)">${ic('box','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Da comprare</span><span class="row-sub" style="display:block">${scorte} ${scorte===1?'farmaco sta finendo':'farmaci stanno finendo'} · lista per la farmacia</span></span>${CHEVRON}</button>`);
   if(inScadenza) righe.push(`<button class="row" onclick="vaiArmadietto('warn')"><span style="color:var(--warn)">${ic('clock','sm')}</span><span class="row-main row-title">${inScadenza} ${inScadenza===1?'farmaco scade':'farmaci scadono'} entro un mese</span>${CHEVRON}</button>`);
   if(scaduti) righe.push(`<button class="row" onclick="vaiArmadietto('exp')"><span style="color:var(--danger,#B02A20)">${ic('clock','sm')}</span><span class="row-main row-title">${scaduti} ${scaduti===1?'farmaco scaduto':'farmaci scaduti'}</span>${CHEVRON}</button>`);
+  const imp=agendaAttiva()?documenti.filter(impegnativaLibera).sort((a,b)=>(a.validoFino||'9999').localeCompare(b.validoFino||'9999')):[];
+  if(imp.length){
+    const prima=imp.find(d=>d.validoFino);
+    righe.push(`<button class="row" onclick="${imp.length===1?`apriDocumento(${jsArg(imp[0].id)})`:`showPage('Documenti')`}"><span style="color:var(--accent)">${ic('doc','sm')}</span><span class="row-main"><span class="row-title" style="display:block">${imp.length===1?'Impegnativa da prenotare':`${imp.length} impegnative da prenotare`}</span><span class="row-sub">${esc(imp.length===1?(imp[0].titolo||'')+(prima?' · scade il '+fmtGiorno(prima.validoFino):''):(prima?'La prima scade il '+fmtGiorno(prima.validoFino):'Prendi l\'appuntamento al CUP'))}</span></span>${CHEVRON}</button>`);
+  }
   if(righe.length) parti.push(`<div><div class="section-title" style="margin:0 0 8px">Da tenere d'occhio</div><div class="group">${righe.join('')}</div></div>`);
   parti.push(`<div class="group"><button class="row" onclick="showPage('Terapie')"><span style="color:var(--accent)">${ic('bell','sm')}</span><span class="row-main row-title">Le tue terapie</span>${CHEVRON}</button></div>`);
   el.innerHTML=parti.join('');
@@ -5905,7 +6015,7 @@ function renderAltro(){
   const p=profiloAttivo();
   document.getElementById('altroLista').innerHTML=
     riga('bell','Terapie','Dosi, orari, al bisogno, storico per il medico',"showPage('Terapie')")+
-    riga('doc','Documenti','Ricette, referti, certificati',"showPage('Documenti')")+
+    riga('doc','Documenti','Ricette, impegnative, referti, certificati',"showPage('Documenti')")+
     riga('sos',isAnimale(p)?'Contatti e libretto':'Contatti ed emergenza',isAnimale(p)?'Veterinario, farmacia, libretto, farmacie di turno':'Farmacia, medico, scheda di emergenza, farmacie di turno',"showPage('Contatti')");
   document.getElementById('altroAccount').innerHTML=riga('user','Account e impostazioni','Famiglia, notifiche, dati e privacy, guida',"openModal('modalImpostazioni')");
 }
@@ -7505,10 +7615,18 @@ window.scansionaNre = async () => {
   if (r.nre) { document.getElementById('docNre').value = r.nre; showToast('Codice NRE letto'); }
 };
 // Per gli animali la ricetta è la REV (numero + PIN) invece dell'NRE (F-18).
+window.aggiornaNotaPriorita = () => {
+  const p = prioritaDi(document.getElementById('docPriorita')?.value);
+  const n = document.getElementById('docPrioritaNota');
+  if (n) n.textContent = p ? `La prestazione andrebbe fatta ${p.entro} dalla prescrizione.` : 'È la lettera U, B, D o P scritta sulla ricetta.';
+};
 window.aggiornaCampoNre = () => {
-  const ricetta = document.getElementById('docTipo').value === 'ricetta', animale = isAnimale(profiloAttivo());
+  const tipo = document.getElementById('docTipo').value, ricetta = tipo === 'ricetta', animale = isAnimale(profiloAttivo());
   const w = document.getElementById('docNreWrap');
-  if (w) w.style.display = ricetta && !animale ? '' : 'none';
+  if (w) w.style.display = (ricetta || tipo === 'impegnativa') && !animale ? '' : 'none';
+  const pw = document.getElementById('docPrioritaWrap');
+  if (pw) pw.style.display = tipo === 'impegnativa' ? '' : 'none';
+  aggiornaNotaPriorita();
   const r = document.getElementById('docRevWrap');
   if (r) r.style.display = ricetta && animale ? '' : 'none';
 };

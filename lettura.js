@@ -211,7 +211,13 @@ export function leggiDocumento(testo, oggi = new Date()) {
   if (!t) return null;
   const nre = ((t.match(NRE_RE) || [])[1] || '').replace(/\s/g, '');
   let tipo = 'altro';
+  // Impegnativa (F-20): prescrizione di visite o esami, con prestazioni, quesito diagnostico e priorità U/B/D/P.
+  // Ha anche lei l'NRE: la si distingue dalla ricetta dei farmaci perché non ci sono AIC, confezioni o posologia.
+  const prior = t.match(/\bpriorit[àa](?:\s+(?:della\s+)?(?:prescrizione|prestazione))?\s*:?\s*\(?([UBDP])\b/i);
+  const segniImp = /impegnativa|quesito diagnostico|prestazion[ei]\s+(?:richiest|specialistic|ambulatorial)|visita\s+specialistica/i.test(t) || prior;
+  const segniFarmaco = /\bAIC\b|confezion[ei]|posologia|\bfarmac[oi]\s*:/i.test(t);
   if (/piano terapeutico/i.test(t)) tipo = 'piano';
+  else if (segniImp && !segniFarmaco) tipo = 'impegnativa';
   else if (nre || /ricetta (?:elettronica|dematerializzata)|promemoria per l'assistito|servizio sanitario nazionale.*prescrizione/i.test(t)) tipo = 'ricetta';
   else if (/certificat\w*|vaccinazion\w*|green pass/i.test(t)) tipo = 'certificato';
   else if (/refert\w*|esito|risultat\w*|conclusion\w*|laboratorio|diagnosi/i.test(t) || LAB_RE.test(t) || (prestazione(t)?.tipo === 'esame')) tipo = 'referto';
@@ -223,6 +229,8 @@ export function leggiDocumento(testo, oggi = new Date()) {
   const data = (daEtichetta && daEtichetta <= oggiIso ? daEtichetta : '') || date.find(d => d <= oggiIso) || '';
   let titolo = '';
   if (tipo === 'referto') titolo = (etichettato(t) ? maiuscola(taglia(etichettato(t), 80).toLowerCase()) : '') || prestazione(t)?.titolo || (LAB_RE.test(t) ? 'Esami del sangue' : 'Referto');
+  else if (tipo === 'impegnativa') titolo = (etichettato(t) ? maiuscola(taglia(etichettato(t), 80).toLowerCase()) : '') || specialista(t)?.titolo || prestazione(t)?.titolo || 'Impegnativa';
+  if (tipo === 'impegnativa') titolo = titolo.replace(/(?:\s+[\d.]{2,})+$/, '') || 'Impegnativa';   // senza il codice della prestazione
   else if (tipo === 'ricetta') titolo = 'Ricetta';
   else if (tipo === 'piano') titolo = 'Piano terapeutico';
   else if (tipo === 'certificato') titolo = /vaccin/i.test(t) ? 'Certificato di vaccinazione' : 'Certificato';
@@ -231,7 +239,7 @@ export function leggiDocumento(testo, oggi = new Date()) {
   const fino = t.match(/\b(?:valid[oaie]\s+fino\s+al?|validit[àa](?:\s+fino\s+al?)?|scadenza(?:\s+(?:ricetta|prescrizione))?|scade\s+il)\s*:?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{1,2}\s+[a-z]+\s+\d{4})/i);
   const validoFino = fino ? (trovaDate(fino[1], oggi)[0]?.data || '') : '';
   if (rev) { tipo = 'ricetta'; titolo = 'Ricetta veterinaria'; }
-  const out = { tipo, titolo, data, medico: (rev && rev.veterinario) || trovaMedico(t) || trovaLuogo(t).slice(0, 80), nre: rev ? '' : nre, validoFino, rev: rev && (rev.numero || rev.pin) ? { numero: rev.numero, pin: rev.pin } : null };
+  const out = { tipo, titolo, data, medico: (rev && rev.veterinario) || trovaMedico(t) || trovaLuogo(t).slice(0, 80), nre: rev ? '' : nre, validoFino, priorita: tipo === 'impegnativa' && prior ? prior[1].toUpperCase() : '', rev: rev && (rev.numero || rev.pin) ? { numero: rev.numero, pin: rev.pin } : null };
   out.trovati = ['data', 'medico', 'nre'].filter(k => out[k]).length + (tipo !== 'altro' ? 1 : 0) + (out.rev ? 1 : 0);
   return out;
 }
