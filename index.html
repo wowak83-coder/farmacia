@@ -1246,18 +1246,18 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title" id="appFormTitolo">Nuovo appuntamento</div><button class="link-btn" onclick="closeModal('modalApp')">Annulla</button></div>
     <div class="form-col">
       <button type="button" class="btn btn-soft btn-full" id="appLeggiBtn" onclick="apriLeggi('app')">Compila da SMS o foto</button>
-      <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta()"></select></div>
+      <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta();aggiornaCampiTipo()"></select></div>
       <div class="field"><label for="appTitolo">Titolo</label><input type="text" id="appTitolo" maxlength="200" placeholder="Es. Visita cardiologica, Esami del sangue"/></div>
       <div class="form-row">
         <div class="field"><label for="appData">Giorno</label><input type="date" id="appData"/></div>
         <div class="field"><label for="appOra">Ora</label><input type="time" id="appOra"/></div>
       </div>
       <div class="field"><label for="appLuogo">Dove</label><input type="text" id="appLuogo" maxlength="200" placeholder="Es. Ospedale San Paolo, ambulatorio 3"/></div>
-      <div class="field"><label for="appMedico">Medico o struttura</label><input type="text" id="appMedico" maxlength="200" list="appMedici" placeholder="Facoltativo" oninput="aggiornaRiporta()"/><datalist id="appMedici"></datalist></div>
-      <div class="field"><span class="label">Cosa portare</span><div class="scelte" id="appPortare"></div></div>
+      <div class="field" id="appMedicoWrap"><label for="appMedico" id="appMedicoLabel">Medico o struttura</label><input type="text" id="appMedico" maxlength="200" list="appMedici" placeholder="Facoltativo" oninput="aggiornaRiporta()"/><datalist id="appMedici"></datalist></div>
+      <div class="field" id="appPortareWrap"><span class="label">Cosa portare</span><div class="scelte" id="appPortare"></div></div>
       <div class="field"><label for="appRipeti">Si ripete</label><select id="appRipeti"></select></div>
-      <div class="field">
-        <span class="label">Domande per il medico</span>
+      <div class="field" id="appDomandeWrap">
+        <span class="label" id="appDomandeLabel">Domande per il medico</span>
         <div class="group" id="appDomandeForm" style="display:none"></div>
         <div id="appRiporta"></div>
         <div style="display:flex;gap:8px"><input type="text" id="appNuovaDomanda" maxlength="500" placeholder="Scrivi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomandaForm();}"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomandaForm()">Aggiungi</button></div>
@@ -2368,26 +2368,38 @@ window.setDomandaEsito = on => {
   riprogrammaNotificheNative();
   showToast(on ? 'Ti chiederò com\'è andata la sera della visita' : 'Niente più domanda dopo le visite');
 };
-// Tocco sulla notifica "com'è andata?": apre l'appuntamento, anche di un altro profilo (appena i dati arrivano).
-let appDaAprire = null;
-function apriAppuntamentoDaNotifica(ex) {
+// Tocco su una notifica: apre l'appuntamento (promemoria o "com'è andata?") o il farmaco (ricetta e scorte),
+// anche di un altro profilo, appena i suoi dati arrivano.
+let daAprire = null;
+function apriDaNotifica(ex) {
   if (ex.u && uid && ex.u !== uid) return;
-  appDaAprire = ex;
-  if (!uid) return;   // all'avvio ci pensa l'ascoltatore degli appuntamenti
-  provaAprireAppuntamento();
+  daAprire = { ...ex };
+  if (!uid) return;   // all'avvio ci pensano gli ascoltatori dei dati
+  provaAprireDaNotifica();
 }
-function provaAprireAppuntamento() {
-  if (!appDaAprire || !agendaAttiva()) return;
-  const owner = appDaAprire.owner || uid;
-  if (appDaAprire.profilo && (appDaAprire.profilo !== currentProfiloId || owner !== proprietario())) {
+function provaAprireDaNotifica() {
+  if (!daAprire) return;
+  const owner = daAprire.owner || uid;
+  if (daAprire.profilo && (daAprire.profilo !== currentProfiloId || owner !== proprietario())) {
     // Avvio a freddo dal tocco: si passa al profilo giusto una volta sola.
-    if (!appDaAprire.cambiato && uid) { appDaAprire.cambiato = true; switchProfilo(appDaAprire.profilo, owner, true); }
+    if (!daAprire.cambiato && uid) { daAprire.cambiato = true; switchProfilo(daAprire.profilo, owner, true); }
     return;
   }
-  if (!appuntamenti.some(a => a.id === appDaAprire.appuntamento)) { appDaAprire = null; return; }   // eliminato nel frattempo
-  const id = appDaAprire.appuntamento; appDaAprire = null;
-  showPage('Agenda'); apriAppuntamento(id);
-  setTimeout(() => document.getElementById('appDetEsito')?.focus(), 300);
+  const qui = proprietario() + '/' + currentProfiloId;
+  if (daAprire.appuntamento) {
+    if (!agendaAttiva() || appuntamentiDi !== qui) return;   // aspettiamo gli appuntamenti di questo profilo
+    if (!appuntamenti.some(a => a.id === daAprire.appuntamento)) { daAprire = null; return; }   // eliminato nel frattempo
+    const { appuntamento: id, esito } = daAprire; daAprire = null;
+    closeModal('modalDettaglio');
+    showPage('Agenda'); apriAppuntamento(id);
+    if (esito) setTimeout(() => document.getElementById('appDetEsito')?.focus(), 300);
+  } else if (daAprire.farmaco) {
+    if (medicinaliDi !== qui) return;
+    if (!medicinali.some(m => m.id === daAprire.farmaco)) { daAprire = null; return; }
+    const id = daAprire.farmaco; daAprire = null;
+    closeModal('modalAppDettaglio');
+    showPage('Armadietto'); apriDettaglio(id);
+  } else daAprire = null;
 }
 // Dopo il resto del modulo (paginaCorrente e showPage devono esistere già).
 setTimeout(() => {
@@ -3610,14 +3622,14 @@ function startListeners() {
   // Ordine per nome sul telefono: con la protezione il nome è cifrato e Firestore non lo può ordinare
   // (anzi, orderBy('nome') escluderebbe i documenti senza il campo).
   unsubMed = onSnapshot(medCol(),
-    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); }));
+    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
     aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
     aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
   if (agendaAttiva()) unsubApp = onSnapshot(appCol(),
-    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireAppuntamento(); if (isAnimale(profiloAttivo())) renderContatti(); }),
+    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); if (isAnimale(profiloAttivo())) renderContatti(); }),
     e => console.error('Agenda:', e));
   renderAgenda();
 }
@@ -3708,7 +3720,8 @@ async function preparaAzioniNotifiche() {
     ] });
     await LocalNotifications.addListener('localNotificationActionPerformed', e => {
       // "Com'è andata?" (agenda): il tocco apre l'appuntamento.
-      if (e?.notification?.extra?.appuntamento) { apriAppuntamentoDaNotifica(e.notification.extra); return; }
+      const exN = e?.notification?.extra || {};
+      if ((exN.appuntamento || exN.farmaco) && e?.actionId !== 'presa' && e?.actionId !== 'rimanda') { apriDaNotifica(exN); return; }
       if (e?.actionId !== 'presa' && e?.actionId !== 'rimanda') return;
       // All'avvio a freddo l'accesso può non essere ancora pronto: l'azione aspetta avviaApp.
       if (uid && unsubProfili) azioneNotifica(e); else azioniInAttesa.push(e);
@@ -4011,7 +4024,7 @@ function riprogrammaNotificheNative() {
               title: `Chiedi la ricetta per ${med.nome}` + (molti ? ` · ${p.nome}` : ''),
               body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.'
             } : { title: 'Promemoria ricetta', body: NOTIF_ANONIME.ricetta };
-            ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true } });
+            ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true }, extra: { farmaco: med.id, profilo: p.id, owner: p._owner || uid, u: uid } });
           });
         }
         terP.forEach(t => voci.push({ terapia: t, profilo: p }));
@@ -4021,13 +4034,14 @@ function riprogrammaNotificheNative() {
               : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'appuntamenti')));
             for (const a of apps) for (const x of AG.promemoria(a, adesso)) {
               if (x.quando - adesso > 60 * 86400000) continue;
-              promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: x.quando, allowWhileIdle: true } });
+              promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: x.quando, allowWhileIdle: true },
+                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
             }
             if (domandaEsitoAttiva()) for (const a of apps) {
               const q = AG.domandaEsito(a, adesso);
               if (!q || q - adesso > 60 * 86400000) continue;
               promEsito.push({ ...AG.testoEsito(a, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: q, allowWhileIdle: true },
-                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
+                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid, esito: true } });
             }
           } catch (e) { console.error('Promemoria agenda:', e); }
         }
@@ -4241,7 +4255,7 @@ function renderAppDettaglio() {
   document.getElementById('appDetBody').innerHTML =
     `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main" style="flex:0 0 auto;margin-right:12px">${k}</span><span class="row-value" style="flex:1;min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere">${esc(v)}</span></div>`).join('')}</div>`
     + (porta.length ? `<div><div class="section-title" style="margin:0 0 8px">Da portare</div><div class="scelte">${porta.map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join('')}</div></div>` : '')
-    + `<div><div class="section-title" style="margin:0 0 8px">Domande per il medico</div>`
+    + (AG.trattamento(a) ? '' : `<div><div class="section-title" style="margin:0 0 8px">Domande per il ${nomeMedico()}</div>`
     + (domande.length ? `<div class="group">${domande.map(q => `<div class="domanda${q.fatta ? ' fatta' : ''}">
         <button class="spunta" ${ro ? 'disabled' : ''} aria-label="${q.fatta ? 'Segna come da fare' : 'Segna come fatta'}" onclick="spuntaDomanda(${jsArg(a.id)},${jsArg(q.id)})">${q.fatta ? ic('check', 'xs') : ''}</button>
         <span class="testo">${esc(q.testo)}${q.risposta ? `<span class="risposta">${esc(q.risposta)}</span>` : ''}</span>
@@ -4249,9 +4263,9 @@ function renderAppDettaglio() {
       </div>`).join('')}</div>`
       : `<p class="note-text" style="margin:0">Nessuna domanda. Scrivile qui quando ti vengono in mente, così alla visita non le dimentichi.</p>`)
     + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="appDetDomanda" maxlength="500" placeholder="Aggiungi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomanda(${jsArg(a.id)});}"/><button class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomanda(${jsArg(a.id)})">Aggiungi</button></div>`)
-    + `</div>`
+    + `</div>`)
     + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '')
-    + (iniziato ? sezioneEsito(a, ro) : '');
+    + (AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : '');
   const prossima = passato ? AG.prossimaData(a) : '';
   const calendario = !passato && AG.inizio(a)
     ? `<button class="btn btn-soft btn-full" onclick="aggiungiACalendario(${jsArg(a.id)})">${ic('clock', 'sm')}Aggiungi al calendario</button>` : '';
@@ -4268,7 +4282,7 @@ function sezioneEsito(a, ro) {
   const modifica = !ro && (esitoInModifica === a.id || !a.esito);
   return `<div><div class="section-title" style="margin:0 0 8px">Com'è andata?</div>`
     + (modifica
-      ? `<textarea id="appDetEsito" rows="3" maxlength="2000" placeholder="Cosa ha detto il medico, cosa fare adesso">${esc(a.esito || '')}</textarea>
+      ? `<textarea id="appDetEsito" rows="3" maxlength="2000" placeholder="Cosa ha detto il ${nomeMedico()}, cosa fare adesso">${esc(a.esito || '')}</textarea>
          <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-soft btn-sm" onclick="salvaEsito(${jsArg(a.id)})">Salva</button>${a.esito ? `<button class="btn btn-plain btn-sm" onclick="annullaEsito()">Annulla</button>` : ''}</div>`
       : a.esito ? `<div class="group esito">${esc(a.esito)}</div>${ro ? '' : `<button class="link-btn" style="font-size:14px;margin-top:6px" onclick="modificaEsito(${jsArg(a.id)})">Modifica</button>`}`
       : `<p class="note-text" style="margin:0">Niente di scritto.</p>`)
@@ -4278,11 +4292,22 @@ function sezioneEsito(a, ro) {
         <button class="btn btn-soft btn-sm" onclick="terapiaDaVisita(${jsArg(a.id)})">${ic('pill', 'sm')}Nuova terapia</button></div>`)
     + `</div>`;
 }
+// Antiparassitario: "Fatto" con una nota facoltativa (prodotto, reazioni). Si salva in esito ("Fatto" se vuota).
+function sezioneFatto(a, ro, iniziato) {
+  const fatto = String(a.esito || '').trim();
+  if (fatto && esitoInModifica !== a.id) return `<div><div class="section-title" style="margin:0 0 8px">Fatto</div>`
+    + `<div class="group esito">${ic('check', 'sm')} Fatto${fatto !== 'Fatto' ? '<br>' + esc(fatto) : ''}</div>`
+    + (ro ? '' : `<button class="link-btn" style="font-size:14px;margin-top:6px" onclick="modificaEsito(${jsArg(a.id)})">Modifica</button>`) + `</div>`;
+  if (ro || (!iniziato && esitoInModifica !== a.id)) return '';
+  return `<div><div class="section-title" style="margin:0 0 8px">Fatto?</div>
+    <textarea id="appDetEsito" rows="2" maxlength="2000" placeholder="Nota facoltativa, es. prodotto usato, reazioni">${esc(fatto !== 'Fatto' ? fatto : '')}</textarea>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-soft btn-sm" onclick="salvaEsito(${jsArg(a.id)}, true)">${ic('check', 'sm')}Segna come fatto</button>${fatto ? `<button class="btn btn-plain btn-sm" onclick="annullaEsito()">Annulla</button>` : ''}</div></div>`;
+}
 window.modificaEsito = id => { esitoInModifica = id; renderAppDettaglio(); document.getElementById('appDetEsito')?.focus(); };
 window.annullaEsito = () => { esitoInModifica = null; renderAppDettaglio(); };
-window.salvaEsito = async appId => {
+window.salvaEsito = async (appId, fatto = false) => {
   const a = appuntamenti.find(x => x.id === appId); if (!a) return;
-  const testo = document.getElementById('appDetEsito').value.trim();
+  const testo = document.getElementById('appDetEsito').value.trim() || (fatto ? 'Fatto' : '');
   const { id, createdAt, updatedAt, ...resto } = a;
   // La scheda non si rimpicciolisce sotto il dito quando il riquadro di testo diventa testo semplice.
   const md = document.querySelector('#modalAppDettaglio .modal'); if (md) md.style.minHeight = md.offsetHeight + 'px';
@@ -4394,8 +4419,15 @@ function compilaModuloApp(a, preset = {}) {
   document.getElementById('appRipeti').value = String(a?.ripeti || preset.ripeti || 0);
   const medici = [...new Set([...appuntamenti.map(x => x.medico), ...documenti.map(x => x.medico)].filter(Boolean))].slice(0, 30);
   document.getElementById('appMedici').innerHTML = medici.map(m => `<option value="${esc(m)}"></option>`).join('');
-  renderPortareForm(); renderDomandeForm(); aggiornaRiporta();
+  renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo();
 }
+// Per un animale si parla di veterinario; l'antiparassitario non ha medico, cosa portare né domande.
+window.aggiornaCampiTipo = () => {
+  const vet = isAnimale(profiloAttivo()), tratt = document.getElementById('appTipo').value === 'antiparassitario';
+  document.getElementById('appMedicoLabel').textContent = vet ? 'Veterinario o struttura' : 'Medico o struttura';
+  document.getElementById('appDomandeLabel').textContent = vet ? 'Domande per il veterinario' : 'Domande per il medico';
+  for (const id of ['appMedicoWrap', 'appPortareWrap', 'appDomandeWrap']) document.getElementById(id).style.display = tratt ? 'none' : '';
+};
 function renderPortareForm() {
   const voci = [...new Set([...AG.PORTARE, ...appForm.portare])];
   document.getElementById('appPortare').innerHTML =

@@ -16,6 +16,9 @@ export const TIPI_APPUNTAMENTO = [
   { id: 'antiparassitario', nome: 'Antiparassitario o sverminazione', animali: true },   // F-18, solo per animali
   { id: 'altro', nome: 'Altro' },
 ];
+// Antiparassitario o sverminazione: un trattamento fatto a casa, non una visita. Niente domande per il medico,
+// niente "com'è andata?", referto o nuova terapia: solo "Fatto" con una nota facoltativa.
+export const trattamento = a => a?.tipo === 'antiparassitario';
 export const tipiPer = animale => TIPI_APPUNTAMENTO.filter(t => !t.animali || animale);
 export const PORTARE = ['Impegnativa', 'Esami precedenti', 'Tessera sanitaria', 'Elenco dei farmaci', 'Libretto vaccinale'];
 export const RIPETI = [
@@ -77,7 +80,7 @@ export function testoPromemoria(a, tipo, { dettagli = false, profilo = '' } = {}
   const quando = tipo === 'vigilia' ? 'domani' : notte ? `tra ${ORE_PRIMA} ore` : 'oggi';
   if (!dettagli) return {
     title: 'Cerottino',
-    body: `Hai un appuntamento ${quando}.` + (tipo === 'vigilia' && a.digiuno ? ' Ricorda il digiuno.' : ''),
+    body: (trattamento(a) ? `Hai un promemoria ${quando === 'domani' ? 'per domani' : quando}.` : `Hai un appuntamento ${quando}.`) + (tipo === 'vigilia' && a.digiuno ? ' Ricorda il digiuno.' : ''),
   };
   const titolo = (a.titolo || nomeTipo(a.tipo)) + (profilo ? ` · ${profilo}` : '');
   const parti = [`${quando === 'domani' ? 'Domani' : notte ? 'Stanotte' : 'Oggi'}${oraValida(a.ora) ? ' alle ' + a.ora : ''}`];
@@ -205,7 +208,7 @@ export function perRapporto(lista, dal, adesso = new Date(), maxProssimi = 5) {
 export const ORA_ESITO = 20, ORA_ESITO_MAX = 22, ORA_ESITO_MATTINA = 9;
 export function domandaEsito(a, adesso = new Date()) {
   const d = inizio(a);
-  if (!d || String(a?.esito || '').trim()) return null;
+  if (!d || String(a?.esito || '').trim() || trattamento(a)) return null;
   const sera = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ORA_ESITO, 0);
   // Tra le 20 e le 22 (LIM-008: prima una visita alle 19:01 saltava alla mattina dopo); la mattina dopo
   // solo se alle 22 la visita sarebbe iniziata da meno di un'ora.

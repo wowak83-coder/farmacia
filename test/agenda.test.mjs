@@ -158,3 +158,11 @@ test('domande cambiate da due persone insieme (LIM-011)', () => {
   // B ha tolto b e aggiunto d
   assert.deepEqual(G.unisciDomande(base, [q('a', 'Uno'), q('d', 'Di B')], attuali).map(x => x.id + x.fatta), ['atrue', 'cfalse', 'dfalse']);
 });
+
+test('antiparassitario: niente "com\'è andata?" e promemoria anonimo giusto', () => {
+  const a = { tipo: 'antiparassitario', titolo: 'Antiparassitario', data: '2027-01-10', ora: '10:00' };
+  assert.equal(G.trattamento(a), true);
+  assert.equal(G.domandaEsito(a, new Date(2027, 0, 9)), null);
+  assert.equal(G.testoPromemoria(a, 'vigilia').body, 'Hai un promemoria per domani.');
+  assert.notEqual(G.domandaEsito({ ...a, tipo: 'vaccino' }, new Date(2027, 0, 9)), null);
+});
