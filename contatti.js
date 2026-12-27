@@ -236,3 +236,11 @@ export function righeEmergenza(profilo, e, terapie = []) {
   for (const c of e?.contatti || []) r.push({ k: c.relazione ? `Chiamare: ${c.relazione}` : 'Chiamare', v: [c.nome, telefonoLeggibile(c.telefono)].filter(Boolean).join(' · '), tel: normalizzaTelefono(c.telefono) });
   return r;
 }
+
+// ---- Lista della spesa per la farmacia (F-22) ----
+// voci: [{ nome, ricetta, confezione }]; solo nomi, niente dosi o motivi.
+export function testoListaSpesa(voci = [], paziente = '') {
+  const righe = [`Da prendere in farmacia${paziente ? ` (per ${paziente})` : ''}:`];
+  for (const v of voci) righe.push(`• ${v.nome}${v.confezione ? ` (${v.confezione})` : ''}${v.ricetta ? ' – serve la ricetta' : ''}`);
+  return righe.join('\n');
+}

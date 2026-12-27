@@ -1103,17 +1103,54 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: AGGIORNA SCORTE -->
 <div class="modal-overlay" id="modalScorte" style="display:none" onclick="closeModalOutside(event,'modalScorte')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Aggiorna scorte">
-    <div class="modal-head"><div class="modal-title">Aggiorna scorte</div><button class="link-btn" onclick="closeModal('modalScorte')">Annulla</button></div>
+    <div class="modal-head"><div class="modal-title">Scorte</div><button class="link-btn" onclick="closeModal('modalScorte')">Annulla</button></div>
     <div class="modal-sub" id="scorteModalNome"></div>
     <div class="form-col">
+      <div style="font-size:14px;color:var(--muted)" id="scorteInfo"></div>
+      <div class="group" id="scorteCompra" style="padding:12px 14px">
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px">Ho comprato</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-soft btn-sm" aria-label="Una confezione in meno" onclick="cambiaConfezioni(-1)">−</button>
+          <span id="scorteNConf" style="min-width:20px;text-align:center;font-weight:600">1</span>
+          <button type="button" class="btn btn-soft btn-sm" aria-label="Una confezione in più" onclick="cambiaConfezioni(1)">+</button>
+          <label for="scortePerConf" style="margin:0;font-size:15px" id="scorteConfTxt">confezione da</label>
+          <input type="text" id="scortePerConf" inputmode="decimal" maxlength="6" style="width:70px" placeholder="20"/>
+          <span id="scorteUnita" style="font-size:15px"></span>
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-top:10px" id="scorteCompraBtn" onclick="salvaComprato()">Aggiungi alle scorte</button>
+      </div>
+      <div class="group" id="scorteUsa" style="padding:12px 14px">
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px">Ne ho usate</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="text" id="scorteUsate" inputmode="decimal" maxlength="6" style="width:70px" value="1" aria-label="Quante ne hai usate"/>
+          <button class="btn btn-soft" style="flex:1" onclick="salvaUsate()">Togli dalle scorte</button>
+        </div>
+      </div>
       <div class="field">
-        <label for="scorteNuovaQta">Quante ne hai adesso?</label>
+        <label for="scorteNuovaQta" id="scorteNuovaLbl">Oppure: quante ne hai adesso?</label>
         <input type="text" id="scorteNuovaQta" placeholder="Es. 30" inputmode="decimal" maxlength="12"/>
       </div>
-      <div style="font-size:14px;color:var(--muted)" id="scorteInfo"></div>
+      <div class="field" id="scorteMinimoWrap">
+        <label for="scorteMinimo">Avvisami quando ne restano (facoltativo)</label>
+        <input type="text" id="scorteMinimo" inputmode="numeric" maxlength="4" placeholder="Es. 4"/>
+      </div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary btn-full" onclick="salvaAggiornaScorte()">Aggiorna</button>
+      <button class="btn btn-plain btn-full" id="scorteSalvaBtn" onclick="salvaAggiornaScorte()">Salva</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: LISTA PER LA FARMACIA (F-22) -->
+<div class="modal-overlay" id="modalLista" style="display:none" onclick="closeModalOutside(event,'modalLista')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Lista per la farmacia">
+    <div class="modal-head"><div class="modal-title">Lista per la farmacia</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
+    <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro, poi mandala alla tua farmacia o condividila.</div>
+    <div class="group" id="listaVoci"></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Aggiungi altro (es. cerotti)" aria-label="Aggiungi altro alla lista" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
+    <div class="modal-actions" style="flex-direction:column;gap:8px">
+      <button class="btn btn-primary btn-full" onclick="mandaListaFarmacia()">Manda alla mia farmacia</button>
+      <button class="btn btn-plain btn-full" onclick="condividiLista()">Condividi la lista</button>
     </div>
   </div>
 </div>
@@ -4702,10 +4739,10 @@ function renderScorteBanner(){
     }
     return `<button class="notice" onclick="apriAggiornaScorte(${jsArg(m.id)})">
       <span class="notice-icon ${g!==null&&g<=2?'crit':''}">${ic('box','sm')}</span>
-      <span class="row-main"><span class="notice-title" style="display:block">${esc(m.nome)} ${testoGiorniScorte(g)}</span><span class="notice-sub" style="display:block">Calcolato dalle terapie · tocca per aggiornare</span></span>
+      <span class="row-main"><span class="notice-title" style="display:block">${esc(m.nome)} ${testoGiorniScorte(g)}</span><span class="notice-sub" style="display:block">${g===null&&!consumoGiornaliero(m.id)?`Ne restano ${fmtNum(scorteReali(m))}`:'Calcolato dalle terapie'} · tocca per aggiornare</span></span>
       <span class="chev">${ic('chev','sm')}</span>
     </button>`;
-  }).join('');
+  }).join('')+(inEsaurimento.length?`<button class="btn btn-soft btn-full" onclick="apriListaSpesa()">${ic('share','sm')}Lista per la farmacia</button>`:'');
 }
 
 // ---- NAV ----
@@ -4865,6 +4902,7 @@ function renderDettaglio(){
   if(reali!==null) righe.push([consumo?'Rimaste':'Quantità', `<span class="row-value">${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}</span>`]);
   if(consumo) righe.push(['Consumo', `<span class="row-value">${fmtNum(consumo)} ${esc(unitaTxt(consumo,m.unita))} al giorno</span>`]);
   if(consumo&&reali!==null) righe.push(['Avvisami', `<span class="row-value">${sogliaMed(m)} giorni prima</span>`]);
+  else if(reali!==null&&m.minimo!=null&&m.minimo!=='') righe.push(['Avvisami', `<span class="row-value">quando ne restano ${fmtNum(m.minimo)}</span>`]);
   if(m.specie) righe.push(['Per', `<span class="row-value">${esc(m.specie)}</span>`]);
   if(m.principio) righe.push(['Principio attivo', `<span class="row-value" style="text-align:right">${esc(titoloCase(m.principio))}</span>`]);
   if(m.lotto) righe.push(['Lotto', `<span class="row-value">${esc(m.lotto)}</span>`]);
@@ -4894,7 +4932,7 @@ function renderDettaglio(){
   document.getElementById('detActions').innerHTML=
     (chiedere&&!ricettaChiesta(m)?`<button class="btn btn-primary btn-full" onclick="segnaRicettaChiesta(${jsArg(m.id)})">${ic('check','sm')}Ho chiesto la ricetta</button>`:'')+
     (chiedere&&ricettaChiesta(m)?`<p class="note-text" style="text-align:center;margin:0">Ricetta chiesta il ${esc(fmtDateFull(m.ricettaChiesta))}. Quando compri il farmaco, aggiorna le scorte.</p>`:'')+
-    (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">Aggiorna scorte</button>`:'')+
+    (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)},'compra')">${ic('plus','sm')}Ho comprato una confezione</button><button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">${consumo?'Aggiorna scorte':'Ne ho usate / aggiorna scorte'}</button>`:`<button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">${ic('box','sm')}Segui le scorte</button>`)+
     `<button class="btn btn-plain btn-full" onclick="scriviPerFarmaco(${jsArg(m.id)},'farmacia')">${ic('chat','sm')}${isIntegratore(m)?'Scrivi alla farmacia':`Scrivi alla farmacia o al ${isAnimale(profiloAttivo())?'veterinario':'medico'}`}</button>`+
     `<button class="btn btn-plain btn-full" onclick="apriModificaMed(${jsArg(m.id)})">${ic('edit','sm')}Modifica</button>`+
     `<button class="btn btn-plain btn-full" onclick="apriNonServe(${jsArg(m.id)})">${ic('share','sm')}Non mi serve più</button>`+
@@ -6692,47 +6730,124 @@ window.eliminaMed = async id => {
   }catch(e){console.error(e);setStatus('','Errore');showToast('Eliminazione non riuscita, riprova');}
 };
 
-let aggiornaScorteMedId = null;
-window.apriAggiornaScorte = id => {
-  const m0 = medicinali.find(m=>m.id===id);
-  if(!m0) return;
-  const nome = m0.nome, qtaOriginale = m0.quantita, unita = m0.unita||'';
-  aggiornaScorteMedId = id;
-  document.getElementById('scorteModalNome').textContent = nome;
+let aggiornaScorteMedId = null, scorteNConf = 1;
+// Scorte (F-22): "Ho comprato" aggiunge confezioni a quelle che restano, "Ne ho usate" toglie (per i farmaci
+// senza terapia, che non si scalano da soli), oppure si scrive il numero esatto. Il conteggio riparte da qui.
+window.apriAggiornaScorte = (id, modo = '') => {
+  const m = medicinali.find(x => x.id === id);
+  if (!m) return;
+  aggiornaScorteMedId = id; scorteNConf = 1;
+  const segue = m.quantita != null && m.quantita !== '';
+  const reali = segue ? scorteReali(m) : null, consumo = consumoGiornaliero(id), u = m.unita || '';
+  document.getElementById('scorteModalNome').textContent = m.nome;
+  document.getElementById('scorteInfo').textContent = !segue ? 'Non segui ancora le scorte di questo farmaco: scrivi quante ne hai.'
+    : `Ne restano ${fmtNum(reali)} ${unitaTxt(reali, u)}${consumo ? ` · ne usi ${fmtNum(consumo)} al giorno con le terapie` : ''}`;
+  document.getElementById('scorteCompra').style.display = segue ? '' : 'none';
+  document.getElementById('scorteUsa').style.display = segue && !consumo ? '' : 'none';
+  document.getElementById('scorteNuovaLbl').textContent = segue ? 'Oppure: quante ne hai adesso?' : 'Quante ne hai adesso?';
+  document.getElementById('scorteMinimoWrap').style.display = consumo ? 'none' : '';
+  document.getElementById('scorteMinimo').value = m.minimo ?? '';
   document.getElementById('scorteNuovaQta').value = '';
-  document.getElementById('scorteNuovaQta').placeholder = `es. ${qtaOriginale}`;
-  // Mostra scorte attuali calcolate
-  const med = medicinali.find(m=>m.id===id);
-  if(med){
-    const reali = scorteReali(med);
-    const consumo = consumoGiornaliero(id);
-    const info = reali!==null
-      ? `Scorte attuali calcolate: ${fmtNum(reali)} ${unita}${consumo?` · consumo ${consumo} ${unita}/giorno`:''}`
-      : `Quantità originale inserita: ${qtaOriginale} ${unita}`;
-    document.getElementById('scorteInfo').textContent = info;
-  }
+  document.getElementById('scorteNuovaQta').placeholder = segue ? `es. ${fmtNum(reali)}` : 'es. 20';
+  document.getElementById('scortePerConf').value = calc.pezziConfezione(m) ?? '';
+  document.getElementById('scorteUsate').value = '1';
+  document.getElementById('scorteUnita').textContent = u;
+  document.getElementById('scorteSalvaBtn').className = 'btn btn-full ' + (segue ? 'btn-plain' : 'btn-primary');
+  aggiornaConfezioni();
   openModal('modalScorte');
+  if (modo === 'compra' && !document.getElementById('scortePerConf').value) setTimeout(() => document.getElementById('scortePerConf').focus(), 300);
 };
-
-window.salvaAggiornaScorte = async () => {
-  const nuovaQta = numeroDa(document.getElementById('scorteNuovaQta').value);
-  if(isNaN(nuovaQta)||nuovaQta<0||!aggiornaScorteMedId||!uid||!currentProfiloId){
+function aggiornaConfezioni() {
+  document.getElementById('scorteNConf').textContent = scorteNConf;
+  document.getElementById('scorteConfTxt').textContent = scorteNConf === 1 ? 'confezione da' : 'confezioni da';
+}
+window.cambiaConfezioni = d => { scorteNConf = Math.max(1, Math.min(20, scorteNConf + d)); aggiornaConfezioni(); };
+async function scriviScorte(quantita, extra = {}, msg = 'Scorte aggiornate') {
+  if (!aggiornaScorteMedId || !uid || !currentProfiloId) return;
+  setStatus('syncing', 'Salvo...');
+  try {
+    // La nuova quantità vale da adesso: il calcolo dinamico riparte da qui.
+    await updateDoc(doc(db, profiloPath(), 'medicinali', aggiornaScorteMedId), {
+      quantita: Math.round(quantita * 100) / 100, dataAggiornaScorte: oggiLocale(), scorteTs: Date.now(), ...extra,
+    });
+    setStatus('connected', 'Sincronizzato');
+    showToast(msg);
+    closeModal('modalScorte');
+  } catch (e) { console.error(e); setStatus('', 'Errore'); showToast(`Non salvato (${motivoErrore(e)}). Riprova.`); }
+}
+function minimoDalModulo() {
+  const t = document.getElementById('scorteMinimo').value.trim();
+  if (document.getElementById('scorteMinimoWrap').style.display === 'none') return {};
+  if (t === '') return { minimo: deleteField() };
+  const n = numeroDa(t);
+  return Number.isFinite(n) && n >= 0 && n <= 9999 ? { minimo: n } : null;
+}
+window.salvaComprato = () => {
+  const m = medicinali.find(x => x.id === aggiornaScorteMedId); if (!m) return;
+  const per = numeroDa(document.getElementById('scortePerConf').value);
+  const min = minimoDalModulo();
+  if (!Number.isFinite(per) || per <= 0 || per > 10000 || !min) { shake(document.querySelector('#modalScorte .modal')); showToast('Scrivi quanti pezzi ci sono in una confezione'); return; }
+  const aggiunti = per * scorteNConf;
+  scriviScorte((scorteReali(m) ?? 0) + aggiunti, { perConfezione: per, ricettaChiesta: null, ...min }, `Aggiunte ${fmtNum(aggiunti)} ${unitaTxt(aggiunti, m.unita || '')}`.trim());
+};
+window.salvaUsate = () => {
+  const m = medicinali.find(x => x.id === aggiornaScorteMedId); if (!m) return;
+  const n = numeroDa(document.getElementById('scorteUsate').value);
+  const min = minimoDalModulo();
+  if (!Number.isFinite(n) || n <= 0 || !min) { shake(document.querySelector('#modalScorte .modal')); return; }
+  const r = Math.max(0, (scorteReali(m) ?? 0) - n);
+  scriviScorte(r, min, `Ne restano ${fmtNum(r)}`);
+};
+window.salvaAggiornaScorte = () => {
+  const t = document.getElementById('scorteNuovaQta').value.trim();
+  const nuovaQta = numeroDa(t), min = minimoDalModulo();
+  const m = medicinali.find(x => x.id === aggiornaScorteMedId); if (!m) return;
+  if (!min || (t !== '' && (isNaN(nuovaQta) || nuovaQta < 0)) || (t === '' && (m.quantita == null || m.quantita === ''))) {
     shake(document.querySelector('#modalScorte .modal')); return;
   }
-  setStatus('syncing','Salvo...');
-  try{
-    // Salviamo la nuova quantità e resettiamo la data di riferimento a oggi
-    // così il calcolo dinamico riparte da oggi con la nuova scorta
-    await updateDoc(doc(db,profiloPath(),'medicinali',aggiornaScorteMedId),{
-      quantita: nuovaQta,
-      dataAggiornaScorte: oggiLocale(),
-      scorteTs: Date.now(),
-      ricettaChiesta: null
-    });
-    setStatus('connected','Sincronizzato');
-    showToast('Scorte aggiornate');
-    closeModal('modalScorte');
-  }catch(e){console.error(e);setStatus('','Errore');}
+  if (t === '') {   // solo l'avviso è cambiato
+    if (!('minimo' in min)) { closeModal('modalScorte'); return; }
+    setStatus('syncing', 'Salvo...');
+    updateDoc(doc(db, profiloPath(), 'medicinali', aggiornaScorteMedId), min)
+      .then(() => { setStatus('connected', 'Sincronizzato'); showToast('Avviso salvato'); closeModal('modalScorte'); })
+      .catch(e => { console.error(e); setStatus('', 'Errore'); showToast(`Non salvato (${motivoErrore(e)}). Riprova.`); });
+    return;
+  }
+  scriviScorte(nuovaQta, { ricettaChiesta: null, ...min });
+};
+
+// ---- Lista per la farmacia (F-22) ----
+// Farmaci con le scorte basse del profilo aperto, già spuntati, più quello che si aggiunge a mano.
+let lista = { voci: [] };
+window.apriListaSpesa = () => {
+  lista.voci = medicinali.filter(m => isScorteBassa(m)).map(m => ({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true }));
+  document.getElementById('listaAltro').value = '';
+  renderListaSpesa(); openModal('modalLista');
+};
+function renderListaSpesa() {
+  const el = document.getElementById('listaVoci');
+  el.innerHTML = lista.voci.length ? lista.voci.map((v, i) => `<label class="row" for="lv${i}"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(v.nome)}</span>${v.ricetta ? '<span class="row-sub" style="display:block">Serve la ricetta</span>' : ''}</span><input type="checkbox" id="lv${i}" class="switch" ${v.si ? 'checked' : ''} onchange="spuntaLista(${i},this.checked)"/></label>`).join('')
+    : '<div class="row" style="cursor:default"><span class="row-main row-sub" style="white-space:normal">Nessun farmaco con le scorte basse. Puoi aggiungere qui sotto quello che ti serve.</span></div>';
+}
+window.spuntaLista = (i, v) => { lista.voci[i].si = v; };
+window.aggiungiAllaLista = () => {
+  const i = document.getElementById('listaAltro'); const t = i.value.trim().slice(0, 80); if (!t) return;
+  lista.voci.push({ nome: t, si: true }); i.value = ''; renderListaSpesa();
+};
+function vociScelte() { aggiungiAllaLista(); return lista.voci.filter(v => v.si); }
+window.mandaListaFarmacia = () => {
+  const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
+  closeModal('modalLista');
+  apriMessaggio({ a: 'farmacia', scopo: 'prenota', farmaci: v.map(x => x.nome) });
+};
+window.condividiLista = async () => {
+  const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
+  const testo = C.testoListaSpesa(v, pazienteMsg(profiloAttivo()));
+  try {
+    if (isNative && Share) await Share.share({ title: 'Lista per la farmacia', text: testo, dialogTitle: 'Condividi la lista' });
+    else if (navigator.share) await navigator.share({ title: 'Lista per la farmacia', text: testo });
+    else { await navigator.clipboard.writeText(testo); showToast('Lista copiata'); }
+  } catch (e) { if (e?.name !== 'AbortError') { try { await navigator.clipboard.writeText(testo); showToast('Lista copiata'); } catch {} } }
 };
 
 // iPhone: chiusa la tastiera il WebView a volte resta spostato (striscia bianca in basso, tocchi
