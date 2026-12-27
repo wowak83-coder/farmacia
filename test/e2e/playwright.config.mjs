@@ -26,6 +26,8 @@ export default defineConfig({
     acceptDownloads: true,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
+    // Chromium completo (non la versione ridotta "headless shell"): solo così le notifiche sono permesse, come in un browser vero.
+    channel: process.env.E2E_CHROMIUM ? undefined : 'chromium',
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {},
   },
   webServer: {

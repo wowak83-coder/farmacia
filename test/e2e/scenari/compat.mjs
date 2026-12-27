@@ -53,7 +53,7 @@ export async function nuovaPagina() {
   page.log = []; page.on('console', m => { if (m.type() === 'error') page.log.push(m.text()); });
   page.on('pageerror', e => page.log.push('PAGEERROR ' + e.message));
   page.dialogs = []; page.rifiuta = false;
-  page.on('dialog', d => { page.dialogs.push(d.message()); if (page.rifiuta) { page.rifiuta = false; d.dismiss(); } else d.accept(); });
+  page.on('dialog', d => { page.dialogs.push(d.message()); if (page.rifiuta) { page.rifiuta = false; d.dismiss().catch(() => {}); } else d.accept().catch(() => {}); });
   return page;
 }
 // Crea l'utente negli emulatori (email verificata) e fa l'accesso in una finestra nuova.
