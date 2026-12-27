@@ -3133,8 +3133,36 @@ window.eliminaAccount = async () => {
 };
 
 // ---- PROFILI ----
-let creazioneIo = false, giroProfili = 0;
+let creazioneIo = false, giroProfili = 0, vistiProfili = false, controlloEliminato = null;
+// Profili spariti tutti mentre l'app era aperta: di solito l'account è stato eliminato da un'altra finestra
+// o da un altro telefono, che cancella prima i dati e poi l'account. Non ricreiamo subito "Io" (resterebbero
+// dati orfani): ogni 10 secondi chiediamo a Firebase se l'utente esiste ancora; se non c'è più si esce,
+// se dopo un minuto c'è ancora e i profili sono sempre zero, si crea "Io" come per un account nuovo.
+function controllaAccountEliminato(tentativo = 0) {
+  if (controlloEliminato) return;
+  const chi = uid;
+  controlloEliminato = setTimeout(async () => {
+    controlloEliminato = null;
+    if (!auth.currentUser || uid !== chi || profili.length) return;
+    try { await auth.currentUser.reload(); }
+    catch (e) {
+      if (/user-not-found|user-disabled|user-token-expired|invalid-user-token/.test(e?.code || '')) {
+        await chiudiSessione().catch(() => {});
+        alert('Questo account è stato eliminato.');
+        window.location.replace(isNative ? 'login.html' : 'index.html');
+        return;
+      }
+    }
+    if (tentativo < 5) { controllaAccountEliminato(tentativo + 1); return; }
+    if (profili.length || creazioneIo) return;
+    creazioneIo = true;
+    try { await creaProfiloContato({ nome: 'Io', colore: COLORS[0], createdAt: Date.now() }); }
+    catch (e) { console.error('Profilo iniziale:', e); }
+    finally { creazioneIo = false; }
+  }, 10000);
+}
 async function initProfili() {
+  vistiProfili = false; clearTimeout(controlloEliminato); controlloEliminato = null;
   // Ascolta la collezione profili
   unsubProfili = onSnapshot(
     query(collection(db, 'users', uid, 'profili'), orderBy('createdAt', 'asc')),
@@ -3156,6 +3184,7 @@ async function initProfili() {
       // Se non ci sono profili, crea "Io" di default
       if (profili.length === 0) {
         if (snap.metadata.fromCache || creazioneIo) return;   // aspettiamo la risposta del server
+        if (vistiProfili) { controllaAccountEliminato(); return; }
         creazioneIo = true;
         try { await creaProfiloContato({ nome: 'Io', colore: COLORS[0], createdAt: Date.now() }); }
         catch (e) { console.error('Profilo iniziale:', e); }
@@ -3163,6 +3192,7 @@ async function initProfili() {
         return; // il listener si riattiva
       }
 
+      vistiProfili = true;
       // Si sta guardando un profilo condiviso da un familiare: i propri cambiano solo l'elenco.
       if (currentOwner && currentOwner !== uid) { updateProfileHeader(); return; }
       // Ripristina ultimo profilo usato (se era di un familiare, lo riapre initCondivisi quando arriva)
