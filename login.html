@@ -326,9 +326,14 @@ window.doLogin = async () => {
   const provider = new GoogleAuthProvider();
   try { await signInWithPopup(auth, provider); showSuccess(); }
   catch (e) {
-    if (e.code === 'auth/popup-blocked' || e.code === 'auth/popup-closed-by-user') {
+    // Popup bloccato, oppure chiuso dal sistema nell'app aggiunta alla schermata Home di iPhone
+    // (lì i popup non restano aperti): si passa al reindirizzamento. Chiuso dalla persona: si torna indietro.
+    const chiusoSubito = e.code === 'auth/popup-closed-by-user' && navigator.standalone === true;
+    if (e.code === 'auth/popup-blocked' || chiusoSubito) {
       msg('Reindirizzamento...');
       await signInWithRedirect(auth, provider);
+    } else if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') {
+      msg('Accedi per ritrovare i tuoi medicinali su tutti i dispositivi.'); busy(false);
     } else { msg('Errore: ' + e.message); busy(false); }
   }
 };
