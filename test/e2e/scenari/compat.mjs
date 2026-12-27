@@ -29,7 +29,10 @@ export function ok(cod, c, msg) {
 }
 // Un caso del test plan: un passo con il suo codice. Un errore imprevisto conta come caso fallito, poi si va avanti.
 export const T = (cod, f) => base.step(`[${cod}]`, async () => {
+  const t0 = Date.now();
   try { await f(); } catch (e) { ok(cod, false, 'errore: ' + String(e.message).split('\n')[0]); }
+  // Su GitHub il registro dice quanto dura ogni caso: utile se uno scenario supera il tempo massimo.
+  if (process.env.CI) console.log(`  [${cod}] ${Math.round((Date.now() - t0) / 1000)} s`);
 });
 
 let browserAttuale = null, conServiceWorker = false;

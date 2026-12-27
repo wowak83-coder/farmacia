@@ -136,4 +136,4 @@ scenario('protezione [PRT-01] [PRT-02] [PRT-03] [PRT-04] [PRT-05] [PRT-07] [PRT-
     const p = (await leggi(`users/${A.uid}`)).fields?.protezione;
     ok('PRT-18', /Segretissimo prova/.test(r) && /Referto riservato/.test(r) && !/"cif"/.test(r) && bufs.every(b => b.slice(0, 4).toString() === '%PDF') && !p, `toast "${t}"; nomi di nuovo in chiaro ${/Segretissimo prova/.test(r)}; PDF in chiaro ${bufs.filter(b => b.slice(0, 4).toString() === '%PDF').length}/${bufs.length}; protezione nel profilo utente: ${!!p}`);
   });
-});
+}, { serviceWorker: true });
