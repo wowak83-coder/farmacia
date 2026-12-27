@@ -91,6 +91,13 @@ svg.i.xs{width:16px;height:16px;}
 .chip.active{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600;}
 .chip .n{opacity:.6;margin-left:2px;}
 
+/* ALTRI DETTAGLI NEI MODULI */
+details.altri{border-top:1px solid var(--line);padding-top:6px}
+details.altri>summary{list-style:none;cursor:pointer;color:var(--accent);font-size:16px;font-weight:600;padding:8px 0;display:flex;align-items:center;gap:6px}
+details.altri>summary::-webkit-details-marker{display:none}
+details.altri>summary::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 0 0 4px;transition:transform .15s}
+details.altri[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+details.altri>.form-col{padding-top:8px}
 /* SCHEDA OGGI / ALTRO */
 .indietro-altro{display:inline-flex;align-items:center;gap:2px;padding:0;margin:0 0 2px -4px;font-size:16px}
 .cosa-griglia{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
@@ -601,32 +608,36 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group">
       <button class="row" onclick="closeModal('modalImpostazioni');apriSpazio()"><span class="row-main"><span class="row-title" style="display:block" id="accountPiano">Piano gratuito</span><span class="row-sub" style="display:block" id="accountSpazio">—</span><span class="progress" style="display:block;margin-top:8px"><span id="accountSpazioBarra" style="display:block;width:0"></span></span><span class="row-sub" style="display:block;white-space:normal;margin-top:8px" id="accountLimite"></span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
-    <div class="group-label">Sicurezza e privacy</div>
-    <div class="group">
-      <label class="row" id="rigaBlocco" for="swBlocco"><span class="row-main"><span class="row-title" style="display:block;white-space:normal" id="titoloBlocco">Blocca con Face ID</span><span class="row-sub" style="display:block" id="subBlocco">Chiede di sbloccare l'app quando la apri</span></span><input type="checkbox" class="switch" id="swBlocco" onchange="cambiaBlocco(this)"/></label>
-      <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
-      <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
+    <div class="group-label" id="lblNotifiche">Notifiche e promemoria</div>
+    <div class="group" id="grpNotifiche">
       <label class="row" id="rigaSveglie" style="display:none" onclick="apriSveglieAndroid()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria all'ora esatta</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglie">Permesso "Sveglie e promemoria" di Android</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
       <label class="row" id="rigaSveglia" for="swSveglia" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria come sveglia</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglia">Suona anche in silenzioso finché non tocchi Rimanda o Spegni</span></span><input type="checkbox" class="switch" id="swSveglia" onchange="setSveglia(this.checked)"/></label>
       <button class="row" id="rigaAvvisiApp" style="display:none" onclick="apriAvvisiPredefiniti()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria degli appuntamenti</span><span class="row-sub" style="display:block;white-space:normal" id="avvisiPredSub"></span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <label class="row" id="rigaEsito" for="swEsito" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Chiedimi com'è andata la visita</span><span class="row-sub" style="display:block;white-space:normal">La sera dell'appuntamento, se non l'hai ancora scritto</span></span><input type="checkbox" class="switch" id="swEsito" onchange="setDomandaEsito(this.checked)"/></label>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
+      <button class="row" id="rigaAvvisiFamiglia" onclick="closeModal('modalImpostazioni');openModal('modalAvvisi')"><span class="row-main"><span class="row-title" style="display:block">Avvisi in famiglia</span><span class="row-sub" style="display:block;white-space:normal">Notifica se una dose non è segnata, promemoria dei profili condivisi</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
-    <div class="group" style="margin-top:12px">
+    <div class="group-label">Sicurezza</div>
+    <div class="group">
+      <label class="row" id="rigaBlocco" for="swBlocco"><span class="row-main"><span class="row-title" style="display:block;white-space:normal" id="titoloBlocco">Blocca con Face ID</span><span class="row-sub" style="display:block" id="subBlocco">Chiede di sbloccare l'app quando la apri</span></span><input type="checkbox" class="switch" id="swBlocco" onchange="cambiaBlocco(this)"/></label>
+      <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
+      <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
       <button class="row" onclick="apriProtezione()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Protezione avanzata</span><span class="row-sub" style="display:block;white-space:normal" id="subProtezione">I dati sanitari leggibili solo da te, con una tua passphrase</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <p class="note-text" id="nota2fa"></p>
-    <div class="group-label">Informazioni</div>
+    <div class="group-label">I tuoi dati</div>
     <div class="group">
-      <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-      <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati, anche protetto da password</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-      <button class="row" onclick="closeModal('modalImpostazioni');openModal('modalAvvisi')"><span class="row-main"><span class="row-title" style="display:block">Avvisi in famiglia</span><span class="row-sub" style="display:block;white-space:normal">Notifica se una dose non è segnata, promemoria dei profili condivisi</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <button class="row" onclick="scegliImport()" id="btnImportaDati"><span class="row-main"><span class="row-title" style="display:block">Importa i dati da una copia</span><span class="row-sub" style="display:block;white-space:normal" id="importaStato">Rimette lo ZIP di "Esporta tutti i miei dati", anche in un account nuovo</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <input type="file" id="fileImport" accept=".zip,application/zip,application/x-zip-compressed" style="display:none" onchange="importaDati(this)"/>
+    </div>
+    <div class="group-label">Informazioni e aiuto</div>
+    <div class="group">
+      <button class="row" onclick="closeModal('modalImpostazioni');apriGuida()"><span class="row-main row-title">Come funziona Cerottino</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <a class="row" href="mailto:info@cerottino.it?subject=Assistenza%20Cerottino"><span class="row-main"><span class="row-title" style="display:block">Scrivi all'assistenza</span><span class="row-sub" style="display:block;white-space:normal">info@cerottino.it · non mandarci dati sanitari</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a class="row" href="privacy.html"><span class="row-main row-title">Informativa sulla privacy</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="row" href="termini.html"><span class="row-main row-title">Termini d'uso</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="row" href="licenze.html"><span class="row-main row-title">Licenze</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-      <a class="row" href="mailto:info@cerottino.it?subject=Assistenza%20Cerottino"><span class="row-main"><span class="row-title" style="display:block">Scrivi all'assistenza</span><span class="row-sub" style="display:block;white-space:normal">info@cerottino.it · non mandarci dati sanitari</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
     <p class="note-text">Cerottino ti aiuta a ricordare cosa hai in casa e quando prenderlo. Non sostituisce il parere del medico o del farmacista. Dati dei farmaci: AIFA, licenza CC BY 4.0.</p>
     <div class="group-label">Account</div>
@@ -1068,7 +1079,6 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         </div>
         <div class="field"><label for="mScadenza">Scadenza</label><input type="month" id="mScadenza"/></div>
       </div>
-      <div class="field" id="mLottoWrap" style="display:none"><label for="mLotto">Lotto</label><input type="text" id="mLotto" maxlength="500"/></div>
       <div class="form-row">
         <div class="field"><label for="mQuantita">Quantità</label><input type="text" id="mQuantita" placeholder="Es. 20" inputmode="decimal" maxlength="12"/></div>
         <div class="field"><label for="mUnita">Unità</label>
@@ -1079,9 +1089,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
           </select>
         </div>
       </div>
-      <div class="field"><label for="mSoglia">Avvisami quando restano scorte per (giorni)</label><input type="number" id="mSoglia" value="7" min="1" max="60" inputmode="numeric"/></div>
       <label class="check-row" for="mRicetta" id="mRicettaWrap" style="justify-content:space-between"><span><span style="display:block">Serve la ricetta</span><small style="display:block;font-size:13px;color:var(--muted)">Quando sta per finire ti ricordo di chiederla al medico</small></span><input type="checkbox" class="switch" id="mRicetta"/></label>
+      <details class="altri" id="mAltri"><summary>Altri dettagli</summary><div class="form-col">
+      <div class="field"><label for="mSoglia">Avvisami quando restano scorte per (giorni)</label><input type="number" id="mSoglia" value="7" min="1" max="60" inputmode="numeric"/></div>
+      <div class="field" id="mLottoWrap" style="display:none"><label for="mLotto">Lotto</label><input type="text" id="mLotto" maxlength="500"/></div>
       <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" maxlength="2000" placeholder="Facoltative"/></div>
+      </div></details>
       <div class="modal-actions" style="margin-top:6px">
         <button class="btn btn-primary btn-full" id="mSalva" onclick="salvaMedicinale()">Salva nell'armadietto</button>
       </div>
@@ -1348,16 +1361,18 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div class="field"><label for="appLuogo">Dove</label><input type="text" id="appLuogo" maxlength="200" placeholder="Es. Ospedale San Paolo, ambulatorio 3"/></div>
       <div class="field" id="appMedicoWrap"><label for="appMedico" id="appMedicoLabel">Medico o struttura</label><input type="text" id="appMedico" maxlength="200" list="appMedici" placeholder="Facoltativo" oninput="aggiornaRiporta()"/><datalist id="appMedici"></datalist></div>
       <div class="field" id="appPortareWrap"><span class="label">Cosa portare</span><div class="scelte" id="appPortare"></div></div>
-      <div class="field"><label for="appRipeti">Si ripete</label><select id="appRipeti"></select></div>
-      <div class="field" id="appAvvisiWrap"><span class="label">Avvisami</span><div class="scelte" id="appAvvisi"></div>
-        <div id="appOraVigiliaWrap" style="display:flex;align-items:center;gap:8px;margin-top:8px"><label for="appOraVigilia" style="margin:0;font-size:14px;color:var(--muted)">Il giorno prima e la settimana prima alle</label><input type="time" id="appOraVigilia" style="width:auto"/></div></div>
       <div class="field" id="appDomandeWrap">
         <span class="label" id="appDomandeLabel">Domande per il medico</span>
         <div class="group" id="appDomandeForm" style="display:none"></div>
         <div id="appRiporta"></div>
         <div style="display:flex;gap:8px"><input type="text" id="appNuovaDomanda" maxlength="500" placeholder="Scrivi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomandaForm();}"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomandaForm()">Aggiungi</button></div>
       </div>
+      <details class="altri" id="appAltri"><summary>Altri dettagli</summary><div class="form-col">
+      <div class="field"><label for="appRipeti">Si ripete</label><select id="appRipeti"></select></div>
+      <div class="field" id="appAvvisiWrap"><span class="label">Avvisami</span><div class="scelte" id="appAvvisi"></div>
+        <div id="appOraVigiliaWrap" style="display:flex;align-items:center;gap:8px;margin-top:8px"><label for="appOraVigilia" style="margin:0;font-size:14px;color:var(--muted)">Il giorno prima e la settimana prima alle</label><input type="time" id="appOraVigilia" style="width:auto"/></div></div>
       <div class="field"><label for="appNote">Note</label><textarea id="appNote" rows="2" maxlength="2000" placeholder="Facoltative, es. numero di prenotazione"></textarea></div>
+      </div></details>
     </div>
     <div class="modal-actions">
       <button class="btn btn-primary btn-full" id="appSalva" onclick="salvaAppuntamento()">Salva appuntamento</button>
@@ -2309,6 +2324,8 @@ async function preparaImpostazioniSicurezza() {
   document.getElementById('swNotifDettagli').checked = notificheDettagliate();
   document.getElementById('rigaEsito').style.display = isNative && agendaAttiva() ? '' : 'none';
   document.getElementById('rigaAvvisiApp').style.display = isNative && agendaAttiva() ? '' : 'none';
+  // Avvisi in famiglia solo quando c'è qualcosa di condiviso (un mio profilo con familiari o un profilo di altri).
+  document.getElementById('rigaAvvisiFamiglia').style.display = profili.some(p => Object.keys(p.membri || {}).length) || profiliCondivisi.length ? '' : 'none';
   document.getElementById('avvisiPredSub').textContent = AG.descriviAvvisi(avvisiPredefiniti().avvisi, avvisiPredefiniti().oraVigilia);
   document.getElementById('swEsito').checked = domandaEsitoAttiva();
   aggiornaRigaSveglia();
@@ -4523,6 +4540,9 @@ function compilaModuloApp(a, preset = {}) {
   appForm.avvisi = new Set(AG.pulisciAvvisi(a?.avvisi) ?? pred.avvisi);
   document.getElementById('appOraVigilia').value = AG.oraVigiliaDi(a || {}, pred.oraVigilia);
   renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo(); renderAvvisiForm();
+  // "Altri dettagli" (si ripete, avvisi, note) aperto solo se c'è qualcosa di diverso dal solito.
+  document.getElementById('appAltri').open = !!(document.getElementById('appNote').value.trim() || Number(document.getElementById('appRipeti').value) ||
+    JSON.stringify([...appForm.avvisi]) !== JSON.stringify(pred.avvisi) || document.getElementById('appOraVigilia').value !== pred.oraVigilia);
 }
 // Per un animale si parla di veterinario; l'antiparassitario non ha medico, cosa portare né domande.
 window.aggiornaCampiTipo = () => {
@@ -6513,6 +6533,8 @@ function mostraPasso(p){
   document.getElementById('btnAggIntegratore').style.display=agendaAttiva()?'':'none';
   document.getElementById('mIntegratoreWrap').style.display=p==='modulo'&&!addStato.voce&&(agendaAttiva()||document.getElementById('mIntegratore').checked)?'flex':'none';
   document.getElementById('addModulo').style.display=p==='modulo'?'flex':'none';
+  // "Altri dettagli" aperto solo se c'è già qualcosa dentro (note, lotto, avviso scorte diverso da 7 giorni).
+  if(p==='modulo'){ const v=id=>document.getElementById(id).value.trim(); document.getElementById('mAltri').open=!!(v('mNote')||v('mLotto')||(v('mSoglia')&&v('mSoglia')!=='7')); }
   document.querySelector('#modalMed .modal').scrollTop=0;
 }
 
@@ -6747,7 +6769,7 @@ async function salvaMedicinaleOra() {
     if(r!=null&&quantita!==null&&Math.round(r*100)/100===quantita) quantita=pm.quantita; }
   const sTxt=parseInt(document.getElementById('mSoglia').value,10);
   const soglia=Number.isFinite(sTxt)?Math.min(60,Math.max(1,sTxt)):7;
-  if(Number.isFinite(sTxt)&&sTxt!==soglia){ document.getElementById('mSoglia').value=soglia; shake(document.querySelector('#modalMed .modal')); showToast(`L'avviso scorte va da 1 a 60 giorni: ho messo ${soglia}`); return; }
+  if(Number.isFinite(sTxt)&&sTxt!==soglia){ document.getElementById('mSoglia').value=soglia; document.getElementById('mAltri').open=true; shake(document.querySelector('#modalMed .modal')); showToast(`L'avviso scorte va da 1 a 60 giorni: ho messo ${soglia}`); return; }
   const integratore=document.getElementById('mIntegratore').checked;
   const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim().slice(0,2000),soglia,ricetta:integratore?false:document.getElementById('mRicetta').checked,createdAt:Date.now()};
   if(integratore) dati.tipo='integratore';
