@@ -174,6 +174,17 @@ export const LINK_TURNI = 'https://www.federfarma.it/farmaci-e-farmacie/cerca-un
 export function linkCercaTurno(comune) {
   return `https://www.google.com/search?q=${encodeURIComponent(`farmacie di turno ${titolo(comune || '')}`.trim())}`;
 }
+// F-23: dove cercare i turni per una zona. Sempre la ricerca Google sul comune; in Lombardia anche
+// il sito regionale delle farmacie aperte. Solo link: non leggiamo i siti dall'app.
+export const SITO_LOMBARDIA = 'https://www.farmacia-aperta.eu/';
+export function regioneDi(indice, sigla) {
+  return (indice?.p || []).find(p => p[0] === sigla)?.[2] || '';
+}
+export function doveCercareTurni({ comune = '', sigla = '', regione = '' } = {}) {
+  const out = [{ id: 'google', nome: `Cerca su Google${comune ? ' a ' + titolo(comune) : ''}`, url: `https://www.google.com/search?q=${encodeURIComponent(`farmacie di turno ${titolo(comune)}${comune && sigla ? ' ' + sigla : ''}`.trim())}` }];
+  if (normalizza(regione) === 'lombardia') out.unshift({ id: 'lombardia', nome: 'Farmacia aperta (Lombardia)', url: SITO_LOMBARDIA });
+  return out;
+}
 // Per "La mia farmacia": i campi da salvare nel profilo.
 export function comeContatto(f) {
   return { nome: nomeFarmacia(f), indirizzo: indirizzoCompleto(f), codice: f.codice || undefined, lat: f.lat || undefined, lon: f.lon || undefined };

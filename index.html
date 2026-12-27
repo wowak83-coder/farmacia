@@ -588,6 +588,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
       <label class="row" id="rigaSveglie" style="display:none" onclick="apriSveglieAndroid()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria all'ora esatta</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglie">Permesso "Sveglie e promemoria" di Android</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></label>
       <label class="row" id="rigaSveglia" for="swSveglia" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria come sveglia</span><span class="row-sub" style="display:block;white-space:normal" id="subSveglia">Suona anche in silenzioso finché non tocchi Rimanda o Spegni</span></span><input type="checkbox" class="switch" id="swSveglia" onchange="setSveglia(this.checked)"/></label>
+      <button class="row" id="rigaAvvisiApp" style="display:none" onclick="apriAvvisiPredefiniti()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Promemoria degli appuntamenti</span><span class="row-sub" style="display:block;white-space:normal" id="avvisiPredSub"></span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <label class="row" id="rigaEsito" for="swEsito" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Chiedimi com'è andata la visita</span><span class="row-sub" style="display:block;white-space:normal">La sera dell'appuntamento, se non l'hai ancora scritto</span></span><input type="checkbox" class="switch" id="swEsito" onchange="setDomandaEsito(this.checked)"/></label>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
     </div>
@@ -1102,17 +1103,67 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: AGGIORNA SCORTE -->
 <div class="modal-overlay" id="modalScorte" style="display:none" onclick="closeModalOutside(event,'modalScorte')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Aggiorna scorte">
-    <div class="modal-head"><div class="modal-title">Aggiorna scorte</div><button class="link-btn" onclick="closeModal('modalScorte')">Annulla</button></div>
+    <div class="modal-head"><div class="modal-title">Scorte</div><button class="link-btn" onclick="closeModal('modalScorte')">Annulla</button></div>
     <div class="modal-sub" id="scorteModalNome"></div>
     <div class="form-col">
+      <div style="font-size:14px;color:var(--muted)" id="scorteInfo"></div>
+      <div class="group" id="scorteCompra" style="padding:12px 14px">
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px">Ho comprato</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-soft btn-sm" aria-label="Una confezione in meno" onclick="cambiaConfezioni(-1)">−</button>
+          <span id="scorteNConf" style="min-width:20px;text-align:center;font-weight:600">1</span>
+          <button type="button" class="btn btn-soft btn-sm" aria-label="Una confezione in più" onclick="cambiaConfezioni(1)">+</button>
+          <label for="scortePerConf" style="margin:0;font-size:15px" id="scorteConfTxt">confezione da</label>
+          <input type="text" id="scortePerConf" inputmode="decimal" maxlength="6" style="width:70px" placeholder="20"/>
+          <span id="scorteUnita" style="font-size:15px"></span>
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-top:10px" id="scorteCompraBtn" onclick="salvaComprato()">Aggiungi alle scorte</button>
+      </div>
+      <div class="group" id="scorteUsa" style="padding:12px 14px">
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px">Ne ho usate</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="text" id="scorteUsate" inputmode="decimal" maxlength="6" style="width:70px" value="1" aria-label="Quante ne hai usate"/>
+          <button class="btn btn-soft" style="flex:1" onclick="salvaUsate()">Togli dalle scorte</button>
+        </div>
+      </div>
       <div class="field">
-        <label for="scorteNuovaQta">Quante ne hai adesso?</label>
+        <label for="scorteNuovaQta" id="scorteNuovaLbl">Oppure: quante ne hai adesso?</label>
         <input type="text" id="scorteNuovaQta" placeholder="Es. 30" inputmode="decimal" maxlength="12"/>
       </div>
-      <div style="font-size:14px;color:var(--muted)" id="scorteInfo"></div>
+      <div class="field" id="scorteMinimoWrap">
+        <label for="scorteMinimo">Avvisami quando ne restano (facoltativo)</label>
+        <input type="text" id="scorteMinimo" inputmode="numeric" maxlength="4" placeholder="Es. 4"/>
+      </div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary btn-full" onclick="salvaAggiornaScorte()">Aggiorna</button>
+      <button class="btn btn-plain btn-full" id="scorteSalvaBtn" onclick="salvaAggiornaScorte()">Salva</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: FARMACIE DI TURNO (F-23) -->
+<div class="modal-overlay" id="modalTurni" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalTurni')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Farmacie di turno">
+    <div class="modal-head"><div class="modal-title">Farmacie di turno</div><button class="link-btn" onclick="closeModal('modalTurni')">Chiudi</button></div>
+    <div class="modal-sub">I turni li decidono le ASL di ogni provincia e non c'è un elenco unico: ti portiamo alla ricerca sulla tua zona. <b>Prima di andare telefona</b> alla farmacia per sapere se è davvero aperta.</div>
+    <div class="group" id="turniZona"></div>
+    <button class="btn btn-soft btn-full" id="turniPosizione" style="margin-top:10px" onclick="turniDaPosizione()">Usa la mia posizione</button>
+    <div class="field" style="margin-top:10px"><label for="turniComune">Oppure scrivi il comune o il CAP</label><input type="text" id="turniComune" maxlength="60" autocomplete="off" oninput="cercaComuneTurni()" placeholder="Es. Bergamo"/></div>
+    <div class="group" id="turniComuni" style="display:none"></div>
+    <a class="note-text" style="display:block;margin-top:10px" href="https://www.federfarma.it/farmaci-e-farmacie/cerca-una-farmacia.aspx" id="turniFederfarma" target="_blank" rel="noopener">Altri siti: la ricerca di Federfarma</a>
+  </div>
+</div>
+
+<!-- MODAL: LISTA PER LA FARMACIA (F-22) -->
+<div class="modal-overlay" id="modalLista" style="display:none" onclick="closeModalOutside(event,'modalLista')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Lista per la farmacia">
+    <div class="modal-head"><div class="modal-title">Lista per la farmacia</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
+    <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro, poi mandala alla tua farmacia o condividila.</div>
+    <div class="group" id="listaVoci"></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Aggiungi altro (es. cerotti)" aria-label="Aggiungi altro alla lista" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
+    <div class="modal-actions" style="flex-direction:column;gap:8px">
+      <button class="btn btn-primary btn-full" onclick="mandaListaFarmacia()">Manda alla mia farmacia</button>
+      <button class="btn btn-plain btn-full" onclick="condividiLista()">Condividi la lista</button>
     </div>
   </div>
 </div>
@@ -1241,23 +1292,34 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <!-- MODAL: APPUNTAMENTO (nuovo / modifica) -->
+<div class="modal-overlay" id="modalAvvisiPred" style="display:none" onclick="closeModalOutside(event,'modalAvvisiPred')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Promemoria degli appuntamenti">
+    <div class="modal-head"><div class="modal-title">Promemoria degli appuntamenti</div><button class="link-btn" onclick="closeModal('modalAvvisiPred')">Annulla</button></div>
+    <div class="modal-sub">Quelli che proponiamo per ogni appuntamento nuovo; nel singolo appuntamento li puoi cambiare. Valgono su questo telefono e restano senza nomi sulla schermata di blocco.</div>
+    <div class="field"><div class="scelte" id="predAvvisi"></div></div>
+    <div class="field"><label for="predOraVigilia">Il giorno prima e la settimana prima alle</label><input type="time" id="predOraVigilia"/></div>
+    <button class="btn btn-primary btn-full" onclick="salvaAvvisiPredefiniti()">Salva</button>
+  </div>
+</div>
 <div class="modal-overlay" id="modalApp" style="display:none" onclick="closeModalOutside(event,'modalApp')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="appFormTitolo">
     <div class="modal-head"><div class="modal-title" id="appFormTitolo">Nuovo appuntamento</div><button class="link-btn" onclick="closeModal('modalApp')">Annulla</button></div>
     <div class="form-col">
       <button type="button" class="btn btn-soft btn-full" id="appLeggiBtn" onclick="apriLeggi('app')">Compila da SMS o foto</button>
-      <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta()"></select></div>
+      <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta();aggiornaCampiTipo()"></select></div>
       <div class="field"><label for="appTitolo">Titolo</label><input type="text" id="appTitolo" maxlength="200" placeholder="Es. Visita cardiologica, Esami del sangue"/></div>
       <div class="form-row">
         <div class="field"><label for="appData">Giorno</label><input type="date" id="appData"/></div>
         <div class="field"><label for="appOra">Ora</label><input type="time" id="appOra"/></div>
       </div>
       <div class="field"><label for="appLuogo">Dove</label><input type="text" id="appLuogo" maxlength="200" placeholder="Es. Ospedale San Paolo, ambulatorio 3"/></div>
-      <div class="field"><label for="appMedico">Medico o struttura</label><input type="text" id="appMedico" maxlength="200" list="appMedici" placeholder="Facoltativo" oninput="aggiornaRiporta()"/><datalist id="appMedici"></datalist></div>
-      <div class="field"><span class="label">Cosa portare</span><div class="scelte" id="appPortare"></div></div>
+      <div class="field" id="appMedicoWrap"><label for="appMedico" id="appMedicoLabel">Medico o struttura</label><input type="text" id="appMedico" maxlength="200" list="appMedici" placeholder="Facoltativo" oninput="aggiornaRiporta()"/><datalist id="appMedici"></datalist></div>
+      <div class="field" id="appPortareWrap"><span class="label">Cosa portare</span><div class="scelte" id="appPortare"></div></div>
       <div class="field"><label for="appRipeti">Si ripete</label><select id="appRipeti"></select></div>
-      <div class="field">
-        <span class="label">Domande per il medico</span>
+      <div class="field" id="appAvvisiWrap"><span class="label">Avvisami</span><div class="scelte" id="appAvvisi"></div>
+        <div id="appOraVigiliaWrap" style="display:flex;align-items:center;gap:8px;margin-top:8px"><label for="appOraVigilia" style="margin:0;font-size:14px;color:var(--muted)">Il giorno prima e la settimana prima alle</label><input type="time" id="appOraVigilia" style="width:auto"/></div></div>
+      <div class="field" id="appDomandeWrap">
+        <span class="label" id="appDomandeLabel">Domande per il medico</span>
         <div class="group" id="appDomandeForm" style="display:none"></div>
         <div id="appRiporta"></div>
         <div style="display:flex;gap:8px"><input type="text" id="appNuovaDomanda" maxlength="500" placeholder="Scrivi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomandaForm();}"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomandaForm()">Aggiungi</button></div>
@@ -2212,6 +2274,8 @@ if (isAndroid && App) {
 async function preparaImpostazioniSicurezza() {
   document.getElementById('swNotifDettagli').checked = notificheDettagliate();
   document.getElementById('rigaEsito').style.display = isNative && agendaAttiva() ? '' : 'none';
+  document.getElementById('rigaAvvisiApp').style.display = isNative && agendaAttiva() ? '' : 'none';
+  document.getElementById('avvisiPredSub').textContent = AG.descriviAvvisi(avvisiPredefiniti().avvisi, avvisiPredefiniti().oraVigilia);
   document.getElementById('swEsito').checked = domandaEsitoAttiva();
   aggiornaRigaSveglia();
   const sw = document.getElementById('swBlocco');
@@ -2368,26 +2432,38 @@ window.setDomandaEsito = on => {
   riprogrammaNotificheNative();
   showToast(on ? 'Ti chiederò com\'è andata la sera della visita' : 'Niente più domanda dopo le visite');
 };
-// Tocco sulla notifica "com'è andata?": apre l'appuntamento, anche di un altro profilo (appena i dati arrivano).
-let appDaAprire = null;
-function apriAppuntamentoDaNotifica(ex) {
+// Tocco su una notifica: apre l'appuntamento (promemoria o "com'è andata?") o il farmaco (ricetta e scorte),
+// anche di un altro profilo, appena i suoi dati arrivano.
+let daAprire = null;
+function apriDaNotifica(ex) {
   if (ex.u && uid && ex.u !== uid) return;
-  appDaAprire = ex;
-  if (!uid) return;   // all'avvio ci pensa l'ascoltatore degli appuntamenti
-  provaAprireAppuntamento();
+  daAprire = { ...ex };
+  if (!uid) return;   // all'avvio ci pensano gli ascoltatori dei dati
+  provaAprireDaNotifica();
 }
-function provaAprireAppuntamento() {
-  if (!appDaAprire || !agendaAttiva()) return;
-  const owner = appDaAprire.owner || uid;
-  if (appDaAprire.profilo && (appDaAprire.profilo !== currentProfiloId || owner !== proprietario())) {
+function provaAprireDaNotifica() {
+  if (!daAprire) return;
+  const owner = daAprire.owner || uid;
+  if (daAprire.profilo && (daAprire.profilo !== currentProfiloId || owner !== proprietario())) {
     // Avvio a freddo dal tocco: si passa al profilo giusto una volta sola.
-    if (!appDaAprire.cambiato && uid) { appDaAprire.cambiato = true; switchProfilo(appDaAprire.profilo, owner, true); }
+    if (!daAprire.cambiato && uid) { daAprire.cambiato = true; switchProfilo(daAprire.profilo, owner, true); }
     return;
   }
-  if (!appuntamenti.some(a => a.id === appDaAprire.appuntamento)) { appDaAprire = null; return; }   // eliminato nel frattempo
-  const id = appDaAprire.appuntamento; appDaAprire = null;
-  showPage('Agenda'); apriAppuntamento(id);
-  setTimeout(() => document.getElementById('appDetEsito')?.focus(), 300);
+  const qui = proprietario() + '/' + currentProfiloId;
+  if (daAprire.appuntamento) {
+    if (!agendaAttiva() || appuntamentiDi !== qui) return;   // aspettiamo gli appuntamenti di questo profilo
+    if (!appuntamenti.some(a => a.id === daAprire.appuntamento)) { daAprire = null; return; }   // eliminato nel frattempo
+    const { appuntamento: id, esito } = daAprire; daAprire = null;
+    closeModal('modalDettaglio');
+    showPage('Agenda'); apriAppuntamento(id);
+    if (esito) setTimeout(() => document.getElementById('appDetEsito')?.focus(), 300);
+  } else if (daAprire.farmaco) {
+    if (medicinaliDi !== qui) return;
+    if (!medicinali.some(m => m.id === daAprire.farmaco)) { daAprire = null; return; }
+    const id = daAprire.farmaco; daAprire = null;
+    closeModal('modalAppDettaglio');
+    showPage('Armadietto'); apriDettaglio(id);
+  } else daAprire = null;
 }
 // Dopo il resto del modulo (paginaCorrente e showPage devono esistere già).
 setTimeout(() => {
@@ -3610,14 +3686,14 @@ function startListeners() {
   // Ordine per nome sul telefono: con la protezione il nome è cifrato e Firestore non lo può ordinare
   // (anzi, orderBy('nome') escluderebbe i documenti senza il campo).
   unsubMed = onSnapshot(medCol(),
-    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); }));
+    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
     aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
     aperti(lista => { documenti = lista; renderDocumenti(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
   if (agendaAttiva()) unsubApp = onSnapshot(appCol(),
-    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireAppuntamento(); if (isAnimale(profiloAttivo())) renderContatti(); }),
+    aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); if (isAnimale(profiloAttivo())) renderContatti(); }),
     e => console.error('Agenda:', e));
   renderAgenda();
 }
@@ -3708,7 +3784,8 @@ async function preparaAzioniNotifiche() {
     ] });
     await LocalNotifications.addListener('localNotificationActionPerformed', e => {
       // "Com'è andata?" (agenda): il tocco apre l'appuntamento.
-      if (e?.notification?.extra?.appuntamento) { apriAppuntamentoDaNotifica(e.notification.extra); return; }
+      const exN = e?.notification?.extra || {};
+      if ((exN.appuntamento || exN.farmaco) && e?.actionId !== 'presa' && e?.actionId !== 'rimanda') { apriDaNotifica(exN); return; }
       if (e?.actionId !== 'presa' && e?.actionId !== 'rimanda') return;
       // All'avvio a freddo l'accesso può non essere ancora pronto: l'azione aspetta avviaApp.
       if (uid && unsubProfili) azioneNotifica(e); else azioniInAttesa.push(e);
@@ -4011,7 +4088,7 @@ function riprogrammaNotificheNative() {
               title: `Chiedi la ricetta per ${med.nome}` + (molti ? ` · ${p.nome}` : ''),
               body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.'
             } : { title: 'Promemoria ricetta', body: NOTIF_ANONIME.ricetta };
-            ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true } });
+            ricette.push({ ...testo, schedule: { at: quando, allowWhileIdle: true }, extra: { farmaco: med.id, profilo: p.id, owner: p._owner || uid, u: uid } });
           });
         }
         terP.forEach(t => voci.push({ terapia: t, profilo: p }));
@@ -4019,15 +4096,17 @@ function riprogrammaNotificheNative() {
           try {
             const apps = appuntamentiDi === chiave ? appuntamenti
               : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'appuntamenti')));
-            for (const a of apps) for (const x of AG.promemoria(a, adesso)) {
+            const predAv = avvisiPredefiniti();
+            for (const a of apps) for (const x of AG.promemoria(a, adesso, predAv)) {
               if (x.quando - adesso > 60 * 86400000) continue;
-              promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: x.quando, allowWhileIdle: true } });
+              promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '', ore: x.ore }), schedule: { at: x.quando, allowWhileIdle: true },
+                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
             }
             if (domandaEsitoAttiva()) for (const a of apps) {
               const q = AG.domandaEsito(a, adesso);
               if (!q || q - adesso > 60 * 86400000) continue;
               promEsito.push({ ...AG.testoEsito(a, { dettagli, profilo: molti ? p.nome : '' }), schedule: { at: q, allowWhileIdle: true },
-                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
+                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid, esito: true } });
             }
           } catch (e) { console.error('Promemoria agenda:', e); }
         }
@@ -4235,13 +4314,14 @@ function renderAppDettaglio() {
   if (a.luogo) righe.push(['Dove', a.luogo]);
   if (a.medico) righe.push(['Medico', a.medico]);
   if (a.ripeti) righe.push(['Si ripete', AG.RIPETI.find(r => r.mesi === a.ripeti)?.nome || '']);
+  if (isNative && !passato) { const pr = avvisiPredefiniti(); righe.push(['Avvisi', AG.descriviAvvisi(AG.pulisciAvvisi(a.avvisi) ?? pr.avvisi, AG.oraVigiliaDi(a, pr.oraVigilia))]); }
   const porta = [...(a.digiuno ? ['A digiuno'] : []), ...(a.portare || [])];
   const ro = soloLettura();
   const domande = (a.domande || []).filter(q => q?.testo);
   document.getElementById('appDetBody').innerHTML =
     `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main" style="flex:0 0 auto;margin-right:12px">${k}</span><span class="row-value" style="flex:1;min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere">${esc(v)}</span></div>`).join('')}</div>`
     + (porta.length ? `<div><div class="section-title" style="margin:0 0 8px">Da portare</div><div class="scelte">${porta.map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join('')}</div></div>` : '')
-    + `<div><div class="section-title" style="margin:0 0 8px">Domande per il medico</div>`
+    + (AG.trattamento(a) ? '' : `<div><div class="section-title" style="margin:0 0 8px">Domande per il ${nomeMedico()}</div>`
     + (domande.length ? `<div class="group">${domande.map(q => `<div class="domanda${q.fatta ? ' fatta' : ''}">
         <button class="spunta" ${ro ? 'disabled' : ''} aria-label="${q.fatta ? 'Segna come da fare' : 'Segna come fatta'}" onclick="spuntaDomanda(${jsArg(a.id)},${jsArg(q.id)})">${q.fatta ? ic('check', 'xs') : ''}</button>
         <span class="testo">${esc(q.testo)}${q.risposta ? `<span class="risposta">${esc(q.risposta)}</span>` : ''}</span>
@@ -4249,9 +4329,9 @@ function renderAppDettaglio() {
       </div>`).join('')}</div>`
       : `<p class="note-text" style="margin:0">Nessuna domanda. Scrivile qui quando ti vengono in mente, così alla visita non le dimentichi.</p>`)
     + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="appDetDomanda" maxlength="500" placeholder="Aggiungi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomanda(${jsArg(a.id)});}"/><button class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomanda(${jsArg(a.id)})">Aggiungi</button></div>`)
-    + `</div>`
+    + `</div>`)
     + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '')
-    + (iniziato ? sezioneEsito(a, ro) : '');
+    + (AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : '');
   const prossima = passato ? AG.prossimaData(a) : '';
   const calendario = !passato && AG.inizio(a)
     ? `<button class="btn btn-soft btn-full" onclick="aggiungiACalendario(${jsArg(a.id)})">${ic('clock', 'sm')}Aggiungi al calendario</button>` : '';
@@ -4268,7 +4348,7 @@ function sezioneEsito(a, ro) {
   const modifica = !ro && (esitoInModifica === a.id || !a.esito);
   return `<div><div class="section-title" style="margin:0 0 8px">Com'è andata?</div>`
     + (modifica
-      ? `<textarea id="appDetEsito" rows="3" maxlength="2000" placeholder="Cosa ha detto il medico, cosa fare adesso">${esc(a.esito || '')}</textarea>
+      ? `<textarea id="appDetEsito" rows="3" maxlength="2000" placeholder="Cosa ha detto il ${nomeMedico()}, cosa fare adesso">${esc(a.esito || '')}</textarea>
          <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-soft btn-sm" onclick="salvaEsito(${jsArg(a.id)})">Salva</button>${a.esito ? `<button class="btn btn-plain btn-sm" onclick="annullaEsito()">Annulla</button>` : ''}</div>`
       : a.esito ? `<div class="group esito">${esc(a.esito)}</div>${ro ? '' : `<button class="link-btn" style="font-size:14px;margin-top:6px" onclick="modificaEsito(${jsArg(a.id)})">Modifica</button>`}`
       : `<p class="note-text" style="margin:0">Niente di scritto.</p>`)
@@ -4278,11 +4358,22 @@ function sezioneEsito(a, ro) {
         <button class="btn btn-soft btn-sm" onclick="terapiaDaVisita(${jsArg(a.id)})">${ic('pill', 'sm')}Nuova terapia</button></div>`)
     + `</div>`;
 }
+// Antiparassitario: "Fatto" con una nota facoltativa (prodotto, reazioni). Si salva in esito ("Fatto" se vuota).
+function sezioneFatto(a, ro, iniziato) {
+  const fatto = String(a.esito || '').trim();
+  if (fatto && esitoInModifica !== a.id) return `<div><div class="section-title" style="margin:0 0 8px">Fatto</div>`
+    + `<div class="group esito">${ic('check', 'sm')} Fatto${fatto !== 'Fatto' ? '<br>' + esc(fatto) : ''}</div>`
+    + (ro ? '' : `<button class="link-btn" style="font-size:14px;margin-top:6px" onclick="modificaEsito(${jsArg(a.id)})">Modifica</button>`) + `</div>`;
+  if (ro || (!iniziato && esitoInModifica !== a.id)) return '';
+  return `<div><div class="section-title" style="margin:0 0 8px">Fatto?</div>
+    <textarea id="appDetEsito" rows="2" maxlength="2000" placeholder="Nota facoltativa, es. prodotto usato, reazioni">${esc(fatto !== 'Fatto' ? fatto : '')}</textarea>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-soft btn-sm" onclick="salvaEsito(${jsArg(a.id)}, true)">${ic('check', 'sm')}Segna come fatto</button>${fatto ? `<button class="btn btn-plain btn-sm" onclick="annullaEsito()">Annulla</button>` : ''}</div></div>`;
+}
 window.modificaEsito = id => { esitoInModifica = id; renderAppDettaglio(); document.getElementById('appDetEsito')?.focus(); };
 window.annullaEsito = () => { esitoInModifica = null; renderAppDettaglio(); };
-window.salvaEsito = async appId => {
+window.salvaEsito = async (appId, fatto = false) => {
   const a = appuntamenti.find(x => x.id === appId); if (!a) return;
-  const testo = document.getElementById('appDetEsito').value.trim();
+  const testo = document.getElementById('appDetEsito').value.trim() || (fatto ? 'Fatto' : '');
   const { id, createdAt, updatedAt, ...resto } = a;
   // La scheda non si rimpicciolisce sotto il dito quando il riquadro di testo diventa testo semplice.
   const md = document.querySelector('#modalAppDettaglio .modal'); if (md) md.style.minHeight = md.offsetHeight + 'px';
@@ -4394,8 +4485,48 @@ function compilaModuloApp(a, preset = {}) {
   document.getElementById('appRipeti').value = String(a?.ripeti || preset.ripeti || 0);
   const medici = [...new Set([...appuntamenti.map(x => x.medico), ...documenti.map(x => x.medico)].filter(Boolean))].slice(0, 30);
   document.getElementById('appMedici').innerHTML = medici.map(m => `<option value="${esc(m)}"></option>`).join('');
-  renderPortareForm(); renderDomandeForm(); aggiornaRiporta();
+  const pred = avvisiPredefiniti();
+  appForm.avvisi = new Set(AG.pulisciAvvisi(a?.avvisi) ?? pred.avvisi);
+  document.getElementById('appOraVigilia').value = AG.oraVigiliaDi(a || {}, pred.oraVigilia);
+  renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo(); renderAvvisiForm();
 }
+// Per un animale si parla di veterinario; l'antiparassitario non ha medico, cosa portare né domande.
+window.aggiornaCampiTipo = () => {
+  const vet = isAnimale(profiloAttivo()), tratt = document.getElementById('appTipo').value === 'antiparassitario';
+  document.getElementById('appMedicoLabel').textContent = vet ? 'Veterinario o struttura' : 'Medico o struttura';
+  document.getElementById('appDomandeLabel').textContent = vet ? 'Domande per il veterinario' : 'Domande per il medico';
+  for (const id of ['appMedicoWrap', 'appPortareWrap', 'appDomandeWrap']) document.getElementById(id).style.display = tratt ? 'none' : '';
+};
+// ---- Promemoria degli appuntamenti (F-21) ----
+function avvisiPredefiniti() {
+  let av = null; try { av = AG.pulisciAvvisi(JSON.parse(localStorage.getItem('farm_avvisi_app') || 'null')); } catch {}
+  return { avvisi: av ?? AG.AVVISI_PREDEFINITI, oraVigilia: AG.oraVigiliaDi({}, localStorage.getItem('farm_ora_vigilia')) };
+}
+function chipsAvvisi(sel, fn) {
+  return AG.AVVISI.map(x => `<button type="button" class="chip${sel.has(x.id) ? ' active' : ''}" aria-pressed="${sel.has(x.id)}" onclick="${fn}(${jsArg(x.id)})">${esc(x.nome)}</button>`).join('');
+}
+let predSel = new Set();
+window.apriAvvisiPredefiniti = () => {
+  const p = avvisiPredefiniti(); predSel = new Set(p.avvisi);
+  document.getElementById('predOraVigilia').value = p.oraVigilia;
+  renderPred(); openModal('modalAvvisiPred');
+};
+function renderPred() { document.getElementById('predAvvisi').innerHTML = chipsAvvisi(predSel, 'scegliPred') + (predSel.size ? '' : '<p class="note-text" style="margin:6px 0 0">Nessun avviso per gli appuntamenti nuovi.</p>'); }
+window.scegliPred = id => { predSel.has(id) ? predSel.delete(id) : predSel.add(id); renderPred(); };
+window.salvaAvvisiPredefiniti = () => {
+  localStorage.setItem('farm_avvisi_app', JSON.stringify(AG.pulisciAvvisi([...predSel])));
+  const o = document.getElementById('predOraVigilia').value;
+  if (/^\d{2}:\d{2}$/.test(o)) localStorage.setItem('farm_ora_vigilia', o);
+  closeModal('modalAvvisiPred');
+  document.getElementById('avvisiPredSub').textContent = AG.descriviAvvisi(avvisiPredefiniti().avvisi, avvisiPredefiniti().oraVigilia);
+  riprogrammaNotificheNative();
+  showToast('Promemoria salvati');
+};
+function renderAvvisiForm() {
+  document.getElementById('appAvvisi').innerHTML = chipsAvvisi(appForm.avvisi, 'scegliAvviso') + (appForm.avvisi.size ? '' : '<p class="note-text" style="margin:6px 0 0">Nessun avviso per questo appuntamento.</p>');
+  document.getElementById('appOraVigiliaWrap').style.display = appForm.avvisi.has('vigilia') || appForm.avvisi.has('settimana') ? 'flex' : 'none';
+}
+window.scegliAvviso = id => { appForm.avvisi.has(id) ? appForm.avvisi.delete(id) : appForm.avvisi.add(id); renderAvvisiForm(); };
 function renderPortareForm() {
   const voci = [...new Set([...AG.PORTARE, ...appForm.portare])];
   document.getElementById('appPortare').innerHTML =
@@ -4449,6 +4580,7 @@ window.salvaAppuntamento = async () => {
     luogo: document.getElementById('appLuogo').value, medico: document.getElementById('appMedico').value,
     note: document.getElementById('appNote').value, ripeti: Number(document.getElementById('appRipeti').value) || 0,
     portare: [...appForm.portare], digiuno: appForm.digiuno, domande: appForm.domande, esito: appForm.esito, giorno: appForm.giorno,
+    avvisi: AG.pulisciAvvisi([...appForm.avvisi]), oraVigilia: document.getElementById('appOraVigilia').value,
   };
   if (!dati.data) { shake(document.querySelector('#modalApp .modal')); showToast('Scegli il giorno'); return; }
   salvataggioApp = true; const btn = document.getElementById('appSalva'); btn.disabled = true;
@@ -4620,10 +4752,10 @@ function renderScorteBanner(){
     }
     return `<button class="notice" onclick="apriAggiornaScorte(${jsArg(m.id)})">
       <span class="notice-icon ${g!==null&&g<=2?'crit':''}">${ic('box','sm')}</span>
-      <span class="row-main"><span class="notice-title" style="display:block">${esc(m.nome)} ${testoGiorniScorte(g)}</span><span class="notice-sub" style="display:block">Calcolato dalle terapie · tocca per aggiornare</span></span>
+      <span class="row-main"><span class="notice-title" style="display:block">${esc(m.nome)} ${testoGiorniScorte(g)}</span><span class="notice-sub" style="display:block">${g===null&&!consumoGiornaliero(m.id)?`Ne restano ${fmtNum(scorteReali(m))}`:'Calcolato dalle terapie'} · tocca per aggiornare</span></span>
       <span class="chev">${ic('chev','sm')}</span>
     </button>`;
-  }).join('');
+  }).join('')+(inEsaurimento.length?`<button class="btn btn-soft btn-full" onclick="apriListaSpesa()">${ic('share','sm')}Lista per la farmacia</button>`:'');
 }
 
 // ---- NAV ----
@@ -4783,6 +4915,7 @@ function renderDettaglio(){
   if(reali!==null) righe.push([consumo?'Rimaste':'Quantità', `<span class="row-value">${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}</span>`]);
   if(consumo) righe.push(['Consumo', `<span class="row-value">${fmtNum(consumo)} ${esc(unitaTxt(consumo,m.unita))} al giorno</span>`]);
   if(consumo&&reali!==null) righe.push(['Avvisami', `<span class="row-value">${sogliaMed(m)} giorni prima</span>`]);
+  else if(reali!==null&&m.minimo!=null&&m.minimo!=='') righe.push(['Avvisami', `<span class="row-value">quando ne restano ${fmtNum(m.minimo)}</span>`]);
   if(m.specie) righe.push(['Per', `<span class="row-value">${esc(m.specie)}</span>`]);
   if(m.principio) righe.push(['Principio attivo', `<span class="row-value" style="text-align:right">${esc(titoloCase(m.principio))}</span>`]);
   if(m.lotto) righe.push(['Lotto', `<span class="row-value">${esc(m.lotto)}</span>`]);
@@ -4812,7 +4945,7 @@ function renderDettaglio(){
   document.getElementById('detActions').innerHTML=
     (chiedere&&!ricettaChiesta(m)?`<button class="btn btn-primary btn-full" onclick="segnaRicettaChiesta(${jsArg(m.id)})">${ic('check','sm')}Ho chiesto la ricetta</button>`:'')+
     (chiedere&&ricettaChiesta(m)?`<p class="note-text" style="text-align:center;margin:0">Ricetta chiesta il ${esc(fmtDateFull(m.ricettaChiesta))}. Quando compri il farmaco, aggiorna le scorte.</p>`:'')+
-    (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">Aggiorna scorte</button>`:'')+
+    (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)},'compra')">${ic('plus','sm')}Ho comprato una confezione</button><button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">${consumo?'Aggiorna scorte':'Ne ho usate / aggiorna scorte'}</button>`:`<button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">${ic('box','sm')}Segui le scorte</button>`)+
     `<button class="btn btn-plain btn-full" onclick="scriviPerFarmaco(${jsArg(m.id)},'farmacia')">${ic('chat','sm')}${isIntegratore(m)?'Scrivi alla farmacia':`Scrivi alla farmacia o al ${isAnimale(profiloAttivo())?'veterinario':'medico'}`}</button>`+
     `<button class="btn btn-plain btn-full" onclick="apriModificaMed(${jsArg(m.id)})">${ic('edit','sm')}Modifica</button>`+
     `<button class="btn btn-plain btn-full" onclick="apriNonServe(${jsArg(m.id)})">${ic('share','sm')}Non mi serve più</button>`+
@@ -6610,47 +6743,124 @@ window.eliminaMed = async id => {
   }catch(e){console.error(e);setStatus('','Errore');showToast('Eliminazione non riuscita, riprova');}
 };
 
-let aggiornaScorteMedId = null;
-window.apriAggiornaScorte = id => {
-  const m0 = medicinali.find(m=>m.id===id);
-  if(!m0) return;
-  const nome = m0.nome, qtaOriginale = m0.quantita, unita = m0.unita||'';
-  aggiornaScorteMedId = id;
-  document.getElementById('scorteModalNome').textContent = nome;
+let aggiornaScorteMedId = null, scorteNConf = 1;
+// Scorte (F-22): "Ho comprato" aggiunge confezioni a quelle che restano, "Ne ho usate" toglie (per i farmaci
+// senza terapia, che non si scalano da soli), oppure si scrive il numero esatto. Il conteggio riparte da qui.
+window.apriAggiornaScorte = (id, modo = '') => {
+  const m = medicinali.find(x => x.id === id);
+  if (!m) return;
+  aggiornaScorteMedId = id; scorteNConf = 1;
+  const segue = m.quantita != null && m.quantita !== '';
+  const reali = segue ? scorteReali(m) : null, consumo = consumoGiornaliero(id), u = m.unita || '';
+  document.getElementById('scorteModalNome').textContent = m.nome;
+  document.getElementById('scorteInfo').textContent = !segue ? 'Non segui ancora le scorte di questo farmaco: scrivi quante ne hai.'
+    : `Ne restano ${fmtNum(reali)} ${unitaTxt(reali, u)}${consumo ? ` · ne usi ${fmtNum(consumo)} al giorno con le terapie` : ''}`;
+  document.getElementById('scorteCompra').style.display = segue ? '' : 'none';
+  document.getElementById('scorteUsa').style.display = segue && !consumo ? '' : 'none';
+  document.getElementById('scorteNuovaLbl').textContent = segue ? 'Oppure: quante ne hai adesso?' : 'Quante ne hai adesso?';
+  document.getElementById('scorteMinimoWrap').style.display = consumo ? 'none' : '';
+  document.getElementById('scorteMinimo').value = m.minimo ?? '';
   document.getElementById('scorteNuovaQta').value = '';
-  document.getElementById('scorteNuovaQta').placeholder = `es. ${qtaOriginale}`;
-  // Mostra scorte attuali calcolate
-  const med = medicinali.find(m=>m.id===id);
-  if(med){
-    const reali = scorteReali(med);
-    const consumo = consumoGiornaliero(id);
-    const info = reali!==null
-      ? `Scorte attuali calcolate: ${fmtNum(reali)} ${unita}${consumo?` · consumo ${consumo} ${unita}/giorno`:''}`
-      : `Quantità originale inserita: ${qtaOriginale} ${unita}`;
-    document.getElementById('scorteInfo').textContent = info;
-  }
+  document.getElementById('scorteNuovaQta').placeholder = segue ? `es. ${fmtNum(reali)}` : 'es. 20';
+  document.getElementById('scortePerConf').value = calc.pezziConfezione(m) ?? '';
+  document.getElementById('scorteUsate').value = '1';
+  document.getElementById('scorteUnita').textContent = u;
+  document.getElementById('scorteSalvaBtn').className = 'btn btn-full ' + (segue ? 'btn-plain' : 'btn-primary');
+  aggiornaConfezioni();
   openModal('modalScorte');
+  if (modo === 'compra' && !document.getElementById('scortePerConf').value) setTimeout(() => document.getElementById('scortePerConf').focus(), 300);
 };
-
-window.salvaAggiornaScorte = async () => {
-  const nuovaQta = numeroDa(document.getElementById('scorteNuovaQta').value);
-  if(isNaN(nuovaQta)||nuovaQta<0||!aggiornaScorteMedId||!uid||!currentProfiloId){
+function aggiornaConfezioni() {
+  document.getElementById('scorteNConf').textContent = scorteNConf;
+  document.getElementById('scorteConfTxt').textContent = scorteNConf === 1 ? 'confezione da' : 'confezioni da';
+}
+window.cambiaConfezioni = d => { scorteNConf = Math.max(1, Math.min(20, scorteNConf + d)); aggiornaConfezioni(); };
+async function scriviScorte(quantita, extra = {}, msg = 'Scorte aggiornate') {
+  if (!aggiornaScorteMedId || !uid || !currentProfiloId) return;
+  setStatus('syncing', 'Salvo...');
+  try {
+    // La nuova quantità vale da adesso: il calcolo dinamico riparte da qui.
+    await updateDoc(doc(db, profiloPath(), 'medicinali', aggiornaScorteMedId), {
+      quantita: Math.round(quantita * 100) / 100, dataAggiornaScorte: oggiLocale(), scorteTs: Date.now(), ...extra,
+    });
+    setStatus('connected', 'Sincronizzato');
+    showToast(msg);
+    closeModal('modalScorte');
+  } catch (e) { console.error(e); setStatus('', 'Errore'); showToast(`Non salvato (${motivoErrore(e)}). Riprova.`); }
+}
+function minimoDalModulo() {
+  const t = document.getElementById('scorteMinimo').value.trim();
+  if (document.getElementById('scorteMinimoWrap').style.display === 'none') return {};
+  if (t === '') return { minimo: deleteField() };
+  const n = numeroDa(t);
+  return Number.isFinite(n) && n >= 0 && n <= 9999 ? { minimo: n } : null;
+}
+window.salvaComprato = () => {
+  const m = medicinali.find(x => x.id === aggiornaScorteMedId); if (!m) return;
+  const per = numeroDa(document.getElementById('scortePerConf').value);
+  const min = minimoDalModulo();
+  if (!Number.isFinite(per) || per <= 0 || per > 10000 || !min) { shake(document.querySelector('#modalScorte .modal')); showToast('Scrivi quanti pezzi ci sono in una confezione'); return; }
+  const aggiunti = per * scorteNConf;
+  scriviScorte((scorteReali(m) ?? 0) + aggiunti, { perConfezione: per, ricettaChiesta: null, ...min }, `Aggiunte ${fmtNum(aggiunti)} ${unitaTxt(aggiunti, m.unita || '')}`.trim());
+};
+window.salvaUsate = () => {
+  const m = medicinali.find(x => x.id === aggiornaScorteMedId); if (!m) return;
+  const n = numeroDa(document.getElementById('scorteUsate').value);
+  const min = minimoDalModulo();
+  if (!Number.isFinite(n) || n <= 0 || !min) { shake(document.querySelector('#modalScorte .modal')); return; }
+  const r = Math.max(0, (scorteReali(m) ?? 0) - n);
+  scriviScorte(r, min, `Ne restano ${fmtNum(r)}`);
+};
+window.salvaAggiornaScorte = () => {
+  const t = document.getElementById('scorteNuovaQta').value.trim();
+  const nuovaQta = numeroDa(t), min = minimoDalModulo();
+  const m = medicinali.find(x => x.id === aggiornaScorteMedId); if (!m) return;
+  if (!min || (t !== '' && (isNaN(nuovaQta) || nuovaQta < 0)) || (t === '' && (m.quantita == null || m.quantita === ''))) {
     shake(document.querySelector('#modalScorte .modal')); return;
   }
-  setStatus('syncing','Salvo...');
-  try{
-    // Salviamo la nuova quantità e resettiamo la data di riferimento a oggi
-    // così il calcolo dinamico riparte da oggi con la nuova scorta
-    await updateDoc(doc(db,profiloPath(),'medicinali',aggiornaScorteMedId),{
-      quantita: nuovaQta,
-      dataAggiornaScorte: oggiLocale(),
-      scorteTs: Date.now(),
-      ricettaChiesta: null
-    });
-    setStatus('connected','Sincronizzato');
-    showToast('Scorte aggiornate');
-    closeModal('modalScorte');
-  }catch(e){console.error(e);setStatus('','Errore');}
+  if (t === '') {   // solo l'avviso è cambiato
+    if (!('minimo' in min)) { closeModal('modalScorte'); return; }
+    setStatus('syncing', 'Salvo...');
+    updateDoc(doc(db, profiloPath(), 'medicinali', aggiornaScorteMedId), min)
+      .then(() => { setStatus('connected', 'Sincronizzato'); showToast('Avviso salvato'); closeModal('modalScorte'); })
+      .catch(e => { console.error(e); setStatus('', 'Errore'); showToast(`Non salvato (${motivoErrore(e)}). Riprova.`); });
+    return;
+  }
+  scriviScorte(nuovaQta, { ricettaChiesta: null, ...min });
+};
+
+// ---- Lista per la farmacia (F-22) ----
+// Farmaci con le scorte basse del profilo aperto, già spuntati, più quello che si aggiunge a mano.
+let lista = { voci: [] };
+window.apriListaSpesa = () => {
+  lista.voci = medicinali.filter(m => isScorteBassa(m)).map(m => ({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true }));
+  document.getElementById('listaAltro').value = '';
+  renderListaSpesa(); openModal('modalLista');
+};
+function renderListaSpesa() {
+  const el = document.getElementById('listaVoci');
+  el.innerHTML = lista.voci.length ? lista.voci.map((v, i) => `<label class="row" for="lv${i}"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(v.nome)}</span>${v.ricetta ? '<span class="row-sub" style="display:block">Serve la ricetta</span>' : ''}</span><input type="checkbox" id="lv${i}" class="switch" ${v.si ? 'checked' : ''} onchange="spuntaLista(${i},this.checked)"/></label>`).join('')
+    : '<div class="row" style="cursor:default"><span class="row-main row-sub" style="white-space:normal">Nessun farmaco con le scorte basse. Puoi aggiungere qui sotto quello che ti serve.</span></div>';
+}
+window.spuntaLista = (i, v) => { lista.voci[i].si = v; };
+window.aggiungiAllaLista = () => {
+  const i = document.getElementById('listaAltro'); const t = i.value.trim().slice(0, 80); if (!t) return;
+  lista.voci.push({ nome: t, si: true }); i.value = ''; renderListaSpesa();
+};
+function vociScelte() { aggiungiAllaLista(); return lista.voci.filter(v => v.si); }
+window.mandaListaFarmacia = () => {
+  const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
+  closeModal('modalLista');
+  apriMessaggio({ a: 'farmacia', scopo: 'prenota', farmaci: v.map(x => x.nome) });
+};
+window.condividiLista = async () => {
+  const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
+  const testo = C.testoListaSpesa(v, pazienteMsg(profiloAttivo()));
+  try {
+    if (isNative && Share) await Share.share({ title: 'Lista per la farmacia', text: testo, dialogTitle: 'Condividi la lista' });
+    else if (navigator.share) await navigator.share({ title: 'Lista per la farmacia', text: testo });
+    else { await navigator.clipboard.writeText(testo); showToast('Lista copiata'); }
+  } catch (e) { if (e?.name !== 'AbortError') { try { await navigator.clipboard.writeText(testo); showToast('Lista copiata'); } catch {} } }
 };
 
 // iPhone: chiusa la tastiera il WebView a volte resta spostato (striscia bianca in basso, tocchi
@@ -7007,7 +7217,7 @@ function renderContatti() {
     `<div class="section-title" style="margin:4px 0 -8px">Trova una farmacia</div>
     <div class="group">
       <button class="row" onclick="apriFarmacie()"><span style="color:var(--accent)">${ic('pin', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie vicine</span><span class="row-sub" style="display:block">Sulla mappa, con le indicazioni</span></span>${CHEVRON}</button>
-      <a class="row" href="${esc(F.LINK_TURNI)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('clock', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie di turno</span><span class="row-sub" style="display:block;white-space:normal">Sul sito di Federfarma: i turni li decidono le ASL di ogni provincia</span></span>${CHEVRON}</a>
+      <button class="row" onclick="apriTurni()"><span style="color:var(--accent)">${ic('clock', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie di turno</span><span class="row-sub" style="display:block;white-space:normal">Cerca quelle aperte nella tua zona</span></span>${CHEVRON}</button>
     </div>`;
 }
 
@@ -7357,6 +7567,59 @@ async function caricaProvincia(sigla) {
   }
   return provinceCaricate.get(sigla);
 }
+// ---- Farmacie di turno (F-23) ----
+// Solo link a siti esterni (ricerca Google sul comune; in Lombardia il sito regionale). La zona viene dalla
+// propria farmacia salvata, dalla posizione (chiesta solo col pulsante) o dal comune scritto. Niente si salva.
+let turniZona = null;
+window.apriTurni = async () => {
+  turniZona = null;
+  document.getElementById('turniComune').value = ''; document.getElementById('turniComuni').style.display = 'none';
+  renderTurni(); openModal('modalTurni');
+  const mia = contattoDi('farmacia');
+  if (mia?.lat && mia?.lon) { try { await zonaDaCoordinate(mia.lat, mia.lon, 'Vicino alla tua farmacia'); } catch (e) { console.error(e); } }
+};
+function renderTurni() {
+  const el = document.getElementById('turniZona');
+  const dove = F.doveCercareTurni(turniZona || {});
+  el.innerHTML = (turniZona ? `<div class="row" style="cursor:default"><span class="row-main"><span class="row-sub" style="display:block">${esc(turniZona.etichetta)}</span><span class="row-title" style="display:block">${esc(F.titolo(turniZona.comune))}${turniZona.sigla ? ` (${esc(turniZona.sigla)})` : ''}</span></span></div>` : '') +
+    dove.map(d => `<a class="row" href="${esc(d.url)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic(d.id === 'google' ? 'search' : 'clock', 'sm')}</span><span class="row-main row-title">${esc(d.nome)}</span>${CHEVRON}</a>`).join('');
+}
+async function zonaDaCoordinate(lat, lon, etichetta) {
+  const idx = await caricaIndiceFarmacie();
+  const sigle = F.provinceVicine(idx, lat, lon, 2);
+  if (!sigle.length) return false;
+  const tutte = (await Promise.all(sigle.map(caricaProvincia))).flat();
+  const f = F.piuVicine(tutte, lat, lon, 1, 30)[0];
+  if (!f) return false;
+  turniZona = { comune: f.comune, sigla: f.sigla, regione: F.regioneDi(idx, f.sigla), etichetta };
+  renderTurni(); return true;
+}
+window.turniDaPosizione = async () => {
+  const btn = document.getElementById('turniPosizione');
+  btn.disabled = true; btn.textContent = 'Cerco la tua posizione…';
+  try {
+    const c = await posizione();
+    if (!(await zonaDaCoordinate(c.latitude, c.longitude, 'Vicino a te'))) showToast('Non trovo la tua zona: scrivi il comune');
+  } catch (e) { console.error(e); showToast(e?.code === 1 ? 'Permesso della posizione non dato: scrivi il comune' : 'Posizione non trovata: scrivi il comune'); }
+  finally { btn.disabled = false; btn.textContent = 'Usa la mia posizione'; }
+};
+let timerTurni = null;
+window.cercaComuneTurni = () => { clearTimeout(timerTurni); timerTurni = setTimeout(async () => {
+  const q = document.getElementById('turniComune').value, el = document.getElementById('turniComuni');
+  const idx = await caricaIndiceFarmacie().catch(() => null);
+  const trovati = idx ? F.cercaComuni(idx, q, 5) : [];
+  el.style.display = trovati.length ? '' : 'none';
+  el.innerHTML = trovati.map(t => `<button class="row" onclick='sceltaComuneTurni(${esc(JSON.stringify(t))})'><span class="row-main row-title">${esc(t.cap ? `CAP ${t.cap} (${t.sigla})` : `${F.titolo(t.comune)} (${t.sigla})`)}</span></button>`).join('');
+}, 150); };
+window.sceltaComuneTurni = async t => {
+  const idx = await caricaIndiceFarmacie().catch(() => null);
+  let comune = t.comune;
+  if (!comune && t.cap) { try { comune = F.nelComune(await caricaProvincia(t.sigla), t)[0]?.comune || ''; } catch {} }
+  turniZona = { comune: comune || '', sigla: t.sigla, regione: F.regioneDi(idx, t.sigla), etichetta: 'Il comune che hai scritto' };
+  document.getElementById('turniComuni').style.display = 'none';
+  document.getElementById('turniComune').value = '';
+  renderTurni();
+};
 window.apriFarmacie = () => {
   closeModal('modalContatto');
   document.getElementById('frPosizione').innerHTML = `${ic('nav', 'sm')}Usa la mia posizione`;

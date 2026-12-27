@@ -94,3 +94,16 @@ test('ricerca per nome della farmacia', async () => {
   assert.ok(v[0].km < 1);
   assert.deepEqual(F.cercaPerNome(f, ''), []);
 });
+
+test('dove cercare le farmacie di turno (F-23)', () => {
+  const idx = { p: [['BG', 'BERGAMO', 'LOMBARDIA'], ['RM', 'ROMA', 'LAZIO']] };
+  assert.equal(F.regioneDi(idx, 'BG'), 'LOMBARDIA');
+  const bg = F.doveCercareTurni({ comune: 'BERGAMO', sigla: 'BG', regione: F.regioneDi(idx, 'BG') });
+  assert.deepEqual(bg.map(x => x.id), ['lombardia', 'google']);
+  assert.equal(bg[0].url, 'https://www.farmacia-aperta.eu/');
+  assert.equal(bg[1].url, 'https://www.google.com/search?q=farmacie%20di%20turno%20Bergamo%20BG');
+  const rm = F.doveCercareTurni({ comune: 'ROMA', sigla: 'RM', regione: 'LAZIO' });
+  assert.deepEqual(rm.map(x => x.id), ['google']);
+  assert.match(rm[0].nome, /Roma/);
+  assert.equal(F.doveCercareTurni().length, 1);
+});

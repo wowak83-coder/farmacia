@@ -234,8 +234,22 @@ export function giorniScorte(med, terapie, adesso = new Date()) {
 export function sogliaMed(med) { return med.soglia || 7; }
 export function isScorteBassa(med, terapie, adesso = new Date()) {
   const g = giorniScorte(med, terapie, adesso);
-  if (g === null) return consumoGiornaliero(med.id, terapie, adesso) === 0 && scorteBasseAlBisogno(med, terapie, adesso);
+  if (g === null) return consumoGiornaliero(med.id, terapie, adesso) === 0 && (scorteBasseAlBisogno(med, terapie, adesso) || sottoMinimo(med, terapie, adesso));
   return g <= sogliaMed(med);
+}
+// Farmaci senza terapia (F-22): si scalano a mano e avvisano quando ne restano `minimo` o meno.
+export function sottoMinimo(med, terapie, adesso = new Date()) {
+  const s = scorteReali(med, terapie, adesso);
+  const min = parseFloat(med.minimo);
+  return s !== null && Number.isFinite(min) && min >= 0 && s <= min;
+}
+// Quanti pezzi ha una confezione: quello salvato, o letto dalla descrizione AIFA ("20 compresse", "30 cps").
+const PEZZI_RE = /(\d+)\s*(compress|cpr|capsul|cps|bustin|bust|fial|flaconcin|cerott|suppost|suppo|pastigl|past|confett|ovul|dosi|erogazion|stick|monodos|perl|gomm|sacch|film|caramell)/i;
+export function pezziConfezione(med) {
+  const n = parseFloat(med?.perConfezione);
+  if (Number.isFinite(n) && n > 0) return n;
+  const m = String(med?.confezione || '').match(PEZZI_RE);
+  return m && Number(m[1]) > 0 && Number(m[1]) <= 1000 ? Number(m[1]) : null;
 }
 
 // ---- RICETTA ----

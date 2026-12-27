@@ -158,3 +158,35 @@ test('domande cambiate da due persone insieme (LIM-011)', () => {
   // B ha tolto b e aggiunto d
   assert.deepEqual(G.unisciDomande(base, [q('a', 'Uno'), q('d', 'Di B')], attuali).map(x => x.id + x.fatta), ['atrue', 'cfalse', 'dfalse']);
 });
+
+test('antiparassitario: niente "com\'è andata?" e promemoria anonimo giusto', () => {
+  const a = { tipo: 'antiparassitario', titolo: 'Antiparassitario', data: '2027-01-10', ora: '10:00' };
+  assert.equal(G.trattamento(a), true);
+  assert.equal(G.domandaEsito(a, new Date(2027, 0, 9)), null);
+  assert.equal(G.testoPromemoria(a, 'vigilia').body, 'Hai un promemoria per domani.');
+  assert.notEqual(G.domandaEsito({ ...a, tipo: 'vaccino' }, new Date(2027, 0, 9)), null);
+});
+
+test('promemoria personalizzabili (F-21)', () => {
+  const ora = x => x.map(p => `${p.tipo}${p.ore || ''} ${p.quando.getDate()}/${p.quando.getHours()}:${String(p.quando.getMinutes()).padStart(2, '0')}`);
+  const a = { data: '2027-01-10', ora: '11:00' };
+  // predefiniti: il giorno prima alle 18 + 2 ore prima
+  assert.deepEqual(ora(G.promemoria(a, adesso)), ['vigilia 9/18:00', 'prima2 10/9:00']);
+  // scelti nell'appuntamento, con ora della vigilia
+  assert.deepEqual(ora(G.promemoria({ ...a, avvisi: ['settimana', 'mattina', 'ore1', 'vigilia'], oraVigilia: '20:30' }, adesso)),
+    ['settimana 3/20:30', 'vigilia 9/20:30', 'mattina 10/8:00', 'prima1 10/10:00']);
+  // nessun avviso
+  assert.deepEqual(G.promemoria({ ...a, avvisi: [] }, adesso), []);
+  // predefiniti di Account
+  assert.deepEqual(ora(G.promemoria(a, adesso, { avvisi: ['ore3'], oraVigilia: '19:00' })), ['prima3 10/8:00']);
+  // senza ora: "N ore prima" alla mattina, e non doppio con "la mattina stessa"
+  assert.deepEqual(ora(G.promemoria({ data: '2027-01-10', avvisi: ['mattina', 'ore2'] }, adesso)), ['mattina 10/8:00']);
+  // solo quelli nel futuro
+  assert.deepEqual(ora(G.promemoria({ data: '2026-12-25', ora: '11:00', avvisi: ['settimana', 'vigilia'] }, adesso)), ['vigilia 24/18:00']);
+  // testi
+  assert.match(G.testoPromemoria({ ...a, ora: '02:00' }, 'prima', { ore: 3 }).body, /tra 3 ore/);
+  assert.match(G.testoPromemoria(a, 'settimana', {}).body, /settimana/i);
+  assert.equal(G.descriviAvvisi([], '18:00'), 'Nessun avviso');
+  assert.equal(G.descriviAvvisi(['vigilia', 'ore2'], '18:00'), 'Il giorno prima alle 18:00, 2 ore prima');
+  assert.deepEqual(G.normalizza({ data: '2027-01-10', avvisi: ['ore1', 'x'], oraVigilia: '19:15' }).avvisi, ['ore1']);
+});

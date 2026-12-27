@@ -261,7 +261,7 @@ service cloud.firestore {
                 && request.resource.data.chiave.size() <= 500));
     }
     function limiteProfili(userId) {
-      return utentePlus(userId) ? 100 : 3;
+      return utentePlus(userId) ? 100 : 6;
     }
     function contatoreProfili(userId) {
       return /databases/$(database)/documents/users/$(userId)/spazio/profili;

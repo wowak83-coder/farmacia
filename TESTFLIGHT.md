@@ -216,7 +216,7 @@ Te li posso preparare io con dati di esempio e una frase sopra ogni schermata, c
 
 ### 6g. Plus nella prima versione
 Deciso il 13/12/2026: su iPhone la versione 1.0 **non mostra Plus** (PR 28), così non ci sono funzioni "in arrivo"
-(linea guida 2.1). Restano i limiti gratuiti (100 MB di documenti, 3 profili). Plus arriverà in un aggiornamento con
+(linea guida 2.1). Restano i limiti gratuiti (100 MB di documenti, 6 profili). Plus arriverà in un aggiornamento con
 gli acquisti in-app (accordo **Paid Apps**, conto bancario e moduli fiscali in App Store Connect, RevenueCat,
 parere del commercialista: vedi ABBONAMENTI.md). Nei testi dello store non citare Plus né prezzi.
 
