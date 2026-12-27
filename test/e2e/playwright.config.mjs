@@ -4,13 +4,13 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.spec.mjs',
+  testMatch: '**/*.spec.mjs',
   // Gli emulatori sono uno solo e i test li azzerano: un test alla volta.
   workers: 1,
   fullyParallel: false,
   timeout: 90_000,
   expect: { timeout: 10_000 },
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never', outputFolder: '../../e2e-report' }], ['github']]
     : [['list'], ['html', { open: 'never', outputFolder: '../../e2e-report' }]],

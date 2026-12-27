@@ -47,6 +47,8 @@ http.createServer((req, res) => {
     else if (testo) {
       body = body.toString('utf8').replace(GSTATIC, '/lib/firebase/');
       if (p === '/firebase-init.js') body = initEmulatori(body);
+      // Per gli scenari: lo stato interno della pagina (variabili del modulo) si legge da window.__s().
+      if (p === '/index.html') body = body.replace(/^let appForm = .*$/m, r => r + '\nwindow.__s = () => ({ appForm, terapiaForm, medicinali, terapie });');
     }
     res.writeHead(200, { 'content-type': TIPI[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
