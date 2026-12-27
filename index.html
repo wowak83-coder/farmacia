@@ -1141,6 +1141,19 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: FARMACIE DI TURNO (F-23) -->
+<div class="modal-overlay" id="modalTurni" style="display:none;z-index:210" onclick="closeModalOutside(event,'modalTurni')">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Farmacie di turno">
+    <div class="modal-head"><div class="modal-title">Farmacie di turno</div><button class="link-btn" onclick="closeModal('modalTurni')">Chiudi</button></div>
+    <div class="modal-sub">I turni li decidono le ASL di ogni provincia e non c'è un elenco unico: ti portiamo alla ricerca sulla tua zona. <b>Prima di andare telefona</b> alla farmacia per sapere se è davvero aperta.</div>
+    <div class="group" id="turniZona"></div>
+    <button class="btn btn-soft btn-full" id="turniPosizione" style="margin-top:10px" onclick="turniDaPosizione()">Usa la mia posizione</button>
+    <div class="field" style="margin-top:10px"><label for="turniComune">Oppure scrivi il comune o il CAP</label><input type="text" id="turniComune" maxlength="60" autocomplete="off" oninput="cercaComuneTurni()" placeholder="Es. Bergamo"/></div>
+    <div class="group" id="turniComuni" style="display:none"></div>
+    <a class="note-text" style="display:block;margin-top:10px" href="https://www.federfarma.it/farmaci-e-farmacie/cerca-una-farmacia.aspx" id="turniFederfarma" target="_blank" rel="noopener">Altri siti: la ricerca di Federfarma</a>
+  </div>
+</div>
+
 <!-- MODAL: LISTA PER LA FARMACIA (F-22) -->
 <div class="modal-overlay" id="modalLista" style="display:none" onclick="closeModalOutside(event,'modalLista')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Lista per la farmacia">
@@ -7204,7 +7217,7 @@ function renderContatti() {
     `<div class="section-title" style="margin:4px 0 -8px">Trova una farmacia</div>
     <div class="group">
       <button class="row" onclick="apriFarmacie()"><span style="color:var(--accent)">${ic('pin', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie vicine</span><span class="row-sub" style="display:block">Sulla mappa, con le indicazioni</span></span>${CHEVRON}</button>
-      <a class="row" href="${esc(F.LINK_TURNI)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic('clock', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie di turno</span><span class="row-sub" style="display:block;white-space:normal">Sul sito di Federfarma: i turni li decidono le ASL di ogni provincia</span></span>${CHEVRON}</a>
+      <button class="row" onclick="apriTurni()"><span style="color:var(--accent)">${ic('clock', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie di turno</span><span class="row-sub" style="display:block;white-space:normal">Cerca quelle aperte nella tua zona</span></span>${CHEVRON}</button>
     </div>`;
 }
 
@@ -7554,6 +7567,59 @@ async function caricaProvincia(sigla) {
   }
   return provinceCaricate.get(sigla);
 }
+// ---- Farmacie di turno (F-23) ----
+// Solo link a siti esterni (ricerca Google sul comune; in Lombardia il sito regionale). La zona viene dalla
+// propria farmacia salvata, dalla posizione (chiesta solo col pulsante) o dal comune scritto. Niente si salva.
+let turniZona = null;
+window.apriTurni = async () => {
+  turniZona = null;
+  document.getElementById('turniComune').value = ''; document.getElementById('turniComuni').style.display = 'none';
+  renderTurni(); openModal('modalTurni');
+  const mia = contattoDi('farmacia');
+  if (mia?.lat && mia?.lon) { try { await zonaDaCoordinate(mia.lat, mia.lon, 'Vicino alla tua farmacia'); } catch (e) { console.error(e); } }
+};
+function renderTurni() {
+  const el = document.getElementById('turniZona');
+  const dove = F.doveCercareTurni(turniZona || {});
+  el.innerHTML = (turniZona ? `<div class="row" style="cursor:default"><span class="row-main"><span class="row-sub" style="display:block">${esc(turniZona.etichetta)}</span><span class="row-title" style="display:block">${esc(F.titolo(turniZona.comune))}${turniZona.sigla ? ` (${esc(turniZona.sigla)})` : ''}</span></span></div>` : '') +
+    dove.map(d => `<a class="row" href="${esc(d.url)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic(d.id === 'google' ? 'search' : 'clock', 'sm')}</span><span class="row-main row-title">${esc(d.nome)}</span>${CHEVRON}</a>`).join('');
+}
+async function zonaDaCoordinate(lat, lon, etichetta) {
+  const idx = await caricaIndiceFarmacie();
+  const sigle = F.provinceVicine(idx, lat, lon, 2);
+  if (!sigle.length) return false;
+  const tutte = (await Promise.all(sigle.map(caricaProvincia))).flat();
+  const f = F.piuVicine(tutte, lat, lon, 1, 30)[0];
+  if (!f) return false;
+  turniZona = { comune: f.comune, sigla: f.sigla, regione: F.regioneDi(idx, f.sigla), etichetta };
+  renderTurni(); return true;
+}
+window.turniDaPosizione = async () => {
+  const btn = document.getElementById('turniPosizione');
+  btn.disabled = true; btn.textContent = 'Cerco la tua posizione…';
+  try {
+    const c = await posizione();
+    if (!(await zonaDaCoordinate(c.latitude, c.longitude, 'Vicino a te'))) showToast('Non trovo la tua zona: scrivi il comune');
+  } catch (e) { console.error(e); showToast(e?.code === 1 ? 'Permesso della posizione non dato: scrivi il comune' : 'Posizione non trovata: scrivi il comune'); }
+  finally { btn.disabled = false; btn.textContent = 'Usa la mia posizione'; }
+};
+let timerTurni = null;
+window.cercaComuneTurni = () => { clearTimeout(timerTurni); timerTurni = setTimeout(async () => {
+  const q = document.getElementById('turniComune').value, el = document.getElementById('turniComuni');
+  const idx = await caricaIndiceFarmacie().catch(() => null);
+  const trovati = idx ? F.cercaComuni(idx, q, 5) : [];
+  el.style.display = trovati.length ? '' : 'none';
+  el.innerHTML = trovati.map(t => `<button class="row" onclick='sceltaComuneTurni(${esc(JSON.stringify(t))})'><span class="row-main row-title">${esc(t.cap ? `CAP ${t.cap} (${t.sigla})` : `${F.titolo(t.comune)} (${t.sigla})`)}</span></button>`).join('');
+}, 150); };
+window.sceltaComuneTurni = async t => {
+  const idx = await caricaIndiceFarmacie().catch(() => null);
+  let comune = t.comune;
+  if (!comune && t.cap) { try { comune = F.nelComune(await caricaProvincia(t.sigla), t)[0]?.comune || ''; } catch {} }
+  turniZona = { comune: comune || '', sigla: t.sigla, regione: F.regioneDi(idx, t.sigla), etichetta: 'Il comune che hai scritto' };
+  document.getElementById('turniComuni').style.display = 'none';
+  document.getElementById('turniComune').value = '';
+  renderTurni();
+};
 window.apriFarmacie = () => {
   closeModal('modalContatto');
   document.getElementById('frPosizione').innerHTML = `${ic('nav', 'sm')}Usa la mia posizione`;
