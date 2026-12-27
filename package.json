@@ -13,6 +13,8 @@
     "catalogo": "node scripts/build-catalog.mjs",
     "vendor": "node -e \"const f=require('fs');f.mkdirSync('lib/zxing',{recursive:true});f.copyFileSync('node_modules/zxing-wasm/dist/iife/reader/index.js','lib/zxing/zxing-reader.js');f.copyFileSync('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm','lib/zxing/zxing_reader.wasm');f.mkdirSync('lib/pdfjs',{recursive:true});f.copyFileSync('node_modules/pdfjs-dist/legacy/build/pdf.min.mjs','lib/pdfjs/pdf.min.mjs');f.copyFileSync('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs','lib/pdfjs/pdf.worker.min.mjs')\"",
     "test": "node --test test/*.test.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "e2e:report": "playwright show-report e2e-report",
     "catalogo:vet": "node scripts/build-catalog-vet.mjs",
     "farmacie": "node scripts/build-farmacie.mjs"
   },
@@ -33,6 +35,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
+    "@playwright/test": "^1.66.1",
+    "firebase-tools": "^14.27.0",
     "pdfjs-dist": "^4.10.38",
     "zxing-wasm": "^3.1.8"
   }
