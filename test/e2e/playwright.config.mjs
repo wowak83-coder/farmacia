@@ -2,6 +2,9 @@
 // Si lanciano con `npm run e2e` (vedi test/e2e/README.md).
 import { defineConfig } from '@playwright/test';
 
+const NOTIFICHE = ['documenti-notifiche-esporta', 'profili-armadietto-terapie-documenti', 'protezione', 'ricontrolli-revisione']
+  .map(n => `**/scenari/${n}.spec.mjs`);
+
 export default defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.mjs',
@@ -35,10 +38,10 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 20_000,
   },
+  // Gli scenari che controllano i promemoria del sito usano Chromium completo: la versione ridotta ("headless shell")
+  // nega sempre il permesso delle notifiche. Gli altri restano sulla versione ridotta, più veloce.
   projects: [
-    { name: 'sito', testIgnore: '**/documenti-notifiche-esporta.spec.mjs' },
-    // Lo scenario delle notifiche usa Chromium completo: la versione ridotta ("headless shell") nega sempre il permesso.
-    { name: 'notifiche', testMatch: '**/documenti-notifiche-esporta.spec.mjs',
-      use: process.env.E2E_CHROMIUM ? {} : { channel: 'chromium' } },
+    { name: 'sito', testIgnore: NOTIFICHE },
+    { name: 'notifiche', testMatch: NOTIFICHE, use: process.env.E2E_CHROMIUM ? {} : { channel: 'chromium' } },
   ],
 });
