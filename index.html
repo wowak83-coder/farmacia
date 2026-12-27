@@ -1234,7 +1234,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         <input type="file" id="docFileCamera" accept="image/*" capture="environment" style="display:none" onchange="aggiungiFileDoc(this)"/>
         <input type="file" id="docFileScegli" accept="image/*,application/pdf" multiple style="display:none" onchange="aggiungiFileDoc(this)"/>
         <div class="form-row">
-          <button class="btn btn-soft btn-sm" onclick="document.getElementById('docFileCamera').click()">Scatta foto</button>
+          <button class="btn btn-soft btn-sm" onclick="scattaFotoDoc()">Scatta foto</button>
           <button class="btn btn-plain btn-sm" onclick="document.getElementById('docFileScegli').click()">Scegli foto o PDF</button>
         </div>
         <div class="form-row" id="docLeggiWrap" style="display:none">
@@ -1264,6 +1264,16 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button class="btn btn-primary btn-full" id="docSalva" onclick="salvaDocumento()">Salva documento</button>
       <div class="upload-stato" id="docStato"></div>
     </div>
+  </div>
+</div>
+
+<!-- MODAL: WEBCAM SUL COMPUTER (per "Scatta foto" dei documenti) -->
+<div class="modal-overlay" id="modalWebcam" style="display:none" onclick="if(event.target===this)chiudiWebcam()">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Scatta una foto">
+    <div class="modal-head"><div class="modal-title">Scatta una foto</div><button class="link-btn" onclick="chiudiWebcam()">Annulla</button></div>
+    <video id="webcamVideo" autoplay playsinline muted style="width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover"></video>
+    <p class="note-text" id="webcamNota" style="margin:8px 0 0">Tieni il foglio fermo davanti alla webcam, ben illuminato.</p>
+    <div class="modal-actions"><button class="btn btn-primary btn-full" id="webcamScatta" onclick="scattaDaWebcam()" disabled>Scatta</button></div>
   </div>
 </div>
 
@@ -5504,6 +5514,40 @@ window.rimuoviAllegatoForm=i=>{
   if(a?.path) docForm.rimossi.push(a);
   if(a?.anteprima) URL.revokeObjectURL(a.anteprima);
   renderAllegatiForm();
+};
+// "Scatta foto": su telefono e nelle app il selettore apre la fotocamera (capture). Sul computer i browser
+// lo ignorano e aprono la scelta del file: lì usiamo la webcam, e se non c'è si sceglie un file.
+let webcamStream=null;
+window.scattaFotoDoc=async()=>{
+  if(isNative||schermoTouch()||!navigator.mediaDevices?.getUserMedia){ document.getElementById('docFileCamera').click(); return; }
+  const v=document.getElementById('webcamVideo'), btn=document.getElementById('webcamScatta');
+  btn.disabled=true;
+  openModal('modalWebcam');
+  try{
+    webcamStream=await navigator.mediaDevices.getUserMedia({ video:{ width:{ ideal:1920 }, height:{ ideal:1440 } }, audio:false });
+    if(document.getElementById('modalWebcam').style.display==='none'){ chiudiWebcam(); return; }   // annullato nel frattempo
+    v.srcObject=webcamStream; await v.play().catch(()=>{});
+    btn.disabled=false;
+  }catch(e){
+    console.warn('Webcam non disponibile:',e);
+    chiudiWebcam();
+    showToast(e?.name==='NotAllowedError'?'Permesso per la webcam negato: scegli un file':'Nessuna webcam: scegli una foto o un PDF');
+    document.getElementById('docFileScegli').click();
+  }
+};
+window.chiudiWebcam=()=>{
+  webcamStream?.getTracks().forEach(t=>t.stop()); webcamStream=null;
+  const v=document.getElementById('webcamVideo'); if(v) v.srcObject=null;
+  closeModal('modalWebcam');
+};
+window.scattaDaWebcam=async()=>{
+  const v=document.getElementById('webcamVideo');
+  if(!v.videoWidth) return;
+  const tela=document.createElement('canvas'); tela.width=v.videoWidth; tela.height=v.videoHeight;
+  tela.getContext('2d').drawImage(v,0,0);
+  const blob=await new Promise(ok=>tela.toBlob(ok,'image/jpeg',0.92));
+  chiudiWebcam();
+  if(blob) await aggiungiFileDoc({ files:[new File([blob],'foto.jpg',{ type:'image/jpeg' })], value:'' });
 };
 window.aggiungiFileDoc=async input=>{
   const files=[...input.files]; input.value='';
