@@ -1,7 +1,7 @@
 // Scenario portato dal banco di prova usato per il test plan: Prova web delle funzioni PR 51 (F-01 importa, F-02 famiglia, F-10 al bisogno, F-03 schermata web) con gli emulatori.
 import { pdfProva, esportaZip, FILE, scenario, T, ok, RIS, browser, utente, E, toast, testo, aggiungiFarmaco, nuovoProfilo, vaiProfilo, nuovaPagina, leggi, ids, BASE, PW, oob, link, reset, fsx, fs, execSync, TMP, ROOT, expect } from './compat.mjs';
 
-scenario('importa-famiglia-bisogno ', async () => {
+scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] [BIS-05] [BIS-06] [BIS-07] [BIS-08] [BIS-09] [BIS-10] [FAM-01] [FAM-02] [FAM-03] [FAM-04] [FAM-05] [FAM-06] [FAM-08] [FAM-09] [FAM-10] [FAM-11] [FAM-12] [IMP-01] [IMP-02] [IMP-03] [IMP-04] [IMP-05] [IMP-06] [IMP-07]', async () => {
 
   // ================= A: al bisogno (F-10) =================
   const A = await utente('anna.prova@example.test', { nome: 'Anna' });

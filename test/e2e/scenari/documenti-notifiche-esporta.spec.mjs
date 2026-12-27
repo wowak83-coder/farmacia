@@ -58,15 +58,19 @@ scenario('documenti-notifiche-esporta [ACT-11] [ACT-12] [AVV-03] [DOC-10] [DOC-1
   await T('DOC-16', async () => {
     await E(U, () => { apriNuovoDocumento(); document.getElementById('docTitolo').value = 'Interrotto'; }); await U.waitForTimeout(300);
     await U.setInputFiles('#docFileScegli', pdf(12 * 1024 * 1024)); await U.waitForTimeout(1500); const n = await nAll(U);
-    E(U, () => salvaDocumento()).catch(() => {}); await U.waitForTimeout(400);
+    // Il caricamento resta appeso (come una rete che cade), così l'interruzione non dipende dalla velocità della macchina.
+    const suStorage = u => u.port === '9199', appeso = () => {}; await U.context().route(suStorage, appeso);
+    E(U, () => salvaDocumento()).catch(() => {}); await U.waitForTimeout(1500);
     const stato = await txt(U, '#docStato');
-    await U.reload(); await U.waitForTimeout(5000);
+    await U.reload(); await U.context().unroute(suStorage, appeso); await U.waitForTimeout(5000);
     const d = (await leggi(`users/${U.uid}/profili/${prof0}/documenti`)).documents?.find(x => x.fields.titolo?.stringValue === 'Interrotto');
     const pren = ((await leggi(`users/${U.uid}/spazio`)).documents || []).map(x => x.name.split('/').pop() + (x.fields?.byte ? '=' + x.fields.byte.integerValue : ''));
     ok('DOC-16', n === 1 && !d, `allegato pronto ${n}, stato "${stato}"; dopo la ricarica: documento a metà ${d ? 'PRESENTE' : 'non creato'}; voci di spazio ${JSON.stringify(pren)} (la pulizia della prenotazione dopo un'ora non si può attendere qui)`);
   });
   await T('NOT-03', async () => {
     const sw = U.context().serviceWorkers()[0] || await U.context().waitForEvent('serviceworker', { timeout: 10000 });
+    // I promemoria passano al service worker solo se controlla già la pagina: alla prima visita succede dopo una ricarica.
+    if (!(await U.evaluate(() => !!navigator.serviceWorker.controller))) { await U.reload(); await U.waitForFunction(() => !!navigator.serviceWorker.controller && typeof showPage === 'function', null, { timeout: 20000 }).catch(() => {}); await U.waitForTimeout(3000); }
     await sw.evaluate(() => { self.__mostrate = []; const o = self.registration.showNotification.bind(self.registration); self.registration.showNotification = (t, op) => { self.__mostrate.push(t + ' | ' + (op?.body || '')); return o(t, op).catch(e => self.__mostrate.push('ERR ' + e.message)); }; });
     await aggiungiFarmaco(U, 'Notifica prova', 10);
     const mid = (await leggi(`users/${U.uid}/profili/${prof0}/medicinali`)).documents.find(d => d.fields.nome.stringValue === 'Notifica prova').name.split('/').pop();
