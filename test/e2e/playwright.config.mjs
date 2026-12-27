@@ -5,6 +5,10 @@ import { defineConfig } from '@playwright/test';
 const NOTIFICHE = ['documenti-notifiche-esporta', 'profili-armadietto-terapie-documenti', 'protezione', 'ricontrolli-revisione']
   .map(n => `**/scenari/${n}.spec.mjs`);
 
+// I test calcolano date ("oggi", "domani") anche fuori dal browser: stesso fuso orario del browser,
+// altrimenti tra mezzanotte e l'una (ora italiana) su GitHub, che è in UTC, i giorni non coincidono.
+process.env.TZ = 'Europe/Rome';
+
 export default defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.mjs',
