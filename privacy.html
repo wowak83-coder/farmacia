@@ -42,7 +42,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
 <main class="wrap">
   <a class="back" href="index.html">‹ Torna all'app</a>
   <h1>Informativa sulla privacy</h1>
-  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata; il 24 dicembre 2026 aggiunte la sezione sui cookie e le sezioni su agenda, integratori, lettura di SMS e documenti e dati degli animali; il 27 dicembre 2026 precisate le farmacie di turno e la lista per la farmacia</div>
+  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata; il 24 dicembre 2026 aggiunte la sezione sui cookie e le sezioni su agenda, integratori, lettura di SMS e documenti e dati degli animali; il 27 dicembre 2026 precisate le farmacie di turno e la lista per la farmacia e aggiunto Firebase App Check (App Attest sull'iPhone, reCAPTCHA Enterprise sul sito)</div>
 
   <section>
     <h2>In breve</h2>
@@ -133,6 +133,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
       <li>il database (Cloud Firestore) si trova in una regione dell'Unione Europea;</li>
       <li>le foto e i PDF allegati ai documenti (Cloud Storage for Firebase) sono conservati nella stessa regione dell'Unione Europea, con nomi di file casuali;</li>
       <li>l'accesso (Firebase Authentication) può comportare trasferimenti verso gli Stati Uniti, coperti dall'EU-US Data Privacy Framework e dalle clausole contrattuali standard.</li>
+      <li><strong>Firebase App Check</strong> blocca chi prova a usare il nostro database senza passare dall'app: ogni richiesta porta un gettone che dimostra che arriva dalla vera app Cerottino. Sull'iPhone il gettone lo rilascia Apple (App Attest), che controlla solo che l'app sia autentica e non riceve i tuoi dati. Sul sito lo rilascia Google reCAPTCHA Enterprise, che esamina dati tecnici del browser e del dispositivo (per esempio indirizzo IP, tipo di browser e come si usa la pagina) senza farti risolvere alcun test. Questi dati servono solo alla sicurezza.</li>
     </ul>
     <p>Per far valere il limite di spazio del piano gratuito, nel database teniamo il totale dei byte usati dal tuo account e, per ogni file, solo la sua dimensione e il suo percorso con nome casuale: nessun contenuto.</p>
     <p class="solo-plus"><strong>Se acquisti Cerottino Plus</strong>, il pagamento avviene con Apple (App Store) o Google (Google Play), che sono i venditori. Non riceviamo i dati della tua carta. Per verificare l'abbonamento usiamo <strong>RevenueCat, Inc.</strong> (Stati Uniti, responsabile del trattamento, trasferimento coperto dalle clausole contrattuali standard), che riceve l'identificativo casuale del tuo account Cerottino e i dati dell'acquisto (prodotto, date, stato del rinnovo). Nessun dato sanitario viene mai inviato a RevenueCat, Apple o Google.</p>
@@ -181,6 +182,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
       <li><strong>copia dei tuoi dati</strong> nelle app iOS e Android (IndexedDB): li apri anche senza rete;</li>
       <li><strong>preferenze</strong> di questo dispositivo (localStorage): per esempio blocco con Face ID, notifiche dettagliate, guida già vista, consenso già dato;</li>
       <li><strong>file del sito e catalogo dei farmaci</strong> (cache del browser; nelle app, il catalogo aggiornato scaricato da www.cerottino.it): l'app si apre più in fretta e funziona offline;</li>
+      <li><strong>sicurezza del sito</strong> (solo sul sito, Google reCAPTCHA Enterprise per Firebase App Check): un cookie tecnico (_GRECAPTCHA) e i dati tecnici del browser servono a distinguere le persone dai programmi automatici che provano a usare il database;</li>
       <li><strong>foglietti illustrativi già aperti</strong> (solo app iOS e Android, nella cache dell'app): li riapri subito anche senza rete; dopo 30 giorni vengono riscaricati da AIFA e si cancellano quando esci dall'account.</li>
     </ul>
     <p>Questi strumenti tecnici non richiedono consenso (art. 122 del Codice privacy e linee guida del Garante sui cookie). Restano sul tuo dispositivo finché esci dall'account, elimini l'app o cancelli i dati del browser.</p>
