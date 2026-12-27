@@ -36,7 +36,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
     "@playwright/test": "^1.66.1",
-    "firebase-tools": "^14.27.0",
+    "firebase-tools": "^16.0.1",
     "pdfjs-dist": "^4.10.38",
     "zxing-wasm": "^3.1.8"
   }
