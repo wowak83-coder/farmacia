@@ -14,7 +14,15 @@ npm install
 npx playwright install chromium
 ```
 
-Serve anche Java 21 (c'è già, lo usa Android Studio). Con `java -version` si controlla.
+Serve anche Java 25 o più recente per gli emulatori (firebase-tools 16). Sul Mac, una volta sola:
+
+```bash
+brew install --cask temurin@25
+echo 'export JAVA_HOME=$(/usr/libexec/java_home -v 25)' >> ~/.zshrc   # poi apri un nuovo Terminale
+java -version                                                        # deve dire 25
+```
+
+Android Studio continua a usare il suo Java: per l'app Android non cambia niente.
 
 Poi, ogni volta:
 
