@@ -25,3 +25,7 @@ android/versione-play.properties
 functions/avvisi.js
 functions/calcoli.js
 functions/node_modules/
+
+# Test e2e (Playwright)
+e2e-report/
+e2e-risultati/
