@@ -68,16 +68,18 @@ scenario('documenti-notifiche-esporta [ACT-11] [ACT-12] [AVV-03] [DOC-10] [DOC-1
     ok('DOC-16', n === 1 && !d, `allegato pronto ${n}, stato "${stato}"; dopo la ricarica: documento a metà ${d ? 'PRESENTE' : 'non creato'}; voci di spazio ${JSON.stringify(pren)} (la pulizia della prenotazione dopo un'ora non si può attendere qui)`);
   });
   await T('NOT-03', async () => {
-    const sw = U.context().serviceWorkers()[0] || await U.context().waitForEvent('serviceworker', { timeout: 10000 });
     // I promemoria passano al service worker solo se controlla già la pagina: alla prima visita succede dopo una ricarica.
     if (!(await U.evaluate(() => !!navigator.serviceWorker.controller))) { await U.reload(); await U.waitForFunction(() => !!navigator.serviceWorker.controller && typeof showPage === 'function', null, { timeout: 20000 }).catch(() => {}); await U.waitForTimeout(3000); }
+    // Dopo un aggiornamento ci possono essere più service worker: si prende l'ultimo, quello che controlla la pagina.
+    if (!U.context().serviceWorkers().length) await U.context().waitForEvent('serviceworker', { timeout: 10000 });
+    const sw = U.context().serviceWorkers().at(-1);
     await sw.evaluate(() => { self.__mostrate = []; const o = self.registration.showNotification.bind(self.registration); self.registration.showNotification = (t, op) => { self.__mostrate.push(t + ' | ' + (op?.body || '')); return o(t, op).catch(e => self.__mostrate.push('ERR ' + e.message)); }; });
     await aggiungiFarmaco(U, 'Notifica prova', 10);
     const mid = (await leggi(`users/${U.uid}/profili/${prof0}/medicinali`)).documents.find(d => d.fields.nome.stringValue === 'Notifica prova').name.split('/').pop();
     const ora = await E(U, () => new Date(Date.now() + 65000).toTimeString().slice(0, 5));
     await E(U, ([id, ini, o]) => { showPage('Terapie'); apriNuovaTerapia(); document.getElementById('tNome').value = 'Notifica'; document.getElementById('tInizio').value = ini; toggleMedInForm(id); addFormAlarm(id); updateFormAlarm(id, 0, o); }, [mid, iso(0), ora]);
-    await E(U, () => salvaTerapia()); await U.waitForTimeout(2000);
-    const timers = await sw.evaluate(() => typeof timers !== 'undefined' ? timers.length : 'n/d');
+    await E(U, () => salvaTerapia());
+    let timers = 0; for (let i = 0; i < 20 && !timers; i++) { await U.waitForTimeout(500); timers = await sw.evaluate(() => typeof timers !== 'undefined' ? timers.length : 'n/d'); }
     await U.waitForTimeout(125000);
     const m = await sw.evaluate(() => self.__mostrate);
     ok('NOT-03', m.some(x => /Cerottino|terapia/i.test(x)), `promemoria alle ${ora}, pagina aperta: timer nel service worker ${timers}; notifiche chiamate ${JSON.stringify(m)}. Con la scheda chiusa non è garantito (come dice la guida).`);
