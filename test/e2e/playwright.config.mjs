@@ -26,8 +26,6 @@ export default defineConfig({
     acceptDownloads: true,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
-    // Chromium completo (non la versione ridotta "headless shell"): solo così le notifiche sono permesse, come in un browser vero.
-    channel: process.env.E2E_CHROMIUM ? undefined : 'chromium',
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {},
   },
   webServer: {
@@ -37,4 +35,10 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 20_000,
   },
+  projects: [
+    { name: 'sito', testIgnore: '**/documenti-notifiche-esporta.spec.mjs' },
+    // Lo scenario delle notifiche usa Chromium completo: la versione ridotta ("headless shell") nega sempre il permesso.
+    { name: 'notifiche', testMatch: '**/documenti-notifiche-esporta.spec.mjs',
+      use: process.env.E2E_CHROMIUM ? {} : { channel: 'chromium' } },
+  ],
 });
