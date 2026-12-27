@@ -188,7 +188,8 @@ scenario('accesso-account [ACC-03] [ACC-04] [ACC-06] [ACC-07] [ACC-08] [ACC-11] 
     const G = await nuovaPagina(); await G.goto(BASE + '/login.html'); await G.waitForTimeout(1500);
     const [pop] = await Promise.all([G.waitForEvent('popup', { timeout: 8000 }).catch(() => null), G.click('#btnLogin')]);
     if (pop) { await pop.waitForTimeout(1500); await pop.close(); }
-    await G.waitForTimeout(3000);
+    // Firebase si accorge della finestra chiusa solo dopo qualche secondo (controlla ogni 2 s, poi aspetta fino a 8 s).
+    await G.waitForFunction(() => !document.getElementById('btnLogin').disabled, null, { timeout: 15000 }).catch(() => {});
     const m = (await testo(G, '#msg')) + ' ' + (await testo(G, '#err'));
     const dis = await E(G, () => document.getElementById('btnLogin').disabled);
     const apple = await vis(G, '#btnApple');
