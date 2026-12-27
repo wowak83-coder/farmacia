@@ -85,6 +85,7 @@ export class DocumentoPdf {
   constructor({ margine = 48 } = {}) {
     this.L = 595.28; this.H = 841.89; this.m = margine;
     this.pagine = [];
+    this.immagini = [];   // JPEG (F-20b): { bytes, w, h }
     this.nuovaPagina();
   }
   get larghezzaUtile() { return this.L - 2 * this.m; }
@@ -108,6 +109,18 @@ export class DocumentoPdf {
       this.y += size * interlinea;
     }
   }
+  // Una foto JPEG (RGB) in una pagina nuova, con una riga di titolo sopra, ridotta per stare nella pagina.
+  paginaImmagine(bytes, w, h, titolo = '') {
+    this.nuovaPagina();
+    if (titolo) { this.testo(this.m, this.m + 10, titolo, { size: 10, bold: true }); this.y = this.m + 22; }
+    const maxW = this.larghezzaUtile, maxH = this.H - this.y - this.m - 24;
+    const s = Math.min(maxW / w, maxH / h);
+    const dw = w * s, dh = h * s;
+    this.immagini.push({ bytes, w, h });
+    const n = this.immagini.length;
+    this.op.push(`q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${(this.m + (maxW - dw) / 2).toFixed(2)} ${(this.H - this.y - dh).toFixed(2)} cm /Im${n} Do Q`);
+    this.y += dh;
+  }
   // Restituisce i byte del file PDF.
   salva({ piede } = {}) {
     const tot = this.pagine.length;
@@ -116,6 +129,13 @@ export class DocumentoPdf {
     const catalogo = add(null), radicePagine = add(null);
     const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    // Le foto: il flusso JPEG va così com'è (DCTDecode), un byte per carattere.
+    const xobj = this.immagini.map(im => {
+      let bin = '';
+      for (let i = 0; i < im.bytes.length; i += 8192) bin += String.fromCharCode.apply(null, im.bytes.subarray(i, i + 8192));
+      return add(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n${bin}\nendstream`);
+    });
+    const risorseImm = xobj.length ? ` /XObject << ${xobj.map((o, i) => `/Im${i + 1} ${o} 0 R`).join(' ')} >>` : '';
     const kids = [];
     this.pagine.forEach((op, i) => {
       const extra = [];
@@ -126,11 +146,11 @@ export class DocumentoPdf {
       const contenuto = [...op, ...extra].join('\n');
       const stream = add(`<< /Length ${contenuto.length} >>\nstream\n${contenuto}\nendstream`);
       kids.push(add(`<< /Type /Page /Parent ${radicePagine} 0 R /MediaBox [0 0 ${this.L} ${this.H}] ` +
-        `/Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${stream} 0 R >>`));
+        `/Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${op.some(x => / Do Q$/.test(x)) ? risorseImm : ''} >> /Contents ${stream} 0 R >>`));
     });
     oggetti[catalogo - 1] = `<< /Type /Catalog /Pages ${radicePagine} 0 R >>`;
     oggetti[radicePagine - 1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
-    // Tutto il contenuto è ASCII (i caratteri accentati sono scritti come \ooo), quindi 1 carattere = 1 byte.
+    // Il testo è ASCII (i caratteri accentati sono scritti come \ooo) e le foto un byte per carattere: 1 carattere = 1 byte.
     let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
     const offset = [];
     oggetti.forEach((o, i) => { offset.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });

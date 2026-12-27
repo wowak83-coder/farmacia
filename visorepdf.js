@@ -78,3 +78,22 @@ export async function primaPaginaJpeg(data) {
   await pagina.render({ canvasContext: tela.getContext('2d'), viewport: vista }).promise;
   return tela.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
+// F-20b: le pagine di un PDF disegnate su canvas (al massimo `max`, lato lungo ~1600 punti),
+// per metterle nel PDF unico della visita.
+export async function pagineTele(data, max = 20) {
+  const lib = await caricaPdfjs();
+  const pdf = await lib.getDocument({ data, isEvalSupported: false }).promise;
+  const tele = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, max); n++) {
+    const pagina = await pdf.getPage(n);
+    const base = pagina.getViewport({ scale: 1 });
+    const vista = pagina.getViewport({ scale: Math.min(3, 1600 / Math.max(base.width, base.height)) });
+    const tela = document.createElement('canvas');
+    tela.width = Math.round(vista.width); tela.height = Math.round(vista.height);
+    const cx = tela.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, tela.width, tela.height);
+    await pagina.render({ canvasContext: cx, viewport: vista }).promise;
+    tele.push(tela);
+  }
+  return tele;
+}
