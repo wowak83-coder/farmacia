@@ -141,8 +141,8 @@ await env.withSecurityRulesDisabled(async c => {
 await no('profilo nuovo senza contatore', setDoc(doc(db3, 'users', u3, 'profili', 'x'), { nome: 'X', createdAt: 1 }));
 await ok('contatore profili a zero', setDoc(cp, { n: 0 }));
 await no('profilo nuovo senza segno "contato"', setDoc(doc(db3, 'users', u3, 'profili', 'x'), { nome: 'X', createdAt: 1 }));
-await ok('profili 1, 2, 3', (async () => { for (const pid of ['a', 'b', 'c']) await nuovoProfilo(db3, u3, pid); })());
-await no('il quarto profilo (piano gratuito)', nuovoProfilo(db3, u3, 'd'));
+await ok('profili da 1 a 6', (async () => { for (const pid of ['a', 'b', 'c', 'h', 'i', 'j']) await nuovoProfilo(db3, u3, pid); })());
+await no('il settimo profilo (piano gratuito)', nuovoProfilo(db3, u3, 'd'));
 await no('contatore che scende senza togliere un profilo', setDoc(cp, { n: 0, ultimo: 'a' }));
 await no('cancellare un profilo contato senza scalarlo', deleteDoc(doc(db3, 'users', u3, 'profili', 'a')));
 await ok('modificare il nome di un profilo', setDoc(doc(db3, 'users', u3, 'profili', 'a'), { nome: 'Mamma', createdAt: 1, contato: true }));
@@ -156,10 +156,10 @@ await ok('"adottare" un profilo di prima oltre il limite', runTransaction(db3, a
 await ok('cancellare un profilo di prima non contato', deleteDoc(doc(db3, 'users', u3, 'profili', 'vecchio2')));
 await ok('togliere un profilo contato', togliProfilo(db3, u3, 'vecchio1'));
 await ok('togliere un altro profilo', togliProfilo(db3, u3, 'c'));
-await ok('ora (2 di 3) se ne crea di nuovo uno', nuovoProfilo(db3, u3, 'e'));
+await ok('ora (5 di 6) se ne crea di nuovo uno', nuovoProfilo(db3, u3, 'e'));
 await no('ma non un altro ancora', nuovoProfilo(db3, u3, 'f'));
 await env.withSecurityRulesDisabled(async c => setDoc(doc(c.firestore(), 'abbonamenti', u3), { piano: 'plus', fino: new Date(2100, 0, 1) }));
-await ok('con Plus il quarto e il quinto profilo', (async () => { await nuovoProfilo(db3, u3, 'f'); await nuovoProfilo(db3, u3, 'g'); })());
+await ok('con Plus il settimo e l\'ottavo profilo', (async () => { await nuovoProfilo(db3, u3, 'f'); await nuovoProfilo(db3, u3, 'g'); })());
 await no('cancellare il contatore profili non vuoto', deleteDoc(cp));
 
 await env.cleanup();

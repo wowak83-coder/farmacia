@@ -15,7 +15,7 @@
 
 const MB = 1024 * 1024;
 export const PIANI = {
-  gratuito: { id: 'gratuito', nome: 'Gratuito', byte: 100 * MB, file: 2000, profili: 3 },
+  gratuito: { id: 'gratuito', nome: 'Gratuito', byte: 100 * MB, file: 2000, profili: 6 },
   plus: { id: 'plus', nome: 'Cerottino Plus', byte: 5 * 1024 * MB, file: 50000, profili: 100 },
 };
 
@@ -29,7 +29,7 @@ export const GRATIS_PER_SEMPRE = [
 ];
 export const FUNZIONI_PLUS = [
   { titolo: '5 GB per i documenti', testo: 'Foto e PDF di ricette, referti e certificati' },
-  { titolo: 'Profili illimitati', testo: 'Tutta la famiglia e gli animali, non solo 3 profili' },
+  { titolo: 'Profili illimitati', testo: 'Tutta la famiglia e gli animali, non solo 6 profili' },
   { titolo: 'Report avanzati per il medico', testo: '6 o 12 mesi, grafici di aderenza, più profili in un solo PDF' },
 ];
 export const FUNZIONI_IN_ARRIVO = [
