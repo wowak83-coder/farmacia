@@ -74,9 +74,12 @@ scenario('accesso-account [ACC-03] [ACC-04] [ACC-06] [ACC-07] [ACC-08] [ACC-11] 
     ok('ACT-13', /Vuoi uscire/.test(t) && /email e la password/.test(t) && chiusa === 'none' && /index/.test(P.url()), `finestra: "${t.replace(/\s+/g, ' ').slice(0, 170)}"; "Resta" chiude e si resta dentro: ${chiusa === 'none'}`);
   });
   await T('ACC-14', async () => {
-    await E(P, () => chiediEsci()); await P.waitForTimeout(300); await E(P, () => confermaEsci());
-    await P.waitForURL(/login\.html/, { timeout: 15000 }).catch(() => {}); await P.waitForTimeout(1000);
-    const u1 = P.url(); await P.goto(BASE + '/index.html'); await P.waitForTimeout(3000);
+    // confermaEsci cambia pagina mentre la chiamata è ancora aperta: l'errore "contesto distrutto" è atteso.
+    await E(P, () => chiediEsci()); await P.waitForTimeout(300); await E(P, () => confermaEsci()).catch(() => {});
+    await P.waitForURL(/login\.html/, { timeout: 15000 }).catch(() => {}); await P.waitForLoadState('load'); await P.waitForTimeout(1000);
+    const u1 = P.url(); await P.goto(BASE + '/index.html');
+    // index.html senza utente rimanda a login.html: si aspetta che il rimando finisca prima di andare avanti.
+    await P.waitForURL(/login\.html/, { timeout: 15000 }).catch(() => {}); await P.waitForLoadState('load'); await P.waitForTimeout(1000);
     ok('ACC-14', /login\.html/.test(u1) && /login\.html/.test(P.url()), `dopo Esci: ${u1.replace(BASE, '')}; riaprendo index.html: ${P.url().replace(BASE, '')}`);
   });
   await T('CON-03', async () => {
