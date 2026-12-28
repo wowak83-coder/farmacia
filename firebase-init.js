@@ -5,6 +5,9 @@ import { getAuth, initializeAuth, indexedDBLocalPersistence }
   from './lib/firebase/firebase-auth.js';
 import { getFirestore, initializeFirestore, persistentLocalCache, terminate, clearIndexedDbPersistence } from './lib/firebase/firebase-firestore.js';
 import { getStorage } from './lib/firebase/firebase-storage.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, CustomProvider }
+  from './lib/firebase/firebase-app-check.js';
+import { modoAppCheck, gettoneValido, conLimite, CHIAVE_RECAPTCHA, CHIAVE_DEBUG } from './appcheck.js';
 import { firebaseConfig } from './firebase-config.js';
 
 // Dentro le app iOS e Android il "ponte" di Capacitor definisce window.Capacitor prima della pagina.
@@ -15,6 +18,35 @@ export const isAndroid = piattaforma === 'android';
 export const isIOS = piattaforma === 'ios';
 
 export const app = initializeApp(firebaseConfig);
+
+// App Check (vedi appcheck.js e APPCHECK.md): va acceso subito, prima che Auth, Firestore e Storage
+// facciano richieste. Nell'iPhone il gettone arriva da App Attest tramite il plugin nativo, sul sito
+// da reCAPTCHA Enterprise. Ogni errore resta qui: senza gettone le richieste partono lo stesso
+// (finché in console App Check non è su "Applica").
+const modoCheck = modoAppCheck({ piattaforma, host: location.hostname, progetto: firebaseConfig.projectId });
+if (modoCheck === 'sito') {
+  try {
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CHIAVE_RECAPTCHA), isTokenAutoRefreshEnabled: true });
+  } catch (e) { console.warn('App Check non avviato', e); }
+} else if (modoCheck === 'ios') {
+  try {
+    const { registerPlugin } = await import('./vendor/capacitor-core.js');
+    const AppCheckNativo = registerPlugin('FirebaseAppCheck');
+    let debug = false;
+    try { debug = localStorage.getItem(CHIAVE_DEBUG) === '1'; } catch {}
+    const pronto = conLimite(AppCheckNativo.initialize({ debugToken: debug, isTokenAutoRefreshEnabled: true }), 5000);
+    pronto.catch(e => console.warn('App Check non avviato', e));
+    initializeAppCheck(app, {
+      provider: new CustomProvider({
+        getToken: async () => {
+          await pronto;
+          return gettoneValido(await conLimite(AppCheckNativo.getToken({ forceRefresh: false }), 10000));
+        },
+      }),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (e) { console.warn('App Check non avviato', e); }
+}
 
 // Nell'app nativa getAuth() può bloccarsi (cerca popup/iframe che in iOS non esistono):
 // usiamo initializeAuth con la sola persistenza IndexedDB.
