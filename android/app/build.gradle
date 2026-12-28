@@ -15,7 +15,6 @@ android {
     defaultConfig {
         applicationId "com.wowak83.farmaciadicasa"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
         // Numero e nome della versione: `npm run android:release` li passa da sé (un numero in più a ogni
         // caricamento sul Play Store); da Android Studio restano 1 e "1.0".
         versionCode((project.findProperty('cerottinoVersionCode') ?: '1') as Integer)
@@ -42,17 +41,25 @@ android {
             if (keystoreProps['storeFile']) {
                 signingConfig signingConfigs.release
             }
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
 
 repositories {
     flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+        dirs 'libs'
     }
 }
+
+// Versioni lette da variables.gradle, dichiarate qui (Gradle 10 non accetterà più la lettura implicita).
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
@@ -63,7 +70,6 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

@@ -27,7 +27,8 @@
     },
     "FirebaseMessaging": {
       "presentationOptions": [
-        "alert",
+        "banner",
+        "list",
         "sound"
       ]
     }
