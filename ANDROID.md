@@ -267,6 +267,21 @@ Puoi aggiungerne altri più avanti.
 L'app punta ad **Android 16 (API 36)**, quello che Google chiede per le app nuove e gli aggiornamenti dal 31 agosto 2026.
 Ogni anno Google alza il requisito: nell'estate 2027 servirà aggiornare Capacitor e passare all'API 37.
 
+## 4b. Promemoria come sveglia (F-13)
+
+In Account › Notifiche e promemoria c'è **Promemoria come sveglia**, come su iPhone. Le dosi suonano con il suono della
+sveglia (volume sveglia, anche in silenzioso) e il suono si ripete finché non tocchi **Presa** (si apre Cerottino e
+segna la dose) o **Rimanda 10 min**. Se tocchi la notifica, Cerottino chiede se l'hai presa. Dopo 30 minuti senza
+risposta smette (la dose resta da segnare in Oggi). Il testo è sempre anonimo.
+
+- Codice: `SvegliaPlugin.java` (stessi metodi del plugin iOS) e `SvegliaReceiver.java` (suona, Rimanda).
+  Usa `AlarmManager.setAlarmClock` e il permesso **Sveglie e promemoria** (`SCHEDULE_EXACT_ALARM`): da Android 14 va
+  concesso a mano, e attivando l'opzione l'app apre la schermata delle impostazioni.
+- Canale di notifica "Sveglia delle dosi": chi vuole che suoni anche con Non disturbare lo consente nelle impostazioni
+  del canale. Niente schermata a tutto schermo (Google la permette solo alle app di sveglia e chiamate).
+- Dopo un riavvio del telefono le sveglie ripartono alla prima apertura di Cerottino (come le notifiche).
+- Da provare su un telefono vero: suono a telefono bloccato e in silenzioso, Presa, Rimanda, tocco sulla notifica.
+
 ## 5. Abbonamento Plus su Android (nascosto, come su iPhone)
 
 Nella prima versione per il Play Store Plus non si vede (scelta del 14/12/2026, `mostraPlusSuAndroid: false` in

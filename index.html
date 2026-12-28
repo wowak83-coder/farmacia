@@ -4048,12 +4048,14 @@ function vaiAlleDosi(v) {
   window.scrollTo?.(0, 0);
 }
 async function presaDaOrologio() {
-  if (!isNative || isAndroid || !Widget || !uid) return;
+  // iPhone: coda del Watch e del tasto "Spegni" (Widget). Android: coda dei tasti della sveglia (Sveglia, F-13).
+  const sorgente = isAndroid ? Sveglia : Widget;
+  if (!isNative || !sorgente || !uid) return;
   // Una sola passata alla volta: avvio, ritorno nell'app e avviso dal telefono possono arrivare insieme.
   if (orologioInCorso) return;
   orologioInCorso = true;
   try {
-    const { prese } = await Widget.prendiPreseOrologio();
+    const { prese } = isAndroid ? await Sveglia.prendiAzioni() : await Widget.prendiPreseOrologio();
     for (const r of prese || []) {
       let x; try { x = JSON.parse(r); } catch { continue; }
       // Dalla sveglia (tasto "Spegni" di iOS, F-13) si segna solo dopo un sì.
@@ -4091,7 +4093,7 @@ function doseFinita(v, voci) {
 async function togliRimandiPresi(voci) {
   const ora = Date.now(), restano = [];
   // Sveglie rimandate col tasto "Rimanda" di iOS (l'app non le ha viste): le chiediamo ad AlarmKit.
-  if (Sveglia && !isAndroid) {
+  if (Sveglia) {
     try {
       const { sveglie = [] } = await Sveglia.tenute();
       for (const s of sveglie) {
@@ -4127,20 +4129,22 @@ async function rimandaDaSveglia(x) {
   await azioneNotifica({ actionId: 'rimanda', notification: { actionTypeId: AZIONI_DOSE, extra: { dosi: x.voci, u: x.u } } });
 }
 function preparaOrologio() {
-  if (!isNative || isAndroid || !Widget) return;
+  const sorgente = isAndroid ? Sveglia : Widget;
+  if (!isNative || !sorgente) return;
   presaDaOrologio();
   if (orologioPronto) return;
   orologioPronto = true;
-  Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
+  if (isAndroid) Sveglia.addListener('azioneSveglia', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
+  else Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
 }
-// ---- PROMEMORIA COME SVEGLIA (F-13, iPhone con iOS 26) ----
+// ---- PROMEMORIA COME SVEGLIA (F-13: iPhone con iOS 26 via AlarmKit, Android via AlarmManager + notifica insistente) ----
 // Impostazione di questo telefono. Con AlarmKit la dose suona come la sveglia dell'app Orologio,
 // anche in silenzioso, finché non si tocca "Rimanda" (risuona dopo MINUTI_RIMANDO minuti, col conto alla
 // rovescia sul blocco schermo) o "Spegni" (apre l'app, che chiede se la dose è stata presa: presaDaOrologio). Testo sempre anonimo: compare a telefono bloccato.
 // Le dosi coperte da una sveglia non hanno anche la notifica; se le sveglie non partono restano le notifiche.
 function svegliaAttiva() { return localStorage.getItem('farm_sveglia') === '1'; }
 async function programmaSveglie(gruppi, adesso) {
-  if (!isNative || isAndroid || !Sveglia || !svegliaAttiva()) return new Set();
+  if (!isNative || !Sveglia || !svegliaAttiva()) return new Set();
   try {
     const sveglie = creaSveglie(gruppi, adesso, { u: uid });
     const { programmate, fatte } = await Sveglia.programma({ sveglie, titolo: TITOLO_SVEGLIA, minutiRimando: MINUTI_RIMANDO });
@@ -4154,7 +4158,7 @@ async function programmaSveglie(gruppi, adesso) {
 }
 async function aggiornaRigaSveglia() {
   const riga = document.getElementById('rigaSveglia');
-  if (!isNative || isAndroid || !Sveglia) { riga.style.display = 'none'; return; }
+  if (!isNative || !Sveglia) { riga.style.display = 'none'; return; }
   let st;
   try { st = await Sveglia.stato(); } catch { riga.style.display = 'none'; return; }   // app senza il plugin
   riga.style.display = '';
@@ -4162,8 +4166,8 @@ async function aggiornaRigaSveglia() {
   sw.disabled = !st.disponibile;
   sw.checked = !!st.disponibile && svegliaAttiva() && st.permesso === 'concesso';
   document.getElementById('subSveglia').textContent = !st.disponibile ? 'Richiede iOS 26 o successivo'
-    : st.permesso === 'negato' ? 'Sveglie non consentite: attivale in Impostazioni › Cerottino'
-    : 'Suona anche in silenzioso finché non tocchi Rimanda o Spegni';
+    : st.permesso === 'negato' ? (isAndroid ? 'Consenti notifiche e "Sveglie e promemoria" a Cerottino nelle impostazioni del telefono' : 'Sveglie non consentite: attivale in Impostazioni › Cerottino')
+    : isAndroid ? 'Suona anche in silenzioso finché non tocchi Presa o Rimanda' : 'Suona anche in silenzioso finché non tocchi Rimanda o Spegni';
 }
 window.setSveglia = async on => {
   if (!Sveglia) return;
@@ -4171,7 +4175,7 @@ window.setSveglia = async on => {
     let permesso = 'negato';
     try { ({ permesso } = await Sveglia.chiediPermesso()); } catch (e) { console.error(e); }
     if (permesso !== 'concesso') {
-      showToast('Consenti le sveglie a Cerottino in Impostazioni');
+      showToast(isAndroid ? 'Consenti "Sveglie e promemoria" a Cerottino, poi riattiva' : 'Consenti le sveglie a Cerottino in Impostazioni');
       await aggiornaRigaSveglia();
       return;
     }
