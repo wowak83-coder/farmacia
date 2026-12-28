@@ -19,7 +19,8 @@
     "farmacie": "node scripts/build-farmacie.mjs",
     "test:small": "node scripts/suite.mjs small",
     "test:full": "node scripts/suite.mjs full",
-    "test:ios": "node scripts/suite.mjs ios"
+    "test:ios": "node scripts/suite.mjs ios",
+    "farmacia:cerca": "node scripts/cerca-farmacia.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/app-check": "^8.7.0",

@@ -1,11 +1,13 @@
 // Scenario portato dal banco di prova usato per il test plan: scorte-avvisi
 import { pdfProva, esportaZip, FILE, scenario, T, ok, RIS, browser, utente, E, toast, testo, aggiungiFarmaco, nuovoProfilo, vaiProfilo, nuovaPagina, leggi, ids, BASE, PW, oob, link, reset, fsx, fs, execSync, TMP, ROOT, expect } from './compat.mjs';
 
-scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [CNT-19] [PRO-08] [PRO-07]', async () => {
+scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [CNT-19] [CNT-20] [PRO-08] [PRO-07]', async () => {
   const patch = async (path, fields) => { const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + k).join('&'); const r = await fetch(`${fsx}/${path}?${mask}`, { method: 'PATCH', headers: { authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields }) }); return r.status; };
   const SUF = Date.now().toString(36).slice(-5);
   const U = await utente(`p86.${SUF}@example.test`, { nome: 'Pia' });
   const P0 = (await ids(`users/${U.uid}/profili`))[0];
+  // CNT-20: una farmacia partner finta (Abbiategrasso, codice 3203) al posto del file vero.
+  await U.route('**/partner-farmacie.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ partner: [{ codice: 3203 }] }) }));
   const dataTra = g => { const d = new Date(); d.setDate(d.getDate() + g); return d.toISOString().slice(0, 10); };
   // AGE-20 + AGE-19
   await T('AGE-20', async () => {
@@ -112,6 +114,27 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
     await E(U, () => document.getElementById('turniVicine').click()); await U.waitForTimeout(600);
     const vic = await E(U, () => ({ turni: getComputedStyle(document.getElementById('modalTurni')).display, vicine: getComputedStyle(document.getElementById('modalFarmacie')).display !== 'none' }));
     ok('CNT-19', vic.turni === 'none' && vic.vicine, `link Farmacie vicine: turni ${vic.turni}, vicine aperte ${vic.vicine}`);
+  });
+  await T('CNT-20', async () => {
+    // Farmacie partner (F-25): riquadro sopra l'elenco, con etichetta e spiegazione; l'elenco resta completo.
+    await E(U, () => { closeModal('modalFarmacie'); apriFarmacie(); }); await U.waitForTimeout(800);
+    await U.fill('#frCerca', '20081'); await E(U, () => cercaFarmacie()); await U.waitForTimeout(2500);
+    const r = await E(U, () => {
+      const b = document.getElementById('frBody');
+      const box = b.firstElementChild;
+      return { titolo: box?.querySelector('.day-label')?.textContent || '', inBox: [...(box?.querySelectorAll('.fr-item') || [])].map(x => x.textContent.replace(/\s+/g, ' ').trim()),
+        perche: box?.querySelector('details')?.textContent || '', pill: b.querySelectorAll('.pill-partner').length, voci: b.querySelectorAll('.fr-item').length };
+    });
+    // Ricerca per nome: niente riquadro.
+    await U.fill('#frCerca', 'castoldi'); await E(U, () => cercaFarmacie()); await U.waitForTimeout(3000);
+    const nome = await E(U, () => ({ box: /Farmacie partner/.test(document.getElementById('frBody').textContent), pill: document.querySelectorAll('#frBody .pill-partner').length }));
+    // Farmacie di turno: nessuna partner.
+    await E(U, () => { closeModal('modalFarmacie'); apriTurni(); }); await U.waitForTimeout(600);
+    const turni = await testo(U, '#modalTurni');
+    await E(U, () => closeModal('modalTurni'));
+    ok('CNT-20', r.titolo === 'Farmacie partner' && r.inBox.length === 1 && /CASTOLDI/i.test(r.inBox[0]) && /volantini/.test(r.perche) && r.pill === 2 && r.voci > 2 &&
+      !nome.box && nome.pill === 1 && !/partner/i.test(turni),
+      `CAP 20081: riquadro "${r.titolo}" con ${r.inBox.join(' | ').slice(0, 90)}; spiegazione ${/volantini/.test(r.perche)}; etichette ${r.pill} (riquadro + elenco), voci ${r.voci}; per nome: riquadro ${nome.box}, etichette ${nome.pill}; turni senza partner ${!/partner/i.test(turni)}`);
   });
   await T('PRO-08', async () => {
     // Foto del profilo (F-06): si sceglie, compare nell'intestazione, si salva nel profilo e si toglie.

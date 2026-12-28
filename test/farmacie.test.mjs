@@ -118,3 +118,30 @@ test('parafarmacie (tipo 4): nome, filtro, codici distinti dalle farmacie', () =
   assert.equal(F.nomeFarmacia({ nomeRaw: 'Eurosan', tipo: 4 }), 'Parafarmacia Eurosan');
   assert.equal(F.nomeFarmacia({ nomeRaw: 'Parafarmacia Fasani', tipo: 4 }), 'Parafarmacia Fasani');
 });
+
+test('farmacie partner (F-25): solo vicine, al massimo 2, mai inventate', () => {
+  assert.deepEqual([...F.codiciPartner({ partner: [{ codice: 5 }, { codice: '7' }, { codice: 'x' }, {}, { codice: -1 }] })], [5, 7]);
+  assert.equal(F.codiciPartner(null).size, 0);
+  assert.equal(F.codiciPartner({ partner: 'no' }).size, 0);
+  const lista = [{ codice: 1, km: 0.3 }, { codice: 2, km: 1.2 }, { codice: 3, km: 4.9 }, { codice: 4, km: 2 }, { codice: 5, km: 7 }, { codice: 6, km: null }];
+  const codici = new Set([3, 4, 5, 6, 99]);
+  assert.deepEqual(F.partnerVicine(lista, codici).map(f => f.codice), [4, 3]);
+  assert.deepEqual(F.partnerVicine(lista, new Set([5])), [], 'oltre 5 km non compare');
+  assert.deepEqual(F.partnerVicine(lista, new Set([6])), [], 'senza distanza no, se non è un comune scelto');
+  assert.deepEqual(F.partnerVicine(lista, new Set([6]), { senzaDistanza: true }).map(f => f.codice), [6]);
+  assert.deepEqual(F.partnerVicine(lista, new Set()), []);
+  assert.deepEqual(F.partnerVicine([], codici), []);
+});
+
+test('partner-farmacie.json: valido e con codici esistenti', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dati = JSON.parse(readFileSync(new URL('../partner-farmacie.json', import.meta.url)));
+  assert.ok(Array.isArray(dati.partner));
+  const codici = F.codiciPartner(dati);
+  assert.equal(codici.size, dati.partner.length, 'ogni voce ha un codice numerico');
+  if (!codici.size) return;
+  const dir = new URL('../farmacie/', import.meta.url);
+  const tutti = new Set();
+  for (const f of readdirSync(dir).filter(f => /^[A-Z]{2}\.json$/.test(f))) for (const r of JSON.parse(readFileSync(new URL(f, dir)))) tutti.add(r[0]);
+  for (const c of codici) assert.ok(tutti.has(c), `codice ${c} non trovato tra le farmacie`);
+});

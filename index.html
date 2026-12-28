@@ -442,6 +442,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .fr-item .row{border-bottom:none;}
 .fr-azioni{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 14px;}
 .fr-azioni .btn,.fr-azioni a.btn{flex:1 1 auto;text-decoration:none;}
+.pill-partner{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
 .fr-km{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0;}
 /* scheda di emergenza a schermo intero: leggibile da chiunque, anche al sole */
 .sos-vista{position:fixed;inset:0;z-index:2000;background:#fff;color:#111;overflow-y:auto;padding-bottom:calc(24px + env(safe-area-inset-bottom));}
@@ -8184,6 +8185,17 @@ async function caricaProvincia(sigla) {
   }
   return provinceCaricate.get(sigla);
 }
+// Farmacie partner (F-25): l'elenco si legge dal sito anche nelle app, così una farmacia nuova compare
+// senza aspettare una nuova versione; se il sito non risponde si usa la copia dentro l'app.
+let partnerFarmacie = null;
+async function caricaPartner() {
+  if (partnerFarmacie) return partnerFarmacie;
+  const fonti = isNative ? ['https://www.cerottino.it/partner-farmacie.json', 'partner-farmacie.json'] : ['partner-farmacie.json'];
+  for (const url of fonti) {
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { partnerFarmacie = F.codiciPartner(await r.json()); return partnerFarmacie; } } catch {}
+  }
+  return new Set();
+}
 // ---- Farmacie di turno (F-23) ----
 // Solo link a siti esterni (ricerca Google sul comune; in Lombardia il sito regionale). La zona viene dalla
 // propria farmacia salvata, dalla posizione (chiesta solo col pulsante) o dal comune scritto. Niente si salva.
@@ -8250,6 +8262,7 @@ window.apriFarmacie = chi => {
   document.getElementById('frPosizione').disabled = false;
   if (!frStato.lista.length) document.getElementById('frBody').innerHTML = '';
   openModal('modalFarmacie');
+  caricaPartner().then(() => { if (frStato.lista.length) renderFarmacie(); });
   caricaIndiceFarmacie().catch(e => { console.error(e); document.getElementById('frBody').innerHTML = `<p class="note-text">Elenco delle farmacie non disponibile. Controlla la connessione e riprova.</p>`; });
 };
 // Nelle app usiamo il plugin nativo: con navigator.geolocation iOS chiedeva il permesso due volte,
@@ -8284,7 +8297,7 @@ window.farmacieDaPosizione = async () => {
     const tutte = F.filtraTipo((await Promise.all(sigle.map(caricaProvincia))).flat(), frStato.para);
     frStato.lista = F.piuVicine(tutte, c.latitude, c.longitude, 25, 40);
     frStato.rifai = () => farmacieDaPosizione();
-    frStato.titolo = 'Le più vicine a te'; frStato.aperta = null;
+    frStato.titolo = 'Le più vicine a te'; frStato.aperta = null; frStato.tipo = 'vicine';
     document.getElementById('frCerca').value = '';
     renderFarmacie();
   } catch (e) {
@@ -8318,7 +8331,7 @@ async function suggerisciComuni() {
       frStato.rifai = () => suggerisciComuni();
       const nomi = F.cercaPerNome(tutte, q, { quante: 20, pos: frStato.pos });
       if (nomi.length) {
-        frStato.lista = nomi; frStato.aperta = null;
+        frStato.lista = nomi; frStato.aperta = null; frStato.tipo = 'nome';
         frStato.titolo = (frStato.pos ? `Farmacie "${q.trim()}" vicino a te` : `Farmacie "${q.trim()}"`) + (nomi.length >= 20 ? ' · aggiungi il comune per restringere' : '');
         renderFarmacie(htmlComuni);
         return;
@@ -8334,13 +8347,13 @@ window.scegliComune = async t => {
     frStato.rifai = () => scegliComune(t);
     if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat && !f.approssimata ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
     else lista = [...lista].sort((a, b) => F.nomeFarmacia(a).localeCompare(F.nomeFarmacia(b)));
-    frStato.lista = lista; frStato.aperta = null;
+    frStato.lista = lista; frStato.aperta = null; frStato.tipo = 'comune';
     frStato.titolo = t.cap ? `CAP ${t.cap}` : `${F.titolo(t.comune)} (${t.sigla})`;
     renderFarmacie('');
   } catch (e) { console.error(e); showToast('Elenco non disponibile, riprova'); }
 };
 window.setParafarmacie = v => { frStato.para = !!v; if (frStato.rifai && frStato.lista.length) frStato.rifai(); };
-window.apriFarmacia = codice => { frStato.aperta = frStato.aperta === codice ? null : codice; renderFarmacie(); };
+window.apriFarmacia = (codice, inBox = false) => { const stessa = frStato.aperta === codice && !!frStato.apertaBox === inBox; frStato.aperta = stessa ? null : codice; frStato.apertaBox = inBox; renderFarmacie(); };
 // sopra: HTML da mettere prima dell'elenco (i comuni trovati durante una ricerca).
 let frSopra = '';
 function renderFarmacie(sopra) {
@@ -8350,18 +8363,27 @@ function renderFarmacie(sopra) {
   if (!l.length) { body.innerHTML = frSopra + `<p class="note-text">Nessuna farmacia trovata${frStato.titolo ? ' qui' : ''}.</p>`; return; }
   const mie = C.contattiDi(profiloAttivo()?.contatti, 'farmacia').map(x => x.c);
   const posto = frSalvaIn || C.chiaveLibera(profiloAttivo()?.contatti, 'farmacia');
-  body.innerHTML = frSopra + `<div class="day-label" style="margin:0 4px"><span>${esc(frStato.titolo)}</span><span>${l.length}</span></div>` +
-    l.map(f => {
-      const aperta = frStato.aperta === f.codice, salvata = mie.some(m => m.codice && m.codice === f.codice);
-      return `<div class="fr-item"><button class="row" onclick="apriFarmacia(${Number(f.codice)})" aria-expanded="${aperta}">
-          <span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(F.nomeFarmacia(f))}${salvata ? ' <span class="pill pill-ok">La mia</span>' : ''}</span><span class="row-sub" style="display:block;white-space:normal">${F.isParafarmacia(f) && !/parafarm/i.test(F.nomeFarmacia(f)) ? '<b>Parafarmacia</b> · ' : ''}${esc(F.indirizzoCompleto(f))}</span></span>
+  const codiciP = partnerFarmacie || new Set();
+  // Nella ricerca per nome l'utente cerca una farmacia precisa: niente riquadro partner.
+  const inEvidenza = frStato.tipo === 'nome' ? [] : F.partnerVicine(l, codiciP, { senzaDistanza: frStato.tipo === 'comune' });
+  const partnerBox = frStato.apertaBox;
+  const voce = (f, inBox) => {
+      const aperta = frStato.aperta === f.codice && (partnerBox ? inBox : !inBox), salvata = mie.some(m => m.codice && m.codice === f.codice);
+      return `<div class="fr-item"><button class="row" onclick="apriFarmacia(${Number(f.codice)},${inBox})" aria-expanded="${aperta}">
+          <span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(F.nomeFarmacia(f))}${salvata ? ' <span class="pill pill-ok">La mia</span>' : ''}${codiciP.has(f.codice) ? ' <span class="pill pill-partner">Partner</span>' : ''}</span><span class="row-sub" style="display:block;white-space:normal">${F.isParafarmacia(f) && !/parafarm/i.test(F.nomeFarmacia(f)) ? '<b>Parafarmacia</b> · ' : ''}${esc(F.indirizzoCompleto(f))}</span></span>
           ${f.km != null ? `<span class="fr-km">${esc(F.testoDistanza(f.km))}</span>` : ''}</button>
         ${aperta ? `<div class="fr-azioni">
           <a class="btn btn-soft btn-sm" href="${esc(F.linkIndicazioni(f, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>
           <a class="btn btn-plain btn-sm" href="${esc(F.linkCercaTelefono(f))}" target="_blank" rel="noopener">${ic('phone', 'sm')}Trova il telefono</a>
           ${salvata || !posto ? '' : `<button class="btn btn-primary btn-sm" onclick="salvaComeMiaFarmacia(${Number(f.codice)})">${ic('check', 'sm')}${posto === 'farmacia' && !mie.length ? 'La mia farmacia' : 'Salva tra le mie'}</button>`}
         </div>` : ''}</div>`;
-    }).join('') +
+  };
+  body.innerHTML = frSopra +
+    (inEvidenza.length ? `<div><div class="day-label" style="margin:0 4px 6px"><span>Farmacie partner</span></div>
+      <div style="display:flex;flex-direction:column;gap:12px">${inEvidenza.map(f => voce(f, true)).join('')}</div>
+      <details class="note-text" style="margin:8px 4px 0"><summary>Perché sono qui?</summary>Queste farmacie aiutano Cerottino distribuendo i volantini dell'app. Compaiono qui solo se sono vicine. L'elenco qui sotto resta in ordine di distanza e le comprende al loro posto.</details></div>` : '') +
+    `<div class="day-label" style="margin:0 4px"><span>${esc(frStato.titolo)}</span><span>${l.length}</span></div>` +
+    l.map(f => voce(f, false)).join('') +
     `<a class="note-text" style="display:block" href="${esc(F.linkCercaTurno(frStato.lista[0]?.comune))}" target="_blank" rel="noopener">Cerca le farmacie di turno ${frStato.lista[0]?.comune ? 'a ' + esc(F.titolo(frStato.lista[0].comune)) : ''}</a>`;
 }
 window.salvaComeMiaFarmacia = codice => {
