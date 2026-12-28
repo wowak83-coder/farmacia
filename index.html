@@ -1220,6 +1220,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="field" style="margin-top:10px"><label for="turniComune">Oppure scrivi il comune o il CAP</label><input type="text" id="turniComune" maxlength="60" autocomplete="off" oninput="cercaComuneTurni()" placeholder="Es. Bergamo"/></div>
     <div class="group" id="turniComuni" style="display:none"></div>
     <a class="note-text" style="display:block;margin-top:10px" href="https://www.federfarma.it/farmaci-e-farmacie/cerca-una-farmacia.aspx" id="turniFederfarma" target="_blank" rel="noopener">Altri siti: la ricerca di Federfarma</a>
+    <div class="group" style="margin-top:14px"><button class="row" id="turniVicine" onclick="closeModal('modalTurni');apriFarmacie()"><span style="color:var(--accent)" id="turniVicineIco"></span><span class="row-main"><span class="row-title" style="display:block">Vuoi l'elenco con le distanze?</span><span class="row-sub" style="display:block">Apri Farmacie vicine</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
   </div>
 </div>
 
@@ -8112,6 +8113,7 @@ let turniZona = null;
 window.apriTurni = async () => {
   turniZona = null;
   document.getElementById('turniComune').value = ''; document.getElementById('turniComuni').style.display = 'none';
+  document.getElementById('turniVicineIco').innerHTML = ic('pin', 'sm');
   renderTurni(); openModal('modalTurni');
   const mia = contattoDi('farmacia');
   if (mia?.lat && mia?.lon) { try { await zonaDaCoordinate(mia.lat, mia.lon, 'Vicino alla tua farmacia'); } catch (e) { console.error(e); } }

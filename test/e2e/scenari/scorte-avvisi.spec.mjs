@@ -108,6 +108,10 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
     const links2 = await E(U, () => [...document.querySelectorAll('#turniZona a')].map(a => a.textContent.trim() + ' → ' + a.href));
     ok('CNT-19', /telefon/i.test(t0) && links.length === 2 && /farmacia/i.test(links[0]) && /google\.com\/search\?q=farmacie%20di%20turno%20Milano/i.test(links.join()) && links2.length === 1 && /Genova/i.test(links2[0]),
       `consiglio di telefonare ${/telefon/i.test(t0)}; suggerimenti "${sugg.replace(/\n/g, ' / ').slice(0, 80)}"; Milano: ${links.join(' | ')}; Genova: ${links2.join(' | ')}`);
+    // In fondo, il passaggio a Farmacie vicine (l'elenco con le distanze).
+    await E(U, () => document.getElementById('turniVicine').click()); await U.waitForTimeout(600);
+    const vic = await E(U, () => ({ turni: getComputedStyle(document.getElementById('modalTurni')).display, vicine: getComputedStyle(document.getElementById('modalFarmacie')).display !== 'none' }));
+    ok('CNT-19', vic.turni === 'none' && vic.vicine, `link Farmacie vicine: turni ${vic.turni}, vicine aperte ${vic.vicine}`);
   });
   await T('PRO-07', async () => {
     for (let i = 0; i < 4; i++) await nuovoProfilo(U, 'P' + i);
