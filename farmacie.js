@@ -3,7 +3,10 @@
 // La posizione dell'utente si usa solo sul telefono per calcolare le distanze: non si salva e non si invia.
 
 // Riga di una provincia: [id, nome, indirizzo, cap, comune, frazione, lat, lon, tipo]
-export const TIPI = ['Farmacia', 'Dispensario farmaceutico', 'Dispensario stagionale', 'Farmacia succursale'];
+export const TIPI = ['Farmacia', 'Dispensario farmaceutico', 'Dispensario stagionale', 'Farmacia succursale', 'Parafarmacia'];
+// Le parafarmacie (tipo 4) vendono farmaci senza ricetta, anche veterinari, ma non quelli con ricetta.
+export const isParafarmacia = f => f?.tipo === 4;
+export const filtraTipo = (lista, conParafarmacie) => conParafarmacie ? lista : lista.filter(f => !isParafarmacia(f));
 
 export function daRiga(r, sigla = '') {
   return { codice: r[0], nomeRaw: r[1], indirizzo: r[2], cap: r[3], comune: r[4], frazione: r[5],
@@ -103,7 +106,7 @@ export function nomeFarmacia(f) {
   if (!n) n = String(f?.nomeRaw || '').trim();
   const t = titolo(n);
   if (/farmac|dispensari|parafarm/i.test(t)) return t;
-  return `${f?.tipo === 1 || f?.tipo === 2 ? 'Dispensario' : 'Farmacia'} ${t}`;
+  return `${f?.tipo === 4 ? 'Parafarmacia' : f?.tipo === 1 || f?.tipo === 2 ? 'Dispensario' : 'Farmacia'} ${t}`;
 }
 export function indirizzoCompleto(f) {
   const luogo = [f.cap, titolo(f.comune)].filter(Boolean).join(' ') + (f.sigla ? ` (${f.sigla})` : '');
