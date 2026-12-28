@@ -64,7 +64,7 @@ export async function accedi(page, { email = `prova${Date.now()}@example.test`, 
 
 // Id del primo profilo dell'utente (quello creato al primo accesso).
 export async function profiloAttivo(page) {
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 40; i++) {
     const p = await elenco(`users/${page.uid}/profili`);
     if (p.length) return p[0].id;
     await page.waitForTimeout(500);
@@ -73,6 +73,7 @@ export async function profiloAttivo(page) {
 }
 
 // Aggiunge un farmaco a mano e restituisce il suo id.
+// Le attese sul database sono larghe (20 s): su un Mac lento il salvataggio può arrivare dopo più di 8 s.
 export async function aggiungiFarmaco(page, nome, { quantita = 20, scadenza } = {}) {
   await page.evaluate(() => { apriAggiungi(); inserisciAMano(); });
   await page.fill('#mNome', nome);
@@ -83,7 +84,7 @@ export async function aggiungiFarmaco(page, nome, { quantita = 20, scadenza } = 
   return idFarmaco(page, nome);
 }
 export async function idFarmaco(page, nome) {
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 50; i++) {
     const m = (await elenco(`users/${page.uid}/profili/${page.profilo}/medicinali`)).find(d => d.campi.nome?.stringValue === nome);
     if (m) return m.id;
     await page.waitForTimeout(400);
