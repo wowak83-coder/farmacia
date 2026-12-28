@@ -222,6 +222,8 @@ input[type="checkbox"].switch:checked::after{width:27px;height:27px;border:none;
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0;}
 label,.label{font-size:13px;font-weight:500;color:var(--muted);}
+/* Le righe con interruttore sono <label>: il titolo resta del colore normale (non sembrano disattivate). */
+label.row{font-size:inherit;font-weight:inherit;color:var(--ink);}
 input,select,textarea{font-family:inherit;font-size:17px;padding:0 14px;height:46px;background:var(--card);border:1px solid var(--border);border-radius:12px;color:var(--ink);outline:none;-webkit-appearance:none;appearance:none;width:100%;transition:border-color .15s;}
 textarea{height:auto;padding:12px 14px;resize:vertical;}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235F6863' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:16px;padding-right:36px;}
@@ -4469,7 +4471,7 @@ function renderAppDettaglio() {
     + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="appDetDomanda" maxlength="500" placeholder="Aggiungi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomanda(${jsArg(a.id)});}"/><button class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomanda(${jsArg(a.id)})">Aggiungi</button></div>`)
     + `</div>`)
     + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '')
-    + (AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : '');
+    + (AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : sezioneFatturePrima(a, ro));
   const prossima = passato ? AG.prossimaData(a) : '';
   const calendario = !passato && AG.inizio(a)
     ? `<button class="btn btn-soft btn-full" onclick="aggiungiACalendario(${jsArg(a.id)})">${ic('clock', 'sm')}Aggiungi al calendario</button>` : '';
@@ -4507,10 +4509,17 @@ window.collegaImpegnativa = appId => {
 };
 window.scegliImpegnativa = async (appId, docId) => {
   closeModal('modalScegliImp');
-  try { await updateDoc(doc(docCol(), docId), { appuntamentoId: appId, updatedAt: Date.now() }); showToast('Impegnativa collegata'); }
+  try { await updateDoc(doc(docCol(), docId), { appuntamentoId: appId, updatedAt: Date.now() }); showToast('Impegnativa collegata'); portaImpegnativa(appId); }
   catch (e) { console.error(e); showToast('Non salvato: ' + motivoErrore(e)); }
   apriAppuntamento(appId);
 };
+// Collegata un'impegnativa a una visita che deve ancora arrivare, "Impegnativa" va in "Cosa portare".
+async function portaImpegnativa(appId) {
+  const a = appuntamenti.find(x => x.id === appId);
+  if (!a || (a.portare || []).includes('Impegnativa') || AG.passato(a) || (AG.inizio(a) && AG.inizio(a) <= new Date())) return;
+  try { await updateDoc(doc(appCol(), appId), { portare: [...(a.portare || []), 'Impegnativa'], updatedAt: Date.now() }); }
+  catch (e) { console.error('Cosa portare non aggiornato:', e); }
+}
 window.nuovaImpegnativaPer = appId => {
   const a = appuntamenti.find(x => x.id === appId); if (!a) return;
   closeModal('modalScegliImp'); closeModal('modalAppDettaglio');
@@ -4553,6 +4562,14 @@ function sezioneEsito(a, ro) {
         <p class="note-text" style="margin:6px 0 0">Un solo PDF con ${impegnativeDi(a).length ? 'impegnativa, ' : ''}referti e fatture di questa visita, da mandare all'assicurazione o al fondo sanitario.</p>` : '')
     + `</div>`;
 }
+// Prima della visita: una fattura pagata in anticipo (es. prenotazione privata) si può già collegare.
+function sezioneFatturePrima(a, ro) {
+  const fatture = documenti.filter(d => d.appuntamentoId === a.id && d.tipo === 'fattura');
+  if (ro && !fatture.length) return '';
+  return `<div>${fatture.length ? `<div class="section-title" style="margin:0 0 8px">Fatture</div><span class="link-chips" style="justify-content:flex-start">${fatture.map(d => `<button class="link-chip" onclick="apriDocumento(${jsArg(d.id)})">${esc(d.titolo || 'Fattura')}${d.importo ? ' · ' + esc(fmtEuro(d.importo)) : ''}</button>`).join('')}</span>` : ''}`
+    + (ro ? '' : `<div style="margin-top:${fatture.length ? 10 : 0}px"><button class="btn btn-soft btn-sm" onclick="allegaReferto(${jsArg(a.id)},'fattura')">${ic('doc', 'sm')}Aggiungi fattura</button></div>`)
+    + `</div>`;
+}
 // Antiparassitario: "Fatto" con una nota facoltativa (prodotto, reazioni). Si salva in esito ("Fatto" se vuota).
 function sezioneFatto(a, ro, iniziato) {
   const fatto = String(a.esito || '').trim();
@@ -4583,7 +4600,8 @@ window.allegaReferto = (appId, tipo) => {
   document.getElementById('docTipo').value = tipo || (a.tipo === 'vaccino' ? 'certificato' : 'referto');
   aggiornaCampoNre();
   document.getElementById('docTitolo').value = (tipo === 'fattura' ? 'Fattura ' : '') + (a.titolo || AG.nomeTipo(a.tipo)).replace(/^./, c => tipo === 'fattura' ? c.toLowerCase() : c);
-  document.getElementById('docData').value = a.data || oggiLocale();
+  // Una fattura pagata prima della visita ha la data di oggi, non quella della visita.
+  document.getElementById('docData').value = (tipo === 'fattura' && a.data > oggiLocale() ? oggiLocale() : a.data) || oggiLocale();
   document.getElementById('docMedico').value = a.medico || a.luogo || '';
   openModal('modalDoc');
 };
@@ -5694,6 +5712,7 @@ window.salvaDocumento=async()=>{
     const terapieIds=[...docForm.terapieIds].filter(id=>terapie.some(t=>t.id===id));
     const {allegati:_, ...campi}=dati;
     if(docForm.appuntamentoId) campi.appuntamentoId=docForm.appuntamentoId;   // referto di una visita dell'agenda
+    if(docForm.appuntamentoId&&campi.tipo==='impegnativa') portaImpegnativa(docForm.appuntamentoId);
     if(docForm.id) await updateDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,updatedAt:Date.now()});
     else await setDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,createdAt:Date.now(),updatedAt:Date.now()});
     // I file tolti si cancellano solo dopo che il documento è stato salvato.
