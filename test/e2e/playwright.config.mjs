@@ -2,15 +2,22 @@
 // Si lanciano con `npm run e2e` (vedi test/e2e/README.md).
 import { defineConfig } from '@playwright/test';
 
+const NOTIFICHE = ['documenti-notifiche-esporta', 'profili-armadietto-terapie-documenti', 'protezione', 'ricontrolli-revisione']
+  .map(n => `**/scenari/${n}.spec.mjs`);
+
+// I test calcolano date ("oggi", "domani") anche fuori dal browser: stesso fuso orario del browser,
+// altrimenti tra mezzanotte e l'una (ora italiana) su GitHub, che è in UTC, i giorni non coincidono.
+process.env.TZ = 'Europe/Rome';
+
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.spec.mjs',
+  testMatch: '**/*.spec.mjs',
   // Gli emulatori sono uno solo e i test li azzerano: un test alla volta.
   workers: 1,
   fullyParallel: false,
   timeout: 90_000,
   expect: { timeout: 10_000 },
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never', outputFolder: '../../e2e-report' }], ['github']]
     : [['list'], ['html', { open: 'never', outputFolder: '../../e2e-report' }]],
@@ -35,4 +42,10 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 20_000,
   },
+  // Gli scenari che controllano i promemoria del sito usano Chromium completo: la versione ridotta ("headless shell")
+  // nega sempre il permesso delle notifiche. Gli altri restano sulla versione ridotta, più veloce.
+  projects: [
+    { name: 'sito', testIgnore: NOTIFICHE },
+    { name: 'notifiche', testMatch: NOTIFICHE, use: process.env.E2E_CHROMIUM ? {} : { channel: 'chromium' } },
+  ],
 });

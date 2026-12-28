@@ -1215,7 +1215,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title">Lista per la farmacia</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
     <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro, poi mandala alla tua farmacia o condividila.</div>
     <div class="group" id="listaVoci"></div>
-    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Aggiungi altro (es. cerotti)" aria-label="Aggiungi altro alla lista" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Farmaco o altro (es. cerotti)" aria-label="Aggiungi alla lista: farmaco o altro" autocomplete="off" autocorrect="off" spellcheck="false" oninput="suggerisciLista()" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
+    <div class="group" id="listaSugg" style="display:none;margin-top:6px"></div>
     <div class="modal-actions" style="flex-direction:column;gap:8px">
       <button class="btn btn-primary btn-full" onclick="mandaListaFarmacia()">Manda alla mia farmacia</button>
       <button class="btn btn-plain btn-full" onclick="condividiLista()">Condividi la lista</button>
@@ -1453,12 +1454,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <script type="module">
-import * as fbAuth from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import * as fbAuth from './lib/firebase/firebase-auth.js';
 import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp, deleteField, where, Timestamp, arrayUnion, arrayRemove, FieldPath,
   terminate, clearIndexedDbPersistence, waitForPendingWrites, getDocFromCache }
-  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+  from './lib/firebase/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
-  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
+  from './lib/firebase/firebase-storage.js';
 import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
@@ -3133,8 +3134,36 @@ window.eliminaAccount = async () => {
 };
 
 // ---- PROFILI ----
-let creazioneIo = false, giroProfili = 0;
+let creazioneIo = false, giroProfili = 0, vistiProfili = false, controlloEliminato = null;
+// Profili spariti tutti mentre l'app era aperta: di solito l'account è stato eliminato da un'altra finestra
+// o da un altro telefono, che cancella prima i dati e poi l'account. Non ricreiamo subito "Io" (resterebbero
+// dati orfani): ogni 10 secondi chiediamo a Firebase se l'utente esiste ancora; se non c'è più si esce,
+// se dopo un minuto c'è ancora e i profili sono sempre zero, si crea "Io" come per un account nuovo.
+function controllaAccountEliminato(tentativo = 0) {
+  if (controlloEliminato) return;
+  const chi = uid;
+  controlloEliminato = setTimeout(async () => {
+    controlloEliminato = null;
+    if (!auth.currentUser || uid !== chi || profili.length) return;
+    try { await auth.currentUser.reload(); }
+    catch (e) {
+      if (/user-not-found|user-disabled|user-token-expired|invalid-user-token/.test(e?.code || '')) {
+        await chiudiSessione().catch(() => {});
+        alert('Questo account è stato eliminato.');
+        window.location.replace(isNative ? 'login.html' : 'index.html');
+        return;
+      }
+    }
+    if (tentativo < 5) { controllaAccountEliminato(tentativo + 1); return; }
+    if (profili.length || creazioneIo) return;
+    creazioneIo = true;
+    try { await creaProfiloContato({ nome: 'Io', colore: COLORS[0], createdAt: Date.now() }); }
+    catch (e) { console.error('Profilo iniziale:', e); }
+    finally { creazioneIo = false; }
+  }, 10000);
+}
 async function initProfili() {
+  vistiProfili = false; clearTimeout(controlloEliminato); controlloEliminato = null;
   // Ascolta la collezione profili
   unsubProfili = onSnapshot(
     query(collection(db, 'users', uid, 'profili'), orderBy('createdAt', 'asc')),
@@ -3156,6 +3185,7 @@ async function initProfili() {
       // Se non ci sono profili, crea "Io" di default
       if (profili.length === 0) {
         if (snap.metadata.fromCache || creazioneIo) return;   // aspettiamo la risposta del server
+        if (vistiProfili) { controllaAccountEliminato(); return; }
         creazioneIo = true;
         try { await creaProfiloContato({ nome: 'Io', colore: COLORS[0], createdAt: Date.now() }); }
         catch (e) { console.error('Profilo iniziale:', e); }
@@ -3163,6 +3193,7 @@ async function initProfili() {
         return; // il listener si riattiva
       }
 
+      vistiProfili = true;
       // Si sta guardando un profilo condiviso da un familiare: i propri cambiano solo l'elenco.
       if (currentOwner && currentOwner !== uid) { updateProfileHeader(); return; }
       // Ripristina ultimo profilo usato (se era di un familiare, lo riapre initCondivisi quando arriva)
@@ -3987,6 +4018,13 @@ async function attendiSblocco() {
   }
   return false;
 }
+function vaiAlleDosi(v) {
+  document.querySelectorAll('.modal-overlay').forEach(m => { if (m.id !== 'modalDosePresa' && m.style.display === 'flex') m.style.display = 'none'; });
+  const owner = v?.o || uid;
+  if (v?.p && (v.p !== currentProfiloId || owner !== proprietario())) switchProfilo(v.p, owner, true);
+  showPage('Oggi');
+  window.scrollTo?.(0, 0);
+}
 async function presaDaOrologio() {
   if (!isNative || isAndroid || !Widget || !uid) return;
   // Una sola passata alla volta: avvio, ritorno nell'app e avviso dal telefono possono arrivare insieme.
@@ -4008,6 +4046,8 @@ async function presaDaOrologio() {
         }
       }
       await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: x.voci, u: x.u } } });
+      // Dopo il sì alla sveglia si è nell'app: si va su Oggi, dove la dose appare segnata (nel profilo della dose).
+      if (x.chiedi) vaiAlleDosi(x.voci?.[0]);
     }
   } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
   finally { orologioInCorso = false; }
@@ -5787,7 +5827,7 @@ async function azzeraSpazio(){
   if(cp.exists()&&cp.data().n===0) await deleteDocFS(profiliRef());
 }
 
-// ---- PROFILI CONTATI (3 gratis, illimitati con Plus) ----
+// ---- PROFILI CONTATI (6 gratis, illimitati con Plus) ----
 // Ogni profilo nuovo nasce con contato: true e nella stessa transazione alza users/{uid}/spazio/profili:
 // le regole lo controllano. I profili di prima del limite si "adottano" nel contatore (senza limite).
 const profiliRef=()=>doc(db,'users',uid,'spazio','profili');
@@ -7164,8 +7204,9 @@ window.salvaAggiornaScorte = () => {
 let lista = { voci: [] };
 window.apriListaSpesa = () => {
   lista.voci = medicinali.filter(m => isScorteBassa(m)).map(m => ({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true }));
-  document.getElementById('listaAltro').value = '';
+  document.getElementById('listaAltro').value = ''; chiudiSuggLista();
   renderListaSpesa(); openModal('modalLista');
+  caricaCatalogo().catch(() => {});   // per i suggerimenti mentre si scrive
 };
 function renderListaSpesa() {
   const el = document.getElementById('listaVoci');
@@ -7173,10 +7214,34 @@ function renderListaSpesa() {
     : '<div class="row" style="cursor:default"><span class="row-main row-sub" style="white-space:normal">Nessun farmaco con le scorte basse. Puoi aggiungere qui sotto quello che ti serve.</span></div>';
 }
 window.spuntaLista = (i, v) => { lista.voci[i].si = v; };
-window.aggiungiAllaLista = () => {
-  const i = document.getElementById('listaAltro'); const t = i.value.trim().slice(0, 80); if (!t) return;
-  lista.voci.push({ nome: t, si: true }); i.value = ''; renderListaSpesa();
+window.aggiungiAllaLista = (nome, ricetta) => {
+  const i = document.getElementById('listaAltro');
+  const t = String(nome ?? i.value).trim().slice(0, 80); if (!t) return;
+  const c = t.toLowerCase(), gia = lista.voci.find(v => v.nome.toLowerCase() === c);
+  if (gia) gia.si = true; else lista.voci.push({ nome: t, si: true, ...(ricetta ? { ricetta: true } : {}) });
+  i.value = ''; chiudiSuggLista(); renderListaSpesa();
 };
+// Suggerimenti mentre si scrive: prima i farmaci dell'armadietto, poi il catalogo AIFA.
+// Si può sempre aggiungere quello che si è scritto (anche "qualcosa per la tosse").
+let suggLista = [], timerSuggLista = null;
+function chiudiSuggLista() { suggLista = []; const b = document.getElementById('listaSugg'); if (b) { b.style.display = 'none'; b.innerHTML = ''; } }
+window.suggerisciLista = () => { clearTimeout(timerSuggLista); timerSuggLista = setTimeout(renderSuggLista, 150); };
+function renderSuggLista() {
+  const box = document.getElementById('listaSugg');
+  const q = document.getElementById('listaAltro').value.trim();
+  if (q.length < 2) { chiudiSuggLista(); return; }
+  const nq = q.toLowerCase(), giaInLista = new Set(lista.voci.map(v => v.nome.toLowerCase()));
+  const visti = new Set(), voci = [];
+  const metti = (nome, sub, ricetta) => { const k = nome.toLowerCase(); if (visti.has(k) || giaInLista.has(k)) return; visti.add(k); voci.push({ nome, sub, ricetta }); };
+  medicinali.filter(m => (m.nome || '').toLowerCase().includes(nq)).slice(0, 4)
+    .forEach(m => metti(m.nome, 'Nel tuo armadietto', !!m.ricetta && !isIntegratore(m)));
+  try { cerca(q, 8, isAnimale(profiloAttivo())).forEach(g => metti(titoloCase(g.nome), g.pa ? titoloCase(g.pa) : 'Dal catalogo dei farmaci', false)); } catch {}
+  suggLista = voci.slice(0, 6);
+  if (!suggLista.length) { chiudiSuggLista(); return; }
+  box.innerHTML = suggLista.map((v, i) => `<button class="row" onclick="scegliSuggLista(${i})"><span class="row-main"><span class="row-title wrap">${esc(v.nome)}</span><span class="row-sub" style="display:block">${esc(v.sub)}</span></span><span class="chev">${ic('plus', 'sm')}</span></button>`).join('');
+  box.style.display = 'block';
+}
+window.scegliSuggLista = i => { const v = suggLista[i]; if (v) aggiungiAllaLista(v.nome, v.ricetta); };
 function vociScelte() { aggiungiAllaLista(); return lista.voci.filter(v => v.si); }
 window.mandaListaFarmacia = () => {
   const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }

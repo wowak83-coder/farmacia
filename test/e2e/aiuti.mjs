@@ -117,7 +117,7 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     page.errori = [];
     page.on('pageerror', e => page.errori.push(e.message));
-    page.on('dialog', d => d.accept());
+    page.on('dialog', d => d.accept().catch(() => {}));
     await use(page);
   },
   utente: async ({ page }, use) => {

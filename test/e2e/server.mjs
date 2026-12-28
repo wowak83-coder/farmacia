@@ -1,6 +1,6 @@
 // Server statico per i test e2e: serve la cartella del progetto su http://127.0.0.1:8765
 // e cambia al volo tre cose, solo per i test (i file nel repository restano come sono):
-//  1. gli import da www.gstatic.com puntano alla copia di Firebase in lib/firebase (niente rete);
+//  1. eventuali import rimasti da www.gstatic.com puntano alla copia di Firebase in lib/firebase (niente rete);
 //  2. firebase-config.js punta al progetto finto "demo-cerottino";
 //  3. firebase-init.js si collega agli emulatori (Auth 9099, Firestore 8080, Storage 9199).
 import http from 'node:http';
@@ -47,6 +47,8 @@ http.createServer((req, res) => {
     else if (testo) {
       body = body.toString('utf8').replace(GSTATIC, '/lib/firebase/');
       if (p === '/firebase-init.js') body = initEmulatori(body);
+      // Per gli scenari: lo stato interno della pagina (variabili del modulo) si legge da window.__s().
+      if (p === '/index.html') body = body.replace(/^let appForm = .*$/m, r => r + '\nwindow.__s = () => ({ appForm, terapiaForm, medicinali, terapie });');
     }
     res.writeHead(200, { 'content-type': TIPI[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);

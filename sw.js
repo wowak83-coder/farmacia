@@ -1,4 +1,4 @@
-const CACHE = 'farmacia-v90';
+const CACHE = 'farmacia-v97';
 const ASSETS = ['./', './index.html', './manifest.json', './firebase-config.js', './firebase-init.js', './appcheck.js',
   './codici.js', './catalogo.js', './foglietti.js', './scanner.js', './documenti.js',
   './calcoli.js', './archivio.js', './pdf.js', './rapporto.js', './blocco.js', './spazio.js', './abbonamento.js', './credenziali.js', './esporta.js', './famiglia.js', './avvisi.js', './widget.js', './contatti.js', './farmacie.js', './visorepdf.js', './testo-ios.js', './dona.js', './agenda.js', './animali.js', './lettura.js', './assicurazione.js', './cripto.js', './protezione.js', './zipcifrato.js', './lib/aesjs/aes.js'];
@@ -23,9 +23,10 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  // Le librerie di Firebase hanno la versione nell'indirizzo e non cambiano mai: le teniamo in cache,
-  // così il sito si apre anche senza rete (i dati arrivano quando torna la connessione).
-  if (/^https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\//.test(e.request.url)) {
+  // Le librerie di Firebase (copia in lib/firebase, servita dal sito) cambiano solo con un aggiornamento
+  // di versione, che cambia anche CACHE: le teniamo in cache, così il sito si apre anche senza rete
+  // (i dati arrivano quando torna la connessione).
+  if (new URL(e.request.url).origin === location.origin && /\/lib\/firebase\/[\w-]+\.js$/.test(e.request.url)) {
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
       if (res.ok) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); }
       return res;
