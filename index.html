@@ -2211,7 +2211,7 @@ import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from '.
 import { usaAesJs } from './zipcifrato.js';
 import { creaZip, creaZipProtetto, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
-  metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
+  metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink, inviaEmailAccount } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
 import { CONFIG_ABBONAMENTI, acquistiDisponibili, plusVisibile, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
@@ -2867,7 +2867,7 @@ window.salvaPassword = async () => {
 window.inviaLinkPassword = async () => {
   const email = auth.currentUser?.email; if (!email) return;
   try {
-    await sendPasswordResetEmail(auth, email, impostazioniLink());
+    if (!await inviaEmailAccount('reset', { email })) await sendPasswordResetEmail(auth, email, impostazioniLink());
     document.getElementById('cpErr').textContent = '';
     closeModal('modalCambiaPassword');
     showToast('Ti abbiamo mandato un link per la nuova password');
@@ -2891,7 +2891,7 @@ window.salvaNuovaPassword = async () => {
   const btn = document.getElementById('apSalva'); btn.disabled = true; err('');
   try {
     await linkWithCredential(user, EmailAuthProvider.credential(user.email, pw));
-    if (!user.emailVerified) await sendEmailVerification(user, impostazioniLink());
+    if (!user.emailVerified && !await inviaEmailAccount('verifica', { utente: user })) await sendEmailVerification(user, impostazioniLink());
     await user.reload();
     mostraAccount(auth.currentUser);
     closeModal('modalAggiungiPassword');
@@ -2920,7 +2920,7 @@ window.salvaEmail = async () => {
   const btn = document.getElementById('ceSalva'); btn.disabled = true; err('');
   try {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pw));
-    await verifyBeforeUpdateEmail(user, nuova, impostazioniLink());
+    if (!await inviaEmailAccount('cambio', { utente: user, nuova })) await verifyBeforeUpdateEmail(user, nuova, impostazioniLink());
     closeModal('modalCambiaEmail');
     alert(`Ti abbiamo mandato un link a ${nuova}. L'email cambia quando lo apri; poi accedi di nuovo con il nuovo indirizzo.`);
   } catch (e) {
