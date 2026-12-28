@@ -239,6 +239,14 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .profile-row-check{color:var(--accent);}
 .profile-row-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#fff;flex-shrink:0;}
 .color-grid{display:flex;gap:12px;flex-wrap:wrap;}
+.tipo-profilo{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.tipo-profilo button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 12px;border:1.5px solid var(--border);border-radius:16px;background:var(--card);color:var(--ink);cursor:pointer;font:inherit;}
+.tipo-profilo button b{font-size:16px;font-weight:600;}
+.tipo-profilo button small{font-size:13px;color:var(--muted);}
+.tipo-profilo button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:#F0F7F3;}
+.tipo-profilo .tp-ico{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#C9CEC9;color:#fff;font-weight:700;font-size:20px;margin-bottom:4px;}
+.tipo-profilo .tp-ico .i{width:62%;height:62%;color:#fff;fill:currentColor;stroke:none;}
+.tipo-profilo button.on .tp-ico{background:var(--accent);}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;}
 .seg button{flex:1;height:34px;border:none;background:none;border-radius:8px;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;}
 .badge-plus{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:2px;}
@@ -590,6 +598,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div id="profiliCondivisiWrap"></div>
     <div class="modal-actions">
       <button class="btn btn-soft btn-full" onclick="closeModal('modalProfili');apriProfilo(null)">Nuovo profilo</button>
+      <button class="btn btn-plain btn-full" id="btnNuovoAnimale" style="margin-top:6px" onclick="closeModal('modalProfili');apriProfilo(null,'animale')">Aggiungi un animale</button>
       <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" onclick="apriCodice()">Ho un codice di invito</button>
       <p class="note-text" id="profiliLimite" style="text-align:center;margin-top:0"></p>
     </div>
@@ -953,11 +962,11 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pTitolo">
     <div class="modal-head"><div class="modal-title" id="pTitolo">Nuovo profilo</div><button class="link-btn" onclick="closeModal('modalNuovoProfilo')">Annulla</button></div>
     <div class="form-col">
-      <div class="seg" role="group" aria-label="Tipo di profilo">
-        <button id="pTipoPersona" class="on" onclick="setTipoProfilo('persona')">Persona</button>
-        <button id="pTipoAnimale" onclick="setTipoProfilo('animale')">Animale</button>
+      <div class="tipo-profilo" role="radiogroup" aria-label="Tipo di profilo">
+        <button id="pTipoPersona" class="on" role="radio" aria-checked="true" onclick="setTipoProfilo('persona')"><span class="tp-ico" id="pIcoPersona"></span><b>Persona</b><small>Tu, i figli, i nonni</small></button>
+        <button id="pTipoAnimale" role="radio" aria-checked="false" onclick="setTipoProfilo('animale')"><span class="tp-ico" id="pIcoAnimale"></span><b>Animale</b><small>Cani, gatti e altri</small></button>
       </div>
-      <div class="field"><label for="pNome">Nome</label><input type="text" id="pNome" placeholder="Es. Mamma, Papà, Marco" maxlength="60"/></div>
+      <div class="field"><label for="pNome">Nome</label><input type="text" id="pNome" placeholder="Es. Mamma, Papà, Marco" maxlength="60" oninput="renderTipoProfilo()"/></div>
       <div class="field" id="pSpecieWrap" style="display:none">
         <span class="label">Specie</span>
         <div class="specie-grid" id="pSpecie"></div>
@@ -3181,7 +3190,7 @@ async function initProfili() {
       if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
       if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
-      renderContatti();
+      renderContatti(); renderRiepilogoOggi();
       if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); }
 
       // Se non ci sono profili, crea "Io" di default
@@ -3289,7 +3298,7 @@ function aggiornaCondivisi() {
   riprogrammaNotificheNative();
   if (document.getElementById('modalAvvisi')?.style.display === 'flex') renderAvvisi();
   if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
-  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); }
+  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); renderRiepilogoOggi(); }
 }
 function initCondivisi() {
   fermaCondivisi();
@@ -3670,11 +3679,11 @@ function profiloAttivo() {
 function avatarDi(p) { return isAnimale(p) ? ic('paw') : esc(iniziale(p.nome)); }
 
 let profiloForm = { id: null, tipo: 'persona', specie: '' };
-window.apriProfilo = id => {
+window.apriProfilo = (id, tipo) => {
   // Profilo nuovo oltre il limite del piano gratuito: prima la schermata Plus.
   if (!id && !puoCreareProfilo(profili.length, piano)) { apriSpazio('profili'); return; }
   const p = id ? profili.find(x => x.id === id) : null;
-  profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) ? 'animale' : 'persona', specie: p?.specie || '' };
+  profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) || (!p && tipo === 'animale') ? 'animale' : 'persona', specie: p?.specie || '' };
   document.getElementById('pNome').value = p ? p.nome : '';
   selectedColor = p ? safeColor(p.colore) : COLORS[0];
   document.getElementById('pTitolo').textContent = p ? 'Modifica profilo' : 'Nuovo profilo';
@@ -3687,13 +3696,18 @@ window.apriProfilo = id => {
 };
 function renderTipoProfilo() {
   const animale = profiloForm.tipo === 'animale';
-  document.getElementById('pTipoPersona').classList.toggle('on', !animale);
-  document.getElementById('pTipoAnimale').classList.toggle('on', animale);
+  for (const [id, on] of [['pTipoPersona', !animale], ['pTipoAnimale', animale]]) {
+    const b = document.getElementById(id); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
+  }
+  const ip = document.getElementById('pIcoPersona'), ia = document.getElementById('pIcoAnimale');
+  ip.textContent = iniziale(document.getElementById('pNome').value || 'P'); ia.innerHTML = ic('paw');
+  ip.style.background = !animale ? safeColor(selectedColor) : ''; ia.style.background = animale ? safeColor(selectedColor) : '';
   document.getElementById('pSpecieWrap').style.display = animale ? 'flex' : 'none';
   document.getElementById('pNome').placeholder = animale ? 'Es. Fido, Micia' : 'Es. Mamma, Papà, Marco';
   document.getElementById('pSpecie').innerHTML = SPECIE.map(sp =>
     `<button class="chip ${sp === profiloForm.specie ? 'active' : ''}" onclick="setSpecie(${jsArg(sp)})">${esc(sp)}</button>`).join('');
 }
+window.renderTipoProfilo = () => renderTipoProfilo();
 window.setTipoProfilo = t => { profiloForm.tipo = t; renderTipoProfilo(); };
 window.setSpecie = sp => { profiloForm.specie = profiloForm.specie === sp ? '' : sp; renderTipoProfilo(); };
 
@@ -5087,7 +5101,7 @@ function renderColorPicker() {
   document.getElementById('colorGrid').innerHTML = COLORS.map(c =>
     `<button class="color-opt ${c===selectedColor?'selected':''}" style="background:${safeColor(c)}" aria-label="Colore" onclick="selectColor(${jsArg(c)})"></button>`).join('');
 }
-window.selectColor = c => { selectedColor=c; renderColorPicker(); };
+window.selectColor = c => { selectedColor=c; renderColorPicker(); renderTipoProfilo(); };
 
 // ---- RENDER ARMADIETTO ----
 function terapieAttiveDi(medId){
@@ -6155,6 +6169,12 @@ function renderOggi(){
 function renderRiepilogoOggi(){
   const el=document.getElementById('oggiRiepilogo'); if(!el) return;
   const parti=[];
+  const pa=profiloAttivo();
+  if(isAnimale(pa)){
+    const l=pa.libretto||{}, u=AN.ultimoPeso(l), r=AN.prossimiRichiami(appuntamenti,oggiLocale());
+    const info=[r.vaccino?'Vaccino il '+fmtGiorno(r.vaccino.data):'',r.antiparassitario?'Antiparassitario il '+fmtGiorno(r.antiparassitario.data):'',u?fmtNum(u.kg)+' kg':''].filter(Boolean).join(' · ')||'Microchip, peso, vaccini e antiparassitari';
+    parti.push(`<div class="group"><button class="row" id="oggiLibretto" onclick="showPage('Contatti')"><span class="profile-row-avatar" style="background:${safeColor(pa.colore)};width:32px;height:32px">${ic('paw')}</span><span class="row-main"><span class="row-title" style="display:block">Libretto di ${esc(pa.nome)}</span><span class="row-sub" style="display:block;white-space:normal">${esc(info)}</span></span>${CHEVRON}</button></div>`);
+  }
   if(agendaAttiva()){
     const prossimo=AG.dividi(appuntamenti,new Date()).prossimi[0];
     parti.push(`<div><div class="section-title" style="margin:0 0 8px">Prossimo appuntamento</div><div class="group">${prossimo?rigaAppuntamento(prossimo,false)
