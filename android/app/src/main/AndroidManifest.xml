@@ -34,6 +34,9 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cerottino_info" />
         </receiver>
 
+        <!-- Promemoria come sveglia (F-13): suona all'ora della dose, gestisce "Rimanda" senza aprire l'app -->
+        <receiver android:name=".SvegliaReceiver" android:exported="false" />
+
         <!-- Notifiche push (avviso di dose saltata): stessa icona dei promemoria -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_cerottino" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/cerottino_notifica" />

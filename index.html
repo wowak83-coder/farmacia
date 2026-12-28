@@ -1220,6 +1220,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="field" style="margin-top:10px"><label for="turniComune">Oppure scrivi il comune o il CAP</label><input type="text" id="turniComune" maxlength="60" autocomplete="off" oninput="cercaComuneTurni()" placeholder="Es. Bergamo"/></div>
     <div class="group" id="turniComuni" style="display:none"></div>
     <a class="note-text" style="display:block;margin-top:10px" href="https://www.federfarma.it/farmaci-e-farmacie/cerca-una-farmacia.aspx" id="turniFederfarma" target="_blank" rel="noopener">Altri siti: la ricerca di Federfarma</a>
+    <div class="group" style="margin-top:14px"><button class="row" id="turniVicine" onclick="closeModal('modalTurni');apriFarmacie()"><span style="color:var(--accent)" id="turniVicineIco"></span><span class="row-main"><span class="row-title" style="display:block">Vuoi l'elenco con le distanze?</span><span class="row-sub" style="display:block">Apri Farmacie vicine</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
   </div>
 </div>
 
@@ -2221,7 +2222,7 @@ import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from '.
 import { usaAesJs } from './zipcifrato.js';
 import { creaZip, creaZipProtetto, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
-  metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
+  metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink, inviaEmailAccount } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
 import { CONFIG_ABBONAMENTI, acquistiDisponibili, plusVisibile, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
@@ -2877,7 +2878,7 @@ window.salvaPassword = async () => {
 window.inviaLinkPassword = async () => {
   const email = auth.currentUser?.email; if (!email) return;
   try {
-    await sendPasswordResetEmail(auth, email, impostazioniLink());
+    if (!await inviaEmailAccount('reset', { email })) await sendPasswordResetEmail(auth, email, impostazioniLink());
     document.getElementById('cpErr').textContent = '';
     closeModal('modalCambiaPassword');
     showToast('Ti abbiamo mandato un link per la nuova password');
@@ -2901,7 +2902,7 @@ window.salvaNuovaPassword = async () => {
   const btn = document.getElementById('apSalva'); btn.disabled = true; err('');
   try {
     await linkWithCredential(user, EmailAuthProvider.credential(user.email, pw));
-    if (!user.emailVerified) await sendEmailVerification(user, impostazioniLink());
+    if (!user.emailVerified && !await inviaEmailAccount('verifica', { utente: user })) await sendEmailVerification(user, impostazioniLink());
     await user.reload();
     mostraAccount(auth.currentUser);
     closeModal('modalAggiungiPassword');
@@ -2930,7 +2931,7 @@ window.salvaEmail = async () => {
   const btn = document.getElementById('ceSalva'); btn.disabled = true; err('');
   try {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pw));
-    await verifyBeforeUpdateEmail(user, nuova, impostazioniLink());
+    if (!await inviaEmailAccount('cambio', { utente: user, nuova })) await verifyBeforeUpdateEmail(user, nuova, impostazioniLink());
     closeModal('modalCambiaEmail');
     alert(`Ti abbiamo mandato un link a ${nuova}. L'email cambia quando lo apri; poi accedi di nuovo con il nuovo indirizzo.`);
   } catch (e) {
@@ -4047,12 +4048,14 @@ function vaiAlleDosi(v) {
   window.scrollTo?.(0, 0);
 }
 async function presaDaOrologio() {
-  if (!isNative || isAndroid || !Widget || !uid) return;
+  // iPhone: coda del Watch e del tasto "Spegni" (Widget). Android: coda dei tasti della sveglia (Sveglia, F-13).
+  const sorgente = isAndroid ? Sveglia : Widget;
+  if (!isNative || !sorgente || !uid) return;
   // Una sola passata alla volta: avvio, ritorno nell'app e avviso dal telefono possono arrivare insieme.
   if (orologioInCorso) return;
   orologioInCorso = true;
   try {
-    const { prese } = await Widget.prendiPreseOrologio();
+    const { prese } = isAndroid ? await Sveglia.prendiAzioni() : await Widget.prendiPreseOrologio();
     for (const r of prese || []) {
       let x; try { x = JSON.parse(r); } catch { continue; }
       // Dalla sveglia (tasto "Spegni" di iOS, F-13) si segna solo dopo un sì.
@@ -4090,7 +4093,7 @@ function doseFinita(v, voci) {
 async function togliRimandiPresi(voci) {
   const ora = Date.now(), restano = [];
   // Sveglie rimandate col tasto "Rimanda" di iOS (l'app non le ha viste): le chiediamo ad AlarmKit.
-  if (Sveglia && !isAndroid) {
+  if (Sveglia) {
     try {
       const { sveglie = [] } = await Sveglia.tenute();
       for (const s of sveglie) {
@@ -4126,20 +4129,22 @@ async function rimandaDaSveglia(x) {
   await azioneNotifica({ actionId: 'rimanda', notification: { actionTypeId: AZIONI_DOSE, extra: { dosi: x.voci, u: x.u } } });
 }
 function preparaOrologio() {
-  if (!isNative || isAndroid || !Widget) return;
+  const sorgente = isAndroid ? Sveglia : Widget;
+  if (!isNative || !sorgente) return;
   presaDaOrologio();
   if (orologioPronto) return;
   orologioPronto = true;
-  Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
+  if (isAndroid) Sveglia.addListener('azioneSveglia', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
+  else Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
 }
-// ---- PROMEMORIA COME SVEGLIA (F-13, iPhone con iOS 26) ----
+// ---- PROMEMORIA COME SVEGLIA (F-13: iPhone con iOS 26 via AlarmKit, Android via AlarmManager + notifica insistente) ----
 // Impostazione di questo telefono. Con AlarmKit la dose suona come la sveglia dell'app Orologio,
 // anche in silenzioso, finché non si tocca "Rimanda" (risuona dopo MINUTI_RIMANDO minuti, col conto alla
 // rovescia sul blocco schermo) o "Spegni" (apre l'app, che chiede se la dose è stata presa: presaDaOrologio). Testo sempre anonimo: compare a telefono bloccato.
 // Le dosi coperte da una sveglia non hanno anche la notifica; se le sveglie non partono restano le notifiche.
 function svegliaAttiva() { return localStorage.getItem('farm_sveglia') === '1'; }
 async function programmaSveglie(gruppi, adesso) {
-  if (!isNative || isAndroid || !Sveglia || !svegliaAttiva()) return new Set();
+  if (!isNative || !Sveglia || !svegliaAttiva()) return new Set();
   try {
     const sveglie = creaSveglie(gruppi, adesso, { u: uid });
     const { programmate, fatte } = await Sveglia.programma({ sveglie, titolo: TITOLO_SVEGLIA, minutiRimando: MINUTI_RIMANDO });
@@ -4153,7 +4158,7 @@ async function programmaSveglie(gruppi, adesso) {
 }
 async function aggiornaRigaSveglia() {
   const riga = document.getElementById('rigaSveglia');
-  if (!isNative || isAndroid || !Sveglia) { riga.style.display = 'none'; return; }
+  if (!isNative || !Sveglia) { riga.style.display = 'none'; return; }
   let st;
   try { st = await Sveglia.stato(); } catch { riga.style.display = 'none'; return; }   // app senza il plugin
   riga.style.display = '';
@@ -4161,8 +4166,8 @@ async function aggiornaRigaSveglia() {
   sw.disabled = !st.disponibile;
   sw.checked = !!st.disponibile && svegliaAttiva() && st.permesso === 'concesso';
   document.getElementById('subSveglia').textContent = !st.disponibile ? 'Richiede iOS 26 o successivo'
-    : st.permesso === 'negato' ? 'Sveglie non consentite: attivale in Impostazioni › Cerottino'
-    : 'Suona anche in silenzioso finché non tocchi Rimanda o Spegni';
+    : st.permesso === 'negato' ? (isAndroid ? 'Consenti notifiche e "Sveglie e promemoria" a Cerottino nelle impostazioni del telefono' : 'Sveglie non consentite: attivale in Impostazioni › Cerottino')
+    : isAndroid ? 'Suona anche in silenzioso finché non tocchi Presa o Rimanda' : 'Suona anche in silenzioso finché non tocchi Rimanda o Spegni';
 }
 window.setSveglia = async on => {
   if (!Sveglia) return;
@@ -4170,7 +4175,7 @@ window.setSveglia = async on => {
     let permesso = 'negato';
     try { ({ permesso } = await Sveglia.chiediPermesso()); } catch (e) { console.error(e); }
     if (permesso !== 'concesso') {
-      showToast('Consenti le sveglie a Cerottino in Impostazioni');
+      showToast(isAndroid ? 'Consenti "Sveglie e promemoria" a Cerottino, poi riattiva' : 'Consenti le sveglie a Cerottino in Impostazioni');
       await aggiornaRigaSveglia();
       return;
     }
@@ -8108,6 +8113,7 @@ let turniZona = null;
 window.apriTurni = async () => {
   turniZona = null;
   document.getElementById('turniComune').value = ''; document.getElementById('turniComuni').style.display = 'none';
+  document.getElementById('turniVicineIco').innerHTML = ic('pin', 'sm');
   renderTurni(); openModal('modalTurni');
   const mia = contattoDi('farmacia');
   if (mia?.lat && mia?.lon) { try { await zonaDaCoordinate(mia.lat, mia.lon, 'Vicino alla tua farmacia'); } catch (e) { console.error(e); } }

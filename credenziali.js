@@ -126,6 +126,29 @@ export function impostazioniLink(url = URL_RITORNO) {
   return { url, handleCodeInApp: false };
 }
 
+// F-07: le email dell'account partono dalla nostra funzione emailAccount (link su www.cerottino.it).
+// Ritorna true se la funzione l'ha mandata; false se non è disponibile (non pubblicata, SMTP non
+// configurato, rete) e allora si usa l'email standard di Firebase. "Troppe richieste" invece è un errore.
+export const URL_EMAIL_ACCOUNT = 'https://europe-west1-farmacia-di-casa-eu.cloudfunctions.net/emailAccount';
+export async function inviaEmailAccount(tipo, { utente = null, email = '', nuova = '' } = {}, fa = fetch) {
+  if (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return false;   // prove e emulatori
+  try {
+    const h = { 'Content-Type': 'application/json' };
+    if (utente) h.Authorization = 'Bearer ' + await utente.getIdToken();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = ctrl && setTimeout(() => ctrl.abort(), 12000);
+    const r = await fa(URL_EMAIL_ACCOUNT, { method: 'POST', headers: h, body: JSON.stringify({ data: { tipo, email, nuova } }), signal: ctrl?.signal });
+    if (t) clearTimeout(t);
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j?.result?.ok) return true;
+    if (j?.error?.status === 'RESOURCE_EXHAUSTED') { const e = new Error('troppe'); e.code = 'auth/too-many-requests'; throw e; }
+    return false;
+  } catch (e) {
+    if (e?.code === 'auth/too-many-requests') throw e;
+    return false;
+  }
+}
+
 // Modalità dei link nelle email (pagina azione.html, se impostata come "URL azione" in console).
 export const AZIONI = ['resetPassword', 'verifyEmail', 'recoverEmail', 'verifyAndChangeEmail'];
 export function leggiAzione(search) {
