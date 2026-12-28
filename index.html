@@ -1215,7 +1215,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title">Lista per la farmacia</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
     <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro, poi mandala alla tua farmacia o condividila.</div>
     <div class="group" id="listaVoci"></div>
-    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Aggiungi altro (es. cerotti)" aria-label="Aggiungi altro alla lista" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Farmaco o altro (es. cerotti)" aria-label="Aggiungi alla lista: farmaco o altro" autocomplete="off" autocorrect="off" spellcheck="false" oninput="suggerisciLista()" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
+    <div class="group" id="listaSugg" style="display:none;margin-top:6px"></div>
     <div class="modal-actions" style="flex-direction:column;gap:8px">
       <button class="btn btn-primary btn-full" onclick="mandaListaFarmacia()">Manda alla mia farmacia</button>
       <button class="btn btn-plain btn-full" onclick="condividiLista()">Condividi la lista</button>
@@ -7203,8 +7204,9 @@ window.salvaAggiornaScorte = () => {
 let lista = { voci: [] };
 window.apriListaSpesa = () => {
   lista.voci = medicinali.filter(m => isScorteBassa(m)).map(m => ({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true }));
-  document.getElementById('listaAltro').value = '';
+  document.getElementById('listaAltro').value = ''; chiudiSuggLista();
   renderListaSpesa(); openModal('modalLista');
+  caricaCatalogo().catch(() => {});   // per i suggerimenti mentre si scrive
 };
 function renderListaSpesa() {
   const el = document.getElementById('listaVoci');
@@ -7212,10 +7214,34 @@ function renderListaSpesa() {
     : '<div class="row" style="cursor:default"><span class="row-main row-sub" style="white-space:normal">Nessun farmaco con le scorte basse. Puoi aggiungere qui sotto quello che ti serve.</span></div>';
 }
 window.spuntaLista = (i, v) => { lista.voci[i].si = v; };
-window.aggiungiAllaLista = () => {
-  const i = document.getElementById('listaAltro'); const t = i.value.trim().slice(0, 80); if (!t) return;
-  lista.voci.push({ nome: t, si: true }); i.value = ''; renderListaSpesa();
+window.aggiungiAllaLista = (nome, ricetta) => {
+  const i = document.getElementById('listaAltro');
+  const t = String(nome ?? i.value).trim().slice(0, 80); if (!t) return;
+  const c = t.toLowerCase(), gia = lista.voci.find(v => v.nome.toLowerCase() === c);
+  if (gia) gia.si = true; else lista.voci.push({ nome: t, si: true, ...(ricetta ? { ricetta: true } : {}) });
+  i.value = ''; chiudiSuggLista(); renderListaSpesa();
 };
+// Suggerimenti mentre si scrive: prima i farmaci dell'armadietto, poi il catalogo AIFA.
+// Si può sempre aggiungere quello che si è scritto (anche "qualcosa per la tosse").
+let suggLista = [], timerSuggLista = null;
+function chiudiSuggLista() { suggLista = []; const b = document.getElementById('listaSugg'); if (b) { b.style.display = 'none'; b.innerHTML = ''; } }
+window.suggerisciLista = () => { clearTimeout(timerSuggLista); timerSuggLista = setTimeout(renderSuggLista, 150); };
+function renderSuggLista() {
+  const box = document.getElementById('listaSugg');
+  const q = document.getElementById('listaAltro').value.trim();
+  if (q.length < 2) { chiudiSuggLista(); return; }
+  const nq = q.toLowerCase(), giaInLista = new Set(lista.voci.map(v => v.nome.toLowerCase()));
+  const visti = new Set(), voci = [];
+  const metti = (nome, sub, ricetta) => { const k = nome.toLowerCase(); if (visti.has(k) || giaInLista.has(k)) return; visti.add(k); voci.push({ nome, sub, ricetta }); };
+  medicinali.filter(m => (m.nome || '').toLowerCase().includes(nq)).slice(0, 4)
+    .forEach(m => metti(m.nome, 'Nel tuo armadietto', !!m.ricetta && !isIntegratore(m)));
+  try { cerca(q, 8, isAnimale(profiloAttivo())).forEach(g => metti(titoloCase(g.nome), g.pa ? titoloCase(g.pa) : 'Dal catalogo dei farmaci', false)); } catch {}
+  suggLista = voci.slice(0, 6);
+  if (!suggLista.length) { chiudiSuggLista(); return; }
+  box.innerHTML = suggLista.map((v, i) => `<button class="row" onclick="scegliSuggLista(${i})"><span class="row-main"><span class="row-title wrap">${esc(v.nome)}</span><span class="row-sub" style="display:block">${esc(v.sub)}</span></span><span class="chev">${ic('plus', 'sm')}</span></button>`).join('');
+  box.style.display = 'block';
+}
+window.scegliSuggLista = i => { const v = suggLista[i]; if (v) aggiungiAllaLista(v.nome, v.ricetta); };
 function vociScelte() { aggiungiAllaLista(); return lista.voci.filter(v => v.si); }
 window.mandaListaFarmacia = () => {
   const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
