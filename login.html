@@ -147,7 +147,7 @@ import { auth, isNative, isIOS, isAndroid, FirebaseAuthentication, App, PrivacyS
 // altrimenti iOS può lasciarla sopra lo schermo dopo il foglio di accesso di Google o Apple.
 if (isNative && PrivacyScreen) PrivacyScreen.disable().catch(() => {});
 import { normalizzaEmail, emailValida, problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore,
-  serveVerifica, impostazioniLink } from './credenziali.js';
+  serveVerifica, impostazioniLink, inviaEmailAccount } from './credenziali.js';
 
 // Sul sito (non nelle app) un link alla pagina dei piani.
 if (!isNative) document.getElementById('linkPlus').style.display = '';
@@ -249,7 +249,7 @@ window.inviaEmail = async () => {
   if (modo === 'reset') {
     busy(true);
     try {
-      await sendPasswordResetEmail(auth, email, impostazioniLink());
+      if (!await inviaEmailAccount('reset', { email })) await sendPasswordResetEmail(auth, email, impostazioniLink());
       modalita('accedi');
       msg(`Se esiste un account con ${email}, ti abbiamo mandato un link per la nuova password. Guarda anche nella posta indesiderata.`);
     } catch (e) { console.error(e); errore(messaggioErrore(e)); }
@@ -265,7 +265,7 @@ window.inviaEmail = async () => {
   try {
     if (modo === 'crea') {
       const r = await createUserWithEmailAndPassword(auth, email, pw);
-      try { await sendEmailVerification(r.user, impostazioniLink()); } catch (e) { console.error(e); }
+      try { if (!await inviaEmailAccount('verifica', { utente: r.user })) await sendEmailVerification(r.user, impostazioniLink()); } catch (e) { console.error(e); }
       mostraVerifica(r.user);
     } else {
       await signInWithEmailAndPassword(auth, email, pw);
@@ -301,7 +301,7 @@ window.reinviaVerifica = async () => {
   const user = auth.currentUser;
   if (!user || Date.now() < attesaReinvio) { $('verificaErr').textContent = 'Aspetta un minuto prima di chiederne un\'altra.'; return; }
   try {
-    await sendEmailVerification(user, impostazioniLink());
+    if (!await inviaEmailAccount('verifica', { utente: user })) await sendEmailVerification(user, impostazioniLink());
     attesaReinvio = Date.now() + 60000;
     $('verificaErr').textContent = 'Email inviata di nuovo.';
   } catch (e) { console.error(e); $('verificaErr').textContent = messaggioErrore(e); }

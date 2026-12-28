@@ -1,4 +1,4 @@
-// Cloud Functions di Cerottino. Per ora una sola: l'avviso di dose saltata (F-03).
+// Cloud Functions di Cerottino: l'avviso di dose saltata (F-03) e le email dell'account con i nostri link (F-07, in fondo).
 // Ogni 5 minuti guarda i profili per cui qualcuno ha chiesto l'avviso (users/{uid}/sorveglia/{owner_profilo})
 // e, se una dose prevista non è segnata come presa dopo 30 minuti, manda una notifica push ai suoi telefoni
 // (users/{uid}/dispositivi/{id}). Ogni avviso parte una volta sola (avvisiInviati/{chiave}).
@@ -71,3 +71,67 @@ export async function controllaDosiSaltate(adesso = new Date(), invia = m => get
 export const avvisoDoseSaltata = onSchedule(
   { schedule: 'every 5 minutes', timeZone: 'Europe/Rome', region: 'europe-west1', memory: '256MiB', maxInstances: 1, retryCount: 0 },
   async () => { const r = await controllaDosiSaltate(); if (r.inviati) logger.info('Avvisi di dose saltata', r); });
+
+// ---- F-07: email dell'account con i link di www.cerottino.it ----
+// Chiamata dal sito e dalle app (credenziali.js › inviaEmailAccount). Se non risponde, l'app usa le email
+// standard di Firebase: si può pubblicare il codice prima di configurare l'SMTP.
+// Configurazione (una volta): firebase functions:secrets:set SMTP_PASSWORD, e in functions/.env
+// SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_FROM (vedi EMAIL.md).
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { defineSecret, defineString, defineInt } from 'firebase-functions/params';
+import { getAuth } from 'firebase-admin/auth';
+import { createHash } from 'node:crypto';
+import nodemailer from 'nodemailer';
+import { linkNostro, testoEmail, emailValida, puoInviare, RITORNO, TIPI } from './email-account.js';
+
+const SMTP_PASSWORD = defineSecret('SMTP_PASSWORD');
+const SMTP_HOST = defineString('SMTP_HOST', { default: 'smtps.aruba.it' });
+const SMTP_PORT = defineInt('SMTP_PORT', { default: 465 });
+const SMTP_USER = defineString('SMTP_USER', { default: '' });
+const SMTP_FROM = defineString('SMTP_FROM', { default: 'Cerottino <info@cerottino.it>' });
+
+export const emailAccount = onCall({ region: 'europe-west1', secrets: [SMTP_PASSWORD], maxInstances: 5, timeoutSeconds: 30 }, async req => {
+  const { tipo, email: perEmail, nuova } = req.data || {};
+  if (!TIPI.includes(tipo)) throw new HttpsError('invalid-argument', 'tipo');
+  if (!SMTP_USER.value()) throw new HttpsError('failed-precondition', 'smtp');
+  // Verifica e cambio: solo per chi ha fatto l'accesso, sul proprio indirizzo. Reset: chiunque, ma con un limite.
+  let email;
+  if (tipo === 'reset') email = String(perEmail || '').trim().toLowerCase();
+  else {
+    if (!req.auth?.token?.email) throw new HttpsError('unauthenticated', 'accesso');
+    email = req.auth.token.email;
+  }
+  if (!emailValida(email) || (tipo === 'cambio' && !emailValida(nuova))) throw new HttpsError('invalid-argument', 'email');
+  const ref = db.doc(`limitiEmail/${createHash('sha256').update(email).digest('hex')}`);
+  const adesso = Date.now();
+  const ok = await db.runTransaction(async t => {
+    const s = await t.get(ref);
+    const storia = (s.exists ? s.data().inviate : []) || [];
+    if (!puoInviare(storia, adesso)) return false;
+    t.set(ref, { inviate: [...storia.filter(x => adesso - x < 3600000), adesso], scade: Timestamp.fromMillis(adesso + 86400000) });
+    return true;
+  });
+  if (!ok) throw new HttpsError('resource-exhausted', 'troppe');
+  const impostazioni = { url: RITORNO, handleCodeInApp: false };
+  let linkFb;
+  try {
+    linkFb = tipo === 'verifica' ? await getAuth().generateEmailVerificationLink(email, impostazioni)
+      : tipo === 'reset' ? await getAuth().generatePasswordResetLink(email, impostazioni)
+      : await getAuth().generateVerifyAndChangeEmailLink(email, String(nuova).trim(), impostazioni);
+  } catch (e) {
+    // Reset per un indirizzo senza account: rispondiamo come se fosse partita, per non rivelare chi è iscritto.
+    if (tipo === 'reset' && e?.code === 'auth/user-not-found') return { ok: true };
+    logger.error('Link non creato', { tipo, codice: e?.code });
+    throw new HttpsError('internal', 'link');
+  }
+  const a = tipo === 'cambio' ? String(nuova).trim() : email;
+  const posta = nodemailer.createTransport({ host: SMTP_HOST.value(), port: SMTP_PORT.value(), secure: SMTP_PORT.value() === 465,
+    auth: { user: SMTP_USER.value(), pass: SMTP_PASSWORD.value() } });
+  try {
+    await posta.sendMail({ from: SMTP_FROM.value(), to: a, ...testoEmail(tipo, linkNostro(linkFb, tipo), { nuova: a }) });
+  } catch (e) {
+    logger.error('Email non inviata', { tipo, codice: e?.code || e?.responseCode });
+    throw new HttpsError('unavailable', 'smtp');
+  }
+  return { ok: true };
+});
