@@ -6,7 +6,8 @@ scenario('esporta-protetto [ACT-21] [ACT-22] [IMP-11] [PRT-12] [TER-30]', async 
   const U = await utente('zara.zip@example.test', { nome: 'Zara' });
   const prof = (await ids(`users/${U.uid}/profili`))[0];
   await aggiungiFarmaco(U, 'Farmaco zip prova', 12);
-  const lista = p => execSync(`unzip -l ${p} | tail -n +4 | head -n -2 | awk '{print $4}'`).toString().trim().split('\n');
+  // Nomi dei file nello ZIP (con python: "head -n -2" non esiste sul Mac e la lista usciva vuota).
+  const lista = p => execSync(`python3 -c "import zipfile,sys;print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))" ${p}`).toString().trim().split('\n');
   const esporta = async (P, fn, attesa = 40000) => { const dl = P.waitForEvent('download', { timeout: attesa }).catch(() => null); E(P, () => esportaDati()).catch(() => {}); await P.waitForSelector('#modalPasswordZip', { state: 'visible', timeout: 10000 }); await fn(); const d = await dl; return d; };
   await T('TER-30', async () => {
     const m = (await ids(`users/${U.uid}/profili/${prof}/medicinali`))[0];
