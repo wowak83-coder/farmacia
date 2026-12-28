@@ -2,6 +2,8 @@
 
 Questa PR porta l'app da Capacitor 8 a Capacitor 9 (e tutti i plugin alla 9). Toglie le 7 vulnerabilità alte di
 `npm audit` (restano 7 moderate di `firebase-tools`, solo per i test). Il sito non cambia.
+Comprende anche App Check (PR 95): `@capacitor-firebase/app-check` passa dalla 8.7 alla 9.0. Dopo la build, nella console di
+Xcode controlla che non ci siano errori di App Check (App Attest) all'avvio, come in APPCHECK.md.
 
 ## Cosa serve sul Mac
 - **Node 24 o più** (hai la 26: va bene).
