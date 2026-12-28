@@ -253,6 +253,9 @@ service cloud.firestore {
 
     function profiloValido() {
       return request.resource.data.size() <= 50
+        // Foto del profilo (F-06): una miniatura in base64 nel documento, non un file.
+        && (!('foto' in request.resource.data)
+            || (request.resource.data.foto is string && request.resource.data.foto.size() <= 60000))
         && ((request.resource.data.nome is string
              && request.resource.data.nome.size() > 0
              && request.resource.data.nome.size() <= 60)

@@ -7,7 +7,11 @@ scenario('protezione-famiglia [PRT-10] [PRT-13] [PRT-14] [PRT-15] [PRT-18]', asy
   const patch = (name, fields) => fetch(`http://127.0.0.1:8080/v1/projects/demo-cerottino/databases/(default)/documents/${name}?${Object.keys(fields).map(k => 'updateMask.fieldPaths=' + k).join('&')}`, { method: 'PATCH', headers: { authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields }) }).then(r => r.json());
   const PASS = 'gatto viola sale treno';
   async function attiva(P) {
-    await E(P, () => apriProtezione()); await P.waitForTimeout(1500);
+    await E(P, () => apriProtezione());
+    // Prima di mostrare il modulo l'app controlla i familiari che seguono i profili ("Controllo i familiari…"):
+    // su GitHub può durare più di 1,5 s, quindi si aspetta che il controllo finisca.
+    await P.waitForFunction(() => !/Controllo i familiari/.test(document.getElementById('protCorpo')?.textContent || ''), null, { timeout: 20000 }).catch(() => {});
+    await P.waitForTimeout(500);
     if (!(await P.$('#protPass'))) return { bloccato: (await testo(P, '#protCorpo')) };
     await P.fill('#protPass', PASS); await P.fill('#protPass2', PASS); await E(P, () => protCrea()); await P.waitForSelector('#protRec', { timeout: 30000 });
     const rec = (await testo(P, '#protRec')).trim(); await E(P, () => protPasso3()); await P.fill('#protRecConf', rec); await E(P, () => protAttiva());

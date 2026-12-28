@@ -53,6 +53,8 @@ await prova('il figlio elenca i farmaci', assertSucceeds(getDocs(collection(dbB,
 await prova('il figlio aggiunge un farmaco', assertSucceeds(setDoc(doc(dbB, 'users', A, 'profili', 'mamma', 'medicinali', 'm2'), { nome: 'Nuovo' })));
 await prova('ma non vede l\'altro profilo', assertFails(getDoc(doc(dbB, 'users', A, 'profili', 'altro'))));
 await prova('modifica la scheda del profilo', assertSucceeds(updateDoc(doc(dbB, 'users', A, 'profili', 'mamma'), { emergenza: { allergie: 'nessuna' } })));
+await prova('mette la foto del profilo', assertSucceeds(updateDoc(doc(dbB, 'users', A, 'profili', 'mamma'), { foto: 'data:image/jpeg;base64,' + 'A'.repeat(20000) })));
+await prova('foto troppo grande rifiutata', assertFails(updateDoc(doc(dbB, 'users', A, 'profili', 'mamma'), { foto: 'data:image/jpeg;base64,' + 'A'.repeat(70000) })));
 await prova('non si cambia il ruolo da solo', assertFails(updateDoc(doc(dbB, 'users', A, 'profili', 'mamma'), { [`membri.${B}`]: 'proprietario' })));
 await prova('non aggiunge altri membri', assertFails(updateDoc(doc(dbB, 'users', A, 'profili', 'mamma'), { [`membri.${C}`]: 'modifica' })));
 await prova('non elimina il profilo', assertFails(deleteDoc(doc(dbB, 'users', A, 'profili', 'mamma'))));
