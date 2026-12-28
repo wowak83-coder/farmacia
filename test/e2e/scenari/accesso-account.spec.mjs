@@ -9,7 +9,13 @@ scenario('accesso-account [ACC-03] [ACC-04] [ACC-06] [ACC-07] [ACC-08] [ACC-11] 
   await P.goto(BASE + '/login.html'); await P.waitForTimeout(1500);
   await T('ACC-04', async () => {
     await E(P, () => { mostraEmail(); modalita('crea'); });
-    await P.fill('#email', email); await P.fill('#password', 'corta');
+    // Il riquadro email compare con un'animazione: si scrive solo quando i campi sono pronti, e si controlla cosa c'è dentro.
+    await P.locator('#password').waitFor({ state: 'visible' }); await P.waitForTimeout(500);
+    for (let i = 0; i < 3; i++) {
+      await P.fill('#email', email); await P.fill('#password', 'corta');
+      if (await P.inputValue('#email') === email && await P.inputValue('#password') === 'corta') break;
+      await P.waitForTimeout(500);
+    }
     await E(P, () => inviaEmail()); await P.waitForTimeout(500);
     const e1 = await testo(P, '#err');
     await P.fill('#password', PW); await E(P, () => inviaEmail()); await P.waitForTimeout(2500);
