@@ -80,3 +80,17 @@ test('scheda di emergenza: pulizia, età, terapie in corso, righe', () => {
   assert.equal(r.at(-1).tel, '+393331234567');
   assert.equal(C.righeEmergenza({}, { ...e, terapie: false }, t).some(x => x.k === 'Terapie in corso'), false);
 });
+
+test('più farmacie e medici: chiavi, elenco, posto libero, compattazione', () => {
+  assert.deepEqual(C.chiaviContatto('farmacia'), ['farmacia', 'farmacia2', 'farmacia3']);
+  assert.equal(C.chiaviContatto('medico').length, 5);
+  assert.equal(C.tipoContatto('medico3'), 'medico');
+  assert.equal(C.tipoContatto('farmacia'), 'farmacia');
+  const ct = { farmacia: { nome: 'A' }, farmacia3: { nome: 'C' }, medico: { nome: 'Rossi', ruolo: 'di base' } };
+  assert.deepEqual(C.contattiDi(ct, 'farmacia').map(x => x.chi), ['farmacia', 'farmacia3']);
+  assert.equal(C.chiaveLibera(ct, 'farmacia'), 'farmacia2');
+  assert.equal(C.chiaveLibera({ farmacia: { nome: 'A' }, farmacia2: { nome: 'B' }, farmacia3: { nome: 'C' } }, 'farmacia'), null);
+  const senzaPrima = C.compattaContatti({ farmacia2: { nome: 'B' }, farmacia3: { nome: 'C' }, medico: { nome: 'Rossi' } }, 'farmacia');
+  assert.deepEqual(senzaPrima, { farmacia: { nome: 'B' }, farmacia2: { nome: 'C' }, medico: { nome: 'Rossi' } });
+  assert.equal(C.pulisciContatto({ nome: 'Bianchi', ruolo: '  Cardiologo ' }).ruolo, 'Cardiologo');
+});
