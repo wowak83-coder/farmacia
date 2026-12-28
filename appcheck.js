@@ -11,7 +11,7 @@
 
 // Chiave del sito reCAPTCHA Enterprise creata dalla console Firebase (App Check → app web).
 // È pubblica come la chiave API. Vuota = App Check spento sul sito.
-export const CHIAVE_RECAPTCHA = '';
+export const CHIAVE_RECAPTCHA = '6Let8FIuAAAAAI7Vpa4kSBAKTF8PsF5bwXnA1KWi';
 
 // Su un iPhone di sviluppo o nel simulatore App Attest non funziona: con questa voce a '1'
 // (impostata dall'Inspector di Safari) si usa il "fornitore di debug", che stampa nella console
