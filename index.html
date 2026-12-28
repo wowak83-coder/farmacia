@@ -3184,7 +3184,7 @@ async function initProfili() {
       if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
       if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
-      renderContatti();
+      renderContatti(); renderRiepilogoOggi();
       if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); }
 
       // Se non ci sono profili, crea "Io" di default
@@ -3292,7 +3292,7 @@ function aggiornaCondivisi() {
   riprogrammaNotificheNative();
   if (document.getElementById('modalAvvisi')?.style.display === 'flex') renderAvvisi();
   if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
-  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); }
+  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); renderRiepilogoOggi(); }
 }
 function initCondivisi() {
   fermaCondivisi();
@@ -6165,9 +6165,12 @@ function renderRiepilogoOggi(){
   }
   const scaduti=medicinali.filter(m=>giorniAScadenza(m.scadenza)!==null&&giorniAScadenza(m.scadenza)<0).length;
   const inScadenza=medicinali.filter(m=>{const g=giorniAScadenza(m.scadenza);return g!==null&&g>=0&&g<=30;}).length;
-  const scorte=medicinali.filter(m=>isScorteBassa(m)).length;
+  const daPrendere=listaUnita().voci.filter(v=>v.si);
   const righe=[];
-  if(scorte) righe.push(`<button class="row" onclick="apriListaSpesa()"><span style="color:var(--warn)">${ic('box','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Da comprare</span><span class="row-sub" style="display:block">${scorte} ${scorte===1?'farmaco sta finendo':'farmaci stanno finendo'} · lista per la farmacia</span></span>${CHEVRON}</button>`);
+  if(daPrendere.length){
+    const nomi=daPrendere.slice(0,3).map(v=>v.nome).join(', ')+(daPrendere.length>3?` e altr${daPrendere.length===4?'o':'i'} ${daPrendere.length-3}`:'');
+    righe.push(`<button class="row" id="oggiLista" onclick="apriListaSpesa()"><span style="color:var(--warn)">${ic('box','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Lista per la farmacia · ${daPrendere.length} ${daPrendere.length===1?'cosa':'cose'} da prendere</span><span class="row-sub" style="display:block;white-space:normal">${esc(nomi)}</span></span>${CHEVRON}</button>`);
+  }
   if(inScadenza) righe.push(`<button class="row" onclick="vaiArmadietto('warn')"><span style="color:var(--warn)">${ic('clock','sm')}</span><span class="row-main row-title">${inScadenza} ${inScadenza===1?'farmaco scade':'farmaci scadono'} entro un mese</span>${CHEVRON}</button>`);
   if(scaduti) righe.push(`<button class="row" onclick="vaiArmadietto('exp')"><span style="color:var(--danger,#B02A20)">${ic('clock','sm')}</span><span class="row-main row-title">${scaduti} ${scaduti===1?'farmaco scaduto':'farmaci scaduti'}</span>${CHEVRON}</button>`);
   const imp=agendaAttiva()?documenti.filter(impegnativaLibera).sort((a,b)=>(a.validoFino||'9999').localeCompare(b.validoFino||'9999')):[];
@@ -7226,16 +7229,21 @@ window.salvaAggiornaScorte = () => {
 // e l'altra e sugli altri dispositivi. All'apertura si aggiungono i farmaci con le scorte basse che non ci sono già,
 // tranne quelli tolti a mano (tornano quando le scorte risalgono e poi riscendono).
 let lista = { voci: [], tolti: [] }, timerSalvaLista = null;
-window.apriListaSpesa = chi => {
-  lista.chi = typeof chi === 'string' ? chi : null;   // dalla scheda di una farmacia: si manda a quella
+// Lista salvata + farmaci con le scorte basse che non ci sono già (e non tolti a mano).
+function listaUnita() {
   const salvata = profiloAttivo()?.listaFarmacia || {};
   const basse = medicinali.filter(m => isScorteBassa(m));
-  lista.tolti = (salvata.tolti || []).filter(id => basse.some(m => m.id === id));
-  lista.voci = (salvata.voci || []).filter(v => v?.nome).map(v => ({ ...v }));
+  const tolti = (salvata.tolti || []).filter(id => basse.some(m => m.id === id));
+  const voci = (salvata.voci || []).filter(v => v?.nome).map(v => ({ ...v }));
   for (const m of basse) {
-    if (lista.tolti.includes(m.id) || lista.voci.some(v => v.id === m.id || v.nome.toLowerCase() === String(m.nome).toLowerCase())) continue;
-    lista.voci.push({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true });
+    if (tolti.includes(m.id) || voci.some(v => v.id === m.id || v.nome.toLowerCase() === String(m.nome).toLowerCase())) continue;
+    voci.push({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true });
   }
+  return { voci, tolti };
+}
+window.apriListaSpesa = chi => {
+  lista.chi = typeof chi === 'string' ? chi : null;   // dalla scheda di una farmacia: si manda a quella
+  Object.assign(lista, listaUnita());
   document.getElementById('listaAltro').value = ''; chiudiSuggLista();
   renderListaSpesa(); openModal('modalLista');
   caricaCatalogo().catch(() => {});   // per i suggerimenti mentre si scrive
@@ -7260,6 +7268,7 @@ window.svuotaLista = () => {
 };
 function salvaLista() {
   if (soloLettura() || !uid || !currentProfiloId) return;
+  const pa = profiloAttivo(); if (pa) { pa.listaFarmacia = { voci: lista.voci, tolti: lista.tolti }; renderRiepilogoOggi(); }
   clearTimeout(timerSalvaLista);
   timerSalvaLista = setTimeout(() => {
     const voci = lista.voci.slice(0, 60).map(v => ({ nome: String(v.nome).slice(0, 80), si: !!v.si, ...(v.id ? { id: v.id } : {}), ...(v.ricetta ? { ricetta: true } : {}) }));
