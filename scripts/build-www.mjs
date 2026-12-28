@@ -19,20 +19,12 @@ cpSync('lib/pdfjs', 'www/lib/pdfjs', { recursive: true });
 cpSync('catalogo', 'www/catalogo', { recursive: true });
 // Elenco delle farmacie del Ministero (una per provincia): le farmacie vicine funzionano anche offline.
 cpSync('farmacie', 'www/farmacie', { recursive: true });
-// Firebase dentro l'app (stessa versione del sito, copiata in lib/firebase): così l'app si apre
-// anche senza rete, con i dati già scaricati, invece di restare bianca aspettando gstatic.com.
-const CDN = 'https://www.gstatic.com/firebasejs/12.19.0/';
-mkdirSync('www/vendor/firebase', { recursive: true });
-for (const f of readdirSync('lib/firebase')) {
-  writeFileSync(`www/vendor/firebase/${f}`, readFileSync(`lib/firebase/${f}`, 'utf8').replaceAll(CDN, './'));
-}
-let riscritti = 0;
-for (const f of files.filter(f => /\.(html|js)$/.test(f))) {
-  const s = readFileSync(`www/${f}`, 'utf8');
-  if (s.includes(CDN)) { writeFileSync(`www/${f}`, s.replaceAll(CDN, './vendor/firebase/')); riscritti++; }
-}
+// Firebase: il sito e le app usano la stessa copia in lib/firebase (versione 12.19.0), servita da
+// www.cerottino.it o da dentro l'app. Niente richieste a gstatic.com (server Google) all'apertura:
+// l'indirizzo IP dei visitatori non va a Google per scaricare librerie, e l'app si apre anche offline.
+cpSync('lib/firebase', 'www/lib/firebase', { recursive: true });
 const resto = files.filter(f => /\.(html|js)$/.test(f)).filter(f => readFileSync(`www/${f}`, 'utf8').includes('gstatic.com/firebasejs'));
-if (resto.length) throw new Error('Firebase da gstatic con un\'altra versione in: ' + resto.join(', '));
+if (resto.length) throw new Error('Firebase ancora da gstatic.com in: ' + resto.join(', '));
 // Ogni modulo importato con un percorso relativo deve essere nella cartella: se ne manca uno l'app
 // resta ferma sulla prima schermata (nessun tasto risponde), quindi meglio fermare la build.
 const mancanti = [];
@@ -44,4 +36,4 @@ for (const f of files.filter(f => /\.(html|js)$/.test(f))) {
   }
 }
 if (mancanti.length) throw new Error('Moduli mancanti in www/: ' + mancanti.join(', '));
-console.log('www/ pronta:', files.length + 1, 'file;', riscritti, 'usano Firebase incluso nell\'app');
+console.log('www/ pronta:', files.length + 1, 'file');

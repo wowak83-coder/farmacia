@@ -1,6 +1,6 @@
 // Server statico per i test e2e: serve la cartella del progetto su http://127.0.0.1:8765
 // e cambia al volo tre cose, solo per i test (i file nel repository restano come sono):
-//  1. gli import da www.gstatic.com puntano alla copia di Firebase in lib/firebase (niente rete);
+//  1. eventuali import rimasti da www.gstatic.com puntano alla copia di Firebase in lib/firebase (niente rete);
 //  2. firebase-config.js punta al progetto finto "demo-cerottino";
 //  3. firebase-init.js si collega agli emulatori (Auth 9099, Firestore 8080, Storage 9199).
 import http from 'node:http';
