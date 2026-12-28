@@ -7,6 +7,10 @@ nessuno resta senza email.
 
 ## Da fare una volta (sul Mac, nella cartella del progetto)
 
+0. **Prima di tutto, privacy:** controlla di aver accettato con Aruba l'accordo sul trattamento dei dati
+   (art. 28 GDPR, di solito nelle condizioni del servizio di posta o nell'area clienti). Poi avvisa il thread della
+   privacy: aggiorna il registro dei trattamenti e la DPIA nel momento in cui attivi l'invio.
+
 1. **Casella da cui spedire.** Su Aruba usa una casella del dominio, per esempio `info@cerottino.it`
    (o `noreply@cerottino.it`, se la crei). Ti servono indirizzo e password della casella.
 2. **Password nei segreti di Firebase** (non finisce mai nel repository):
