@@ -1,7 +1,7 @@
 // Scenario portato dal banco di prova usato per il test plan: scorte-avvisi
 import { pdfProva, esportaZip, FILE, scenario, T, ok, RIS, browser, utente, E, toast, testo, aggiungiFarmaco, nuovoProfilo, vaiProfilo, nuovaPagina, leggi, ids, BASE, PW, oob, link, reset, fsx, fs, execSync, TMP, ROOT, expect } from './compat.mjs';
 
-scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [CNT-19] [PRO-07]', async () => {
+scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [CNT-19] [PRO-08] [PRO-07]', async () => {
   const patch = async (path, fields) => { const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + k).join('&'); const r = await fetch(`${fsx}/${path}?${mask}`, { method: 'PATCH', headers: { authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields }) }); return r.status; };
   const SUF = Date.now().toString(36).slice(-5);
   const U = await utente(`p86.${SUF}@example.test`, { nome: 'Pia' });
@@ -112,6 +112,22 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
     await E(U, () => document.getElementById('turniVicine').click()); await U.waitForTimeout(600);
     const vic = await E(U, () => ({ turni: getComputedStyle(document.getElementById('modalTurni')).display, vicine: getComputedStyle(document.getElementById('modalFarmacie')).display !== 'none' }));
     ok('CNT-19', vic.turni === 'none' && vic.vicine, `link Farmacie vicine: turni ${vic.turni}, vicine aperte ${vic.vicine}`);
+  });
+  await T('PRO-08', async () => {
+    // Foto del profilo (F-06): si sceglie, compare nell'intestazione, si salva nel profilo e si toglie.
+    const nomeAttivo = await E(U, () => document.getElementById('headerProfileName').textContent.trim());
+    const pid = ((await leggi(`users/${U.uid}/profili`)).documents || []).find(d => d.fields?.nome?.stringValue === nomeAttivo)?.name.split('/').pop();
+    await E(U, id => apriProfilo(id), pid); await U.waitForTimeout(400);
+    await U.setInputFiles('#pFotoFile', FILE + '/foto.png'); await U.waitForTimeout(1200);
+    const anteprima = await E(U, () => ({ img: !!document.querySelector('#pFotoAnteprima img'), btn: document.getElementById('pFotoScegli').textContent }));
+    await E(U, () => salvaProfiloNuovo()); await U.waitForTimeout(2000);
+    const salvata = (await leggi(`users/${U.uid}/profili/${pid}`)).fields?.foto?.stringValue || '';
+    const testa = await E(U, () => document.querySelector('#headerAvatar img')?.getAttribute('src')?.slice(0, 23) || '');
+    await E(U, id => apriProfilo(id), pid); await U.waitForTimeout(400);
+    await E(U, () => { togliFotoProfilo(); salvaProfiloNuovo(); }); await U.waitForTimeout(2000);
+    const dopo = (await leggi(`users/${U.uid}/profili/${pid}`)).fields?.foto;
+    ok('PRO-08', anteprima.img && anteprima.btn === 'Cambia foto' && salvata.startsWith('data:image/jpeg;base64,') && salvata.length < 60000 && testa === 'data:image/jpeg;base64,' && !dopo,
+      `anteprima ${anteprima.img} (${anteprima.btn}); salvata ${salvata.length} caratteri; intestazione "${testa}"; dopo "Togli": ${dopo ? 'ancora presente' : 'tolta'}`);
   });
   await T('PRO-07', async () => {
     for (let i = 0; i < 4; i++) await nuovoProfilo(U, 'P' + i);

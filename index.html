@@ -975,6 +975,16 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         <div class="specie-grid" id="pSpecie"></div>
       </div>
       <div class="field">
+        <span class="label">Foto</span>
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="profile-row-avatar" id="pFotoAnteprima" style="width:56px;height:56px;font-size:22px" aria-hidden="true"></span>
+          <button class="btn btn-soft btn-sm" id="pFotoScegli" onclick="document.getElementById('pFotoFile').click()">Aggiungi foto</button>
+          <button class="btn btn-plain btn-sm" id="pFotoTogli" style="display:none" onclick="togliFotoProfilo()">Togli</button>
+          <input type="file" id="pFotoFile" accept="image/*" style="display:none" onchange="sceltaFotoProfilo(this)"/>
+        </div>
+        <p class="note-text" style="margin:6px 0 0">Facoltativa. La vedono solo i familiari con cui condividi il profilo, mai nelle notifiche, nei widget o sulla schermata di blocco. Per un'altra persona, soprattutto un minore, usala solo con il suo permesso o di chi ne è responsabile.</p>
+      </div>
+      <div class="field">
         <span class="label">Colore</span>
         <div class="color-grid" id="colorGrid"></div>
       </div>
@@ -2214,6 +2224,7 @@ import * as FAM from './famiglia.js';
 import * as DONA from './dona.js';
 import * as AG from './agenda.js';
 import * as AN from './animali.js';
+import { fotoValida, fotoDaFile } from './foto-profilo.js';
 import * as LT from './lettura.js';
 import * as K from './cripto.js';
 import * as P from './protezione.js';
@@ -3682,14 +3693,17 @@ function profiloAttivo() {
   const o = proprietario();
   return o === uid ? profili.find(x => x.id === currentProfiloId) : profiliCondivisi.find(x => x._owner === o && x.id === currentProfiloId);
 }
-function avatarDi(p) { return isAnimale(p) ? ic('paw') : esc(iniziale(p.nome)); }
+function avatarDi(p) {
+  if (fotoValida(p?.foto)) return `<img src="${esc(p.foto)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">`;
+  return isAnimale(p) ? ic('paw') : esc(iniziale(p?.nome));
+}
 
 let profiloForm = { id: null, tipo: 'persona', specie: '' };
 window.apriProfilo = (id, tipo) => {
   // Profilo nuovo oltre il limite del piano gratuito: prima la schermata Plus.
   if (!id && !puoCreareProfilo(profili.length, piano)) { apriSpazio('profili'); return; }
   const p = id ? profili.find(x => x.id === id) : null;
-  profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) || (!p && tipo === 'animale') ? 'animale' : 'persona', specie: p?.specie || '' };
+  profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) || (!p && tipo === 'animale') ? 'animale' : 'persona', specie: p?.specie || '', foto: fotoValida(p?.foto) ? p.foto : '' };
   document.getElementById('pNome').value = p ? p.nome : '';
   selectedColor = p ? safeColor(p.colore) : COLORS[0];
   document.getElementById('pTitolo').textContent = p ? 'Modifica profilo' : 'Nuovo profilo';
@@ -3709,11 +3723,26 @@ function renderTipoProfilo() {
   ip.textContent = iniziale(document.getElementById('pNome').value || 'P'); ia.innerHTML = ic('paw');
   ip.style.background = !animale ? safeColor(selectedColor) : ''; ia.style.background = animale ? safeColor(selectedColor) : '';
   document.getElementById('pSpecieWrap').style.display = animale ? 'flex' : 'none';
+  renderFotoProfilo();
   document.getElementById('pNome').placeholder = animale ? 'Es. Fido, Micia' : 'Es. Mamma, Papà, Marco';
   document.getElementById('pSpecie').innerHTML = SPECIE.map(sp =>
     `<button class="chip ${sp === profiloForm.specie ? 'active' : ''}" onclick="setSpecie(${jsArg(sp)})">${esc(sp)}</button>`).join('');
 }
 window.renderTipoProfilo = () => renderTipoProfilo();
+function renderFotoProfilo() {
+  const a = document.getElementById('pFotoAnteprima');
+  a.style.background = safeColor(selectedColor);
+  a.innerHTML = avatarDi({ foto: profiloForm.foto, tipo: profiloForm.tipo, nome: document.getElementById('pNome').value || 'P' });
+  document.getElementById('pFotoScegli').textContent = profiloForm.foto ? 'Cambia foto' : 'Aggiungi foto';
+  document.getElementById('pFotoTogli').style.display = profiloForm.foto ? '' : 'none';
+}
+window.sceltaFotoProfilo = async input => {
+  const f = input.files?.[0]; input.value = '';
+  if (!f) return;
+  try { profiloForm.foto = await fotoDaFile(f); renderFotoProfilo(); }
+  catch (e) { console.error(e); showToast('Non riesco a usare questa foto. Provane un\'altra.'); }
+};
+window.togliFotoProfilo = () => { profiloForm.foto = ''; renderFotoProfilo(); };
 window.setTipoProfilo = t => { profiloForm.tipo = t; renderTipoProfilo(); };
 window.setSpecie = sp => { profiloForm.specie = profiloForm.specie === sp ? '' : sp; renderTipoProfilo(); };
 
@@ -3723,6 +3752,8 @@ window.salvaProfiloNuovo = async () => {
   if (!nome || !uid) { shake(document.querySelector('#modalNuovoProfilo .modal')); if (!nome) showToast('Scrivi un nome per il profilo'); return; }
   const animale = profiloForm.tipo === 'animale';
   const dati = { nome, colore: selectedColor, tipo: profiloForm.tipo, specie: animale ? profiloForm.specie : '' };
+  if (profiloForm.foto) dati.foto = profiloForm.foto;
+  else if (profiloForm.id) dati.foto = deleteField();
   // Il pulsante resta spento mentre salviamo: un doppio tocco creava due transazioni sul contatore dei profili.
   const btn = document.getElementById('pSalva');
   if (btn.disabled) return;
@@ -6570,6 +6601,7 @@ window.importaDati = async (input) => {
       stato.textContent = `Importo "${p.profilo.nome}" (${n + 1} di ${daFare.length})…`;
       const { id: vecchioId, contato, chiave, cif, ...campi } = senzaFamiglia(puliscoDati(p.profilo));
       campi.nome = String(campi.nome).trim().slice(0, 60);
+      if (!fotoValida(campi.foto)) delete campi.foto;
       let ref;
       if (n === 0 && vuoto) { ref = doc(db, 'users', uid, 'profili', vuoto.id); await setDocFS(ref, await perScrivere(ref, { ...campi, contato: true })); }
       else ref = await creaProfiloContato({ ...campi, createdAt: campi.createdAt || Date.now() });
