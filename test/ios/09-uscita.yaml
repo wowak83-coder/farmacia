@@ -12,9 +12,10 @@ tags:
     element: "Esci"
 - tapOn: "Esci"
 - assertVisible: "Vuoi uscire?"
-- tapOn:
-    text: "Esci"
-    index: 1
+# Con la finestra aperta il testo "Esci" è uno solo: il tasto di conferma.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Esci"
 - extendedWaitUntil:
     visible: "Continua con email"
     timeout: 30000
