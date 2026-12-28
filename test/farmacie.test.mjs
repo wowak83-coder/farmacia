@@ -107,3 +107,14 @@ test('dove cercare le farmacie di turno (F-23)', () => {
   assert.match(rm[0].nome, /Roma/);
   assert.equal(F.doveCercareTurni().length, 1);
 });
+
+test('parafarmacie (tipo 4): nome, filtro, codici distinti dalle farmacie', () => {
+  const para = roma.filter(F.isParafarmacia);
+  assert.ok(para.length > 200, 'parafarmacie a Roma: ' + para.length);
+  assert.ok(para.every(f => f.codice > 1000000));
+  assert.ok(roma.filter(f => !F.isParafarmacia(f)).every(f => f.codice < 1000000));
+  assert.equal(F.filtraTipo(roma, false).length, roma.length - para.length);
+  assert.equal(F.filtraTipo(roma, true).length, roma.length);
+  assert.equal(F.nomeFarmacia({ nomeRaw: 'Eurosan', tipo: 4 }), 'Parafarmacia Eurosan');
+  assert.equal(F.nomeFarmacia({ nomeRaw: 'Parafarmacia Fasani', tipo: 4 }), 'Parafarmacia Fasani');
+});
