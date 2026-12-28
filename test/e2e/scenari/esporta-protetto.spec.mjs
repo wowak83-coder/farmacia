@@ -7,7 +7,7 @@ scenario('esporta-protetto [ACT-21] [ACT-22] [IMP-11] [PRT-12] [TER-30]', async 
   const prof = (await ids(`users/${U.uid}/profili`))[0];
   await aggiungiFarmaco(U, 'Farmaco zip prova', 12);
   const lista = p => execSync(`unzip -l ${p} | tail -n +4 | head -n -2 | awk '{print $4}'`).toString().trim().split('\n');
-  const esporta = async (P, fn) => { const dl = P.waitForEvent('download', { timeout: 40000 }).catch(() => null); E(P, () => esportaDati()).catch(() => {}); await P.waitForSelector('#modalPasswordZip', { state: 'visible', timeout: 10000 }); await fn(); const d = await dl; return d; };
+  const esporta = async (P, fn, attesa = 40000) => { const dl = P.waitForEvent('download', { timeout: attesa }).catch(() => null); E(P, () => esportaDati()).catch(() => {}); await P.waitForSelector('#modalPasswordZip', { state: 'visible', timeout: 10000 }); await fn(); const d = await dl; return d; };
   await T('TER-30', async () => {
     const m = (await ids(`users/${U.uid}/profili/${prof}/medicinali`))[0];
     await E(U, () => { showPage('Terapie'); apriNuovaTerapia(); document.getElementById('tNome').value = 'Tre orari'; document.getElementById('tInizio').value = new Date().toISOString().slice(0, 10); });
@@ -58,9 +58,16 @@ scenario('esporta-protetto [ACT-21] [ACT-22] [IMP-11] [PRT-12] [TER-30]', async 
     await E(U, () => apriProtezione()); await U.waitForTimeout(800);
     await U.fill('#protPass', PASS); await U.fill('#protPass2', PASS); await E(U, () => protCrea()); await U.waitForSelector('#protRec', { timeout: 30000 });
     const rec = (await testo(U, '#protRec')).trim(); await E(U, () => protPasso3()); await U.fill('#protRecConf', rec); await E(U, () => protAttiva());
-    await U.waitForFunction(() => document.getElementById('modalProtezione').style.display === 'none', { timeout: 60000 }).catch(() => {}); await U.waitForTimeout(2000);
+    // Aspetta che la protezione sia davvero attiva (finestra chiusa e stato "attiva" sul database) prima di esportare:
+    // su GitHub l'attivazione può durare di più e l'export partito a metà non arrivava.
+    await U.waitForFunction(() => document.getElementById('modalProtezione').style.display === 'none', { timeout: 90000 });
+    const statoProt = async () => (await leggi(`users/${U.uid}`)).fields?.protezione?.mapValue?.fields?.stato?.stringValue;
+    for (let i = 0; i < 60 && await statoProt() !== 'attiva'; i++) await U.waitForTimeout(1000);
+    const stato = await statoProt(); if (stato !== 'attiva') throw new Error(`protezione non attiva dopo 60 s (stato ${stato})`);
+    await U.waitForTimeout(1000);
     let scelta, testoP;
-    const d = await esporta(U, async () => { scelta = await E(U, () => getComputedStyle(document.getElementById('pzScelta')).display); testoP = await testo(U, '#pzTesto'); await U.fill('#pzPass', PW1); await U.fill('#pzPass2', PW1); await E(U, () => rispostaPasswordZip(true)); });
+    const d = await esporta(U, async () => { scelta = await E(U, () => getComputedStyle(document.getElementById('pzScelta')).display); testoP = await testo(U, '#pzTesto'); await U.fill('#pzPass', PW1); await U.fill('#pzPass2', PW1); await E(U, () => rispostaPasswordZip(true)); }, 90000);
+    if (!d) throw new Error(`ZIP non scaricato entro 90 s; messaggi: ${JSON.stringify((U.dialogs || []).slice(-3))}; errore finestra: "${await testo(U, '#pzErrore').catch(() => '')}"`);
     const p = '' + TMP + '/prot2.zip'; await d.saveAs(p); const l = lista(p);
     ok('PRT-12', scelta === 'none' && /protezione avanzata/.test(testoP) && l.length === 1 && l[0] === 'cerottino-dati.zip', `con protezione attiva: opzione "senza password" ${scelta === 'none' ? 'assente' : 'presente'}; testo "${testoP.slice(0, 90)}"; ZIP con la sola voce ${JSON.stringify(l)}`);
   });

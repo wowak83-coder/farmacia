@@ -1,0 +1,9 @@
+# Ordine dei flussi Maestro: si lanciano tutti con `maestro test test/ios` (o con `npm run test:ios`).
+flows:
+  - "01-accesso.yaml"
+  - "02-schede.yaml"
+  - "03-farmaco.yaml"
+  - "04-documento-foto.yaml"
+  - "09-uscita.yaml"
+executionOrder:
+  continueOnFailure: false

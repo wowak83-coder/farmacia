@@ -1,0 +1,36 @@
+# Aggiunge un farmaco a mano, lo ritrova nell'armadietto e lo elimina (l'account resta pulito).
+appId: com.wowak83.farmaciadicasa
+name: Farmaco aggiunto ed eliminato
+tags:
+  - small
+---
+- launchApp
+- runFlow: _comune-dentro.yaml
+- tapOn: "Armadietto"
+- tapOn: "Aggiungi farmaco"
+- runFlow:
+    when:
+      visible: "Inserisci a mano"
+    commands:
+      - tapOn: "Inserisci a mano"
+- tapOn: "Es. Tachipirina 1000 mg"
+- inputText: "Prova Maestro"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Salva nell'armadietto"
+- tapOn: "Salva nell'armadietto"
+- extendedWaitUntil:
+    visible: "Prova Maestro"
+    timeout: 15000
+- tapOn: "Prova Maestro"
+- scrollUntilVisible:
+    element: "Elimina farmaco"
+- tapOn: "Elimina farmaco"
+- runFlow:
+    when:
+      visible: "Elimina"
+    commands:
+      - tapOn: "Elimina"
+- extendedWaitUntil:
+    notVisible: "Prova Maestro"
+    timeout: 15000

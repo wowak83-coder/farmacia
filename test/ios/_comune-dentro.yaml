@@ -1,0 +1,18 @@
+# Sottoflusso: chiude consenso e guida se compaiono, poi aspetta la scheda Oggi.
+appId: com.wowak83.farmaciadicasa
+---
+- runFlow:
+    when:
+      visible: "Acconsento.*"
+    commands:
+      - tapOn: "Acconsento.*"
+      - tapOn: ".*Termini.*"
+      - tapOn: "Continua"
+- runFlow:
+    when:
+      visible: "Salta"
+    commands:
+      - tapOn: "Salta"
+- extendedWaitUntil:
+    visible: "Oggi"
+    timeout: 30000
