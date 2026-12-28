@@ -15,7 +15,7 @@ tags:
 - inputText: ${EMAIL}
 - tapOn: "Password"
 - inputText: ${PASSWORD}
-- hideKeyboard
+- runFlow: _chiudi-tastiera.yaml
 - tapOn: "Accedi"
 - runFlow: _comune-dentro.yaml
 - assertVisible: "Armadietto"

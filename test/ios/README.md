@@ -117,7 +117,7 @@ apri il file `.yaml` e cambia il testo tra virgolette.
 | `04-documento-foto.yaml` | nuovo documento con una foto dalla libreria del simulatore, poi eliminato | no |
 | `09-uscita.yaml` | esce dall'account e torna alla pagina di accesso | sì |
 
-`_comune-dentro.yaml` è un pezzo riusato: chiude consenso e guida se compaiono.
+`_comune-dentro.yaml` (chiude consenso e guida se compaiono) e `_chiudi-tastiera.yaml` (tocca "Fine" sopra la tastiera) sono pezzi riusati.
 
 ## Cosa resta da provare a mano su un iPhone vero
 

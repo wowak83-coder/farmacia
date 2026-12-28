@@ -6,11 +6,11 @@ name: Documento con foto
 - launchApp
 - runFlow: _comune-dentro.yaml
 - tapOn: "Altro"
-- tapOn: "Documenti"
+- tapOn: "Documenti.*"
 - tapOn: "Nuovo documento"
 - tapOn: "Titolo"
 - inputText: "Referto Maestro"
-- hideKeyboard
+- runFlow: _chiudi-tastiera.yaml
 - tapOn: "Scegli foto o PDF"
 - runFlow:
     when:
@@ -28,14 +28,14 @@ name: Documento con foto
     element: "Salva documento"
 - tapOn: "Salva documento"
 - extendedWaitUntil:
-    visible: "Referto Maestro"
+    visible: "Referto Maestro.*"
     timeout: 30000
-- tapOn: "Referto Maestro"
+- tapOn: "Referto Maestro.*"
 - scrollUntilVisible:
     element: "Elimina.*"
 - tapOn: "Elimina.*"
 - runFlow:
     when:
-      visible: "Elimina"
+      visible: "Elimina|OK"
     commands:
-      - tapOn: "Elimina"
+      - tapOn: "Elimina|OK"

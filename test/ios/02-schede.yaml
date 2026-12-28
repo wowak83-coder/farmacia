@@ -11,6 +11,6 @@ tags:
 - tapOn: "Agenda"
 - assertVisible: "Nuovo appuntamento"
 - tapOn: "Altro"
-- assertVisible: "Esci"
+- assertVisible: "Account e impostazioni.*"
 - tapOn: "Oggi"
 - assertVisible: "Oggi"
