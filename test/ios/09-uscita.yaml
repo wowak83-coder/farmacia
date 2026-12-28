@@ -1,0 +1,20 @@
+# Esci dall'account: si torna alla pagina di accesso e i dati non si vedono più.
+appId: com.wowak83.farmaciadicasa
+name: Uscita
+tags:
+  - small
+---
+- launchApp
+- runFlow: _comune-dentro.yaml
+- tapOn: "Altro"
+- scrollUntilVisible:
+    element: "Esci"
+- tapOn: "Esci"
+- assertVisible: "Vuoi uscire?"
+- tapOn:
+    text: "Esci"
+    index: 1
+- extendedWaitUntil:
+    visible: "Continua con email"
+    timeout: 30000
+- assertNotVisible: "Armadietto"
