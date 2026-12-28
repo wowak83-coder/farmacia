@@ -1434,6 +1434,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="section-title">Farmaci della terapia</div>
       <div id="tMedSelectorWrap"></div>
+      <button class="btn btn-plain btn-full" id="tNuovoFarmaco" onclick="nuovoFarmacoPerTerapia()" style="margin-top:8px">Inserisci un nuovo farmaco</button>
       <div id="tMedDetails"></div>
     </div>
     <div class="modal-actions">
@@ -3798,7 +3799,7 @@ function startListeners() {
   // Ordine per nome sul telefono: con la protezione il nome è cifrato e Firestore non lo può ordinare
   // (anzi, orderBy('nome') escluderebbe i documenti senza il campo).
   unsubMed = onSnapshot(medCol(),
-    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
+    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; if(document.getElementById('modalTerapia').style.display==='flex') renderTMedSelector(); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
     aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
@@ -5078,7 +5079,7 @@ function corrispondeRicerca(m,parole){
 window.setArmFilter = (f) => { armFilter=f===armFilter&&f!=='tutti'?'tutti':f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));renderArmadietto(); };
 const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno','modalApp'];
 window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
-window.closeModal = id => document.getElementById(id).style.display='none';
+window.closeModal = id => { document.getElementById(id).style.display='none'; if(id==='modalMed'&&medPerTerapia) tornaAllaTerapia(); };
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
 
@@ -7090,9 +7091,12 @@ async function salvaMedicinaleOra() {
   if(dati.gtin&&dati.aic) ricordaCodice(dati.gtin,dati.aic);
   try{
     const nuovo=await addDoc(medCol(),dati);
-    setStatus('connected','Sincronizzato');showToast(integratore?'Integratore aggiunto':'Farmaco aggiunto');closeModal('modalMed');
+    setStatus('connected','Sincronizzato');showToast(integratore?'Integratore aggiunto':'Farmaco aggiunto');
+    const perTerapia=medPerTerapia;
+    if(perTerapia) aggiungiMedAlForm(nuovo.id,nome);
+    closeModal('modalMed');   // aggiunto dalla terapia: si torna alla terapia con il farmaco già scelto
     addStato={voce:null,lettura:null};
-    if(integratore) chiediComeIntegratore(nuovo.id,nome);
+    if(integratore&&!perTerapia) chiediComeIntegratore(nuovo.id,nome);
   }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
 }
 // Eliminando un farmaco lo togliamo anche dalle terapie in corso (una terapia che resta senza farmaci
@@ -7330,6 +7334,18 @@ window.apriModificaTerapia = id => {
 window.toggleCronica = () => { const c=document.getElementById('tCronica').checked;document.getElementById('tDateWrap').style.display=c?'none':'grid';document.getElementById('tInizioCronicaWrap').style.display=c?'block':'none'; };
 function renderTMedSelector(){
   document.getElementById('tMedSelectorWrap').innerHTML=`<div class="group med-selector">${medicinali.map(m=>`<label class="med-sel-row"><input type="checkbox" ${terapiaForm.selectedMeds[m.id]?'checked':''} onchange="toggleMedInForm(${jsArg(m.id)})"/><span class="row-main">${esc(m.nome)}</span><span style="font-size:13px;color:var(--muted)">${esc(m.unita)}</span></label>`).join('')}</div>`;
+}
+// "Inserisci un nuovo farmaco" dalla terapia: si apre l'aggiunta all'armadietto (scansione, catalogo o a mano);
+// salvato il farmaco, o annullato, si torna alla terapia com'era, con il nuovo farmaco già spuntato.
+let medPerTerapia=false;
+window.nuovoFarmacoPerTerapia = () => { medPerTerapia=true; closeModal('modalTerapia'); apriAggiungi(); };
+function aggiungiMedAlForm(medId,nome){
+  if(!terapiaForm.selectedMeds[medId]) terapiaForm.selectedMeds[medId]={nome,dosi:1,qxDose:1,istr:'',alarms:['08:00'],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
+}
+function tornaAllaTerapia(){
+  medPerTerapia=false;
+  openModal('modalTerapia'); renderTMedSelector(); renderTMedDetails();
+  requestAnimationFrame(()=>document.getElementById('tMedDetails')?.scrollIntoView({block:'start'}));
 }
 window.toggleMedInForm = medId => {
   const medNome = medicinali.find(m=>m.id===medId)?.nome || '';
