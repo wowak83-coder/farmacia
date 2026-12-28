@@ -16,7 +16,10 @@ tags:
 - tapOn: "Password"
 - inputText: ${PASSWORD}
 - runFlow: _chiudi-tastiera.yaml
-- tapOn: "Accedi"
+# Il primo "Accedi" in alto è la linguetta: il tasto per entrare è quello sotto la password.
+- tapOn:
+    text: "Accedi"
+    below: "Mostra"
 - runFlow: _comune-dentro.yaml
 - assertVisible: "Armadietto"
 - assertVisible: "Altro"

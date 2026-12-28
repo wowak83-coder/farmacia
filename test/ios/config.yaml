@@ -5,8 +5,9 @@ flows:
 executionOrder:
   continueOnFailure: false
   flowsOrder:
-    - 01-accesso
-    - 02-schede
-    - 03-farmaco
-    - 04-documento-foto
-    - 09-uscita
+    # Vanno scritti con il "name" di ogni flusso (con il nome del file Maestro non li riconosce).
+    - "Accesso con email"
+    - "Schede Oggi, Armadietto, Agenda, Altro"
+    - "Farmaco aggiunto ed eliminato"
+    - "Documento con foto"
+    - "Uscita"
