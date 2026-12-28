@@ -3,9 +3,11 @@
 # Così ogni flusso funziona anche da solo.
 appId: com.wowak83.farmaciadicasa
 ---
+# Fino a 90 s: con il Mac impegnato il simulatore può metterci più di 30 s solo ad avviare WebKit
+# (28/12: pagina ancora bianca dopo 33 s, la pagina era appena partita).
 - extendedWaitUntil:
     visible: "Continua con email|Oggi|Acconsento.*|Salta"
-    timeout: 30000
+    timeout: 90000
 - runFlow:
     when:
       visible: "Continua con email"
