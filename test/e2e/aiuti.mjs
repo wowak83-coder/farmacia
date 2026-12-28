@@ -89,7 +89,16 @@ export async function idFarmaco(page, nome) {
     if (m) return m.id;
     await page.waitForTimeout(400);
   }
-  throw new Error(`Farmaco "${nome}" non trovato in Firestore`);
+  // Per capire dove è finito: tutti i profili dell'utente con i farmaci di ciascuno, e cosa mostra la pagina.
+  const dove = [];
+  for (const pr of await elenco(`users/${page.uid}/profili`)) {
+    const meds = (await elenco(`users/${page.uid}/profili/${pr.id}/medicinali`)).map(d => d.campi.nome?.stringValue);
+    dove.push(`${pr.campi.nome?.stringValue || '?'} (${pr.id}${pr.id === page.profilo ? ', quello del test' : ''}): ${JSON.stringify(meds)}`);
+  }
+  const app = await page.evaluate(() => ({ profilo: document.getElementById('headerProfileName')?.textContent,
+    online: navigator.onLine, avviso: document.getElementById('syncToast')?.textContent || '' })).catch(e => ({ errore: e.message }));
+  throw new Error(`Farmaco "${nome}" non trovato in Firestore. Profili: ${dove.join(' | ') || 'nessuno'}. ` +
+    `App: ${JSON.stringify(app)}. Errori nella console: ${JSON.stringify((page.erroriConsole || []).slice(-5))}`);
 }
 
 // Crea una terapia che parte oggi con il farmaco e gli orari indicati.
@@ -119,6 +128,8 @@ export const test = base.extend({
     page.errori = [];
     page.on('pageerror', e => page.errori.push(e.message));
     page.on('dialog', d => d.accept().catch(() => {}));
+    page.erroriConsole = [];
+    page.on('console', m => { if (m.type() === 'error') page.erroriConsole.push(m.text().slice(0, 200)); });
     await use(page);
   },
   utente: async ({ page }, use) => {

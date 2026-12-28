@@ -5,8 +5,26 @@
 
 import { volteAlGiorno } from './calcoli.js';
 
-export const CAMPI_CONTATTO = ['nome', 'telefono', 'whatsapp', 'email', 'indirizzo', 'orari', 'note'];
-export const MAX_CAMPO = { nome: 120, telefono: 30, whatsapp: 30, email: 120, indirizzo: 200, orari: 200, note: 500 };
+export const CAMPI_CONTATTO = ['nome', 'ruolo', 'telefono', 'whatsapp', 'email', 'indirizzo', 'orari', 'note'];
+export const MAX_CAMPO = { nome: 120, ruolo: 60, telefono: 30, whatsapp: 30, email: 120, indirizzo: 200, orari: 200, note: 500 };
+
+// Più farmacie e più medici per profilo: chiavi farmacia, farmacia2, farmacia3 e medico, medico2… medico5.
+// La prima (senza numero) è quella "principale", usata dove serve un solo contatto; si tengono sempre in fila.
+// ruolo: per i medici, "di base" o la specializzazione (es. Cardiologo).
+export const MAX_PER_TIPO = { farmacia: 3, medico: 5 };
+export function tipoContatto(chi) { return String(chi || '').replace(/\d+$/, ''); }
+export function chiaviContatto(tipo) { return Array.from({ length: MAX_PER_TIPO[tipo] || 1 }, (_, i) => i ? tipo + (i + 1) : tipo); }
+// [{ chi, c }] dei contatti salvati di quel tipo, nell'ordine.
+export function contattiDi(contatti, tipo) {
+  return chiaviContatto(tipo).filter(k => !contattoVuoto(contatti?.[k])).map(k => ({ chi: k, c: contatti[k] }));
+}
+// Rimette in fila i contatti di un tipo (dopo una rimozione nessun buco: la principale c'è sempre se ce n'è almeno uno).
+export function compattaContatti(contatti, tipo) {
+  const out = { ...(contatti || {}) }, pieni = contattiDi(contatti, tipo).map(x => x.c);
+  chiaviContatto(tipo).forEach((k, i) => { if (pieni[i]) out[k] = pieni[i]; else delete out[k]; });
+  return out;
+}
+export function chiaveLibera(contatti, tipo) { return chiaviContatto(tipo).find(k => contattoVuoto(contatti?.[k])) || null; }
 export const GRUPPI_SANGUIGNI = ['0+', '0−', 'A+', 'A−', 'B+', 'B−', 'AB+', 'AB−'];
 export const MAX_CONTATTI_EMERGENZA = 3;
 
