@@ -15,8 +15,8 @@ tags:
 - inputText: ${EMAIL}
 - tapOn: "Password"
 - inputText: ${PASSWORD}
-- hideKeyboard
-- tapOn: "Accedi"
+# Invio sulla tastiera = tasto Accedi del modulo (e chiude la tastiera, che copriva il tasto).
+- pressKey: Enter
 - runFlow: _comune-dentro.yaml
 - assertVisible: "Armadietto"
 - assertVisible: "Altro"

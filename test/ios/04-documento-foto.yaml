@@ -6,36 +6,54 @@ name: Documento con foto
 - launchApp
 - runFlow: _comune-dentro.yaml
 - tapOn: "Altro"
-- tapOn: "Documenti"
+- tapOn: "Documenti.*"
 - tapOn: "Nuovo documento"
 - tapOn: "Titolo"
 - inputText: "Referto Maestro"
-- hideKeyboard
+- runFlow: _chiudi-tastiera.yaml
 - tapOn: "Scegli foto o PDF"
 - runFlow:
     when:
       visible: "Libreria foto|Photo Library"
     commands:
       - tapOn: "Libreria foto|Photo Library"
+# Il selettore delle foto ci mette un attimo ad aprirsi: aspetta le miniature, poi ne tocca una.
+- extendedWaitUntil:
+    visible:
+      id: "PXGGridLayout-Info"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
-    point: "20%,30%"
-- runFlow:
-    when:
-      visible: "Scegli|Choose|Aggiungi|Add"
-    commands:
-      - tapOn: "Scegli|Choose|Aggiungi|Add"
+    id: "PXGGridLayout-Info"
+    index: 2
+# Il segno di spunta in alto a destra si attiva solo con una foto scelta.
+- tapOn:
+    text: "Done|Fine"
+    enabled: true
+- extendedWaitUntil:
+    notVisible:
+      id: "PXGGridLayout-Info"
+    timeout: 15000
 - scrollUntilVisible:
     element: "Salva documento"
 - tapOn: "Salva documento"
+# Il modulo resta aperto finché la foto non è caricata: solo dopo la riga nell'elenco si può toccare.
 - extendedWaitUntil:
-    visible: "Referto Maestro"
+    notVisible: "Salva documento"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "Referto Maestro.*"
     timeout: 30000
-- tapOn: "Referto Maestro"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Referto Maestro.*"
 - scrollUntilVisible:
-    element: "Elimina.*"
-- tapOn: "Elimina.*"
-- runFlow:
-    when:
-      visible: "Elimina"
-    commands:
-      - tapOn: "Elimina"
+    element: "Elimina documento"
+- tapOn: "Elimina documento"
+# La domanda di conferma nomina il file: così sappiamo che la foto era davvero allegata.
+- assertVisible: ".*e il file allegato.*"
+- tapOn: "OK"
+- extendedWaitUntil:
+    notVisible: "Referto Maestro.*"
+    timeout: 15000

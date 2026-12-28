@@ -15,22 +15,22 @@ tags:
       - tapOn: "Inserisci a mano"
 - tapOn: "Es. Tachipirina 1000 mg"
 - inputText: "Prova Maestro"
-- hideKeyboard
+- runFlow: _chiudi-tastiera.yaml
 - scrollUntilVisible:
     element: "Salva nell'armadietto"
 - tapOn: "Salva nell'armadietto"
 - extendedWaitUntil:
-    visible: "Prova Maestro"
+    visible: "Prova Maestro.*"
     timeout: 15000
-- tapOn: "Prova Maestro"
+- tapOn: "Prova Maestro.*"
 - scrollUntilVisible:
     element: "Elimina farmaco"
 - tapOn: "Elimina farmaco"
 - runFlow:
     when:
-      visible: "Elimina"
+      visible: "Elimina|OK"
     commands:
-      - tapOn: "Elimina"
+      - tapOn: "Elimina|OK"
 - extendedWaitUntil:
-    notVisible: "Prova Maestro"
+    notVisible: "Prova Maestro.*"
     timeout: 15000

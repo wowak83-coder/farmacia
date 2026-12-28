@@ -73,7 +73,9 @@ const ios = ({ build = true, soloSmall = false } = {}) => blocco('App iPhone sul
       && esegui('npm', ['run', 'build'])
       && esegui('npx', ['cap', 'sync', 'ios'])
       && esegui('xcodebuild', ['-project', 'ios/App/App.xcodeproj', '-scheme', 'App', '-configuration', 'Debug',
-        '-sdk', 'iphonesimulator', '-destination', `platform=iOS Simulator,name=${SIMULATORE}`,
+        // Niente -sdk: con -destination Xcode sceglie da solo il simulatore giusto per ogni parte
+        // (iPhone per l'app e i widget, watchOS per l'app dell'Apple Watch inclusa).
+        '-destination', `platform=iOS Simulator,name=${SIMULATORE}`,
         '-derivedDataPath', 'build/ios-simulatore', '-quiet', 'build']);
     if (!pronto) return false;
     spawnSync('xcrun', ['simctl', 'boot', SIMULATORE], { stdio: 'ignore' });
