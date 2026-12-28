@@ -1454,12 +1454,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <script type="module">
-import * as fbAuth from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import * as fbAuth from './lib/firebase/firebase-auth.js';
 import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, onSnapshot, query, orderBy, getDocs, getDoc, setDoc as setDocFS, writeBatch as writeBatchFS, runTransaction, serverTimestamp, deleteField, where, Timestamp, arrayUnion, arrayRemove, FieldPath,
   terminate, clearIndexedDbPersistence, waitForPendingWrites, getDocFromCache }
-  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+  from './lib/firebase/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
-  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
+  from './lib/firebase/firebase-storage.js';
 import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
@@ -5827,7 +5827,7 @@ async function azzeraSpazio(){
   if(cp.exists()&&cp.data().n===0) await deleteDocFS(profiliRef());
 }
 
-// ---- PROFILI CONTATI (3 gratis, illimitati con Plus) ----
+// ---- PROFILI CONTATI (6 gratis, illimitati con Plus) ----
 // Ogni profilo nuovo nasce con contato: true e nella stessa transazione alza users/{uid}/spazio/profili:
 // le regole lo controllano. I profili di prima del limite si "adottano" nel contatore (senza limite).
 const profiliRef=()=>doc(db,'users',uid,'spazio','profili');

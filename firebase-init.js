@@ -1,10 +1,10 @@
 // Inizializzazione Firebase condivisa da index.html e login.html.
 // Funziona sia come web app (GitHub Pages) sia dentro l'app iOS (Capacitor).
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import { initializeApp } from './lib/firebase/firebase-app.js';
 import { getAuth, initializeAuth, indexedDBLocalPersistence }
-  from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
-import { getFirestore, initializeFirestore, persistentLocalCache, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { getStorage } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
+  from './lib/firebase/firebase-auth.js';
+import { getFirestore, initializeFirestore, persistentLocalCache, terminate, clearIndexedDbPersistence } from './lib/firebase/firebase-firestore.js';
+import { getStorage } from './lib/firebase/firebase-storage.js';
 import { firebaseConfig } from './firebase-config.js';
 
 // Dentro le app iOS e Android il "ponte" di Capacitor definisce window.Capacitor prima della pagina.
