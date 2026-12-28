@@ -1,0 +1,13 @@
+# Flussi da lanciare con `maestro test test/ios` (o `npm run test:ios`), uno dopo l'altro in quest'ordine.
+# I file che iniziano con "_" sono pezzi riusati, non flussi a sé.
+flows:
+  - "0*.yaml"
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    # Vanno scritti con il "name" di ogni flusso (con il nome del file Maestro non li riconosce).
+    - "Accesso con email"
+    - "Schede Oggi, Armadietto, Agenda, Altro"
+    - "Farmaco aggiunto ed eliminato"
+    - "Documento con foto"
+    - "Uscita"

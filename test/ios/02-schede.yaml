@@ -1,0 +1,16 @@
+# Le quattro schede in basso si aprono.
+appId: com.wowak83.farmaciadicasa
+name: Schede Oggi, Armadietto, Agenda, Altro
+tags:
+  - small
+---
+- launchApp
+- runFlow: _comune-dentro.yaml
+- tapOn: "Armadietto"
+- assertVisible: "Aggiungi farmaco"
+- tapOn: "Agenda"
+- assertVisible: "Nuovo appuntamento"
+- tapOn: "Altro"
+- assertVisible: "Account e impostazioni.*"
+- tapOn: "Oggi"
+- assertVisible: "Oggi"

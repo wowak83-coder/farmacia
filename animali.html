@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- Nell'app (iPhone/Android) la pagina non si ingrandisce con doppio tocco o pizzico: è un'app, non un sito.
+     Nel browser resta lo zoom normale. Il doppio tocco è tolto ovunque con touch-action: manipulation. -->
+<script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');</script>
+<script src="testo-ios.js"></script>
+<style>html{touch-action:manipulation;}  .feat{display:flex;gap:14px;align-items:flex-start;}
+  .feat+.feat{margin-top:14px;}
+  .feat .ico{flex:0 0 40px;height:40px;border-radius:50%;background:#E6F2EC;color:var(--accent);display:flex;align-items:center;justify-content:center;}
+  .feat .ico svg{width:22px;height:22px;}
+  .feat b{display:block;}
+  .zampa{width:72px;height:72px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;}
+  .zampa svg{width:44px;height:44px;}
+</style>
+<title>Cerottino per cani e gatti — libretto, vaccini, antiparassitari</title>
+<meta name="description" content="Cerottino tiene in ordine anche la salute del tuo cane o gatto: libretto con microchip e peso, promemoria per vaccini e antiparassitario, ricetta veterinaria elettronica, farmaci veterinari. Gratis, dati in Europa.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-itunes-app" content="app-id=6846639026">
+<meta name="theme-color" content="#F5F6F4">
+<meta name="color-scheme" content="light">
+<style>
+  :root{--bg:#F5F6F4;--card:#fff;--ink:#17201C;--muted:#5F6863;--accent:#1F6F55;--line:#EEF0ED;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:16px;}
+  .wrap{max-width:720px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));}
+  .back{display:inline-block;color:var(--accent);text-decoration:none;font-size:17px;padding:6px 0 12px;}
+  h1{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.2;}
+  .updated{color:var(--muted);font-size:14px;margin:6px 0 20px;}
+  section{background:var(--card);border-radius:16px;padding:18px 20px;margin-bottom:14px;}
+  h2{font-size:18px;font-weight:650;margin-bottom:8px;}
+  p+p,p+ul,ul+p{margin-top:8px;}
+  ul{padding-left:20px;}
+  li+li{margin-top:4px;}
+  a{color:var(--accent);}
+  .hero{text-align:center;padding:12px 0 18px;}
+  .hero h1{font-size:32px;}
+  .hero p{color:var(--muted);max-width:520px;margin:8px auto 0;}
+  table{width:100%;border-collapse:collapse;font-size:15px;}
+  th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;}
+  td.c{text-align:center;width:28%;}
+  th:first-child{width:44%;}
+  .piani{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;}
+  .piano{border:1.5px solid var(--line);border-radius:14px;padding:16px;}
+  .piano.top{border-color:var(--accent);background:#E6F2EC;}
+  .piano b{display:block;font-size:17px;}
+  .prezzo{font-size:26px;font-weight:700;margin:6px 0 2px;}
+  .muted{color:var(--muted);font-size:14px;}
+  .cta{display:block;text-align:center;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:17px;border-radius:14px;padding:14px;margin-top:14px;}
+  details{border-bottom:1px solid var(--line);padding:10px 0;}
+  details:last-child{border-bottom:0;}
+  summary{cursor:pointer;font-weight:600;}
+  details p{margin-top:6px;color:var(--muted);}
+  .feat{display:flex;gap:14px;align-items:flex-start;}
+  .feat+.feat{margin-top:14px;}
+  .feat .ico{flex:0 0 40px;height:40px;border-radius:50%;background:#E6F2EC;color:var(--accent);display:flex;align-items:center;justify-content:center;}
+  .feat .ico svg{width:22px;height:22px;}
+  .feat b{display:block;}
+  .zampa{width:72px;height:72px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;}
+  .zampa svg{width:44px;height:44px;}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="index.html">‹ Apri Cerottino</a>
+  <div class="hero">
+    <div class="zampa"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/></svg></div>
+    <h1>Tutta la famiglia, anche quella a quattro zampe</h1>
+    <p>Cerottino è l'armadietto dei medicinali della famiglia. Accanto ai profili delle persone puoi aggiungere il tuo cane, il tuo gatto o un altro animale, con tutto quello che serve per la sua salute.</p>
+  </div>
+
+  <section>
+    <h2>Cosa trovi nel profilo dell'animale</h2>
+    <div class="feat"><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/></svg></span><div><b>Libretto sempre a portata di mano</b><span class="muted">Microchip, peso nel tempo con il grafico, prossimo vaccino e prossimo antiparassitario, tutto in una scheda.</span></div></div>
+    <div class="feat"><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/></svg></span><div><b>Promemoria per vaccini e antiparassitario</b><span class="muted">Li segni in Agenda una volta: Cerottino ti ricorda il richiamo e propone già il successivo (ogni mese, ogni anno).</span></div></div>
+    <div class="feat"><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/></svg></span><div><b>Ricetta veterinaria elettronica (REV)</b><span class="muted">Salvi numero e PIN della ricetta, con la foto: in farmacia mostri il codice dal telefono.</span></div></div>
+    <div class="feat"><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/></svg></span><div><b>Farmaci veterinari e scadenze</b><span class="muted">Inquadri la scatola o cerchi nel catalogo, e Cerottino ti avvisa quando un farmaco scade o sta finendo.</span></div></div>
+    <div class="feat"><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/></svg></span><div><b>Il veterinario tra i contatti</b><span class="muted">Chiamalo, apri le indicazioni o mandagli un messaggio già pronto.</span></div></div>
+  </section>
+
+  <section>
+    <h2>Come iniziare</h2>
+    <ol style="padding-left:20px">
+      <li>Scarica Cerottino o aprilo dal browser e accedi.</li>
+      <li>Tocca il profilo in alto e poi <b>Aggiungi un animale</b>: scegli la specie, il nome e un colore.</li>
+      <li>Apri il libretto, aggiungi microchip e peso, e fissa il prossimo vaccino.</li>
+    </ol>
+    <a class="cta" href="https://apps.apple.com/it/app/cerottino/id6846639026">Scarica Cerottino per iPhone</a>
+    <p class="muted" style="text-align:center;margin-top:10px">Oppure <a href="index.html">usalo dal browser</a>. Fino a 6 profili gratis, animali compresi.</p>
+  </section>
+
+  <section>
+    <h2>I tuoi dati restano tuoi</h2>
+    <p class="muted">I dati sono salvati in Europa, non li vendiamo e non mostriamo pubblicità. I promemoria sulla schermata di blocco non mostrano nomi né farmaci. Cerottino non dà consigli sulle dosi e non sostituisce il veterinario.</p>
+    <p style="margin-top:10px"><a href="privacy.html">Informativa sulla privacy</a> · <a href="supporto.html">Assistenza</a> · <a href="termini.html">Termini d'uso</a></p>
+  </section>
+</main>
+</body>
+</html>

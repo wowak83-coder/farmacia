@@ -16,7 +16,10 @@
     "e2e": "node scripts/e2e.mjs",
     "e2e:report": "playwright show-report e2e-report",
     "catalogo:vet": "node scripts/build-catalog-vet.mjs",
-    "farmacie": "node scripts/build-farmacie.mjs"
+    "farmacie": "node scripts/build-farmacie.mjs",
+    "test:small": "node scripts/suite.mjs small",
+    "test:full": "node scripts/suite.mjs full",
+    "test:ios": "node scripts/suite.mjs ios"
   },
   "dependencies": {
     "@capacitor-firebase/app-check": "^8.7.0",

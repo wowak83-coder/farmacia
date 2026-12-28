@@ -1,0 +1,22 @@
+# Esci dall'account: si torna alla pagina di accesso e i dati non si vedono più.
+appId: com.wowak83.farmaciadicasa
+name: Uscita
+tags:
+  - small
+---
+- launchApp
+- runFlow: _comune-dentro.yaml
+- tapOn: "Altro"
+- tapOn: "Account e impostazioni.*"
+- scrollUntilVisible:
+    element: "Esci"
+- tapOn: "Esci"
+- assertVisible: "Vuoi uscire?"
+# Con la finestra aperta il testo "Esci" è uno solo: il tasto di conferma.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Esci"
+- extendedWaitUntil:
+    visible: "Continua con email"
+    timeout: 30000
+- assertNotVisible: "Armadietto"

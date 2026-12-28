@@ -1,0 +1,9 @@
+# Sottoflusso: chiude la tastiera con il tasto "Fine"/"Done" della barra sopra la tastiera di iOS.
+# (hideKeyboard di Maestro non funziona dentro la pagina web dell'app.)
+appId: com.wowak83.farmaciadicasa
+---
+- runFlow:
+    when:
+      visible: "Fine|Done"
+    commands:
+      - tapOn: "Fine|Done"

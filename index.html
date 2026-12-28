@@ -239,6 +239,14 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .profile-row-check{color:var(--accent);}
 .profile-row-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#fff;flex-shrink:0;}
 .color-grid{display:flex;gap:12px;flex-wrap:wrap;}
+.tipo-profilo{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.tipo-profilo button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 12px;border:1.5px solid var(--border);border-radius:16px;background:var(--card);color:var(--ink);cursor:pointer;font:inherit;}
+.tipo-profilo button b{font-size:16px;font-weight:600;}
+.tipo-profilo button small{font-size:13px;color:var(--muted);}
+.tipo-profilo button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:#F0F7F3;}
+.tipo-profilo .tp-ico{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#C9CEC9;color:#fff;font-weight:700;font-size:20px;margin-bottom:4px;}
+.tipo-profilo .tp-ico .i{width:62%;height:62%;color:#fff;fill:currentColor;stroke:none;}
+.tipo-profilo button.on .tp-ico{background:var(--accent);}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;}
 .seg button{flex:1;height:34px;border:none;background:none;border-radius:8px;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;}
 .badge-plus{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:2px;}
@@ -590,6 +598,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div id="profiliCondivisiWrap"></div>
     <div class="modal-actions">
       <button class="btn btn-soft btn-full" onclick="closeModal('modalProfili');apriProfilo(null)">Nuovo profilo</button>
+      <button class="btn btn-plain btn-full" id="btnNuovoAnimale" style="margin-top:6px" onclick="closeModal('modalProfili');apriProfilo(null,'animale')">Aggiungi un animale</button>
       <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" onclick="apriCodice()">Ho un codice di invito</button>
       <p class="note-text" id="profiliLimite" style="text-align:center;margin-top:0"></p>
     </div>
@@ -657,6 +666,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div id="ctTrova"></div>
     <form class="form-col" onsubmit="event.preventDefault();salvaContatto()" novalidate>
       <div class="field"><label for="ctNome">Nome</label><input type="text" id="ctNome" maxlength="120" autocomplete="off"/></div>
+      <div class="field" id="ctRuoloWrap"><label for="ctRuolo">Che medico è</label><input type="text" id="ctRuolo" maxlength="60" autocomplete="off" list="ctRuoli" placeholder="Es. di base, Cardiologo, Pediatra"/>
+        <datalist id="ctRuoli"><option value="Di base"><option value="Pediatra"><option value="Cardiologo"><option value="Dermatologo"><option value="Ginecologo"><option value="Oculista"><option value="Ortopedico"><option value="Dentista"></datalist></div>
       <div class="form-row">
         <div class="field"><label for="ctTelefono">Telefono</label><input type="tel" id="ctTelefono" maxlength="30" inputmode="tel" autocomplete="off" placeholder="Es. 06 1234567"/></div>
         <div class="field"><label for="ctWhatsapp">WhatsApp</label><input type="tel" id="ctWhatsapp" maxlength="30" inputmode="tel" autocomplete="off" placeholder="Se è un altro numero"/></div>
@@ -743,8 +754,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
       <input type="search" id="frCerca" placeholder="Oppure comune, CAP o nome della farmacia" aria-label="Comune, CAP o nome della farmacia" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaFarmacie()"/>
     </div>
+    <div class="group" style="margin-top:10px"><label class="row" for="frPara"><span class="row-main"><span class="row-title" style="display:block">Anche le parafarmacie</span><span class="row-sub" style="display:block;white-space:normal">Farmaci senza ricetta, anche veterinari. Niente farmaci con ricetta.</span></span><input type="checkbox" class="switch" id="frPara" onchange="setParafarmacie(this.checked)"/></label></div>
     <div id="frBody" style="display:flex;flex-direction:column;gap:12px;margin-top:14px"></div>
-    <p class="note-text">Elenco delle farmacie del Ministero della Salute (open data, licenza IODL 2.0), aggiornato al <span id="frVersione">—</span>. Telefono e orari non sono pubblicati. La tua posizione resta sul telefono: serve solo a calcolare le distanze.</p>
+    <p class="note-text">Elenco delle farmacie e delle parafarmacie del Ministero della Salute (open data, licenza IODL 2.0), aggiornato al <span id="frVersione">—</span>. Telefono e orari non sono pubblicati. La tua posizione resta sul telefono: serve solo a calcolare le distanze.</p>
   </div>
 </div>
 
@@ -953,11 +965,11 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pTitolo">
     <div class="modal-head"><div class="modal-title" id="pTitolo">Nuovo profilo</div><button class="link-btn" onclick="closeModal('modalNuovoProfilo')">Annulla</button></div>
     <div class="form-col">
-      <div class="seg" role="group" aria-label="Tipo di profilo">
-        <button id="pTipoPersona" class="on" onclick="setTipoProfilo('persona')">Persona</button>
-        <button id="pTipoAnimale" onclick="setTipoProfilo('animale')">Animale</button>
+      <div class="tipo-profilo" role="radiogroup" aria-label="Tipo di profilo">
+        <button id="pTipoPersona" class="on" role="radio" aria-checked="true" onclick="setTipoProfilo('persona')"><span class="tp-ico" id="pIcoPersona"></span><b>Persona</b><small>Tu, i figli, i nonni</small></button>
+        <button id="pTipoAnimale" role="radio" aria-checked="false" onclick="setTipoProfilo('animale')"><span class="tp-ico" id="pIcoAnimale"></span><b>Animale</b><small>Cani, gatti e altri</small></button>
       </div>
-      <div class="field"><label for="pNome">Nome</label><input type="text" id="pNome" placeholder="Es. Mamma, Papà, Marco" maxlength="60"/></div>
+      <div class="field"><label for="pNome">Nome</label><input type="text" id="pNome" placeholder="Es. Mamma, Papà, Marco" maxlength="60" oninput="renderTipoProfilo()"/></div>
       <div class="field" id="pSpecieWrap" style="display:none">
         <span class="label">Specie</span>
         <div class="specie-grid" id="pSpecie"></div>
@@ -1208,6 +1220,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="field" style="margin-top:10px"><label for="turniComune">Oppure scrivi il comune o il CAP</label><input type="text" id="turniComune" maxlength="60" autocomplete="off" oninput="cercaComuneTurni()" placeholder="Es. Bergamo"/></div>
     <div class="group" id="turniComuni" style="display:none"></div>
     <a class="note-text" style="display:block;margin-top:10px" href="https://www.federfarma.it/farmaci-e-farmacie/cerca-una-farmacia.aspx" id="turniFederfarma" target="_blank" rel="noopener">Altri siti: la ricerca di Federfarma</a>
+    <div class="group" style="margin-top:14px"><button class="row" id="turniVicine" onclick="closeModal('modalTurni');apriFarmacie()"><span style="color:var(--accent)" id="turniVicineIco"></span><span class="row-main"><span class="row-title" style="display:block">Vuoi l'elenco con le distanze?</span><span class="row-sub" style="display:block">Apri Farmacie vicine</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
   </div>
 </div>
 
@@ -1219,6 +1232,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="group" id="listaVoci"></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Farmaco o altro (es. cerotti)" aria-label="Aggiungi alla lista: farmaco o altro" autocomplete="off" autocorrect="off" spellcheck="false" oninput="suggerisciLista()" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
     <div class="group" id="listaSugg" style="display:none;margin-top:6px"></div>
+    <div class="row-between" style="margin:8px 4px 0"><span class="note-text" style="margin:0">La lista si salva da sola.</span><button class="link-btn" style="font-size:15px" onclick="svuotaLista()">Svuota la lista</button></div>
     <div class="modal-actions" style="flex-direction:column;gap:8px">
       <button class="btn btn-primary btn-full" onclick="mandaListaFarmacia()">Manda alla mia farmacia</button>
       <button class="btn btn-plain btn-full" onclick="condividiLista()">Condividi la lista</button>
@@ -1434,6 +1448,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="section-title">Farmaci della terapia</div>
       <div id="tMedSelectorWrap"></div>
+      <button class="btn btn-plain btn-full" id="tNuovoFarmaco" onclick="nuovoFarmacoPerTerapia()" style="margin-top:8px">Inserisci un nuovo farmaco</button>
       <div id="tMedDetails"></div>
     </div>
     <div class="modal-actions">
@@ -2207,7 +2222,7 @@ import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from '.
 import { usaAesJs } from './zipcifrato.js';
 import { creaZip, creaZipProtetto, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
-  metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink } from './credenziali.js';
+  metodiAccesso, metodoPerConferma, nomeMetodo, serveVerifica, impostazioniLink, inviaEmailAccount } from './credenziali.js';
 import { PIANI, GRATIS_PER_SEMPRE, FUNZIONI_PLUS, FUNZIONI_IN_ARRIVO, PERIODI_REPORT, puoCreareProfilo, pianoAttivo, statoSpazio, ciStanno, testoUso, percentuale, fmtSpazio, contatoreDopo, idDaPercorso, prenotazioniOrfane } from './spazio.js';
 import { CONFIG_ABBONAMENTI, acquistiDisponibili, plusVisibile, testiStore, avviaAcquisti, chiudiAcquisti, offerte, compra, ripristina, urlGestione } from './abbonamento.js';
 
@@ -2863,7 +2878,7 @@ window.salvaPassword = async () => {
 window.inviaLinkPassword = async () => {
   const email = auth.currentUser?.email; if (!email) return;
   try {
-    await sendPasswordResetEmail(auth, email, impostazioniLink());
+    if (!await inviaEmailAccount('reset', { email })) await sendPasswordResetEmail(auth, email, impostazioniLink());
     document.getElementById('cpErr').textContent = '';
     closeModal('modalCambiaPassword');
     showToast('Ti abbiamo mandato un link per la nuova password');
@@ -2887,7 +2902,7 @@ window.salvaNuovaPassword = async () => {
   const btn = document.getElementById('apSalva'); btn.disabled = true; err('');
   try {
     await linkWithCredential(user, EmailAuthProvider.credential(user.email, pw));
-    if (!user.emailVerified) await sendEmailVerification(user, impostazioniLink());
+    if (!user.emailVerified && !await inviaEmailAccount('verifica', { utente: user })) await sendEmailVerification(user, impostazioniLink());
     await user.reload();
     mostraAccount(auth.currentUser);
     closeModal('modalAggiungiPassword');
@@ -2916,7 +2931,7 @@ window.salvaEmail = async () => {
   const btn = document.getElementById('ceSalva'); btn.disabled = true; err('');
   try {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pw));
-    await verifyBeforeUpdateEmail(user, nuova, impostazioniLink());
+    if (!await inviaEmailAccount('cambio', { utente: user, nuova })) await verifyBeforeUpdateEmail(user, nuova, impostazioniLink());
     closeModal('modalCambiaEmail');
     alert(`Ti abbiamo mandato un link a ${nuova}. L'email cambia quando lo apri; poi accedi di nuovo con il nuovo indirizzo.`);
   } catch (e) {
@@ -3181,7 +3196,7 @@ async function initProfili() {
       if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
       if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
-      renderContatti();
+      renderContatti(); renderRiepilogoOggi();
       if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); }
 
       // Se non ci sono profili, crea "Io" di default
@@ -3289,7 +3304,7 @@ function aggiornaCondivisi() {
   riprogrammaNotificheNative();
   if (document.getElementById('modalAvvisi')?.style.display === 'flex') renderAvvisi();
   if (document.getElementById('modalProfili')?.style.display === 'flex') renderProfileList();
-  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); }
+  if (proprietario() !== uid) { updateProfileHeader(); renderContatti(); renderRiepilogoOggi(); }
 }
 function initCondivisi() {
   fermaCondivisi();
@@ -3670,11 +3685,11 @@ function profiloAttivo() {
 function avatarDi(p) { return isAnimale(p) ? ic('paw') : esc(iniziale(p.nome)); }
 
 let profiloForm = { id: null, tipo: 'persona', specie: '' };
-window.apriProfilo = id => {
+window.apriProfilo = (id, tipo) => {
   // Profilo nuovo oltre il limite del piano gratuito: prima la schermata Plus.
   if (!id && !puoCreareProfilo(profili.length, piano)) { apriSpazio('profili'); return; }
   const p = id ? profili.find(x => x.id === id) : null;
-  profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) ? 'animale' : 'persona', specie: p?.specie || '' };
+  profiloForm = { id: p ? p.id : null, tipo: isAnimale(p) || (!p && tipo === 'animale') ? 'animale' : 'persona', specie: p?.specie || '' };
   document.getElementById('pNome').value = p ? p.nome : '';
   selectedColor = p ? safeColor(p.colore) : COLORS[0];
   document.getElementById('pTitolo').textContent = p ? 'Modifica profilo' : 'Nuovo profilo';
@@ -3687,13 +3702,18 @@ window.apriProfilo = id => {
 };
 function renderTipoProfilo() {
   const animale = profiloForm.tipo === 'animale';
-  document.getElementById('pTipoPersona').classList.toggle('on', !animale);
-  document.getElementById('pTipoAnimale').classList.toggle('on', animale);
+  for (const [id, on] of [['pTipoPersona', !animale], ['pTipoAnimale', animale]]) {
+    const b = document.getElementById(id); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
+  }
+  const ip = document.getElementById('pIcoPersona'), ia = document.getElementById('pIcoAnimale');
+  ip.textContent = iniziale(document.getElementById('pNome').value || 'P'); ia.innerHTML = ic('paw');
+  ip.style.background = !animale ? safeColor(selectedColor) : ''; ia.style.background = animale ? safeColor(selectedColor) : '';
   document.getElementById('pSpecieWrap').style.display = animale ? 'flex' : 'none';
   document.getElementById('pNome').placeholder = animale ? 'Es. Fido, Micia' : 'Es. Mamma, Papà, Marco';
   document.getElementById('pSpecie').innerHTML = SPECIE.map(sp =>
     `<button class="chip ${sp === profiloForm.specie ? 'active' : ''}" onclick="setSpecie(${jsArg(sp)})">${esc(sp)}</button>`).join('');
 }
+window.renderTipoProfilo = () => renderTipoProfilo();
 window.setTipoProfilo = t => { profiloForm.tipo = t; renderTipoProfilo(); };
 window.setSpecie = sp => { profiloForm.specie = profiloForm.specie === sp ? '' : sp; renderTipoProfilo(); };
 
@@ -3798,7 +3818,7 @@ function startListeners() {
   // Ordine per nome sul telefono: con la protezione il nome è cifrato e Firestore non lo può ordinare
   // (anzi, orderBy('nome') escluderebbe i documenti senza il campo).
   unsubMed = onSnapshot(medCol(),
-    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
+    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; if(document.getElementById('modalTerapia').style.display==='flex') renderTMedSelector(); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
     aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
@@ -4028,12 +4048,14 @@ function vaiAlleDosi(v) {
   window.scrollTo?.(0, 0);
 }
 async function presaDaOrologio() {
-  if (!isNative || isAndroid || !Widget || !uid) return;
+  // iPhone: coda del Watch e del tasto "Spegni" (Widget). Android: coda dei tasti della sveglia (Sveglia, F-13).
+  const sorgente = isAndroid ? Sveglia : Widget;
+  if (!isNative || !sorgente || !uid) return;
   // Una sola passata alla volta: avvio, ritorno nell'app e avviso dal telefono possono arrivare insieme.
   if (orologioInCorso) return;
   orologioInCorso = true;
   try {
-    const { prese } = await Widget.prendiPreseOrologio();
+    const { prese } = isAndroid ? await Sveglia.prendiAzioni() : await Widget.prendiPreseOrologio();
     for (const r of prese || []) {
       let x; try { x = JSON.parse(r); } catch { continue; }
       // Dalla sveglia (tasto "Spegni" di iOS, F-13) si segna solo dopo un sì.
@@ -4071,7 +4093,7 @@ function doseFinita(v, voci) {
 async function togliRimandiPresi(voci) {
   const ora = Date.now(), restano = [];
   // Sveglie rimandate col tasto "Rimanda" di iOS (l'app non le ha viste): le chiediamo ad AlarmKit.
-  if (Sveglia && !isAndroid) {
+  if (Sveglia) {
     try {
       const { sveglie = [] } = await Sveglia.tenute();
       for (const s of sveglie) {
@@ -4107,20 +4129,22 @@ async function rimandaDaSveglia(x) {
   await azioneNotifica({ actionId: 'rimanda', notification: { actionTypeId: AZIONI_DOSE, extra: { dosi: x.voci, u: x.u } } });
 }
 function preparaOrologio() {
-  if (!isNative || isAndroid || !Widget) return;
+  const sorgente = isAndroid ? Sveglia : Widget;
+  if (!isNative || !sorgente) return;
   presaDaOrologio();
   if (orologioPronto) return;
   orologioPronto = true;
-  Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
+  if (isAndroid) Sveglia.addListener('azioneSveglia', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
+  else Widget.addListener('presaOrologio', () => { if (uid && unsubProfili) presaDaOrologio(); }).catch(() => {});
 }
-// ---- PROMEMORIA COME SVEGLIA (F-13, iPhone con iOS 26) ----
+// ---- PROMEMORIA COME SVEGLIA (F-13: iPhone con iOS 26 via AlarmKit, Android via AlarmManager + notifica insistente) ----
 // Impostazione di questo telefono. Con AlarmKit la dose suona come la sveglia dell'app Orologio,
 // anche in silenzioso, finché non si tocca "Rimanda" (risuona dopo MINUTI_RIMANDO minuti, col conto alla
 // rovescia sul blocco schermo) o "Spegni" (apre l'app, che chiede se la dose è stata presa: presaDaOrologio). Testo sempre anonimo: compare a telefono bloccato.
 // Le dosi coperte da una sveglia non hanno anche la notifica; se le sveglie non partono restano le notifiche.
 function svegliaAttiva() { return localStorage.getItem('farm_sveglia') === '1'; }
 async function programmaSveglie(gruppi, adesso) {
-  if (!isNative || isAndroid || !Sveglia || !svegliaAttiva()) return new Set();
+  if (!isNative || !Sveglia || !svegliaAttiva()) return new Set();
   try {
     const sveglie = creaSveglie(gruppi, adesso, { u: uid });
     const { programmate, fatte } = await Sveglia.programma({ sveglie, titolo: TITOLO_SVEGLIA, minutiRimando: MINUTI_RIMANDO });
@@ -4134,7 +4158,7 @@ async function programmaSveglie(gruppi, adesso) {
 }
 async function aggiornaRigaSveglia() {
   const riga = document.getElementById('rigaSveglia');
-  if (!isNative || isAndroid || !Sveglia) { riga.style.display = 'none'; return; }
+  if (!isNative || !Sveglia) { riga.style.display = 'none'; return; }
   let st;
   try { st = await Sveglia.stato(); } catch { riga.style.display = 'none'; return; }   // app senza il plugin
   riga.style.display = '';
@@ -4142,8 +4166,8 @@ async function aggiornaRigaSveglia() {
   sw.disabled = !st.disponibile;
   sw.checked = !!st.disponibile && svegliaAttiva() && st.permesso === 'concesso';
   document.getElementById('subSveglia').textContent = !st.disponibile ? 'Richiede iOS 26 o successivo'
-    : st.permesso === 'negato' ? 'Sveglie non consentite: attivale in Impostazioni › Cerottino'
-    : 'Suona anche in silenzioso finché non tocchi Rimanda o Spegni';
+    : st.permesso === 'negato' ? (isAndroid ? 'Consenti notifiche e "Sveglie e promemoria" a Cerottino nelle impostazioni del telefono' : 'Sveglie non consentite: attivale in Impostazioni › Cerottino')
+    : isAndroid ? 'Suona anche in silenzioso finché non tocchi Presa o Rimanda' : 'Suona anche in silenzioso finché non tocchi Rimanda o Spegni';
 }
 window.setSveglia = async on => {
   if (!Sveglia) return;
@@ -4151,7 +4175,7 @@ window.setSveglia = async on => {
     let permesso = 'negato';
     try { ({ permesso } = await Sveglia.chiediPermesso()); } catch (e) { console.error(e); }
     if (permesso !== 'concesso') {
-      showToast('Consenti le sveglie a Cerottino in Impostazioni');
+      showToast(isAndroid ? 'Consenti "Sveglie e promemoria" a Cerottino, poi riattiva' : 'Consenti le sveglie a Cerottino in Impostazioni');
       await aggiornaRigaSveglia();
       return;
     }
@@ -5078,7 +5102,7 @@ function corrispondeRicerca(m,parole){
 window.setArmFilter = (f) => { armFilter=f===armFilter&&f!=='tutti'?'tutti':f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));renderArmadietto(); };
 const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno','modalApp'];
 window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
-window.closeModal = id => document.getElementById(id).style.display='none';
+window.closeModal = id => { document.getElementById(id).style.display='none'; if(id==='modalMed'&&medPerTerapia) tornaAllaTerapia(); };
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
 
@@ -5087,7 +5111,7 @@ function renderColorPicker() {
   document.getElementById('colorGrid').innerHTML = COLORS.map(c =>
     `<button class="color-opt ${c===selectedColor?'selected':''}" style="background:${safeColor(c)}" aria-label="Colore" onclick="selectColor(${jsArg(c)})"></button>`).join('');
 }
-window.selectColor = c => { selectedColor=c; renderColorPicker(); };
+window.selectColor = c => { selectedColor=c; renderColorPicker(); renderTipoProfilo(); };
 
 // ---- RENDER ARMADIETTO ----
 function terapieAttiveDi(medId){
@@ -6155,6 +6179,12 @@ function renderOggi(){
 function renderRiepilogoOggi(){
   const el=document.getElementById('oggiRiepilogo'); if(!el) return;
   const parti=[];
+  const pa=profiloAttivo();
+  if(isAnimale(pa)){
+    const l=pa.libretto||{}, u=AN.ultimoPeso(l), r=AN.prossimiRichiami(appuntamenti,oggiLocale());
+    const info=[r.vaccino?'Vaccino il '+fmtGiorno(r.vaccino.data):'',r.antiparassitario?'Antiparassitario il '+fmtGiorno(r.antiparassitario.data):'',u?fmtNum(u.kg)+' kg':''].filter(Boolean).join(' · ')||'Microchip, peso, vaccini e antiparassitari';
+    parti.push(`<div class="group"><button class="row" id="oggiLibretto" onclick="showPage('Contatti')"><span class="profile-row-avatar" style="background:${safeColor(pa.colore)};width:32px;height:32px">${ic('paw')}</span><span class="row-main"><span class="row-title" style="display:block">Libretto di ${esc(pa.nome)}</span><span class="row-sub" style="display:block;white-space:normal">${esc(info)}</span></span>${CHEVRON}</button></div>`);
+  }
   if(agendaAttiva()){
     const prossimo=AG.dividi(appuntamenti,new Date()).prossimi[0];
     parti.push(`<div><div class="section-title" style="margin:0 0 8px">Prossimo appuntamento</div><div class="group">${prossimo?rigaAppuntamento(prossimo,false)
@@ -6162,9 +6192,12 @@ function renderRiepilogoOggi(){
   }
   const scaduti=medicinali.filter(m=>giorniAScadenza(m.scadenza)!==null&&giorniAScadenza(m.scadenza)<0).length;
   const inScadenza=medicinali.filter(m=>{const g=giorniAScadenza(m.scadenza);return g!==null&&g>=0&&g<=30;}).length;
-  const scorte=medicinali.filter(m=>isScorteBassa(m)).length;
+  const daPrendere=listaUnita().voci.filter(v=>v.si);
   const righe=[];
-  if(scorte) righe.push(`<button class="row" onclick="apriListaSpesa()"><span style="color:var(--warn)">${ic('box','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Da comprare</span><span class="row-sub" style="display:block">${scorte} ${scorte===1?'farmaco sta finendo':'farmaci stanno finendo'} · lista per la farmacia</span></span>${CHEVRON}</button>`);
+  if(daPrendere.length){
+    const nomi=daPrendere.slice(0,3).map(v=>v.nome).join(', ')+(daPrendere.length>3?` e altr${daPrendere.length===4?'o':'i'} ${daPrendere.length-3}`:'');
+    righe.push(`<button class="row" id="oggiLista" onclick="apriListaSpesa()"><span style="color:var(--warn)">${ic('box','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Lista per la farmacia · ${daPrendere.length} ${daPrendere.length===1?'cosa':'cose'} da prendere</span><span class="row-sub" style="display:block;white-space:normal">${esc(nomi)}</span></span>${CHEVRON}</button>`);
+  }
   if(inScadenza) righe.push(`<button class="row" onclick="vaiArmadietto('warn')"><span style="color:var(--warn)">${ic('clock','sm')}</span><span class="row-main row-title">${inScadenza} ${inScadenza===1?'farmaco scade':'farmaci scadono'} entro un mese</span>${CHEVRON}</button>`);
   if(scaduti) righe.push(`<button class="row" onclick="vaiArmadietto('exp')"><span style="color:var(--danger,#B02A20)">${ic('clock','sm')}</span><span class="row-main row-title">${scaduti} ${scaduti===1?'farmaco scaduto':'farmaci scaduti'}</span>${CHEVRON}</button>`);
   const imp=agendaAttiva()?documenti.filter(impegnativaLibera).sort((a,b)=>(a.validoFino||'9999').localeCompare(b.validoFino||'9999')):[];
@@ -7090,9 +7123,12 @@ async function salvaMedicinaleOra() {
   if(dati.gtin&&dati.aic) ricordaCodice(dati.gtin,dati.aic);
   try{
     const nuovo=await addDoc(medCol(),dati);
-    setStatus('connected','Sincronizzato');showToast(integratore?'Integratore aggiunto':'Farmaco aggiunto');closeModal('modalMed');
+    setStatus('connected','Sincronizzato');showToast(integratore?'Integratore aggiunto':'Farmaco aggiunto');
+    const perTerapia=medPerTerapia;
+    if(perTerapia) aggiungiMedAlForm(nuovo.id,nome);
+    closeModal('modalMed');   // aggiunto dalla terapia: si torna alla terapia con il farmaco già scelto
     addStato={voce:null,lettura:null};
-    if(integratore) chiediComeIntegratore(nuovo.id,nome);
+    if(integratore&&!perTerapia) chiediComeIntegratore(nuovo.id,nome);
   }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
 }
 // Eliminando un farmaco lo togliamo anche dalle terapie in corso (una terapia che resta senza farmaci
@@ -7219,26 +7255,63 @@ window.salvaAggiornaScorte = () => {
 };
 
 // ---- Lista per la farmacia (F-22) ----
-// Farmaci con le scorte basse del profilo aperto, già spuntati, più quello che si aggiunge a mano.
-let lista = { voci: [] };
-window.apriListaSpesa = () => {
-  lista.voci = medicinali.filter(m => isScorteBassa(m)).map(m => ({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true }));
+// La lista si salva da sola nel profilo (campo listaFarmacia: voci e farmaci tolti), così resta tra un'apertura
+// e l'altra e sugli altri dispositivi. All'apertura si aggiungono i farmaci con le scorte basse che non ci sono già,
+// tranne quelli tolti a mano (tornano quando le scorte risalgono e poi riscendono).
+let lista = { voci: [], tolti: [] }, timerSalvaLista = null;
+// Lista salvata + farmaci con le scorte basse che non ci sono già (e non tolti a mano).
+function listaUnita() {
+  const salvata = profiloAttivo()?.listaFarmacia || {};
+  const basse = medicinali.filter(m => isScorteBassa(m));
+  const tolti = (salvata.tolti || []).filter(id => basse.some(m => m.id === id));
+  const voci = (salvata.voci || []).filter(v => v?.nome).map(v => ({ ...v }));
+  for (const m of basse) {
+    if (tolti.includes(m.id) || voci.some(v => v.id === m.id || v.nome.toLowerCase() === String(m.nome).toLowerCase())) continue;
+    voci.push({ id: m.id, nome: m.nome, ricetta: !!m.ricetta && !isIntegratore(m), si: true });
+  }
+  return { voci, tolti };
+}
+window.apriListaSpesa = chi => {
+  lista.chi = typeof chi === 'string' ? chi : null;   // dalla scheda di una farmacia: si manda a quella
+  Object.assign(lista, listaUnita());
   document.getElementById('listaAltro').value = ''; chiudiSuggLista();
   renderListaSpesa(); openModal('modalLista');
   caricaCatalogo().catch(() => {});   // per i suggerimenti mentre si scrive
 };
 function renderListaSpesa() {
   const el = document.getElementById('listaVoci');
-  el.innerHTML = lista.voci.length ? lista.voci.map((v, i) => `<label class="row" for="lv${i}"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(v.nome)}</span>${v.ricetta ? '<span class="row-sub" style="display:block">Serve la ricetta</span>' : ''}</span><input type="checkbox" id="lv${i}" class="switch" ${v.si ? 'checked' : ''} onchange="spuntaLista(${i},this.checked)"/></label>`).join('')
+  el.innerHTML = lista.voci.length ? lista.voci.map((v, i) => `<label class="row" for="lv${i}"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(v.nome)}</span>${v.ricetta ? '<span class="row-sub" style="display:block">Serve la ricetta</span>' : ''}</span><input type="checkbox" id="lv${i}" class="switch" ${v.si ? 'checked' : ''} onchange="spuntaLista(${i},this.checked)"/><button class="link-btn" style="padding:0 0 0 12px;color:var(--muted)" aria-label="Togli ${esc(v.nome)} dalla lista" onclick="event.preventDefault();togliDallaLista(${i})">${ic('x', 'sm')}</button></label>`).join('')
     : '<div class="row" style="cursor:default"><span class="row-main row-sub" style="white-space:normal">Nessun farmaco con le scorte basse. Puoi aggiungere qui sotto quello che ti serve.</span></div>';
 }
-window.spuntaLista = (i, v) => { lista.voci[i].si = v; };
+window.spuntaLista = (i, v) => { lista.voci[i].si = v; salvaLista(); };
+window.togliDallaLista = i => {
+  const [v] = lista.voci.splice(i, 1);
+  if (v?.id && !lista.tolti.includes(v.id)) lista.tolti.push(v.id);
+  renderListaSpesa(); salvaLista();
+};
+// Comprato tutto: la lista si svuota (i farmaci con le scorte basse tornano quando le scorte risalgono e riscendono).
+window.svuotaLista = () => {
+  if (!lista.voci.length) return;
+  if (!confirm('Svuotare la lista?')) return;
+  for (const v of lista.voci) if (v.id && !lista.tolti.includes(v.id)) lista.tolti.push(v.id);
+  lista.voci = []; renderListaSpesa(); salvaLista();
+};
+function salvaLista() {
+  if (soloLettura() || !uid || !currentProfiloId) return;
+  const pa = profiloAttivo(); if (pa) { pa.listaFarmacia = { voci: lista.voci, tolti: lista.tolti }; renderRiepilogoOggi(); }
+  clearTimeout(timerSalvaLista);
+  timerSalvaLista = setTimeout(() => {
+    const voci = lista.voci.slice(0, 60).map(v => ({ nome: String(v.nome).slice(0, 80), si: !!v.si, ...(v.id ? { id: v.id } : {}), ...(v.ricetta ? { ricetta: true } : {}) }));
+    updateDoc(doc(db, profiloPath()), { listaFarmacia: { voci, tolti: lista.tolti.slice(0, 200), agg: Date.now() } })
+      .catch(e => { console.error(e); showToast('Lista non salvata: ' + motivoErrore(e)); });
+  }, 400);
+}
 window.aggiungiAllaLista = (nome, ricetta) => {
   const i = document.getElementById('listaAltro');
   const t = String(nome ?? i.value).trim().slice(0, 80); if (!t) return;
   const c = t.toLowerCase(), gia = lista.voci.find(v => v.nome.toLowerCase() === c);
   if (gia) gia.si = true; else lista.voci.push({ nome: t, si: true, ...(ricetta ? { ricetta: true } : {}) });
-  i.value = ''; chiudiSuggLista(); renderListaSpesa();
+  i.value = ''; chiudiSuggLista(); renderListaSpesa(); salvaLista();
 };
 // Suggerimenti mentre si scrive: prima i farmaci dell'armadietto, poi il catalogo AIFA.
 // Si può sempre aggiungere quello che si è scritto (anche "qualcosa per la tosse").
@@ -7265,7 +7338,7 @@ function vociScelte() { aggiungiAllaLista(); return lista.voci.filter(v => v.si)
 window.mandaListaFarmacia = () => {
   const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
   closeModal('modalLista');
-  apriMessaggio({ a: 'farmacia', scopo: 'prenota', farmaci: v.map(x => x.nome) });
+  apriMessaggio({ a: lista.chi || 'farmacia', scopo: 'prenota', farmaci: v.map(x => x.nome) });
 };
 window.condividiLista = async () => {
   const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
@@ -7330,6 +7403,18 @@ window.apriModificaTerapia = id => {
 window.toggleCronica = () => { const c=document.getElementById('tCronica').checked;document.getElementById('tDateWrap').style.display=c?'none':'grid';document.getElementById('tInizioCronicaWrap').style.display=c?'block':'none'; };
 function renderTMedSelector(){
   document.getElementById('tMedSelectorWrap').innerHTML=`<div class="group med-selector">${medicinali.map(m=>`<label class="med-sel-row"><input type="checkbox" ${terapiaForm.selectedMeds[m.id]?'checked':''} onchange="toggleMedInForm(${jsArg(m.id)})"/><span class="row-main">${esc(m.nome)}</span><span style="font-size:13px;color:var(--muted)">${esc(m.unita)}</span></label>`).join('')}</div>`;
+}
+// "Inserisci un nuovo farmaco" dalla terapia: si apre l'aggiunta all'armadietto (scansione, catalogo o a mano);
+// salvato il farmaco, o annullato, si torna alla terapia com'era, con il nuovo farmaco già spuntato.
+let medPerTerapia=false;
+window.nuovoFarmacoPerTerapia = () => { medPerTerapia=true; closeModal('modalTerapia'); apriAggiungi(); };
+function aggiungiMedAlForm(medId,nome){
+  if(!terapiaForm.selectedMeds[medId]) terapiaForm.selectedMeds[medId]={nome,dosi:1,qxDose:1,istr:'',alarms:['08:00'],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
+}
+function tornaAllaTerapia(){
+  medPerTerapia=false;
+  openModal('modalTerapia'); renderTMedSelector(); renderTMedDetails();
+  requestAnimationFrame(()=>document.getElementById('tMedDetails')?.scrollIntoView({block:'start'}));
 }
 window.toggleMedInForm = medId => {
   const medNome = medicinali.find(m=>m.id===medId)?.nome || '';
@@ -7574,7 +7659,12 @@ const suIOS = isNative ? !isAndroid : uaIOS;
 const suComputer = !isNative && !uaIOS && !/Android/i.test(navigator.userAgent);
 function contattoDi(chi, p = profiloAttivo()) { return p?.contatti?.[chi] || null; }
 function nomeMedico(p = profiloAttivo()) { return isAnimale(p) ? 'veterinario' : 'medico'; }
-function etichettaChi(chi, p) { return chi === 'farmacia' ? 'La mia farmacia' : C.etichettaMedico(isAnimale(p)); }
+function etichettaChi(chi, p) {
+  const tipo = C.tipoContatto(chi), c = p?.contatti?.[chi];
+  if (tipo === 'farmacia') return C.contattiDi(p?.contatti, 'farmacia').length > 1 ? 'Farmacia' : 'La mia farmacia';
+  if (c?.ruolo) return /^di base$/i.test(c.ruolo) ? (isAnimale(p) ? 'Veterinario di base' : 'Medico di base') : titoloCase(c.ruolo);
+  return C.contattiDi(p?.contatti, 'medico').length > 1 ? (isAnimale(p) ? 'Veterinario' : 'Medico') : C.etichettaMedico(isAnimale(p));
+}
 function bottoneCanale(canale, c, testo, oggetto, piccolo = true) {
   const url = C.linkCanale(canale, c, testo, oggetto);
   if (!url) return '';
@@ -7585,14 +7675,14 @@ function bottoneCanale(canale, c, testo, oggetto, piccolo = true) {
 
 function cardContatto(chi, p) {
   const c = contattoDi(chi, p);
-  const icona = chi === 'farmacia' ? 'shop' : 'steth';
+  const icona = C.tipoContatto(chi) === 'farmacia' ? 'shop' : 'steth';
   if (C.contattoVuoto(c)) {
-    const testo = chi === 'farmacia'
+    const testo = C.tipoContatto(chi) === 'farmacia'
       ? 'Salva telefono e WhatsApp della tua farmacia: prenoti un farmaco con un tocco.'
       : `Salva i contatti del tuo ${nomeMedico(p)}: chiedi la ricetta con un messaggio già scritto.`;
     return `<div class="ct-card"><div class="ct-head"><span class="ct-ico">${ic(icona)}</span><span class="row-main"><div class="ct-nome">${esc(etichettaChi(chi, p))}</div><div class="ct-info">${esc(testo)}</div></span></div>
       <div class="ct-azioni"><button class="btn btn-soft btn-sm" onclick="apriContatto(${jsArg(chi)})">${ic('plus', 'sm')}Aggiungi</button>
-      ${chi === 'farmacia' ? `<button class="btn btn-plain btn-sm" onclick="apriFarmacie()">${ic('pin', 'sm')}Cerca vicino a te</button>` : ''}</div></div>`;
+      ${C.tipoContatto(chi) === 'farmacia' ? `<button class="btn btn-plain btn-sm" onclick="apriFarmacie()">${ic('pin', 'sm')}Cerca vicino a te</button>` : ''}</div></div>`;
   }
   const info = [c.indirizzo, c.orari, c.telefono && `Tel. ${C.telefonoLeggibile(c.telefono)}`, c.whatsapp && `WhatsApp ${C.telefonoLeggibile(c.whatsapp)}`, c.email, c.note].filter(Boolean).join('\n');
   const canali = C.canali(c);
@@ -7600,7 +7690,8 @@ function cardContatto(chi, p) {
   const strada = c.indirizzo || (c.lat && c.lon) ? `<a class="btn btn-plain btn-sm" href="${esc(F.linkIndicazioni({ ...c, nomeRaw: c.nome, comune: '' , indirizzo: c.indirizzo || '' }, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>` : '';
   return `<div class="ct-card"><div class="ct-head"><span class="ct-ico">${ic(icona)}</span><span class="row-main"><div class="row-sub" style="margin:0 0 2px">${esc(etichettaChi(chi, p))}</div><div class="ct-nome">${esc(c.nome || '')}</div>${info ? `<div class="ct-info">${esc(info)}</div>` : ''}</span>
       <button class="ct-mod" aria-label="Modifica" onclick="apriContatto(${jsArg(chi)})">${ic('edit', 'sm')}</button></div>
-    <div class="ct-azioni">${canali.some(k => k !== 'chiama') ? `<button class="btn btn-primary btn-sm" onclick="apriMessaggio({a:${jsArg(chi)}})">${ic('chat', 'sm')}Scrivi</button>` : ''}${dirette}${strada}</div>
+    ${dirette || strada ? `<div class="ct-azioni">${dirette}${strada}</div>` : ''}
+    <div class="ct-azioni"><button class="btn btn-primary btn-sm" onclick="apriMessaggio({a:${jsArg(chi)}})">${ic('chat', 'sm')}Scrivi</button>${C.tipoContatto(chi) === 'farmacia' ? `<button class="btn btn-soft btn-sm" onclick="apriListaSpesa(${jsArg(chi)})">${ic('box', 'sm')}Lista per la farmacia</button>` : ''}</div>
     ${!canali.length ? `<p class="note-text" style="margin:0">Aggiungi un telefono o un'email per poter scrivere o chiamare.</p>` : ''}</div>`;
 }
 
@@ -7618,6 +7709,20 @@ function cardEmergenza(p) {
     <button class="link-btn" style="font-size:15px;text-align:left" onclick="mostraSos(true)">Come vederla anche a telefono bloccato</button></div>`;
 }
 
+// Farmacie (fino a 3) e medici (fino a 5) del profilo: la scheda vuota invita ad aggiungere il primo.
+function sezioneContatti(tipo, p) {
+  const salvati = C.contattiDi(p.contatti, tipo), animale = isAnimale(p);
+  const titolo = tipo === 'farmacia' ? (salvati.length > 1 ? 'Le mie farmacie' : 'La mia farmacia') : (animale ? (salvati.length > 1 ? 'I miei veterinari' : 'Il mio veterinario') : (salvati.length > 1 ? 'I miei medici' : 'Il mio medico'));
+  const altro = salvati.length && salvati.length < C.MAX_PER_TIPO[tipo] && !soloLettura()
+    ? `<button class="btn btn-plain btn-full btn-sm" onclick="aggiungiContatto(${jsArg(tipo)})">${ic('plus', 'sm')}${tipo === 'farmacia' ? 'Aggiungi un\'altra farmacia' : `Aggiungi un altro ${nomeMedico(p)}`}</button>` : '';
+  return `<div class="section-title" style="margin:4px 0 -8px">${titolo}</div>`
+    + (salvati.length ? salvati.map(x => cardContatto(x.chi, p)).join('') : cardContatto(tipo, p)) + altro;
+}
+window.aggiungiContatto = tipo => {
+  const k = C.chiaveLibera(profiloAttivo()?.contatti, tipo);
+  if (!k) { showToast(tipo === 'farmacia' ? 'Puoi salvare fino a 3 farmacie' : 'Puoi salvare fino a 5 medici'); return; }
+  apriContatto(k);
+};
 function renderContatti() {
   const body = document.getElementById('contattiBody');
   const p = profiloAttivo();
@@ -7626,8 +7731,7 @@ function renderContatti() {
   body.innerHTML =
     (isAnimale(p) ? cardLibretto(p) : '') +
     cardEmergenza(p) +
-    `<div class="section-title" style="margin:4px 0 -8px">Farmacia e ${nomeMedico(p)}</div>` +
-    cardContatto('farmacia', p) + cardContatto('medico', p) +
+    sezioneContatti('farmacia', p) + sezioneContatti('medico', p) +
     `<div class="section-title" style="margin:4px 0 -8px">Trova una farmacia</div>
     <div class="group">
       <button class="row" onclick="apriFarmacie()"><span style="color:var(--accent)">${ic('pin', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie vicine</span><span class="row-sub" style="display:block">Sulla mappa, con le indicazioni</span></span>${CHEVRON}</button>
@@ -7709,17 +7813,20 @@ let contattoChi = 'farmacia';
 window.apriContatto = (chi, precompila) => {
   const p = profiloAttivo(); if (!p) return;
   contattoChi = chi;
+  const tipo = C.tipoContatto(chi), nuovo = C.contattoVuoto(contattoDi(chi));
   const c = { ...(contattoDi(chi) || {}), ...(precompila || {}) };
-  document.getElementById('ctTitolo').textContent = etichettaChi(chi, p);
+  document.getElementById('ctTitolo').textContent = nuovo && chi !== tipo ? (tipo === 'farmacia' ? 'Un\'altra farmacia' : `Un altro ${nomeMedico(p)}`) : etichettaChi(chi, p);
+  document.getElementById('ctRuoloWrap').style.display = tipo === 'medico' ? '' : 'none';
+  document.getElementById('ctRuolo').placeholder = isAnimale(p) ? 'Es. di base, Dermatologo' : 'Es. di base, Cardiologo, Pediatra';
   for (const k of C.CAMPI_CONTATTO) document.getElementById('ct' + k[0].toUpperCase() + k.slice(1)).value = c[k] || '';
-  document.getElementById('ctNome').placeholder = chi === 'farmacia' ? 'Es. Farmacia Centrale' : (isAnimale(p) ? 'Es. Clinica veterinaria San Francesco' : 'Es. Dott.ssa Bianchi');
+  document.getElementById('ctNome').placeholder = tipo === 'farmacia' ? 'Es. Farmacia Centrale' : (isAnimale(p) ? 'Es. Clinica veterinaria San Francesco' : 'Es. Dott.ssa Bianchi');
   document.getElementById('ctErr').textContent = '';
   document.getElementById('ctRimuovi').style.display = C.contattoVuoto(contattoDi(chi)) ? 'none' : '';
   contattoBozza = { codice: c.codice, lat: c.lat, lon: c.lon };
   const trova = document.getElementById('ctTrova');
-  trova.innerHTML = chi !== 'farmacia' ? '' :
+  trova.innerHTML = tipo !== 'farmacia' ? '' :
     precompila ? `<p class="note-text" style="margin:0 4px 14px">Il Ministero non pubblica i numeri delle farmacie. <a href="${esc(F.linkCercaTelefono({ nomeRaw: c.nome, indirizzo: c.indirizzo || '', comune: '' }))}" target="_blank" rel="noopener">Cerca il telefono online</a> o leggilo sullo scontrino, poi scrivilo qui.</p>`
-    : `<button class="btn btn-plain btn-full btn-sm" style="margin-bottom:14px" onclick="closeModal('modalContatto');apriFarmacie()">${ic('pin', 'sm')}Scegli tra le farmacie vicine</button>`;
+    : `<button class="btn btn-plain btn-full btn-sm" style="margin-bottom:14px" onclick="closeModal('modalContatto');apriFarmacie(${jsArg(chi)})">${ic('pin', 'sm')}Scegli tra le farmacie vicine</button>`;
   openModal('modalContatto');
 };
 let contattoBozza = {};
@@ -7729,15 +7836,16 @@ window.salvaContatto = async () => {
   for (const k of C.CAMPI_CONTATTO) grezzo[k] = document.getElementById('ct' + k[0].toUpperCase() + k.slice(1)).value;
   const errori = C.problemiContatto(grezzo);
   if (errori.length) { document.getElementById('ctErr').textContent = errori.join('. '); shake(document.querySelector('#modalContatto .modal')); return; }
-  const contatti = { ...(p.contatti || {}), [contattoChi]: C.pulisciContatto(grezzo) };
+  const contatti = C.compattaContatti({ ...(p.contatti || {}), [contattoChi]: C.pulisciContatto(grezzo) }, C.tipoContatto(contattoChi));
   try { await updateDoc(doc(db, profiloPath()), { contatti }); closeModal('modalContatto'); showToast('Salvato'); }
   catch (e) { console.error(e); document.getElementById('ctErr').textContent = 'Non salvato, riprova.'; }
 };
 window.rimuoviContatto = async () => {
   const p = profiloAttivo(); if (!p || !uid) return;
-  if (!confirm(`Rimuovere ${etichettaChi(contattoChi, p).toLowerCase()}?`)) return;
+  if (!confirm(`Rimuovere ${contattoDi(contattoChi)?.nome || etichettaChi(contattoChi, p).toLowerCase()}?`)) return;
   const contatti = { ...(p.contatti || {}) }; delete contatti[contattoChi];
-  try { await updateDoc(doc(db, profiloPath()), { contatti }); closeModal('modalContatto'); }
+  const compatti = C.compattaContatti(contatti, C.tipoContatto(contattoChi));   // il campo contatti si riscrive intero
+  try { await updateDoc(doc(db, profiloPath()), { contatti: compatti }); closeModal('modalContatto'); }
   catch (e) { console.error(e); showToast('Non salvato, riprova'); }
 };
 
@@ -7752,15 +7860,19 @@ function testoMsg() {
   const p = profiloAttivo();
   return C.messaggio({ destinatario: msg.a, scopo: msg.scopo, farmaci: msg.farmaci, nre: msg.nre, rev: msg.rev, paziente: pazienteMsg(p), animale: isAnimale(p) });
 }
+// msg.a è il tipo (farmacia o medico) che decide i testi; msg.chi il contatto preciso (farmacia2, medico3…).
+function primoContatto(tipo) { return C.contattiDi(profiloAttivo()?.contatti, tipo)[0]?.chi || tipo; }
 window.apriMessaggio = (opz = {}) => {
-  const a = opz.a || 'farmacia';
-  msg = { a, scopo: opz.scopo || C.SCOPI[a][0].id, farmaci: opz.farmaci || [], nre: opz.nre || '', rev: opz.rev || null, modificato: false };
+  const a = C.tipoContatto(opz.a || 'farmacia');
+  const chi = opz.a && opz.a !== a ? opz.a : (opz.a && !C.contattoVuoto(contattoDi(opz.a)) ? opz.a : primoContatto(a));
+  msg = { a, chi, scopo: opz.scopo || C.SCOPI[a][0].id, farmaci: opz.farmaci || [], nre: opz.nre || '', rev: opz.rev || null, modificato: false };
   msg.testo = testoMsg();
   ['modalDettaglio', 'modalDocDettaglio'].forEach(closeModal);
   renderMessaggio();
   openModal('modalMessaggio');
 };
-window.setMsgA = a => { msg.a = a; if (!C.SCOPI[a].some(s => s.id === msg.scopo)) msg.scopo = C.SCOPI[a][0].id; msg.testo = testoMsg(); msg.modificato = false; renderMessaggio(); };
+window.setMsgChi = chi => { msg.chi = chi; renderMessaggio(); };
+window.setMsgA = a => { msg.a = a; msg.chi = primoContatto(a); if (!C.SCOPI[a].some(s => s.id === msg.scopo)) msg.scopo = C.SCOPI[a][0].id; msg.testo = testoMsg(); msg.modificato = false; renderMessaggio(); };
 window.setMsgScopo = s => { msg.scopo = s; msg.testo = testoMsg(); msg.modificato = false; renderMessaggio(); };
 window.cambiaTestoMsg = el => { msg.testo = el.value; msg.modificato = true; renderCanaliMsg(); };
 function renderMessaggio() {
@@ -7769,21 +7881,24 @@ function renderMessaggio() {
     `<button class="${a === msg.a ? 'on' : ''}" onclick="setMsgA(${jsArg(a)})">${a === 'farmacia' ? 'Farmacia' : (isAnimale(p) ? 'Veterinario' : 'Medico')}</button>`).join('');
   document.getElementById('msgScopi').innerHTML = C.SCOPI[msg.a].map(s =>
     `<button class="chip ${s.id === msg.scopo ? 'active' : ''}" onclick="setMsgScopo(${jsArg(s.id)})">${esc(s.id === 'ricetta' && msg.a === 'medico' && isAnimale(p) ? 'Chiedi la ricetta' : s.nome)}</button>`).join('');
-  const c = contattoDi(msg.a);
+  const c = contattoDi(msg.chi);
   const corpo = document.getElementById('msgCorpo');
+  const salvati = C.contattiDi(p?.contatti, msg.a);
   if (C.contattoVuoto(c)) {
     corpo.innerHTML = `<div class="ct-card"><div class="ct-info" style="margin:0">Non hai ancora salvato ${msg.a === 'farmacia' ? 'la tua farmacia' : `il tuo ${nomeMedico(p)}`}. Aggiungila una volta e qui comparirà il messaggio pronto da inviare.</div>
       <button class="btn btn-primary btn-sm" onclick="closeModal('modalMessaggio');apriContatto(${jsArg(msg.a)})">Aggiungi ${msg.a === 'farmacia' ? 'la farmacia' : `il ${nomeMedico(p)}`}</button></div>`;
     return;
   }
-  corpo.innerHTML = `<div class="row-sub" style="margin:0 4px 6px">A ${esc(c.nome || '')}</div>
+  corpo.innerHTML = (salvati.length > 1
+      ? `<div class="scelte" style="margin:0 0 8px" role="group" aria-label="A chi">${salvati.map(x => `<button class="chip ${x.chi === msg.chi ? 'active' : ''}" onclick="setMsgChi(${jsArg(x.chi)})">${esc(x.c.nome || '')}${x.c.ruolo ? ' · ' + esc(etichettaChi(x.chi, p)) : ''}</button>`).join('')}</div>`
+      : `<div class="row-sub" style="margin:0 4px 6px">A ${esc(c.nome || '')}</div>`) + `
     <textarea class="msg-testo" id="msgTesto" rows="6" maxlength="2000" oninput="cambiaTestoMsg(this)" aria-label="Testo del messaggio"></textarea>
     <div class="canali" id="msgCanali"></div>`;
   document.getElementById('msgTesto').value = msg.testo;
   renderCanaliMsg();
 }
 function renderCanaliMsg() {
-  const c = contattoDi(msg.a), el = document.getElementById('msgCanali');
+  const c = contattoDi(msg.chi), el = document.getElementById('msgCanali');
   if (!el || !c) return;
   const oggetto = C.oggettoEmail({ destinatario: msg.a, scopo: msg.scopo, farmaci: msg.farmaci });
   const canali = C.canali(c);
@@ -7998,6 +8113,7 @@ let turniZona = null;
 window.apriTurni = async () => {
   turniZona = null;
   document.getElementById('turniComune').value = ''; document.getElementById('turniComuni').style.display = 'none';
+  document.getElementById('turniVicineIco').innerHTML = ic('pin', 'sm');
   renderTurni(); openModal('modalTurni');
   const mia = contattoDi('farmacia');
   if (mia?.lat && mia?.lon) { try { await zonaDaCoordinate(mia.lat, mia.lon, 'Vicino alla tua farmacia'); } catch (e) { console.error(e); } }
@@ -8044,7 +8160,13 @@ window.sceltaComuneTurni = async t => {
   document.getElementById('turniComune').value = '';
   renderTurni();
 };
-window.apriFarmacie = () => {
+// chi: la scheda da cui si è partiti (farmacia2…); senza, si salva nel primo posto libero.
+let frSalvaIn = null;
+window.apriFarmacie = chi => {
+  frSalvaIn = typeof chi === 'string' ? chi : null;
+  // Parafarmacie: accese di partenza per gli animali (farmaci veterinari senza ricetta).
+  if (frStato.para == null) frStato.para = isAnimale(profiloAttivo());
+  document.getElementById('frPara').checked = frStato.para;
   closeModal('modalContatto');
   document.getElementById('frPosizione').innerHTML = `${ic('nav', 'sm')}Usa la mia posizione`;
   document.getElementById('frPosizione').disabled = false;
@@ -8081,8 +8203,9 @@ window.farmacieDaPosizione = async () => {
     const idx = await caricaIndiceFarmacie();
     const sigle = F.provinceVicine(idx, c.latitude, c.longitude);
     if (!sigle.length) { body.innerHTML = `<p class="note-text">Non trovo farmacie vicino a te: l'elenco comprende solo l'Italia. Prova a scrivere il comune.</p>`; return; }
-    const tutte = (await Promise.all(sigle.map(caricaProvincia))).flat();
+    const tutte = F.filtraTipo((await Promise.all(sigle.map(caricaProvincia))).flat(), frStato.para);
     frStato.lista = F.piuVicine(tutte, c.latitude, c.longitude, 25, 40);
+    frStato.rifai = () => farmacieDaPosizione();
     frStato.titolo = 'Le più vicine a te'; frStato.aperta = null;
     document.getElementById('frCerca').value = '';
     renderFarmacie();
@@ -8112,8 +8235,9 @@ async function suggerisciComuni() {
     body.innerHTML = htmlComuni + `<p class="note-text">Cerco le farmacie…</p>`;
     try {
       const sigle = frStato.pos ? F.provinceVicine(idx, frStato.pos.lat, frStato.pos.lon, 40) : idx.p.map(p => p[0]);
-      const tutte = (await Promise.all(sigle.map(s => caricaProvincia(s).catch(() => [])))).flat();
+      const tutte = F.filtraTipo((await Promise.all(sigle.map(s => caricaProvincia(s).catch(() => [])))).flat(), frStato.para);
       if (mia !== ricercaFr) return;
+      frStato.rifai = () => suggerisciComuni();
       const nomi = F.cercaPerNome(tutte, q, { quante: 20, pos: frStato.pos });
       if (nomi.length) {
         frStato.lista = nomi; frStato.aperta = null;
@@ -8127,8 +8251,9 @@ async function suggerisciComuni() {
 }
 window.scegliComune = async t => {
   try {
-    const tutte = await caricaProvincia(t.sigla);
+    const tutte = F.filtraTipo(await caricaProvincia(t.sigla), frStato.para);
     let lista = F.nelComune(tutte, t);
+    frStato.rifai = () => scegliComune(t);
     if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat && !f.approssimata ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
     else lista = [...lista].sort((a, b) => F.nomeFarmacia(a).localeCompare(F.nomeFarmacia(b)));
     frStato.lista = lista; frStato.aperta = null;
@@ -8136,6 +8261,7 @@ window.scegliComune = async t => {
     renderFarmacie('');
   } catch (e) { console.error(e); showToast('Elenco non disponibile, riprova'); }
 };
+window.setParafarmacie = v => { frStato.para = !!v; if (frStato.rifai && frStato.lista.length) frStato.rifai(); };
 window.apriFarmacia = codice => { frStato.aperta = frStato.aperta === codice ? null : codice; renderFarmacie(); };
 // sopra: HTML da mettere prima dell'elenco (i comuni trovati durante una ricerca).
 let frSopra = '';
@@ -8144,28 +8270,31 @@ function renderFarmacie(sopra) {
   const body = document.getElementById('frBody');
   const l = frStato.lista;
   if (!l.length) { body.innerHTML = frSopra + `<p class="note-text">Nessuna farmacia trovata${frStato.titolo ? ' qui' : ''}.</p>`; return; }
-  const mia = contattoDi('farmacia');
+  const mie = C.contattiDi(profiloAttivo()?.contatti, 'farmacia').map(x => x.c);
+  const posto = frSalvaIn || C.chiaveLibera(profiloAttivo()?.contatti, 'farmacia');
   body.innerHTML = frSopra + `<div class="day-label" style="margin:0 4px"><span>${esc(frStato.titolo)}</span><span>${l.length}</span></div>` +
     l.map(f => {
-      const aperta = frStato.aperta === f.codice, salvata = mia?.codice && mia.codice === f.codice;
+      const aperta = frStato.aperta === f.codice, salvata = mie.some(m => m.codice && m.codice === f.codice);
       return `<div class="fr-item"><button class="row" onclick="apriFarmacia(${Number(f.codice)})" aria-expanded="${aperta}">
-          <span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(F.nomeFarmacia(f))}${salvata ? ' <span class="pill pill-ok">La mia</span>' : ''}</span><span class="row-sub" style="display:block;white-space:normal">${esc(F.indirizzoCompleto(f))}</span></span>
+          <span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(F.nomeFarmacia(f))}${salvata ? ' <span class="pill pill-ok">La mia</span>' : ''}</span><span class="row-sub" style="display:block;white-space:normal">${F.isParafarmacia(f) && !/parafarm/i.test(F.nomeFarmacia(f)) ? '<b>Parafarmacia</b> · ' : ''}${esc(F.indirizzoCompleto(f))}</span></span>
           ${f.km != null ? `<span class="fr-km">${esc(F.testoDistanza(f.km))}</span>` : ''}</button>
         ${aperta ? `<div class="fr-azioni">
           <a class="btn btn-soft btn-sm" href="${esc(F.linkIndicazioni(f, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>
           <a class="btn btn-plain btn-sm" href="${esc(F.linkCercaTelefono(f))}" target="_blank" rel="noopener">${ic('phone', 'sm')}Trova il telefono</a>
-          ${salvata ? '' : `<button class="btn btn-primary btn-sm" onclick="salvaComeMiaFarmacia(${Number(f.codice)})">${ic('check', 'sm')}La mia farmacia</button>`}
+          ${salvata || !posto ? '' : `<button class="btn btn-primary btn-sm" onclick="salvaComeMiaFarmacia(${Number(f.codice)})">${ic('check', 'sm')}${posto === 'farmacia' && !mie.length ? 'La mia farmacia' : 'Salva tra le mie'}</button>`}
         </div>` : ''}</div>`;
     }).join('') +
     `<a class="note-text" style="display:block" href="${esc(F.linkCercaTurno(frStato.lista[0]?.comune))}" target="_blank" rel="noopener">Cerca le farmacie di turno ${frStato.lista[0]?.comune ? 'a ' + esc(F.titolo(frStato.lista[0].comune)) : ''}</a>`;
 }
 window.salvaComeMiaFarmacia = codice => {
   const f = frStato.lista.find(x => x.codice === codice); if (!f) return;
-  const vecchia = contattoDi('farmacia');
+  const posto = frSalvaIn || C.chiaveLibera(profiloAttivo()?.contatti, 'farmacia');
+  if (!posto) { showToast('Puoi salvare fino a 3 farmacie'); return; }
+  const vecchia = contattoDi(posto);
   // Se era già salvata la stessa farmacia teniamo telefono, WhatsApp e orari già scritti.
   const base = vecchia?.codice === codice ? vecchia : {};
   closeModal('modalFarmacie');
-  apriContatto('farmacia', { ...base, ...F.comeContatto(f), telefono: base.telefono || '', whatsapp: base.whatsapp || '', email: base.email || '', orari: base.orari || '', note: base.note || '' });
+  apriContatto(posto, { ...base, ...F.comeContatto(f), telefono: base.telefono || '', whatsapp: base.whatsapp || '', email: base.email || '', orari: base.orari || '', note: base.note || '' });
 };
 
 if(!isNative && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

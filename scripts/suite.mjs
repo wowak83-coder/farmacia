@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+// Lancia una suite di test intera, un blocco dopo l'altro, e alla fine stampa un riepilogo.
+//
+//   npm run test:small   prima di ogni rilascio piccolo (circa 5 minuti)
+//   npm run test:full    test a tappeto prima di una versione importante (circa 1 ora)
+//   npm run test:ios     solo i flussi Maestro sul simulatore iPhone
+//
+// I blocchi che non si possono fare su questo computer (per esempio Maestro non installato, o l'account
+// di prova non impostato) vengono saltati con un messaggio, non fanno fallire tutto.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tipo = process.argv[2] || 'small';
+const SIMULATORE = process.env.CEROTTINO_SIMULATORE || 'iPhone 17';
+const esiti = [];
+
+const c = { verde: s => `\x1b[32m${s}\x1b[0m`, rosso: s => `\x1b[31m${s}\x1b[0m`, giallo: s => `\x1b[33m${s}\x1b[0m`, grassetto: s => `\x1b[1m${s}\x1b[0m` };
+
+function esegui(cmd, args, opz = {}) {
+  const r = spawnSync(cmd, args, { cwd: ROOT, stdio: 'inherit', shell: false, ...opz });
+  return r.status === 0;
+}
+function esiste(cmd) {
+  return spawnSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }).status === 0;
+}
+function blocco(nome, fn) {
+  console.log('\n' + c.grassetto(`▶ ${nome}`));
+  const t0 = Date.now();
+  let esito;
+  try { esito = fn(); } catch (e) { console.error(e.message); esito = false; }
+  const min = ((Date.now() - t0) / 60000).toFixed(1);
+  esiti.push({ nome, esito, min });
+}
+
+// --- i blocchi ---------------------------------------------------------------------------------
+
+const logica = () => blocco('Logica dell\'app (npm test)', () => esegui('npm', ['test']));
+
+const regole = () => blocco('Regole di sicurezza del database', () => {
+  const prove = [
+    ['firestore,storage', 'test/regole-famiglia.emu.mjs'],
+    ['firestore,storage', 'test/regole-spazio.emu.mjs'],
+    ['firestore', 'test/regole-agenda.emu.mjs'],
+    ['firestore', 'test/avvisi.emu.mjs'],
+  ];
+  let ok = true;
+  for (const [servizi, file] of prove) {
+    ok = esegui('npx', ['firebase', 'emulators:exec', '--only', servizi, '--project', 'demo-cerottino', `node ${file}`]) && ok;
+  }
+  return ok;
+});
+
+const web = (args = []) => blocco(args.length ? 'Sito web: test veloci' : 'Sito web: tutti i casi del test plan', () => esegui('npm', ['run', 'e2e', '--', ...args]));
+
+const ios = ({ build = true, soloSmall = false } = {}) => blocco('App iPhone sul simulatore (Maestro)', () => {
+  if (process.platform !== 'darwin') { console.log(c.giallo('Saltato: serve un Mac.')); return 'saltato'; }
+  const maestro = esiste('maestro') ? 'maestro' : path.join(process.env.HOME || '', '.maestro/bin/maestro');
+  if (!fs.existsSync(maestro) && maestro !== 'maestro') {
+    console.log(c.giallo('Saltato: Maestro non è installato. Vedi test/ios/README.md, passo 2.'));
+    return 'saltato';
+  }
+  const email = process.env.CEROTTINO_TEST_EMAIL, password = process.env.CEROTTINO_TEST_PASSWORD;
+  if (!email || !password) {
+    console.log(c.giallo('Saltato: manca l\'account di prova. Vedi test/ios/README.md, passo 3.'));
+    return 'saltato';
+  }
+  if (build) {
+    console.log('Preparo l\'app e la compilo per il simulatore (la prima volta ci vogliono alcuni minuti)…');
+    const pronto = esegui('node', ['scripts/ios-setup.mjs'])
+      && esegui('npm', ['run', 'build'])
+      && esegui('npx', ['cap', 'sync', 'ios'])
+      && esegui('xcodebuild', ['-project', 'ios/App/App.xcodeproj', '-scheme', 'App', '-configuration', 'Debug',
+        // Niente -sdk: con -destination Xcode sceglie da solo il simulatore giusto per ogni parte
+        // (iPhone per l'app e i widget, watchOS per l'app dell'Apple Watch inclusa).
+        '-destination', `platform=iOS Simulator,name=${SIMULATORE}`,
+        '-derivedDataPath', 'build/ios-simulatore', '-quiet', 'build']);
+    if (!pronto) return false;
+    spawnSync('xcrun', ['simctl', 'boot', SIMULATORE], { stdio: 'ignore' });
+    spawnSync('open', ['-a', 'Simulator'], { stdio: 'ignore' });
+    const cartella = path.join(ROOT, 'build/ios-simulatore/Build/Products/Debug-iphonesimulator');
+    const nomeApp = fs.readdirSync(cartella).find(f => f.endsWith('.app'));
+    if (!nomeApp) { console.error('Non trovo l\'app compilata in ' + cartella); return false; }
+    const app = path.join(cartella, nomeApp);
+    if (!esegui('xcrun', ['simctl', 'install', SIMULATORE, app])) return false;
+  }
+  return esegui(maestro, ['test', '-e', `EMAIL=${email}`, '-e', `PASSWORD=${password}`,
+    ...(soloSmall ? ['--include-tags', 'small'] : []),
+    '--format', 'junit', '--output', 'e2e-risultati/maestro.xml', 'test/ios']);
+});
+
+// --- le suite ------------------------------------------------------------------------------------
+
+if (tipo === 'small') {
+  logica();
+  web(['base.spec.mjs', 'oggi.spec.mjs']);
+  ios({ soloSmall: true });
+} else if (tipo === 'full') {
+  logica();
+  regole();
+  web();
+  ios();
+} else if (tipo === 'ios') {
+  ios({ build: !process.argv.includes('--senza-build') });
+} else {
+  console.error('Uso: node scripts/suite.mjs small | full | ios');
+  process.exit(2);
+}
+
+// --- riepilogo -----------------------------------------------------------------------------------
+
+console.log('\n' + c.grassetto(`Riepilogo (${tipo})`));
+for (const e of esiti) {
+  const segno = e.esito === true ? c.verde('✓ ok      ') : e.esito === 'saltato' ? c.giallo('– saltato ') : c.rosso('✗ FALLITO ');
+  console.log(`  ${segno} ${e.nome} (${e.min} min)`);
+}
+const falliti = esiti.filter(e => e.esito === false);
+if (falliti.length) {
+  console.log('\n' + c.rosso('Qualcosa è rosso.') + ' Resoconto del sito: npm run e2e:report. Flussi iPhone: ~/.maestro/tests (screenshot del passo fallito).');
+} else if (esiti.some(e => e.esito === 'saltato')) {
+  console.log('\n' + c.giallo('Tutto verde, ma qualche blocco è stato saltato: leggi sopra il motivo.'));
+} else {
+  console.log('\n' + c.verde('Tutto verde.') + (tipo === 'full' ? ' Restano solo le prove a mano dell\'elenco in test/ios/README.md.' : ''));
+}
+process.exit(falliti.length ? 1 : 0);

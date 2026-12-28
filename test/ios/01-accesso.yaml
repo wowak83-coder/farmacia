@@ -1,0 +1,22 @@
+# Accesso con email e password dell'account di prova (mai il tuo account vero).
+# L'email e la password arrivano da fuori: CEROTTINO_TEST_EMAIL e CEROTTINO_TEST_PASSWORD (vedi README).
+appId: com.wowak83.farmaciadicasa
+name: Accesso con email
+tags:
+  - small
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Continua con email"
+    timeout: 30000
+- tapOn: "Continua con email"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+# Invio sulla tastiera = tasto Accedi del modulo (e chiude la tastiera, che copriva il tasto).
+- pressKey: Enter
+- runFlow: _comune-dentro.yaml
+- assertVisible: "Armadietto"
+- assertVisible: "Altro"

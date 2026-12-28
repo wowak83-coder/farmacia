@@ -186,6 +186,7 @@ App Store Connect → Cerottino → **Privacy dell'app** → Inizia. Deve corris
   - **Salute e fitness → Salute**
   - **Informazioni di contatto → Nome** e **Indirizzo email**
   - **Contenuti utente → Foto o video** (le foto di ricette e referti)
+  - **Informazioni finanziarie → Altre informazioni finanziarie** (l'importo delle fatture delle visite, dalla 1.0.4)
   - **Identificatori → ID utente**
 - Per **ognuno**: utilizzo **Funzionalità dell'app**; collegati all'identità dell'utente **Sì**; usati per il tracciamento **No**.
 - **Non** spuntare: Posizione (resta sul telefono, non viene inviata), Dati diagnostici, Dati d'uso, Acquisti

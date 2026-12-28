@@ -1,0 +1,34 @@
+# Sottoflusso: se l'app è sulla pagina di accesso entra con l'account di prova,
+# poi chiude consenso e guida se compaiono e aspetta la scheda Oggi.
+# Così ogni flusso funziona anche da solo.
+appId: com.wowak83.farmaciadicasa
+---
+- extendedWaitUntil:
+    visible: "Continua con email|Oggi|Acconsento.*|Salta"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Continua con email"
+    commands:
+      - tapOn: "Continua con email"
+      - tapOn: "Email"
+      - inputText: ${EMAIL}
+      - tapOn: "Password"
+      - inputText: ${PASSWORD}
+      # Invio sulla tastiera = tasto Accedi del modulo (e chiude la tastiera, che copriva il tasto).
+      - pressKey: Enter
+- runFlow:
+    when:
+      visible: "Acconsento.*"
+    commands:
+      - tapOn: "Acconsento.*"
+      - tapOn: ".*Termini.*"
+      - tapOn: "Continua"
+- runFlow:
+    when:
+      visible: "Salta"
+    commands:
+      - tapOn: "Salta"
+- extendedWaitUntil:
+    visible: "Oggi"
+    timeout: 30000
