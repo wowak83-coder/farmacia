@@ -14,7 +14,16 @@
 <link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-itunes-app" content="app-id=6846639026">
-<meta name="theme-color" content="#F5F6F4">
+<meta name="theme-color" content="#F5F6F4" id="metaTema">
+<meta name="color-scheme" content="light dark">
+<script>
+// Tema (F-06) prima di disegnare la pagina, per non lampeggiare: farm_tema = auto | chiaro | scuro.
+(function(){ try {
+  var t = localStorage.getItem('farm_tema') || 'auto';
+  var scuro = t === 'scuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.tema = scuro ? 'scuro' : 'chiaro';
+} catch (e) {} })();
+</script>
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -28,8 +37,19 @@
   --accent:#1F6F55;--accent-dark:#16513E;--accent-soft:#E6F2EC;--accent-tint:#F3F9F6;
   --warn:#8A5300;--warn-soft:#FFF1DB;
   --danger:#B02A20;--danger-soft:#FCE9E7;
+  --accent-fill:#1F6F55;--nav-bg:rgba(255,255,255,.92);--top-bg:rgba(245,246,244,.92);--nota-bg:#FFF4E5;--spento:#C9CEC9;
   --radius:16px;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+/* Tema scuro (F-06): stessi nomi, colori per la sera. Il verde dei testi è più chiaro, quello dei pulsanti più scuro. */
+html[data-tema="scuro"]{
+  color-scheme:dark;
+  --bg:#0F1311;--card:#1A201D;--ink:#E8EDEA;--muted:#A4ADA8;--faint:#8A938E;
+  --line:#262D29;--border:#2F3733;--fill:#262D29;
+  --accent:#4CB38A;--accent-dark:#7ACBA9;--accent-soft:#1D3A2F;--accent-tint:#16241E;--accent-fill:#237A5C;
+  --warn:#F0B35A;--warn-soft:#3A2B12;
+  --danger:#FF8A80;--danger-soft:#3D1C19;
+  --nav-bg:rgba(26,32,29,.92);--top-bg:rgba(15,19,17,.92);--nota-bg:#3A2B12;--spento:#4A524E;--spento-switch:#3A423E;
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html{background:var(--bg);}
@@ -40,13 +60,13 @@ svg.i.sm{width:18px;height:18px;}
 svg.i.xs{width:16px;height:16px;}
 
 /* TOP BAR */
-.topbar{position:sticky;top:0;z-index:100;background:rgba(245,246,244,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;max-width:700px;margin:0 auto;}
+.topbar{position:sticky;top:0;z-index:100;background:var(--top-bg);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;max-width:700px;margin:0 auto;}
 .profile-pill{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:999px;padding:4px 12px 4px 4px;height:36px;font-size:15px;font-weight:600;cursor:pointer;max-width:200px;min-width:0;}
 .profile-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;flex-shrink:0;}
 .profile-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .profile-pill svg{color:var(--muted);}
 .topbar-right{display:flex;align-items:center;gap:10px;}
-.icon-btn{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.icon-btn{width:44px;height:44px;border-radius:50%;background:var(--accent-fill);color:#fff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .icon-btn:active{background:var(--accent-dark);}
 
 .db-status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);}
@@ -56,7 +76,7 @@ svg.i.xs{width:16px;height:16px;}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 
 /* TAB BAR */
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--border);display:flex;justify-content:center;padding:0 calc(4px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(4px + env(safe-area-inset-left));}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:var(--nav-bg);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--border);display:flex;justify-content:center;padding:0 calc(4px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(4px + env(safe-area-inset-left));}
 /* testo grande (LIM-081): le etichette non toccano i bordi e si stringono invece di uscire */
 .nav-btn{flex:1;min-width:0;max-width:240px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px 10px;letter-spacing:-.01em;overflow:hidden;background:none;border:none;color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;}
 .nav-btn.active{color:var(--accent);}
@@ -88,7 +108,7 @@ svg.i.xs{width:16px;height:16px;}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px;}
 .chips::-webkit-scrollbar{display:none;}
 .chip{font-size:14px;font-weight:500;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);white-space:nowrap;cursor:pointer;flex-shrink:0;}
-.chip.active{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600;}
+.chip.active{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:600;}
 .chip .n{opacity:.6;margin-left:2px;}
 
 /* ALTRI DETTAGLI NEI MODULI */
@@ -113,13 +133,13 @@ details.altri>.form-col{padding-top:8px}
 
 /* STOCK BAR */
 .stock-bar{height:6px;background:var(--fill);border-radius:3px;overflow:hidden;margin-top:8px;}
-.stock-fill{height:100%;border-radius:3px;background:var(--accent);}
+.stock-fill{height:100%;border-radius:3px;background:var(--accent-fill);}
 .stock-fill.warn{background:#D08A1A;}
 .stock-fill.crit{background:var(--danger);}
 
 /* OGGI (terapie) */
 .progress{height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
-.progress div,.progress span{height:100%;background:var(--accent);border-radius:3px;transition:width .3s;}
+.progress div,.progress span{height:100%;background:var(--accent-fill);border-radius:3px;transition:width .3s;}
 .progress.warn div,.progress.warn span{background:var(--warn);}
 .progress.full div,.progress.full span{background:var(--danger);}
 .spazio-avviso{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--warn-soft);color:var(--ink);font-size:14px;line-height:1.4;margin-bottom:14px;}
@@ -128,7 +148,7 @@ details.altri>.form-col{padding-top:8px}
 .pw-meter span{flex:1;height:4px;border-radius:2px;background:var(--border);}
 .pw-meter.l1 span:nth-child(-n+1){background:var(--danger);}
 .pw-meter.l2 span:nth-child(-n+2){background:var(--warn);}
-.pw-meter.l3 span:nth-child(-n+3),.pw-meter.l4 span{background:var(--accent);}
+.pw-meter.l3 span:nth-child(-n+3),.pw-meter.l4 span{background:var(--accent-fill);}
 .form-err{font-size:14px;color:var(--danger);min-height:1.1rem;line-height:1.4;}
 .account-head{display:flex;align-items:center;gap:14px;padding:14px 16px;}
 .account-avatar{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex-shrink:0;}
@@ -147,8 +167,8 @@ details.altri>.form-col{padding-top:8px}
 .dose.next .dose-time{color:var(--accent);font-weight:700;}
 .dose.next .row-title{font-weight:600;}
 .dose-check{width:44px;height:44px;margin:-8px -8px -8px 0;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}
-.dose-check span{width:28px;height:28px;border-radius:50%;border:1.5px solid #C9CEC9;display:flex;align-items:center;justify-content:center;color:#fff;}
-.dose.taken .dose-check span{background:var(--accent);border-color:var(--accent);}
+.dose-check span{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--spento);display:flex;align-items:center;justify-content:center;color:#fff;}
+.dose.taken .dose-check span{background:var(--accent-fill);border-color:var(--accent);}
 .dose-take{flex-basis:100%;}
 
 /* THERAPY CARD */
@@ -169,7 +189,7 @@ details.altri>.form-col{padding-top:8px}
 /* BUTTONS */
 .btn{font-size:17px;font-weight:600;height:50px;padding:0 20px;border:none;border-radius:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
 .btn:disabled{opacity:.4;cursor:not-allowed;}
-.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary{background:var(--accent-fill);color:#fff;}
 .btn-primary:active{background:var(--accent-dark);}
 .btn-soft{background:var(--accent-soft);color:var(--accent);}
 .btn-plain{background:var(--fill);color:var(--ink);}
@@ -190,14 +210,14 @@ a.row{color:inherit;text-decoration:none;}
 .adh-bars{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:14px;}
 .adh-bars span{flex:1;border-radius:3px;background:var(--fill);height:100%;position:relative;overflow:hidden;}
 .adh-bars span.vuoto{height:3px;}
-.adh-bars span i{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:3px;}
+.adh-bars span i{position:absolute;left:0;right:0;bottom:0;background:var(--accent-fill);border-radius:3px;}
 .adh-bars span i.warn{background:#D08A1A;} .adh-bars span i.crit{background:var(--danger);}
 .adh-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px;}
 .day-label{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--muted);margin:20px 4px 8px;}
 .dose.missed .row-title{color:var(--danger);}
-input[type="checkbox"].switch{display:block;width:51px;height:31px;border-radius:999px;border:none;background:#D9DDD9;position:relative;cursor:pointer;flex-shrink:0;transition:background .2s;}
+input[type="checkbox"].switch{display:block;width:51px;height:31px;border-radius:999px;border:none;background:var(--spento-switch,#D9DDD9);position:relative;cursor:pointer;flex-shrink:0;transition:background .2s;}
 input[type="checkbox"].switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border:none;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transform:none;transition:transform .2s;}
-input[type="checkbox"].switch:checked{background:var(--accent);}
+input[type="checkbox"].switch:checked{background:var(--accent-fill);}
 input[type="checkbox"].switch:checked::after{width:27px;height:27px;border:none;transform:translateX(20px);}
 .dose.nostrike .row-title{text-decoration:none;color:var(--ink);}
 .note-text{font-size:14px;color:var(--muted);line-height:1.45;margin:8px 4px 0;}
@@ -211,7 +231,7 @@ input[type="checkbox"].switch:checked::after{width:27px;height:27px;border:none;
 .modal-overlay{position:fixed;inset:0;background:rgba(23,32,28,.4);z-index:200;display:flex;align-items:flex-end;justify-content:center;}
 .modal{background:var(--bg);border-radius:14px 14px 0 0;padding:8px 20px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:700px;max-height:92vh;overflow-y:auto;animation:sheetIn .25s ease;}
 @keyframes sheetIn{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
-.modal::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:#C9CEC9;margin:0 auto 12px;}
+.modal::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--spento);margin:0 auto 12px;}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;}
 .modal-title{font-size:24px;font-weight:700;letter-spacing:-.01em;}
 .modal-sub{font-size:15px;color:var(--muted);margin-top:-12px;margin-bottom:16px;}
@@ -230,7 +250,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 input:focus,select:focus,textarea:focus{border-color:var(--accent);}
 input::placeholder,textarea::placeholder{color:var(--faint);}
 input[type="checkbox"]{width:22px;height:22px;padding:0;border-radius:6px;cursor:pointer;flex-shrink:0;display:grid;place-content:center;}
-input[type="checkbox"]:checked{background:var(--accent);border-color:var(--accent);}
+input[type="checkbox"]:checked{background:var(--accent-fill);border-color:var(--accent);}
 input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px);}
 .check-row{display:flex;align-items:center;gap:12px;font-size:16px;color:var(--ink);cursor:pointer;}
 
@@ -243,10 +263,10 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .tipo-profilo button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 12px;border:1.5px solid var(--border);border-radius:16px;background:var(--card);color:var(--ink);cursor:pointer;font:inherit;}
 .tipo-profilo button b{font-size:16px;font-weight:600;}
 .tipo-profilo button small{font-size:13px;color:var(--muted);}
-.tipo-profilo button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:#F0F7F3;}
-.tipo-profilo .tp-ico{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#C9CEC9;color:#fff;font-weight:700;font-size:20px;margin-bottom:4px;}
+.tipo-profilo button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-tint);}
+.tipo-profilo .tp-ico{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--spento);color:#fff;font-weight:700;font-size:20px;margin-bottom:4px;}
 .tipo-profilo .tp-ico .i{width:62%;height:62%;color:#fff;fill:currentColor;stroke:none;}
-.tipo-profilo button.on .tp-ico{background:var(--accent);}
+.tipo-profilo button.on .tp-ico{background:var(--accent-fill);}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;}
 .seg button{flex:1;height:34px;border:none;background:none;border-radius:8px;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;}
 .badge-plus{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:2px;}
@@ -254,18 +274,18 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .esito{white-space:pre-wrap;font-size:15px;padding:14px 16px;}
 .seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12);}
 .specie-grid{display:flex;gap:8px;flex-wrap:wrap;}
-.specie-grid .chip.active{background:var(--accent);border-color:var(--accent);}
+.specie-grid .chip.active{background:var(--accent-fill);border-color:var(--accent);}
 /* Agenda (F-12) */
 .app-data{width:46px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;background:var(--accent-soft);color:var(--accent);padding:6px 0;line-height:1.1}
 .app-data b{font-size:19px;font-weight:700}
 .app-data small{font-size:12px;font-weight:600;text-transform:uppercase}
-.app-data.passato{background:var(--bg-soft,#F1F2F0);color:var(--muted)}
+.app-data.passato{background:var(--fill);color:var(--muted)}
 .scelte{display:flex;flex-wrap:wrap;gap:8px}
-.scelte .chip.active{background:var(--accent);border-color:var(--accent);}
+.scelte .chip.active{background:var(--accent-fill);border-color:var(--accent);}
 .domanda{display:flex;align-items:flex-start;gap:10px;padding:10px 16px}
 .domanda+.domanda{border-top:1px solid var(--line)}
-.domanda .spunta{width:26px;height:26px;border-radius:50%;border:1.5px solid #C9CEC9;background:none;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;cursor:pointer;margin-top:1px}
-.domanda.fatta .spunta{background:var(--accent);border-color:var(--accent)}
+.domanda .spunta{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--spento);background:none;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;cursor:pointer;margin-top:1px}
+.domanda.fatta .spunta{background:var(--accent-fill);border-color:var(--accent)}
 .domanda .testo{flex:1;font-size:15px;line-height:1.35}
 .domanda.fatta .testo{color:var(--muted)}
 .domanda .risposta{display:block;font-size:14px;color:var(--muted);margin-top:2px}
@@ -286,14 +306,14 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .empty-icon{width:56px;height:56px;border-radius:16px;background:var(--card);color:var(--faint);display:flex;align-items:center;justify-content:center;margin-bottom:8px;}
 .empty-state p{font-size:17px;font-weight:600;}
 .empty-state small{font-size:15px;color:var(--muted);}
-.sync-toast{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:15px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none;z-index:300;}
+.sync-toast{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:999px;font-size:15px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none;z-index:300;}
 .sync-toast.show{opacity:1;}
 .divider{height:1px;background:var(--border);margin:4px 0;}
 .row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
 /* AGGIUNGI FARMACO: scansione + catalogo AIFA */
-.scan-cta{display:flex;align-items:center;gap:14px;width:100%;padding:16px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);text-align:left;cursor:pointer;}
+.scan-cta{display:flex;align-items:center;gap:14px;width:100%;padding:16px;background:var(--accent-fill);color:#fff;border:none;border-radius:var(--radius);text-align:left;cursor:pointer;}
 .scan-cta:active{background:var(--accent-dark);}
 .scan-cta .ico{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .scan-cta b{display:block;font-size:17px;font-weight:600;}
@@ -350,7 +370,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 /* NOT LOGGED */
 .not-logged{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:16px;padding:32px;text-align:center;}
-.app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent-fill);display:flex;align-items:center;justify-content:center;overflow:hidden;}
 .app-mark svg{width:100%;height:100%;display:block;}
 .not-logged h2{font-size:28px;font-weight:700;letter-spacing:-.02em;}
 .not-logged p{color:var(--muted);font-size:16px;max-width:300px;line-height:1.5;}
@@ -359,7 +379,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .step{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:15px;}
 .step:last-child{margin-bottom:0;}
 .step-num{background:var(--accent-soft);color:var(--accent);width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;}
-.btn-chrome{display:inline-flex;align-items:center;justify-content:center;height:50px;padding:0 28px;background:var(--accent);color:#fff;border-radius:14px;font-size:17px;font-weight:600;text-decoration:none;}
+.btn-chrome{display:inline-flex;align-items:center;justify-content:center;height:50px;padding:0 28px;background:var(--accent-fill);color:#fff;border-radius:14px;font-size:17px;font-weight:600;text-decoration:none;}
 /* Testo solo per VoiceOver / TalkBack */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 /* Blocco app (Face ID / Touch ID): copre tutto finché non si sblocca */
@@ -385,7 +405,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .guida-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:12px 4px;touch-action:pan-y;}
 .guida-ill{width:96px;height:96px;border-radius:28px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:6px;}
 .guida-ill svg.i{width:44px;height:44px;stroke-width:1.5;}
-.guida-ill.mark{background:var(--accent);color:#fff;}
+.guida-ill.mark{background:var(--accent-fill);color:#fff;}
 .guida-ill.mark svg{width:44px;height:44px;fill:#fff;}
 .guida-body h2{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2;}
 .guida-body p{font-size:17px;color:var(--muted);line-height:1.5;max-width:340px;}
@@ -394,8 +414,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .guida-steps{display:flex;flex-direction:column;gap:12px;text-align:left;width:100%;max-width:340px;background:var(--card);border-radius:var(--radius);padding:16px;}
 .guida-steps .step{margin:0;font-size:16px;line-height:1.4;align-items:flex-start;}
 .guida-dots{display:flex;gap:6px;justify-content:center;margin:8px 0 4px;}
-.guida-dots span{width:7px;height:7px;border-radius:50%;background:#D3D7D3;transition:width .2s,background .2s;}
-.guida-dots span.on{width:20px;border-radius:4px;background:var(--accent);}
+.guida-dots span{width:7px;height:7px;border-radius:50%;background:var(--spento);transition:width .2s,background .2s;}
+.guida-dots span.on{width:20px;border-radius:4px;background:var(--accent-fill);}
 .guida .modal-actions{margin-top:12px;gap:4px;}
 /* CONTATTI */
 .ct-card{background:var(--card);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:12px;}
@@ -495,7 +515,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <h1 class="page-title">Oggi</h1>
     <div class="page-sub" id="oggiSub"></div>
   </div>
-  <div id="avvisoNotifiche" class="group" role="note" style="display:none;padding:14px 16px;font-size:15px;background:#FFF4E5">Le notifiche di Cerottino sono disattivate: i promemoria delle dosi non arriveranno. Attivale in Impostazioni › Cerottino › Notifiche.</div>
+  <div id="avvisoNotifiche" class="group" role="note" style="display:none;padding:14px 16px;font-size:15px;background:var(--nota-bg)">Le notifiche di Cerottino sono disattivate: i promemoria delle dosi non arriveranno. Attivale in Impostazioni › Cerottino › Notifiche.</div>
   <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
   <div id="oggiRiepilogo" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
@@ -627,6 +647,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <label class="row" id="rigaEsito" for="swEsito" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Chiedimi com'è andata la visita</span><span class="row-sub" style="display:block;white-space:normal">La sera dell'appuntamento, se non l'hai ancora scritto</span></span><input type="checkbox" class="switch" id="swEsito" onchange="setDomandaEsito(this.checked)"/></label>
       <label class="row" for="swNotifDettagli"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Nome del farmaco nelle notifiche</span><span class="row-sub" style="display:block;white-space:normal" id="subNotifDettagli">Se attivo, lo vede chiunque guardi il telefono, anche bloccato</span></span><input type="checkbox" class="switch" id="swNotifDettagli" onchange="setNotificheDettagliate(this.checked)"/></label>
       <button class="row" id="rigaAvvisiFamiglia" onclick="closeModal('modalImpostazioni');openModal('modalAvvisi')"><span class="row-main"><span class="row-title" style="display:block">Avvisi in famiglia</span><span class="row-sub" style="display:block;white-space:normal">Notifica se una dose non è segnata, promemoria dei profili condivisi</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="group-label">Aspetto</div>
+    <div class="group" style="padding:12px 16px">
+      <div class="seg" role="radiogroup" aria-label="Tema" id="segTema">
+        <button role="radio" data-tema="auto" onclick="scegliTema('auto')">Automatico</button>
+        <button role="radio" data-tema="chiaro" onclick="scegliTema('chiaro')">Chiaro</button>
+        <button role="radio" data-tema="scuro" onclick="scegliTema('scuro')">Scuro</button>
+      </div>
+      <p class="note-text" style="margin:8px 0 0">Automatico segue l'impostazione del telefono o del computer. Vale solo su questo dispositivo.</p>
     </div>
     <div class="group-label">Sicurezza</div>
     <div class="group">
@@ -5207,7 +5236,7 @@ function avvisoCatalogo(m){
   const testo=st==='sospesa'
     ? `AIFA indica questa confezione come <b>sospesa</b> (catalogo aggiornato al ${esc(quando)}). Prima di usarla chiedi al farmacista o al medico.`
     : `Questa confezione non è più nell'elenco dei farmaci autorizzati ${vet?'del Ministero della Salute':'AIFA'} (aggiornato al ${esc(quando)}): potrebbe essere stata ritirata, sostituita o non essere più in commercio. Prima di usarla chiedi al farmacista o al medico.`;
-  return `<div class="group" role="note" style="padding:14px 16px;font-size:15px;color:var(--ink);background:#FFF4E5">${testo}</div>`;
+  return `<div class="group" role="note" style="padding:14px 16px;font-size:15px;color:var(--ink);background:var(--nota-bg)">${testo}</div>`;
 }
 function renderDettaglio(){
   const m=medicinali.find(x=>x.id===dettaglioMedId);
@@ -5438,9 +5467,27 @@ function caricaMiniature(contenitore, allegati){
   });
 }
 
-// Ora e batteria bianche sopra le schermate scure (visore, scheda SOS), scure altrove.
+// --- Tema chiaro / scuro (F-06): per dispositivo, localStorage farm_tema = auto | chiaro | scuro ---
+const MQ_SCURO = matchMedia('(prefers-color-scheme: dark)');
+function temaScelto(){ const t = localStorage.getItem('farm_tema'); return ['chiaro','scuro'].includes(t) ? t : 'auto'; }
+function temaScuro(){ const t = temaScelto(); return t === 'scuro' || (t === 'auto' && MQ_SCURO.matches); }
+let barraChiaraForzata = false;   // visore e scheda SOS hanno sempre lo sfondo scuro
+function applicaTema(){
+  const scuro = temaScuro();
+  document.documentElement.dataset.tema = scuro ? 'scuro' : 'chiaro';
+  document.getElementById('metaTema')?.setAttribute('content', scuro ? '#0F1311' : '#F5F6F4');
+  document.querySelectorAll('#segTema button').forEach(b => { const on = b.dataset.tema === temaScelto(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  barraDiStatoChiara(barraChiaraForzata);
+}
+window.scegliTema = t => { if (t === 'auto') localStorage.removeItem('farm_tema'); else localStorage.setItem('farm_tema', t); applicaTema(); };
+MQ_SCURO.addEventListener?.('change', applicaTema);
+setTimeout(applicaTema, 0);
+
+// Ora e batteria bianche sopra le schermate scure (visore, scheda SOS, tema scuro), scure altrove.
 let barreDiSistema=null;
 async function barraDiStatoChiara(chiara){
+  barraChiaraForzata = !!chiara;
+  chiara = chiara || temaScuro();
   if(!isNative) return;
   try{
     if(!barreDiSistema){ const { registerPlugin }=await import('./vendor/capacitor-core.js'); barreDiSistema=registerPlugin('SystemBars'); }
@@ -8004,10 +8051,10 @@ window.mostraSos = (soloGuida = false) => {
   const { p, righe } = datiScheda(); if (!p) return;
   const guida = `<div class="sos-r"><b>Anche a telefono bloccato</b>
     <span style="font-size:17px;display:block;margin-top:4px">Con il telefono bloccato Cerottino non si può aprire. Due modi per avere queste informazioni sempre a portata di mano:</span></div>
-    <div class="ct-card" style="background:#F5F6F4"><div class="ct-nome">1. Sfondo della schermata di blocco</div>
+    <div class="ct-card" style="background:var(--bg)"><div class="ct-nome">1. Sfondo della schermata di blocco</div>
       <div class="ct-info">Crea un'immagine con la scheda e impostala come sfondo: ${suComputer ? 'mandala al telefono; su iPhone apri Foto, scegli l\'immagine, tocca Condividi › Usa come sfondo; su Android apri Galleria, scegli l\'immagine, tocca ⋮ › Imposta come sfondo › Schermata di blocco.' : suIOS ? 'apri Foto, scegli l\'immagine, tocca Condividi › Usa come sfondo.' : 'apri Galleria, scegli l\'immagine, tocca ⋮ › Imposta come sfondo › Schermata di blocco.'} Attenzione: la vede chiunque prenda in mano il telefono.</div>
       <button class="btn btn-primary btn-sm" onclick="condividiScheda('sfondo')">${ic('image', 'sm')}Crea lo sfondo</button></div>
-    <div class="ct-card" style="background:#F5F6F4"><div class="ct-nome">2. ${suComputer ? 'Cartella clinica (iPhone) o Informazioni di emergenza (Android)' : suIOS ? 'Cartella clinica di iPhone' : 'Informazioni di emergenza di Android'}</div>
+    <div class="ct-card" style="background:var(--bg)"><div class="ct-nome">2. ${suComputer ? 'Cartella clinica (iPhone) o Informazioni di emergenza (Android)' : suIOS ? 'Cartella clinica di iPhone' : 'Informazioni di emergenza di Android'}</div>
       <div class="ct-info">${suComputer
         ? 'Sul telefono. iPhone: app Salute › la tua foto in alto › Cartella clinica, poi attiva «Mostra quando bloccato». Android: Impostazioni › Sicurezza ed emergenza › Informazioni mediche. Copia allergie, patologie e farmaci da qui: i soccorritori li vedono toccando Emergenza dalla schermata di blocco.'
         : suIOS

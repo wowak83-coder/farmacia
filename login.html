@@ -14,9 +14,20 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-itunes-app" content="app-id=6846639026">
 <meta name="theme-color" content="#F5F6F4">
+<meta name="color-scheme" content="light dark">
+<script>
+// Stesso tema dell'app (F-06): farm_tema = auto | chiaro | scuro.
+(function(){ try {
+  var t = localStorage.getItem('farm_tema') || 'auto';
+  var scuro = t === 'scuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.tema = scuro ? 'scuro' : 'chiaro';
+} catch (e) {} })();
+</script>
 <meta name="color-scheme" content="light">
 <style>
   :root{--bg:#F5F6F4;--card:#fff;--ink:#17201C;--muted:#5F6863;--accent:#1F6F55;--accent-soft:#E6F2EC;--border:#E6E8E5;}
+  html[data-tema="scuro"]{color-scheme:dark;--bg:#0F1311;--card:#1A201D;--ink:#E8EDEA;--muted:#A4ADA8;--accent:#2B8565;--accent-soft:#1D3A2F;--border:#2F3733;}
+  html[data-tema="scuro"] .btn-apple{background:#fff;color:#000;border-color:#fff;}
   *{margin:0;padding:0;box-sizing:border-box;}
   body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(32px + env(safe-area-inset-top)) 32px calc(32px + env(safe-area-inset-bottom));text-align:center;-webkit-font-smoothing:antialiased;}
   .app-mark{width:72px;height:72px;border-radius:18px;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:4px;overflow:hidden;}
