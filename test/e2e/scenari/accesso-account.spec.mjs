@@ -62,7 +62,13 @@ scenario('accesso-account [ACC-03] [ACC-04] [ACC-06] [ACC-07] [ACC-08] [ACC-11] 
   });
   async function entra(p, em, pw = PW) {
     await p.goto(BASE + '/login.html'); await p.waitForTimeout(1200);
-    await E(p, () => { mostraEmail(); modalita('accedi'); }); await p.fill('#email', em); await p.fill('#password', pw);
+    await E(p, () => { mostraEmail(); modalita('accedi'); });
+    // Su un browser nuovo la pagina può ridisegnare il modulo e svuotare i campi (visto sul Mac): si riempiono finché restano pieni.
+    await p.waitForSelector('#password', { state: 'visible', timeout: 10000 });
+    for (let i = 0; i < 5; i++) {
+      await p.fill('#email', em); await p.fill('#password', pw); await p.waitForTimeout(400);
+      if (await p.inputValue('#email') === em && await p.inputValue('#password') === pw) break;
+    }
     await E(p, () => inviaEmail()); await p.waitForURL(/index\.html/, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(3000);
   }
   await T('ACC-08', async () => {
