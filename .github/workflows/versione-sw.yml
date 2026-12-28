@@ -1,0 +1,48 @@
+# Alza da sola la versione della cache del sito (riga CACHE in sw.js) dopo ogni merge su main.
+# Così le PR non toccano più quella riga e non vanno in conflitto tra loro.
+# Questa azione SCRIVE DA SOLA SU MAIN: un commit "Versione cache sito vN" di github-actions[bot],
+# che cambia solo quella riga. Il sito (GitHub Pages) si pubblica con la versione nuova e i browser
+# scaricano i file aggiornati. Le app iPhone/Android non usano sw.js: per loro non cambia niente.
+# Si può far partire anche a mano: Actions → "Versione cache sito" → Run workflow.
+name: Versione cache sito
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'test/**'
+      - '**/*.md'
+      - '.github/**'
+      - 'android/**'
+      - 'ios/**'
+      - 'functions/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: versione-sw
+  cancel-in-progress: false
+
+jobs:
+  alza:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Alza la versione e salva su main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/versione-sw.mjs
+          if git diff --quiet -- sw.js; then echo "Niente da cambiare"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Versione cache sito $(grep -o "farmacia-v[0-9]*" sw.js | head -1)"
+          git push origin HEAD:main
+          # Le modifiche fatte da un'azione a volte non fanno ripartire la pubblicazione del sito: la chiediamo noi.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || echo "Pubblicazione del sito non richiesta (partirà comunque col prossimo cambiamento)"
