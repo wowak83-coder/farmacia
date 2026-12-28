@@ -754,8 +754,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
       <input type="search" id="frCerca" placeholder="Oppure comune, CAP o nome della farmacia" aria-label="Comune, CAP o nome della farmacia" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaFarmacie()"/>
     </div>
+    <div class="group" style="margin-top:10px"><label class="row" for="frPara"><span class="row-main"><span class="row-title" style="display:block">Anche le parafarmacie</span><span class="row-sub" style="display:block;white-space:normal">Farmaci senza ricetta, anche veterinari. Niente farmaci con ricetta.</span></span><input type="checkbox" class="switch" id="frPara" onchange="setParafarmacie(this.checked)"/></label></div>
     <div id="frBody" style="display:flex;flex-direction:column;gap:12px;margin-top:14px"></div>
-    <p class="note-text">Elenco delle farmacie del Ministero della Salute (open data, licenza IODL 2.0), aggiornato al <span id="frVersione">—</span>. Telefono e orari non sono pubblicati. La tua posizione resta sul telefono: serve solo a calcolare le distanze.</p>
+    <p class="note-text">Elenco delle farmacie e delle parafarmacie del Ministero della Salute (open data, licenza IODL 2.0), aggiornato al <span id="frVersione">—</span>. Telefono e orari non sono pubblicati. La tua posizione resta sul telefono: serve solo a calcolare le distanze.</p>
   </div>
 </div>
 
@@ -8161,6 +8162,9 @@ window.sceltaComuneTurni = async t => {
 let frSalvaIn = null;
 window.apriFarmacie = chi => {
   frSalvaIn = typeof chi === 'string' ? chi : null;
+  // Parafarmacie: accese di partenza per gli animali (farmaci veterinari senza ricetta).
+  if (frStato.para == null) frStato.para = isAnimale(profiloAttivo());
+  document.getElementById('frPara').checked = frStato.para;
   closeModal('modalContatto');
   document.getElementById('frPosizione').innerHTML = `${ic('nav', 'sm')}Usa la mia posizione`;
   document.getElementById('frPosizione').disabled = false;
@@ -8197,8 +8201,9 @@ window.farmacieDaPosizione = async () => {
     const idx = await caricaIndiceFarmacie();
     const sigle = F.provinceVicine(idx, c.latitude, c.longitude);
     if (!sigle.length) { body.innerHTML = `<p class="note-text">Non trovo farmacie vicino a te: l'elenco comprende solo l'Italia. Prova a scrivere il comune.</p>`; return; }
-    const tutte = (await Promise.all(sigle.map(caricaProvincia))).flat();
+    const tutte = F.filtraTipo((await Promise.all(sigle.map(caricaProvincia))).flat(), frStato.para);
     frStato.lista = F.piuVicine(tutte, c.latitude, c.longitude, 25, 40);
+    frStato.rifai = () => farmacieDaPosizione();
     frStato.titolo = 'Le più vicine a te'; frStato.aperta = null;
     document.getElementById('frCerca').value = '';
     renderFarmacie();
@@ -8228,8 +8233,9 @@ async function suggerisciComuni() {
     body.innerHTML = htmlComuni + `<p class="note-text">Cerco le farmacie…</p>`;
     try {
       const sigle = frStato.pos ? F.provinceVicine(idx, frStato.pos.lat, frStato.pos.lon, 40) : idx.p.map(p => p[0]);
-      const tutte = (await Promise.all(sigle.map(s => caricaProvincia(s).catch(() => [])))).flat();
+      const tutte = F.filtraTipo((await Promise.all(sigle.map(s => caricaProvincia(s).catch(() => [])))).flat(), frStato.para);
       if (mia !== ricercaFr) return;
+      frStato.rifai = () => suggerisciComuni();
       const nomi = F.cercaPerNome(tutte, q, { quante: 20, pos: frStato.pos });
       if (nomi.length) {
         frStato.lista = nomi; frStato.aperta = null;
@@ -8243,8 +8249,9 @@ async function suggerisciComuni() {
 }
 window.scegliComune = async t => {
   try {
-    const tutte = await caricaProvincia(t.sigla);
+    const tutte = F.filtraTipo(await caricaProvincia(t.sigla), frStato.para);
     let lista = F.nelComune(tutte, t);
+    frStato.rifai = () => scegliComune(t);
     if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat && !f.approssimata ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
     else lista = [...lista].sort((a, b) => F.nomeFarmacia(a).localeCompare(F.nomeFarmacia(b)));
     frStato.lista = lista; frStato.aperta = null;
@@ -8252,6 +8259,7 @@ window.scegliComune = async t => {
     renderFarmacie('');
   } catch (e) { console.error(e); showToast('Elenco non disponibile, riprova'); }
 };
+window.setParafarmacie = v => { frStato.para = !!v; if (frStato.rifai && frStato.lista.length) frStato.rifai(); };
 window.apriFarmacia = codice => { frStato.aperta = frStato.aperta === codice ? null : codice; renderFarmacie(); };
 // sopra: HTML da mettere prima dell'elenco (i comuni trovati durante una ricerca).
 let frSopra = '';
@@ -8266,7 +8274,7 @@ function renderFarmacie(sopra) {
     l.map(f => {
       const aperta = frStato.aperta === f.codice, salvata = mie.some(m => m.codice && m.codice === f.codice);
       return `<div class="fr-item"><button class="row" onclick="apriFarmacia(${Number(f.codice)})" aria-expanded="${aperta}">
-          <span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(F.nomeFarmacia(f))}${salvata ? ' <span class="pill pill-ok">La mia</span>' : ''}</span><span class="row-sub" style="display:block;white-space:normal">${esc(F.indirizzoCompleto(f))}</span></span>
+          <span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(F.nomeFarmacia(f))}${salvata ? ' <span class="pill pill-ok">La mia</span>' : ''}</span><span class="row-sub" style="display:block;white-space:normal">${F.isParafarmacia(f) && !/parafarm/i.test(F.nomeFarmacia(f)) ? '<b>Parafarmacia</b> · ' : ''}${esc(F.indirizzoCompleto(f))}</span></span>
           ${f.km != null ? `<span class="fr-km">${esc(F.testoDistanza(f.km))}</span>` : ''}</button>
         ${aperta ? `<div class="fr-azioni">
           <a class="btn btn-soft btn-sm" href="${esc(F.linkIndicazioni(f, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>
