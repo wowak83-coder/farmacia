@@ -46,6 +46,9 @@ const regole = () => blocco('Regole di sicurezza del database', () => {
     ['firestore', 'test/regole-agenda.emu.mjs'],
     ['firestore', 'test/avvisi.emu.mjs'],
   ];
+  // La prova degli avvisi carica la Cloud Function: le servono i file comuni e le sue dipendenze.
+  for (const f of ['avvisi.js', 'calcoli.js']) fs.copyFileSync(path.join(ROOT, f), path.join(ROOT, 'functions', f));
+  if (!fs.existsSync(path.join(ROOT, 'functions/node_modules'))) esegui('npm', ['ci', '--prefix', 'functions', '--no-audit', '--no-fund']);
   let ok = true;
   for (const [servizi, file] of prove) {
     ok = esegui('npx', ['firebase', 'emulators:exec', '--only', servizi, '--project', 'demo-cerottino', `node ${file}`]) && ok;
