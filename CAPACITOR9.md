@@ -20,6 +20,8 @@ Xcode controlla che non ci siano errori di App Check (App Attest) all'avvio, com
    Questa PR cambia `project.pbxproj`, `Info.plist` e `Package.swift`. Se dopo `git stash pop` ci sono conflitti,
    tieni la versione nuova e rimetti a mano solo il numero di build (Xcode › App › General).
 2. `npm run ios`. La prima compilazione è più lenta: Capacitor ora si compila da `node_modules`.
+   Per `npm run test:small` / `test:ios` cancella prima la cartella `build/ios-simulatore` (`rm -rf build/ios-simulatore`):
+   se contiene ancora i pacchetti Swift di Capacitor 8 la compilazione per il simulatore fallisce.
 3. Prova sul simulatore e poi sull'iPhone:
    - apertura;
    - accesso con Apple e con Google (il ritorno nell'app passa dal nuovo `App.swift`);
