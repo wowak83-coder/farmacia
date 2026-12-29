@@ -19,7 +19,9 @@ const app = { tipo: 'visita', titolo: 'Cardiologo', data: '2027-01-10', ora: '09
   portare: ['Impegnativa'], digiuno: false, domande: [{ id: 'q', testo: 'Posso correre?', fatta: false, risposta: '' }], createdAt: 1, updatedAt: 1 };
 let ok = 0; const prova = async (nome, p) => { await p; ok++; console.log('ok', nome); };
 await prova('il proprietario crea', assertSucceeds(setDoc(ref(db(A)), app)));
-await prova('senza data rifiutato', assertFails(setDoc(ref(db(A), 'x'), { ...app, data: '' })));
+await prova('senza data = da prenotare (F-28)', assertSucceeds(setDoc(ref(db(A), 'p1'), { ...app, data: '', ora: '', prenotaCon: 'struttura', ricordaPrenotare: '2027-01-05' })));
+await prova('data non valida rifiutata', assertFails(setDoc(ref(db(A), 'x'), { ...app, data: '2027-1-1' })));
+await prova('cifrato con prenotaCon in chiaro rifiutato', assertFails(setDoc(ref(db(A), 'c5'), { data: '', prenotaCon: 'medico', cif: 'c1.' + 'A'.repeat(60) })));
 await prova('titolo vuoto rifiutato', assertFails(setDoc(ref(db(A), 'x'), { ...app, titolo: '' })));
 await prova('cifrato: solo scheletro + cif', assertSucceeds(setDoc(ref(db(A), 'c'), { data: '2027-02-01', ora: '', ripeti: 6, cif: 'c1.' + 'A'.repeat(60), createdAt: 1 })));
 await prova('cifrato con titolo in chiaro rifiutato', assertFails(setDoc(ref(db(A), 'c2'), { data: '2027-02-01', titolo: 'x', cif: 'c1.' + 'A'.repeat(60) })));
