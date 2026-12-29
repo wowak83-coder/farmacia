@@ -4,7 +4,7 @@
 // e un solo PDF con più profili (creaRapportoFamigliaPdf).
 import { DocumentoPdf, larghezzaTesto, aCapo } from './pdf.js';
 import { perRapporto, nomeTipo } from './agenda.js';
-import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, maxGiornoDi, volteAlGiorno } from './calcoli.js';
+import { storico, aggiungiGiorni, isoLocale, scorteReali, consumoGiornaliero, preseAlBisogno, maxGiornoDi, volteAlGiorno, normalizzaFrequenza, descriviFrequenza } from './calcoli.js';
 
 const ACCENTO = '#1F6F55', GRIGIO = '#5F6863', CHIARO = '#9AA19D', LINEA = '#E6E8E5';
 const ROSSO = '#B02A20', AMBRA = '#8A5300';
@@ -122,7 +122,8 @@ function scriviProfilo(doc, { profilo, terapie, medicinali, appuntamenti = null,
     const stato = terminata ? 'terminata' : t.attiva ? 'in corso' : 'in pausa';
     doc.paragrafo(t.nome, { size: 11, bold: true });
     const durata = t.cronica ? `Continuativa, dal ${dataNum(t.inizio)}` : `Dal ${dataNum(t.inizio)} al ${dataNum(t.fine)}`;
-    doc.paragrafo(`${durata} · ${stato}`, { size: 9, colore: GRIGIO });
+    const freq = normalizzaFrequenza(t.frequenza) ? ` · ${descriviFrequenza(t.frequenza).toLowerCase()}` : '';
+    doc.paragrafo(`${durata}${freq} · ${stato}`, { size: 9, colore: GRIGIO });
     if (t.note) doc.paragrafo(`Indicazioni: ${t.note}`, { size: 9, colore: GRIGIO });
     (t.medicinali || []).forEach(m => {
       const info = medicinali.find(x => x.id === m.medId);

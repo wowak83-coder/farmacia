@@ -8,7 +8,7 @@ import { cifra, decifra } from './cripto.js';
 export const SCHELETRO = {
   profilo: ['colore', 'tipo', 'membri', 'membriNomi', 'invito', 'chiave', 'contato', 'createdAt', 'updatedAt'],
   medicinale: ['quantita', 'unita', 'scadenza', 'soglia', 'ricetta', 'ricettaChiesta', 'dataAggiornaScorte', 'scorteTs', 'createdAt', 'updatedAt'],
-  terapia: ['cronica', 'inizio', 'fine', 'attiva', 'archiviata', 'pausaDal', 'pause', 'prese', 'bisogno', 'medicinali', 'createdAt', 'updatedAt'],
+  terapia: ['cronica', 'inizio', 'fine', 'frequenza', 'attiva', 'archiviata', 'pausaDal', 'pause', 'prese', 'bisogno', 'medicinali', 'createdAt', 'updatedAt'],
   documento: ['data', 'validoFino', 'allegati', 'medicinaliIds', 'terapieIds', 'archiviato', 'archiviatoIl', 'createdAt', 'updatedAt'],
   // Agenda (F-12): giorno, ora e ripetizione restano in chiaro (promemoria); il resto (tipo, titolo, luogo,
   // medico, note, cosa portare, domande) va in `cif`.

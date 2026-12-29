@@ -2,7 +2,7 @@
 // tutti i profili, farmaci, terapie (con lo storico delle dosi), documenti e i loro allegati.
 // Gratis per tutti. Funzioni senza Firebase, così si provano con "npm test".
 
-import { volteAlGiorno, maxGiornoDi } from './calcoli.js';
+import { volteAlGiorno, maxGiornoDi, descriviFrequenza } from './calcoli.js';
 import { normalizza as normalizzaAppuntamento } from './agenda.js';
 import { cifraVoce, decifraVoce, EXTRA_AES } from './zipcifrato.js';
 
@@ -151,8 +151,8 @@ export function fileEsportazione(profili, { account = {}, adesso = new Date() } 
     file.push({ nome: `${dir}/farmaci.csv`, dati: csv(medicinali, [['nome', 'Nome'], ['principio', 'Principio attivo'], ['confezione', 'Confezione'],
       ['aic', 'AIC'], ['quantita', 'Quantità'], ['unita', 'Unità'], ['scadenza', 'Scadenza'], ['lotto', 'Lotto'], ['ricetta', 'Con ricetta'], ['note', 'Note']]) });
     file.push({ nome: `${dir}/terapie.csv`, dati: csv(terapie.map(t => ({ ...t,
-      farmaci: (t.medicinali || []).map(descriviDose).join(' | ') })),
-      [['nome', 'Nome'], ['inizio', 'Inizio'], ['fine', 'Fine'], ['cronica', 'Continuativa'], ['attiva', 'Attiva'], ['farmaci', 'Farmaci e dosi'], ['note', 'Note']]) });
+      farmaci: (t.medicinali || []).map(descriviDose).join(' | '), quando: descriviFrequenza(t.frequenza) })),
+      [['nome', 'Nome'], ['inizio', 'Inizio'], ['fine', 'Fine'], ['cronica', 'Continuativa'], ['quando', 'Quando'], ['attiva', 'Attiva'], ['farmaci', 'Farmaci e dosi'], ['note', 'Note']]) });
     file.push({ nome: `${dir}/documenti.csv`, dati: csv(documenti.map(d => ({ ...d, file: (d.allegati || []).length })),
       [['tipo', 'Tipo'], ['titolo', 'Titolo'], ['data', 'Data'], ['medico', 'Medico o struttura'], ['validoFino', 'Valido fino al'], ['note', 'Note'], ['file', 'File allegati']]) });
     // Agenda (F-12): solo se c'è qualcosa, così le copie di chi non la usa restano come prima.
