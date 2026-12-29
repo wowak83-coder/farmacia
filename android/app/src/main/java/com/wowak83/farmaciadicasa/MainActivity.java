@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WidgetPlugin.class);
         registerPlugin(CalendarioPlugin.class);
         registerPlugin(SvegliaPlugin.class);
+        registerPlugin(RubricaPlugin.class);
         super.onCreate(savedInstanceState);
         // App aperta da un tasto della sveglia delle dosi (F-13).
         SvegliaPlugin.gestisciIntent(this, getIntent());

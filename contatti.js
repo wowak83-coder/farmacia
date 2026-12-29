@@ -262,3 +262,21 @@ export function testoListaSpesa(voci = [], paziente = '') {
   for (const v of voci) righe.push(`• ${v.nome}${v.confezione ? ` (${v.confezione})` : ''}${v.ricetta ? ' – serve la ricetta' : ''}`);
   return righe.join('\n');
 }
+
+// ---- DALLA RUBRICA (F-27) ----
+// Il contatto scelto nel selettore di sistema (iPhone, Android, o Contact Picker del browser) diventa i campi
+// del modulo: il primo numero fisso va in Telefono, un cellulare diverso in WhatsApp (se non c'è un fisso,
+// il cellulare va in Telefono). La persona controlla e salva: niente viene salvato da solo.
+// voce: { nome, organizzazione, telefoni: [{ numero, mobile }], email: [..], indirizzo }
+export function contattoDaRubrica(voce, tipo = 'medico') {
+  const v = voce || {};
+  const tel = (Array.isArray(v.telefoni) ? v.telefoni : [])
+    .map(t => (typeof t === 'string' ? { numero: t, mobile: false } : t))
+    .filter(t => t && normalizzaTelefono(t.numero));
+  const fisso = tel.find(t => !t.mobile), mobile = tel.find(t => t.mobile);
+  const telefono = (fisso || mobile || {}).numero || '';
+  const whatsapp = fisso && mobile && normalizzaTelefono(mobile.numero) !== normalizzaTelefono(fisso.numero) ? mobile.numero : '';
+  const nome = String(tipo === 'farmacia' ? v.organizzazione || v.nome || '' : v.nome || v.organizzazione || '').trim();
+  const email = (Array.isArray(v.email) ? v.email : [v.email]).map(e => String(e || '').trim()).find(emailValida) || '';
+  return pulisciContatto({ nome, telefono, whatsapp, email, indirizzo: String(v.indirizzo || '').trim() });
+}
