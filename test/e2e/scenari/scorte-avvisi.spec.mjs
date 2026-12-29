@@ -125,6 +125,16 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
       return { titolo: box?.querySelector('.day-label')?.textContent || '', inBox: [...(box?.querySelectorAll('.fr-item') || [])].map(x => x.textContent.replace(/\s+/g, ' ').trim()),
         perche: box?.querySelector('details')?.textContent || '', pill: b.querySelectorAll('.pill-partner').length, voci: b.querySelectorAll('.fr-item').length };
     });
+    // La salvo come mia farmacia: in Contatti e nella lista per la farmacia compare "Partner di Cerottino".
+    await E(U, () => { document.querySelector('#frBody .fr-item .row').click(); }); await U.waitForTimeout(300);
+    await E(U, () => { [...document.querySelectorAll('#frBody .fr-azioni button')].find(b => /La mia farmacia|Salva/.test(b.textContent))?.click(); }); await U.waitForTimeout(600);
+    await E(U, () => salvaContatto()); await U.waitForTimeout(2500);
+    await E(U, () => { closeModal('modalFarmacie'); showPage('Contatti'); }); await U.waitForTimeout(800);
+    const card = await E(U, () => [...document.querySelectorAll('.ct-card')].map(c => c.textContent.replace(/\s+/g, ' ')).find(t => /CASTOLDI/i.test(t)) || '');
+    await E(U, () => apriListaSpesa('farmacia')); await U.waitForTimeout(600);
+    const listaP = await testo(U, '#listaPartner');
+    await E(U, () => closeModal('modalLista'));
+    await E(U, () => apriFarmacie()); await U.waitForTimeout(500);
     // Ricerca per nome: niente riquadro.
     await U.fill('#frCerca', 'castoldi'); await E(U, () => cercaFarmacie()); await U.waitForTimeout(3000);
     const nome = await E(U, () => ({ box: /Farmacie partner/.test(document.getElementById('frBody').textContent), pill: document.querySelectorAll('#frBody .pill-partner').length }));
@@ -133,8 +143,8 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
     const turni = await testo(U, '#modalTurni');
     await E(U, () => closeModal('modalTurni'));
     ok('CNT-20', r.titolo === 'Farmacie partner' && r.inBox.length === 1 && /CASTOLDI/i.test(r.inBox[0]) && /volantini/.test(r.perche) && r.pill === 2 && r.voci > 2 &&
-      !nome.box && nome.pill === 1 && !/partner/i.test(turni),
-      `CAP 20081: riquadro "${r.titolo}" con ${r.inBox.join(' | ').slice(0, 90)}; spiegazione ${/volantini/.test(r.perche)}; etichette ${r.pill} (riquadro + elenco), voci ${r.voci}; per nome: riquadro ${nome.box}, etichette ${nome.pill}; turni senza partner ${!/partner/i.test(turni)}`);
+      !nome.box && nome.pill === 1 && !/partner/i.test(turni) && /Partner di Cerottino/.test(card) && /Partner di Cerottino/.test(listaP) && /Castoldi/i.test(listaP),
+      `CAP 20081: riquadro "${r.titolo}" con ${r.inBox.join(' | ').slice(0, 90)}; spiegazione ${/volantini/.test(r.perche)}; etichette ${r.pill} (riquadro + elenco), voci ${r.voci}; per nome: riquadro ${nome.box}, etichette ${nome.pill}; turni senza partner ${!/partner/i.test(turni)}; Contatti: "${card.slice(0, 80)}"; lista: "${listaP}"`);
   });
   await T('PRO-08', async () => {
     // Foto del profilo (F-06): si sceglie, compare nell'intestazione, si salva nel profilo e si toglie.

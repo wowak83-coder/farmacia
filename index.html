@@ -1268,6 +1268,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   <div class="modal" role="dialog" aria-modal="true" aria-label="Lista per la farmacia">
     <div class="modal-head"><div class="modal-title">Lista per la farmacia</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
     <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro, poi mandala alla tua farmacia o condividila.</div>
+    <div id="listaPartner" class="note-text" style="display:none;margin:0 4px 10px"></div>
     <div class="group" id="listaVoci"></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Farmaco o altro (es. cerotti)" aria-label="Aggiungi alla lista: farmaco o altro" autocomplete="off" autocorrect="off" spellcheck="false" oninput="suggerisciLista()" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
     <div class="group" id="listaSugg" style="display:none;margin-top:6px"></div>
@@ -7355,6 +7356,10 @@ window.apriListaSpesa = chi => {
   Object.assign(lista, listaUnita());
   document.getElementById('listaAltro').value = ''; chiudiSuggLista();
   renderListaSpesa(); openModal('modalLista');
+  // La farmacia a cui si manda la lista è un partner: lo diciamo (F-25).
+  const fp = contattoDi(lista.chi || 'farmacia'), elP = document.getElementById('listaPartner');
+  const mostra = () => { const si = isPartnerContatto(fp); elP.style.display = si ? '' : 'none'; if (si) elP.innerHTML = `${PILL_PARTNER} ${esc(fp.nome || '')}`; };
+  if (partnerFarmacie) mostra(); else caricaPartner().then(mostra);
   caricaCatalogo().catch(() => {});   // per i suggerimenti mentre si scrive
 };
 function renderListaSpesa() {
@@ -7767,7 +7772,7 @@ function cardContatto(chi, p) {
   const canali = C.canali(c);
   const dirette = canali.filter(k => k === 'chiama').map(k => bottoneCanale(k, c, '', '')).join('');
   const strada = c.indirizzo || (c.lat && c.lon) ? `<a class="btn btn-plain btn-sm" href="${esc(F.linkIndicazioni({ ...c, nomeRaw: c.nome, comune: '' , indirizzo: c.indirizzo || '' }, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>` : '';
-  return `<div class="ct-card"><div class="ct-head"><span class="ct-ico">${ic(icona)}</span><span class="row-main"><div class="row-sub" style="margin:0 0 2px">${esc(etichettaChi(chi, p))}</div><div class="ct-nome">${esc(c.nome || '')}</div>${info ? `<div class="ct-info">${esc(info)}</div>` : ''}</span>
+  return `<div class="ct-card"><div class="ct-head"><span class="ct-ico">${ic(icona)}</span><span class="row-main"><div class="row-sub" style="margin:0 0 2px">${esc(etichettaChi(chi, p))}</div><div class="ct-nome">${esc(c.nome || '')}</div>${C.tipoContatto(chi) === 'farmacia' && isPartnerContatto(c) ? `<div style="margin:4px 0 2px">${PILL_PARTNER}</div>` : ''}${info ? `<div class="ct-info">${esc(info)}</div>` : ''}</span>
       <button class="ct-mod" aria-label="Modifica" onclick="apriContatto(${jsArg(chi)})">${ic('edit', 'sm')}</button></div>
     ${dirette || strada ? `<div class="ct-azioni">${dirette}${strada}</div>` : ''}
     <div class="ct-azioni"><button class="btn btn-primary btn-sm" onclick="apriMessaggio({a:${jsArg(chi)}})">${ic('chat', 'sm')}Scrivi</button>${C.tipoContatto(chi) === 'farmacia' ? `<button class="btn btn-soft btn-sm" onclick="apriListaSpesa(${jsArg(chi)})">${ic('box', 'sm')}Lista per la farmacia</button>` : ''}</div>
@@ -8188,14 +8193,22 @@ async function caricaProvincia(sigla) {
 // Farmacie partner (F-25): l'elenco si legge dal sito anche nelle app, così una farmacia nuova compare
 // senza aspettare una nuova versione; se il sito non risponde si usa la copia dentro l'app.
 let partnerFarmacie = null;
-async function caricaPartner() {
-  if (partnerFarmacie) return partnerFarmacie;
+let partnerInCarico = null;
+function caricaPartner() { return partnerInCarico ||= leggiPartner(); }
+async function leggiPartner() {
   const fonti = isNative ? ['https://www.cerottino.it/partner-farmacie.json', 'partner-farmacie.json'] : ['partner-farmacie.json'];
   for (const url of fonti) {
     try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { partnerFarmacie = F.codiciPartner(await r.json()); return partnerFarmacie; } } catch {}
   }
-  return new Set();
+  return partnerFarmacie = new Set();
 }
+// La farmacia salvata è un partner? Si guarda il codice del Ministero, che c'è se è stata scelta dall'elenco.
+// Al primo uso l'elenco non è ancora caricato: lo carichiamo e poi ridisegniamo Contatti.
+function isPartnerContatto(c) {
+  if (!partnerFarmacie) { caricaPartner().then(s => { if (s.size) renderContatti(); }); return false; }
+  return !!c?.codice && partnerFarmacie.has(Number(c.codice));
+}
+const PILL_PARTNER = '<span class="pill pill-partner">Partner di Cerottino</span>';
 // ---- Farmacie di turno (F-23) ----
 // Solo link a siti esterni (ricerca Google sul comune; in Lombardia il sito regionale). La zona viene dalla
 // propria farmacia salvata, dalla posizione (chiesta solo col pulsante) o dal comune scritto. Niente si salva.
