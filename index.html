@@ -4350,6 +4350,9 @@ function riprogrammaNotificheNative() {
         terP.forEach(t => {
           if (!t.attiva || t.archiviata) return;
           if (!t.cronica && t.fine && t.fine < oggi) return;
+          // Frequenza (F-29): sul sito una terapia non quotidiana suona solo oggi, se oggi è un suo giorno.
+          const soloOggi = !!calc.normalizzaFrequenza(t.frequenza);
+          if (soloOggi && !calc.terapiaPrevistaIl(t, oggi)) return;
           (t.medicinali || []).map(m0 => calc.medIl(t, m0, oggi)).forEach(m => (m.alarms || []).forEach(orario => {
             const [hour, minute] = String(orario).split(':').map(Number);
             if (!Number.isInteger(hour) || !Number.isInteger(minute)) return;
@@ -4365,14 +4368,15 @@ function riprogrammaNotificheNative() {
                 title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${p.nome}` : ''),
                 body: `${calc.volteAlGiorno(m)}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`
               } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
-              schedule: { on: { hour, minute }, allowWhileIdle: true }
+              schedule: { on: { hour, minute }, allowWhileIdle: true },
+              ...(soloOggi ? { giorno: oggi } : {})
             });
           }));
         });
       }
       if (!isNative) {
         await inviaSveglieWeb(notifiche.map(n => ({ titolo: n.title, testo: n.body,
-          ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}` })));
+          ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}`, ...(n.giorno ? { giorno: n.giorno } : {}) })));
         return;
       }
       // Le dosi rimandate (id da ID_RIMANDO) restano: le ha chieste la persona dal tasto "Rimanda".

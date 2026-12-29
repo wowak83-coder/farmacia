@@ -62,12 +62,14 @@ self.addEventListener('message', e => {
   if (e.data?.type === 'SET_ALARMS') {
     fermaTutto();
     const visti = new Set();
-    for (const { titolo, testo, ora } of e.data.sveglie || []) {
+    for (const { titolo, testo, ora, giorno } of e.data.sveglie || []) {
       if (!/^\d{2}:\d{2}$/.test(ora || '')) continue; // un orario vuoto non deve suonare subito
-      const chiave = `${titolo}|${testo}|${ora}`;
+      const chiave = `${titolo}|${testo}|${ora}|${giorno || ''}`;
       if (visti.has(chiave)) continue;
       visti.add(chiave);
-      scheduleDaily(titolo, ora, testo);
+      // Terapie non quotidiane (F-29): una volta sola, quel giorno; le altre ogni giorno.
+      if (giorno) scheduleOnce(titolo, giorno, ora, testo);
+      else scheduleDaily(titolo, ora, testo);
     }
   }
   if (e.data?.type === 'CLEAR_ALARMS') fermaTutto();
@@ -86,6 +88,13 @@ function scheduleDaily(nome, time, dettaglio) {
     // Ripeti ogni 24h
     timers.push(setInterval(() => fireNotification(nome, dettaglio), 24 * 60 * 60 * 1000));
   }, delay));
+}
+
+function scheduleOnce(nome, giorno, time, dettaglio) {
+  const [y, mo, d] = giorno.split('-').map(Number);
+  const [h, m] = time.split(':').map(Number);
+  const delay = new Date(y, mo - 1, d, h, m) - new Date();
+  if (delay > 0) timers.push(setTimeout(() => fireNotification(nome, dettaglio), delay));
 }
 
 function fireNotification(nome, dettaglio) {
