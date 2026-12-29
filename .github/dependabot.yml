@@ -1,0 +1,35 @@
+# Dependabot: avvisi e PR per le librerie con vulnerabilità note, più gli aggiornamenti minori una volta a settimana.
+# Ogni PR passa dai test e2e come le altre; le unisce Fabrizio.
+version: 2
+updates:
+  # App, sito e strumenti di test.
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Rome }
+    open-pull-requests-limit: 5
+    groups:
+      minori:
+        update-types: [minor, patch]
+    ignore:
+      # Firebase nel sito e nelle app è la copia in lib/firebase: si aggiorna a mano, insieme al pacchetto.
+      - dependency-name: firebase
+      # Le versioni maggiori di Capacitor e dei plugin richiedono una build di prova su Xcode (vedi CAPACITOR9.md).
+      - dependency-name: "@capacitor*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@capgo/*"
+        update-types: [version-update:semver-major]
+  # Cloud Functions (email, avvisi in famiglia).
+  - package-ecosystem: npm
+    directory: /functions
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Rome }
+    open-pull-requests-limit: 3
+    groups:
+      minori:
+        update-types: [minor, patch]
+  # Azioni di GitHub usate nei workflow.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      azioni:
+        patterns: ["*"]
