@@ -1,5 +1,5 @@
 # Prova 5 (in parte): il widget di Cerottino sulla schermata Home riceve i dati dall'app.
-# Prima, una volta sola: aggiungi il widget piccolo di Cerottino alla PRIMA pagina della Home del simulatore
+# Prima, una volta sola: aggiungi il widget piccolo di Cerottino alla Home del simulatore (qualsiasi pagina)
 # (guida in README.md, "Widget sulla Home del simulatore"). Senza widget il flusso viene saltato.
 # Controlla che il widget non sia rimasto su "Apri Cerottino per vedere le prossime dosi" (dati mai arrivati):
 # con l'account di prova senza terapie deve dire "Nessuna dose in programma", con una terapia "Prossima dose".
@@ -11,6 +11,15 @@ name: Widget sulla Home
 # Dopo l'accesso l'app riprogramma i promemoria e aggiorna il widget: lascia il tempo a iOS di ridisegnarlo.
 - waitForAnimationToEnd
 - pressKey: Home
+# Il widget può stare anche in un'altra pagina della Home: se non si vede, scorri fino a 3 pagine.
+- repeat:
+    times: 3
+    while:
+      notVisible: ".*(Apri Cerottino per vedere le prossime dosi|Nessuna dose in programma|Prossima dose).*"
+    commands:
+      - swipe:
+          direction: LEFT
+      - waitForAnimationToEnd
 # Se sulla Home non c'è il widget (nessuno dei suoi testi), il resto viene saltato.
 - runFlow:
     when:
