@@ -55,7 +55,7 @@ await prova('il puntatore della casa è solo mio', assertFails(setDoc(doc(db(C),
 await prova('puntatore con owner diverso dall\'id rifiutato', assertFails(setDoc(doc(db(M), 'users', M, 'case', A), { owner: C, daNome: 'x', aggiunto: 1 })));
 await prova('la proprietaria vede chi vive in casa', assertSucceeds(getDocs(collection(db(A), 'users', A, 'casa'))));
 // Chiave di casa (Protezione avanzata).
-const pacco = { epk: { kty: 'EC', crv: 'P-256', x: 'a', y: 'b' }, chiave: 'c1.' + 'B'.repeat(80) };
+const pacco = { epk: { kty: 'EC', crv: 'P-256', x: 'a', y: 'b' }, chiave: 'c1.' + 'B'.repeat(80), per: 'abc123' };
 await prova('la proprietaria lascia la chiave di casa', assertSucceeds(updateDoc(doc(db(A), 'users', A, 'casa', M), { chiave: pacco })));
 await prova('il familiare legge la sua chiave', assertSucceeds(getDoc(doc(db(M), 'users', A, 'casa', M))));
 await prova('il familiare non se la scrive da solo', assertFails(updateDoc(doc(db(M), 'users', A, 'casa', M), { chiave: { ...pacco, chiave: 'c1.altro' } })));
