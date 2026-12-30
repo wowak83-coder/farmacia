@@ -192,3 +192,24 @@ export function doveCercareTurni({ comune = '', sigla = '', regione = '' } = {})
 export function comeContatto(f) {
   return { nome: nomeFarmacia(f), indirizzo: indirizzoCompleto(f), codice: f.codice || undefined, lat: f.lat || undefined, lon: f.lon || undefined };
 }
+
+// ---- Farmacie partner (F-25) ----
+// Farmacie che aiutano Cerottino (oggi: distribuiscono i volantini). L'elenco è in partner-farmacie.json
+// ({ partner: [{ codice }] }, codice = id del Ministero). Sono mostrate in un riquadro "Farmacie partner"
+// sopra l'elenco, solo se vicine, sempre con l'etichetta: l'elenco sotto resta in ordine di distanza e le
+// contiene ancora al loro posto. Mai nelle farmacie di turno.
+export const PARTNER_MAX_KM = 5;
+export const PARTNER_QUANTE = 2;
+export function codiciPartner(dati) {
+  const l = Array.isArray(dati?.partner) ? dati.partner : [];
+  return new Set(l.map(p => Number(p?.codice)).filter(n => Number.isInteger(n) && n > 0));
+}
+// lista: le farmacie già mostrate (con km se sappiamo dove sei). senzaDistanza: elenco di un comune o CAP
+// scelto, dove una partner senza distanza è comunque in zona.
+export function partnerVicine(lista, codici, { senzaDistanza = false, maxKm = PARTNER_MAX_KM, quante = PARTNER_QUANTE } = {}) {
+  if (!codici?.size || !lista?.length) return [];
+  return lista
+    .filter(f => codici.has(f.codice) && (f.km != null ? f.km <= maxKm : senzaDistanza))
+    .sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9))
+    .slice(0, quante);
+}

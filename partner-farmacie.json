@@ -1,0 +1,4 @@
+{
+  "nota": "Farmacie partner di Cerottino (F-25). codice = id della farmacia nel file della sua provincia (primo numero della riga). Vedi PARTNER.md. Il file sta fuori da farmacie/ perché build-farmacie la ricrea da zero.",
+  "partner": []
+}
