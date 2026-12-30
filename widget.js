@@ -12,7 +12,17 @@ export const VERSIONE_DATI = 1;
 export const MAX_ORARI = 60;
 
 // voci: [{ terapia, profilo }] come per prossimeDosi; prossime: risultato di calc.prossimeDosi.
-export function creaDatiWidget(voci, prossime, adesso = new Date(), { dettagli = false, giorni = 3 } = {}) {
+// Dosi rimandate a mano (Rimanda nella notifica, "Non ancora" dopo la sveglia), ancora da segnare:
+// rimandi = [{ quando: ms, voci: [{ o, p, t, g, c }] }]. Diventano un orario in più (widget) o spostano
+// l'orario della dose (Watch), così la prossima dose mostrata è quella rimandata.
+const chiaveVoce = v => [v?.o, v?.p, v?.t, v?.g, v?.c].join('/');
+function rimandiAttivi(rimandi, adesso) {
+  const ms = adesso.getTime();
+  return (rimandi || []).filter(r => r && Number.isFinite(+r.quando) && +r.quando > ms - 3600000 && (r.voci || []).length);
+}
+const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+export function creaDatiWidget(voci, prossime, adesso = new Date(), { dettagli = false, giorni = 3, rimandi = [] } = {}) {
   // Dosi previste e prese per i prossimi giorni (oggi compreso), di tutti i profili con i promemoria.
   const contaGiorni = {};
   for (let i = 0; i < giorni; i++) {
@@ -33,6 +43,12 @@ export function creaDatiWidget(voci, prossime, adesso = new Date(), { dettagli =
     const nome = d.m?.nome;
     if (dettagli && nome && !r.nomi.includes(nome)) r.nomi.push(nome);
     perOrario.set(k, r);
+  }
+  for (const r of rimandiAttivi(rimandi, adesso)) {
+    const k = +r.quando, d = new Date(k);
+    const o = perOrario.get(k) || { quando: k, giorno: isoLocale(d), ora: hhmm(d), n: 0, nomi: [] };
+    o.n += r.voci.length;
+    perOrario.set(k, o);
   }
   const orari = [...perOrario.values()].sort((a, b) => a.quando - b.quando).slice(0, MAX_ORARI)
     .map(r => dettagli ? r : { quando: r.quando, giorno: r.giorno, ora: r.ora, n: r.n });
@@ -58,7 +74,7 @@ export function vistaWidget(dati, adesso = new Date()) {
 export const VERSIONE_OROLOGIO = 1;
 export const ORE_INDIETRO = 3;
 export const MAX_DOSI_OROLOGIO = 30;
-export function creaDatiOrologio(voci, adesso = new Date(), { dettagli = false, u = '', proprietario = p => p?._owner } = {}) {
+export function creaDatiOrologio(voci, adesso = new Date(), { dettagli = false, u = '', proprietario = p => p?._owner, rimandi = [] } = {}) {
   const dal = new Date(adesso.getTime() - ORE_INDIETRO * 3600000);
   const dosi = prossimeDosi(voci || [], dal, { giorni: 3, max: 200 });
   const gruppi = gruppiNotifiche(dosi, { anonime: true, proprietario }).slice(0, MAX_DOSI_OROLOGIO);
@@ -72,12 +88,18 @@ export function creaDatiOrologio(voci, adesso = new Date(), { dettagli = false, 
   const oggi = isoLocale(adesso);
   let previste = 0, prese = 0;
   for (const { terapia } of voci || []) for (const x of dosiDelGiorno([terapia], [], oggi)) { previste++; if (x.presa) prese++; }
+  const attivi = rimandiAttivi(rimandi, adesso).map(r => ({ quando: +r.quando, chiavi: new Set(r.voci.map(chiaveVoce)) }));
   return {
     v: VERSIONE_OROLOGIO, aggiornato: adesso.getTime(), u, dettagli: !!dettagli, oggi, conto: { previste, prese },
-    dosi: gruppi.map(g => ({
-      quando: +g.quando, giorno: g.d.giorno, ora: g.d.ora, n: g.voci.length, segnabile: g.segnabile, voci: g.voci,
-      ...(dettagli ? { nomi: nomiPer.get(+g.quando) || [] } : {})
-    }))
+    dosi: gruppi.map(g => {
+      const base = { quando: +g.quando, giorno: g.d.giorno, ora: g.d.ora, n: g.voci.length, segnabile: g.segnabile, voci: g.voci,
+        ...(dettagli ? { nomi: nomiPer.get(+g.quando) || [] } : {}) };
+      // Rimandata: sul Watch compare all'orario nuovo (con il tasto Presa quando si avvicina).
+      const r = attivi.find(x => g.voci.every(v => x.chiavi.has(chiaveVoce(v))));
+      if (!r) return base;
+      const d = new Date(r.quando);
+      return { ...base, quando: r.quando, giorno: isoLocale(d), ora: hhmm(d) };
+    }).sort((a, b) => a.quando - b.quando)
   };
 }
 
