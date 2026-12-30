@@ -98,7 +98,7 @@ Mentre gira vedrai il simulatore muoversi da solo: non toccarlo.
 
 ### Widget sulla Home del simulatore (una volta sola)
 
-Per il flusso `06-widget.yaml`: nel simulatore, sulla prima pagina della Home, tieni premuto su uno spazio vuoto
+Per il flusso `06-widget.yaml`: nel simulatore, su una pagina della Home (il flusso la cerca da solo), tieni premuto su uno spazio vuoto
 → **Modifica** (o il **+** in alto a sinistra) → cerca **Cerottino** → scegli il widget **piccolo** → **Aggiungi widget** → **Fine**.
 Resta lì anche nei giri successivi.
 
