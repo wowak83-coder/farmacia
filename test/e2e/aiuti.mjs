@@ -76,12 +76,25 @@ export async function profiloAttivo(page) {
 // Le attese sul database sono larghe (20 s): su un Mac lento il salvataggio può arrivare dopo più di 8 s.
 export async function aggiungiFarmaco(page, nome, { quantita = 20, scadenza } = {}) {
   await page.evaluate(() => { apriAggiungi(); inserisciAMano(); });
-  await page.fill('#mNome', nome);
-  await page.fill('#mQuantita', String(quantita));
+  await compilaFarmaco(page, nome, quantita);
   if (scadenza) await page.evaluate(s => { document.getElementById('mScadenza').value = s; }, scadenza);
   await page.evaluate(() => salvaMedicinale());
   await expect(page.locator('#modalMed')).toBeHidden();
   return idFarmaco(page, nome);
+}
+// Il modulo del farmaco, appena aperto, porta il cursore su "Nome" dopo 300 ms (apriModulo). Su un Mac carico
+// quel focus arrivava mentre si scriveva la quantità e il "20" finiva nel nome ("Pastiglia prova20", OGG-02
+// il 30/12; probabilmente anche OGG-05/08 il 28/12). Si aspetta il focus e si controllano i valori.
+export async function compilaFarmaco(page, nome, quantita) {
+  await expect(page.locator('#mNome')).toBeFocused({ timeout: 3000 }).catch(() => {});
+  for (let i = 0; i < 5; i++) {
+    await page.fill('#mNome', nome);
+    await page.fill('#mQuantita', String(quantita));
+    const v = await page.evaluate(() => [document.getElementById('mNome').value, document.getElementById('mQuantita').value]);
+    if (v[0] === nome && v[1] === String(quantita)) return;
+    await page.waitForTimeout(300);
+  }
+  throw new Error('Il modulo del farmaco non tiene i valori scritti');
 }
 export async function idFarmaco(page, nome) {
   for (let i = 0; i < 50; i++) {

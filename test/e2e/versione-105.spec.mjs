@@ -2,7 +2,7 @@
 // salvata (PR 111), profilo Animale (PR 118) e foto del profilo (PR 126).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect, leggi, elenco, aggiungiFarmaco } from './aiuti.mjs';
+import { test, expect, leggi, elenco, aggiungiFarmaco, compilaFarmaco } from './aiuti.mjs';
 
 const FOTO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'scenari/file/foto.png');
 const profilo = page => leggi(`users/${page.uid}/profili/${page.profilo}`);
@@ -23,8 +23,7 @@ test('[TER-32] "Inserisci un nuovo farmaco" dalla terapia torna alla terapia con
   await page.click('#tNuovoFarmaco');
   await expect(page.locator('#modalTerapia')).toBeHidden();
   await page.evaluate(() => inserisciAMano());
-  await page.fill('#mNome', 'Farmaco dalla terapia');
-  await page.fill('#mQuantita', '10');
+  await compilaFarmaco(page, 'Farmaco dalla terapia', 10);
   await page.evaluate(() => salvaMedicinale());
   await expect(page.locator('#modalMed')).toBeHidden();
   await expect(page.locator('#modalTerapia')).toBeVisible();
