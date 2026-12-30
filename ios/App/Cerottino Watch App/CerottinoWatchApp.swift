@@ -29,7 +29,7 @@ final class Modello: NSObject, ObservableObject, WCSessionDelegate {
     @Published var segnate: Set<Double> = []
     private let chiave = "datiOrologio"
 
-    /// Solo per i test automatici (test/watch, XCUITest): dati finti passati all'avvio, niente iPhone.
+    /// Solo per i test automatici (ios/App/CerottinoWatchUITests, XCUITest): dati finti passati all'avvio, niente iPhone.
     private var prova = false
 
     override init() {

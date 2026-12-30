@@ -10,8 +10,6 @@
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
-		C0E707710000000000000101 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E707710000000000000102 /* App.swift */; };
-		C0E707710000000000000103 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E707710000000000000104 /* CapacitorView.swift */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
@@ -23,9 +21,14 @@
 		C05DB18030D74428005129B7 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05DB17F30D74428005129B7 /* WidgetKit.framework */; };
 		C05DB18230D74428005129B7 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05DB18130D74428005129B7 /* SwiftUI.framework */; };
 		C05DB18D30D7442E005129B7 /* CerottinoWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C05DB17D30D74427005129B7 /* CerottinoWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0D3A18130E53E8600333390 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05DB17F30D74428005129B7 /* WidgetKit.framework */; };
+		C0D3A18230E53E8700333390 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05DB18130D74428005129B7 /* SwiftUI.framework */; };
+		C0D3A18D30E53E8A00333390 /* Cerottino ComplicazioneExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0D3A18030E53E8600333390 /* Cerottino ComplicazioneExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0E707710000000000000001 /* ScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E707710000000000000002 /* ScannerPlugin.swift */; };
 		C0E707710000000000000003 /* CerottinoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E707710000000000000004 /* CerottinoViewController.swift */; };
 		C0E707710000000000000005 /* WidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E707710000000000000006 /* WidgetPlugin.swift */; };
+		C0E707710000000000000101 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E707710000000000000102 /* App.swift */; };
+		C0E707710000000000000103 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E707710000000000000104 /* CapacitorView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +45,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = C05DB17C30D74427005129B7;
 			remoteInfo = CerottinoWidgetExtension;
+		};
+		C0D3A17730E5235600333390 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C017A7AD30D81DA0006E1AE2;
+			remoteInfo = "Cerottino Watch App";
+		};
+		C0D3A18B30E53E8A00333390 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0D3A17F30E53E8600333390;
+			remoteInfo = "Cerottino ComplicazioneExtension";
 		};
 /* End PBXContainerItemProxy section */
 
@@ -68,14 +85,23 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0D3A19230E53E8A00333390 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0D3A18D30E53E8A00333390 /* Cerottino ComplicazioneExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		C0E707710000000000000102 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
-		C0E707710000000000000104 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
@@ -90,9 +116,14 @@
 		C05DB17F30D74428005129B7 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		C05DB18130D74428005129B7 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		C05DB19330D74660005129B7 /* CerottinoWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CerottinoWidgetExtension.entitlements; sourceTree = "<group>"; };
+		C0D3A17330E5235500333390 /* CerottinoWatchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CerottinoWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0D3A18030E53E8600333390 /* Cerottino ComplicazioneExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Cerottino ComplicazioneExtension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0D3A19530E53F3500333390 /* Cerottino ComplicazioneExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Cerottino ComplicazioneExtension.entitlements"; sourceTree = "<group>"; };
 		C0E707710000000000000002 /* ScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerPlugin.swift; sourceTree = "<group>"; };
 		C0E707710000000000000004 /* CerottinoViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CerottinoViewController.swift; sourceTree = "<group>"; };
 		C0E707710000000000000006 /* WidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPlugin.swift; sourceTree = "<group>"; };
+		C0E707710000000000000102 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		C0E707710000000000000104 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -103,11 +134,20 @@
 			);
 			target = C05DB17C30D74427005129B7 /* CerottinoWidgetExtension */;
 		};
+		C0D3A18E30E53E8A00333390 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C0D3A17F30E53E8600333390 /* Cerottino ComplicazioneExtension */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		C017A7AF30D81DA1006E1AE2 /* Cerottino Watch App */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = "Cerottino Watch App"; sourceTree = "<group>"; };
 		C05DB18330D74428005129B7 /* CerottinoWidget */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (C05DB19130D7442E005129B7 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = CerottinoWidget; sourceTree = "<group>"; };
+		C0D3A17430E5235600333390 /* CerottinoWatchUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = CerottinoWatchUITests; sourceTree = "<group>"; };
+		C0D3A18330E53E8700333390 /* Cerottino Complicazione */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (C0D3A18E30E53E8A00333390 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = "Cerottino Complicazione"; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -135,16 +175,35 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0D3A17030E5235500333390 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0D3A17D30E53E8600333390 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0D3A18230E53E8700333390 /* SwiftUI.framework in Frameworks */,
+				C0D3A18130E53E8600333390 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
+				C0D3A19530E53F3500333390 /* Cerottino ComplicazioneExtension.entitlements */,
 				C05DB19330D74660005129B7 /* CerottinoWidgetExtension.entitlements */,
 				504EC3061FED79650016851F /* App */,
 				C05DB18330D74428005129B7 /* CerottinoWidget */,
 				C017A7AF30D81DA1006E1AE2 /* Cerottino Watch App */,
+				C0D3A17430E5235600333390 /* CerottinoWatchUITests */,
+				C0D3A18330E53E8700333390 /* Cerottino Complicazione */,
 				C05DB17E30D74428005129B7 /* Frameworks */,
 				504EC3051FED79650016851F /* Products */,
 			);
@@ -156,6 +215,8 @@
 				504EC3041FED79650016851F /* App.app */,
 				C05DB17D30D74427005129B7 /* CerottinoWidgetExtension.appex */,
 				C017A7AE30D81DA0006E1AE2 /* Cerottino Watch App.app */,
+				C0D3A17330E5235500333390 /* CerottinoWatchUITests.xctest */,
+				C0D3A18030E53E8600333390 /* Cerottino ComplicazioneExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -226,10 +287,12 @@
 				C017A7AA30D81DA0006E1AE2 /* Sources */,
 				C017A7AB30D81DA0006E1AE2 /* Frameworks */,
 				C017A7AC30D81DA0006E1AE2 /* Resources */,
+				C0D3A19230E53E8A00333390 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C0D3A18C30E53E8A00333390 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				C017A7AF30D81DA1006E1AE2 /* Cerottino Watch App */,
@@ -263,6 +326,51 @@
 			productReference = C05DB17D30D74427005129B7 /* CerottinoWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		C0D3A17230E5235500333390 /* CerottinoWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0D3A17B30E5235600333390 /* Build configuration list for PBXNativeTarget "CerottinoWatchUITests" */;
+			buildPhases = (
+				C0D3A16F30E5235500333390 /* Sources */,
+				C0D3A17030E5235500333390 /* Frameworks */,
+				C0D3A17130E5235500333390 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0D3A17830E5235600333390 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0D3A17430E5235600333390 /* CerottinoWatchUITests */,
+			);
+			name = CerottinoWatchUITests;
+			packageProductDependencies = (
+			);
+			productName = CerottinoWatchUITests;
+			productReference = C0D3A17330E5235500333390 /* CerottinoWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C0D3A17F30E53E8600333390 /* Cerottino ComplicazioneExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0D3A18F30E53E8A00333390 /* Build configuration list for PBXNativeTarget "Cerottino ComplicazioneExtension" */;
+			buildPhases = (
+				C0D3A17C30E53E8600333390 /* Sources */,
+				C0D3A17D30E53E8600333390 /* Frameworks */,
+				C0D3A17E30E53E8600333390 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C0D3A18330E53E8700333390 /* Cerottino Complicazione */,
+			);
+			name = "Cerottino ComplicazioneExtension";
+			packageProductDependencies = (
+			);
+			productName = "Cerottino ComplicazioneExtension";
+			productReference = C0D3A18030E53E8600333390 /* Cerottino ComplicazioneExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -281,6 +389,13 @@
 						CreatedOnToolsVersion = 27.2;
 					};
 					C05DB17C30D74427005129B7 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					C0D3A17230E5235500333390 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = C017A7AD30D81DA0006E1AE2;
+					};
+					C0D3A17F30E53E8600333390 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -304,6 +419,8 @@
 				504EC3031FED79650016851F /* App */,
 				C05DB17C30D74427005129B7 /* CerottinoWidgetExtension */,
 				C017A7AD30D81DA0006E1AE2 /* Cerottino Watch App */,
+				C0D3A17F30E53E8600333390 /* Cerottino ComplicazioneExtension */,
+				C0D3A17230E5235500333390 /* CerottinoWatchUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -331,6 +448,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C05DB17B30D74427005129B7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0D3A17130E5235500333390 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0D3A17E30E53E8600333390 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -368,6 +499,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0D3A16F30E5235500333390 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0D3A17C30E53E8600333390 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -380,6 +525,16 @@
 			isa = PBXTargetDependency;
 			target = C05DB17C30D74427005129B7 /* CerottinoWidgetExtension */;
 			targetProxy = C05DB18B30D7442E005129B7 /* PBXContainerItemProxy */;
+		};
+		C0D3A17830E5235600333390 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C017A7AD30D81DA0006E1AE2 /* Cerottino Watch App */;
+			targetProxy = C0D3A17730E5235600333390 /* PBXContainerItemProxy */;
+		};
+		C0D3A18C30E53E8A00333390 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0D3A17F30E53E8600333390 /* Cerottino ComplicazioneExtension */;
+			targetProxy = C0D3A18B30E53E8A00333390 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -563,6 +718,7 @@
 				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CODE_SIGN_ENTITLEMENTS = "Cerottino Watch App/Cerottino Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 2V8ZVUQG8H;
@@ -583,6 +739,7 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wowak83.farmaciadicasa.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -608,6 +765,7 @@
 				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CODE_SIGN_ENTITLEMENTS = "Cerottino Watch App/Cerottino Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 2V8ZVUQG8H;
@@ -627,6 +785,7 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wowak83.farmaciadicasa.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -728,6 +887,164 @@
 			};
 			name = Release;
 		};
+		C0D3A17930E5235600333390 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2V8ZVUQG8H;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wowak83.farmaciadicasa.CerottinoWatchUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = "Cerottino Watch App";
+				WATCHOS_DEPLOYMENT_TARGET = 27.2;
+			};
+			name = Debug;
+		};
+		C0D3A17A30E5235600333390 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2V8ZVUQG8H;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wowak83.farmaciadicasa.CerottinoWatchUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = "Cerottino Watch App";
+				WATCHOS_DEPLOYMENT_TARGET = 27.2;
+			};
+			name = Release;
+		};
+		C0D3A19030E53E8A00333390 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CODE_SIGN_ENTITLEMENTS = "Cerottino ComplicazioneExtension.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 17;
+				DEVELOPMENT_TEAM = 2V8ZVUQG8H;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Cerottino Complicazione/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Cerottino Complicazione";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.2;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wowak83.farmaciadicasa.watchkitapp.Cerottino-Complicazione";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.6;
+			};
+			name = Debug;
+		};
+		C0D3A19130E53E8A00333390 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CODE_SIGN_ENTITLEMENTS = "Cerottino ComplicazioneExtension.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 17;
+				DEVELOPMENT_TEAM = 2V8ZVUQG8H;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Cerottino Complicazione/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Cerottino Complicazione";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.2;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wowak83.farmaciadicasa.watchkitapp.Cerottino-Complicazione";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.6;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -763,6 +1080,24 @@
 			buildConfigurations = (
 				C05DB18F30D7442E005129B7 /* Debug */,
 				C05DB19030D7442E005129B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0D3A17B30E5235600333390 /* Build configuration list for PBXNativeTarget "CerottinoWatchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0D3A17930E5235600333390 /* Debug */,
+				C0D3A17A30E5235600333390 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0D3A18F30E53E8A00333390 /* Build configuration list for PBXNativeTarget "Cerottino ComplicazioneExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0D3A19030E53E8A00333390 /* Debug */,
+				C0D3A19130E53E8A00333390 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
