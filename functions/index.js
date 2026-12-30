@@ -82,7 +82,7 @@ import { defineSecret, defineString, defineInt } from 'firebase-functions/params
 import { getAuth } from 'firebase-admin/auth';
 import { createHash } from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { linkNostro, testoEmail, emailValida, puoInviare, RITORNO, TIPI } from './email-account.js';
+import { linkNostro, testoEmail, emailValida, puoInviare, mittente, RITORNO, TIPI } from './email-account.js';
 
 const SMTP_PASSWORD = defineSecret('SMTP_PASSWORD');
 const SMTP_HOST = defineString('SMTP_HOST', { default: 'smtps.aruba.it' });
@@ -128,9 +128,10 @@ export const emailAccount = onCall({ region: 'europe-west1', secrets: [SMTP_PASS
   const posta = nodemailer.createTransport({ host: SMTP_HOST.value(), port: SMTP_PORT.value(), secure: SMTP_PORT.value() === 465,
     auth: { user: SMTP_USER.value(), pass: SMTP_PASSWORD.value() } });
   try {
-    await posta.sendMail({ from: SMTP_FROM.value(), to: a, ...testoEmail(tipo, linkNostro(linkFb, tipo), { nuova: a }) });
+    await posta.sendMail({ from: mittente(SMTP_FROM.value()), to: a, ...testoEmail(tipo, linkNostro(linkFb, tipo), { nuova: a }) });
   } catch (e) {
-    logger.error('Email non inviata', { tipo, codice: e?.code || e?.responseCode });
+    // Il motivo senza indirizzi del destinatario (solo il mittente, che è nostro).
+    logger.error('Email non inviata', { tipo, codice: e?.code || e?.responseCode, comando: e?.command, motivo: /sender/i.test(e?.message || '') ? e.message : String(e?.response || '').slice(0, 200) });
     throw new HttpsError('unavailable', 'smtp');
   }
   return { ok: true };

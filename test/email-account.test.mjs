@@ -71,3 +71,13 @@ test('inviaEmailAccount: troppe richieste è un errore, non si ripiega', async (
   await assert.rejects(inviaEmailAccount('reset', { email: 'a@b.it' }, risposta(false, { error: { status: 'RESOURCE_EXHAUSTED' } })),
     e => e.code === 'auth/too-many-requests');
 });
+
+test('mittente: nome e indirizzo comunque sia scritto SMTP_FROM', async () => {
+  const { mittente } = await import('../functions/email-account.js');
+  const atteso = { name: 'Cerottino', address: 'noreply@cerottino.it' };
+  for (const s of ['Cerottino <noreply@cerottino.it>', '"Cerottino" <noreply@cerottino.it>', "'Cerottino <noreply@cerottino.it>'",
+    ' Cerottino  <noreply@cerottino.it> ', 'noreply@cerottino.it', 'Cerottino noreply@cerottino.it', '"Cerottino <noreply@cerottino.it>"'])
+    assert.deepEqual(mittente(s), atteso, s);
+  assert.deepEqual(mittente(''), atteso);
+  assert.deepEqual(mittente('Cerottino'), atteso);
+});

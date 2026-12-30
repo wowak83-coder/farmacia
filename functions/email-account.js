@@ -54,3 +54,14 @@ export function puoInviare(storia = [], adesso = Date.now(), { max = 5, finestra
   if (recenti.some(t => adesso - t < distanzaMs)) return false;
   return true;
 }
+
+// Mittente da SMTP_FROM in un oggetto { name, address }: nodemailer dalla 11 rifiuta gli indirizzi scritti
+// in modo non perfetto (virgolette, spazi, testo dopo l'indirizzo), quindi qui teniamo solo l'indirizzo
+// e il nome, comunque sia scritto. Senza un indirizzo valido si usa il mittente di riserva.
+export function mittente(testo, riserva = 'noreply@cerottino.it') {
+  const s = String(testo || '').trim();
+  const trovato = s.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  const address = trovato ? trovato[0] : riserva;
+  const name = (trovato ? s.replace(trovato[0], '') : s).replace(/[<>"']/g, '').replace(/\s+/g, ' ').trim() || 'Cerottino';
+  return { name, address };
+}
