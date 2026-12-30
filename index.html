@@ -2271,6 +2271,7 @@ import * as calc from './calcoli.js';
 import * as A from './archivio.js';
 import * as C from './contatti.js';
 import * as F from './farmacie.js';
+import * as VP from './veterinari-partner.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as DONA from './dona.js';
@@ -7924,7 +7925,7 @@ function cardContatto(chi, p) {
   const canali = C.canali(c);
   const dirette = canali.filter(k => k === 'chiama').map(k => bottoneCanale(k, c, '', '')).join('');
   const strada = c.indirizzo || (c.lat && c.lon) ? `<a class="btn btn-plain btn-sm" href="${esc(F.linkIndicazioni({ ...c, nomeRaw: c.nome, comune: '' , indirizzo: c.indirizzo || '' }, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>` : '';
-  return `<div class="ct-card"><div class="ct-head"><span class="ct-ico">${ic(icona)}</span><span class="row-main"><div class="row-sub" style="margin:0 0 2px">${esc(etichettaChi(chi, p))}</div><div class="ct-nome">${esc(c.nome || '')}</div>${C.tipoContatto(chi) === 'farmacia' && isPartnerContatto(c) ? `<div style="margin:4px 0 2px">${PILL_PARTNER}</div>` : ''}${info ? `<div class="ct-info">${esc(info)}</div>` : ''}</span>
+  return `<div class="ct-card"><div class="ct-head"><span class="ct-ico">${ic(icona)}</span><span class="row-main"><div class="row-sub" style="margin:0 0 2px">${esc(etichettaChi(chi, p))}</div><div class="ct-nome">${esc(c.nome || '')}</div>${(C.tipoContatto(chi) === 'farmacia' ? isPartnerContatto(c) : isAnimale(p) && isVetPartner(c)) ? `<div style="margin:4px 0 2px">${PILL_PARTNER}</div>` : ''}${info ? `<div class="ct-info">${esc(info)}</div>` : ''}</span>
       <button class="ct-mod" aria-label="Modifica" onclick="apriContatto(${jsArg(chi)})">${ic('edit', 'sm')}</button></div>
     ${dirette || strada ? `<div class="ct-azioni">${dirette}${strada}</div>` : ''}
     <div class="ct-azioni"><button class="btn btn-primary btn-sm" onclick="apriMessaggio({a:${jsArg(chi)}})">${ic('chat', 'sm')}Scrivi</button>${C.tipoContatto(chi) === 'farmacia' ? `<button class="btn btn-soft btn-sm" onclick="apriListaSpesa(${jsArg(chi)})">${ic('box', 'sm')}Lista per la farmacia</button>` : ''}</div>
@@ -7968,6 +7969,7 @@ function renderContatti() {
     (isAnimale(p) ? cardLibretto(p) : '') +
     cardEmergenza(p) +
     sezioneContatti('farmacia', p) + sezioneContatti('medico', p) +
+    (isAnimale(p) ? cardVetPartner(p) : '') +
     `<div class="section-title" style="margin:4px 0 -8px">Trova una farmacia</div>
     <div class="group">
       <button class="row" onclick="apriFarmacie()"><span style="color:var(--accent)">${ic('pin', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie vicine</span><span class="row-sub" style="display:block">Sulla mappa, con le indicazioni</span></span>${CHEVRON}</button>
@@ -8386,6 +8388,57 @@ function isPartnerContatto(c) {
   return !!c?.codice && partnerFarmacie.has(Number(c.codice));
 }
 const PILL_PARTNER = '<span class="pill pill-partner">Partner di Cerottino</span>';
+
+// Veterinari partner (F-33): elenco curato a mano, letto dal sito come quello delle farmacie. Il riquadro
+// compare solo nei Contatti di un animale, solo se l'elenco ha qualcuno e solo dopo che l'utente tocca
+// "Cerca vicino a te": la posizione resta sul telefono e il veterinario non riceve nulla.
+let vetPartner = null, vetPartnerInCarico = null;
+const vetStato = { pos: null, cercando: false, errore: '' };
+function caricaVetPartner() { return vetPartnerInCarico ||= leggiVetPartner(); }
+async function leggiVetPartner() {
+  const fonti = isNative ? ['https://www.cerottino.it/partner-veterinari.json', 'partner-veterinari.json'] : ['partner-veterinari.json'];
+  for (const url of fonti) {
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { vetPartner = VP.pulisciVeterinari(await r.json()); return vetPartner; } } catch {}
+  }
+  return vetPartner = [];
+}
+function isVetPartner(c) {
+  if (!vetPartner) { caricaVetPartner().then(l => { if (l.length) renderContatti(); }); return false; }
+  return !!VP.partnerDelContatto(vetPartner, c);
+}
+function cardVetPartner(p) {
+  if (!vetPartner) { caricaVetPartner().then(l => { if (l.length) renderContatti(); }); return ''; }
+  if (!vetPartner.length || soloLettura()) return '';
+  // Chi ha già salvato un veterinario partner non ha bisogno del riquadro.
+  if (C.contattiDi(p.contatti, 'medico').some(x => VP.partnerDelContatto(vetPartner, contattoDi(x.chi, p)))) return '';
+  const perche = `<details class="note-text" style="margin:8px 0 0"><summary>Perché sono qui?</summary>Questi ambulatori aiutano Cerottino facendolo conoscere ai loro clienti. Compaiono solo se sono vicini a te. Non ricevono nessun tuo dato: la posizione resta sul telefono e Cerottino non sa se li contatti.</details>`;
+  let corpo;
+  if (!vetStato.pos) {
+    corpo = `${vetStato.errore ? `<p class="note-text" style="margin:0 0 8px">${esc(vetStato.errore)}</p>` : ''}
+      <div class="ct-azioni"><button class="btn btn-soft btn-sm" id="vpCerca" ${vetStato.cercando ? 'disabled' : ''} onclick="vetPartnerDaPosizione()">${ic('pin', 'sm')}${vetStato.cercando ? 'Cerco la tua posizione…' : 'Cerca vicino a te'}</button></div>`;
+  } else {
+    const vicini = VP.veterinariVicini(vetPartner, vetStato.pos);
+    corpo = vicini.length ? vicini.map(v => `<div class="vp-riga" style="margin:10px 0 0">
+        <div class="ct-nome">${esc(v.nome)} ${PILL_PARTNER}</div>
+        <div class="ct-info">${esc([[v.indirizzo, v.comune].filter(Boolean).join(', '), F.testoDistanza(v.km)].filter(Boolean).join(' · '))}</div>
+        <div class="ct-azioni"><button class="btn btn-soft btn-sm" onclick="salvaVetPartner(${jsArg(v.id)})">${ic('plus', 'sm')}Salva come mio veterinario</button>${v.telefono ? bottoneCanale('chiama', v, '', '') : ''}</div></div>`).join('')
+      : `<p class="note-text" style="margin:0">Per ora non ci sono veterinari partner entro ${VP.VET_MAX_KM} km da te.</p>`;
+  }
+  return `<div class="section-title" style="margin:4px 0 -8px">Veterinari partner vicino a te</div>
+    <div class="ct-card" id="vetPartnerCard"><div class="ct-head"><span class="ct-ico">${ic('steth')}</span><span class="row-main"><div class="ct-info">Ambulatori veterinari che collaborano con Cerottino, se ce n'è uno vicino a te.</div></span></div>${corpo}${perche}</div>`;
+}
+window.vetPartnerDaPosizione = async () => {
+  vetStato.cercando = true; vetStato.errore = ''; renderContatti();
+  try { const c = await posizione(); vetStato.pos = { lat: c.latitude, lon: c.longitude }; }
+  catch (e) { vetStato.errore = e?.code === 1 ? 'Serve il permesso alla posizione: puoi darlo dalle impostazioni del telefono.' : 'Posizione non disponibile, riprova.'; }
+  vetStato.cercando = false; renderContatti();
+};
+window.salvaVetPartner = id => {
+  const v = vetPartner?.find(x => x.id === id), p = profiloAttivo(); if (!v || !p) return;
+  const libero = C.contattoVuoto(contattoDi('medico', p)) ? 'medico' : C.chiaveLibera(p.contatti, 'medico');
+  if (!libero) { showToast('Puoi salvare fino a 5 veterinari'); return; }
+  apriContatto(libero, VP.contattoDaPartner(v));
+};
 // ---- Farmacie di turno (F-23) ----
 // Solo link a siti esterni (ricerca Google sul comune; in Lombardia il sito regionale). La zona viene dalla
 // propria farmacia salvata, dalla posizione (chiesta solo col pulsante) o dal comune scritto. Niente si salva.
