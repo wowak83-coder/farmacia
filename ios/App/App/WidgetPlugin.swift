@@ -107,6 +107,8 @@ final class Orologio: NSObject, WCSessionDelegate {
 
     private func accoda(_ info: [String: Any]) {
         guard let presa = info["presa"] as? String else { return }
+        // Visibile in Console.app (filtro "Cerottino Presa") per capire se il tocco sul Watch è arrivato.
+        NSLog("Cerottino Presa ricevuta dall'orologio o dalla sveglia")
         let d = UserDefaults(suiteName: WidgetPlugin.gruppo)
         var coda = d?.stringArray(forKey: Orologio.chiaveCoda) ?? []
         coda.append(presa)

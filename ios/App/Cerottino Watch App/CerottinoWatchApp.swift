@@ -71,7 +71,8 @@ final class Modello: NSObject, ObservableObject, WCSessionDelegate {
         if !prova {
             let s = WCSession.default
             if s.activationState == .activated && s.isReachable {
-                s.sendMessage(["presa": corpo], replyHandler: { _ in }, errorHandler: { _ in
+                s.sendMessage(["presa": corpo], replyHandler: { _ in }, errorHandler: { e in
+                    NSLog("Cerottino Presa: messaggio non consegnato (\(e.localizedDescription)), riprovo in coda")
                     WCSession.default.transferUserInfo(["presa": corpo])
                 })
             } else {
