@@ -189,6 +189,7 @@ Sull'iPhone vero restano le prove 5, 6 e 7 qui sopra.
 | Chiave di casa con la Protezione avanzata: non si attiva se in casa c'è chi non ha la protezione; l'armadietto resta di casa, cifrato, e il familiare protetto riceve la chiave, legge e aggiunge; disattivando torna in chiaro e la chiave si toglie | scenario `chiave-casa` (CASA-14…17) + `test/regole-casa.emu.mjs` + `test/protezione.test.mjs` |
 | Casa condivisa ben visibile: "Casa mia" / "Casa di …" nei Profili, "Armadietto · Casa di …", note in Aggiungi farmaco e Nuova terapia | CASA-18 in `chiave-casa` (PR 171) |
 | Sveglia con più persone alla stessa ora: dopo Spegni la domanda dice chi e cosa, una riga per persona | scenario `sveglia-figli` (SVE-19, SVE-20, PR 172) |
+| Casa protetta, un familiare toglie la sua protezione: avviso, "Armadietto protetto", chiave tolta e rifatta quando la riattiva | scenario `casa-membro-senza-protezione` (CASA-19…21, PR 174) + `test/regole-casa.emu.mjs` |
 | Regole del database della casa | `test/regole-casa.emu.mjs` (in `test:full`) |
 | Veterinari partner nei Contatti di un animale | `test/veterinari-partner.test.mjs` + VET-01 in `libretto-rev` |
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
