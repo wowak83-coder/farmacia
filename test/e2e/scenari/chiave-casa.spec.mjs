@@ -18,7 +18,7 @@ async function attiva(P) {
 const campi = d => d.fields || {};
 const nomeChiaro = d => campi(d).nome?.stringValue;
 
-scenario('chiave-casa [CASA-14] [CASA-15] [CASA-16] [CASA-17]', async () => {
+scenario('chiave-casa [CASA-14] [CASA-15] [CASA-16] [CASA-17] [CASA-18]', async () => {
   const SUF = Date.now().toString(36).slice(-5);
   const A = await utente(`alma.${SUF}@example.test`, { nome: 'Alma' });
   await A.waitForTimeout(1500);
@@ -78,5 +78,19 @@ scenario('chiave-casa [CASA-14] [CASA-15] [CASA-16] [CASA-17]', async () => {
     const vedeA = await E(A, () => document.getElementById('pageArmadietto').textContent.includes('Sciroppo protetto'));
     ok('CASA-17', armadio.length >= 2 && armadio.every(d => nomeChiaro(d) && !campi(d).cif) && !segno.chiave && !casaM.chiave && !!segno.v && vedeA,
       `"${await toast(A)}"; farmaci in chiaro ${armadio.filter(nomeChiaro).length}/${armadio.length}; chiave nel segno ${!!segno.chiave}, a Mario ${!!casaM.chiave}; armadietto di casa ancora attivo ${!!segno.v}; Alma vede lo sciroppo ${vedeA}`);
+  });
+  await T('CASA-18', async () => {
+    // La casa si vede: profili raggruppati per casa, titolo dell'armadietto, chi vede il farmaco, armadietto della terapia.
+    await E(A, () => { closeModal('modalProtezione'); showPage('Armadietto'); }); await A.waitForTimeout(800);
+    const titA = await testo(A, '#armTitolo'), sottoA = await testo(A, '#armCasa');
+    await E(A, () => apriAggiungi()); await A.waitForTimeout(300); const notaA = await testo(A, '#mCasaNota'); await E(A, () => closeModal('modalMed'));
+    await E(A, () => openModal('modalProfili')); await A.waitForTimeout(400); const profA = await testo(A, '#modalProfili'); await E(A, () => closeModal('modalProfili'));
+    await E(M, () => openModal('modalProfili')); await M.waitForTimeout(400); const profM = await testo(M, '#modalProfili'); await E(M, () => closeModal('modalProfili'));
+    await E(M, () => showPage('Armadietto')); await M.waitForTimeout(800);
+    const titM = await testo(M, '#armTitolo');
+    await E(M, () => apriNuovaTerapia()); await M.waitForTimeout(500); const terM = await testo(M, '#tMedSelectorWrap'); await E(M, () => closeModal('modalTerapia'));
+    ok('CASA-18', /Armadietto · Casa mia/i.test(titA) && /Mario/.test(sottoA) && /Lo vedranno anche Mario/.test(notaA)
+      && /Casa mia/i.test(profA) && /Casa di Alma/i.test(profM) && /Casa mia/i.test(profM) && /Casa di Alma/i.test(titM) && /armadietto di Casa di Alma/i.test(terM),
+      `Alma: "${titA}" / "${sottoA}" / "${notaA}"; profili di Mario: "${profM.replace(/\s+/g, ' ').slice(0, 160)}"; armadietto di Mario "${titM}"; terapia "${terM.slice(0, 60)}"`);
   });
 });
