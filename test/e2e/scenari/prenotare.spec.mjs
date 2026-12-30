@@ -1,7 +1,7 @@
 // F-28: appuntamenti ancora da prenotare (senza data), con la struttura o con il medico, e "Ho prenotato".
 import { scenario, ok, utente, E, testo, toast, leggi, ids } from './compat.mjs';
 
-scenario('prenotare ', async () => {
+scenario('prenotare [PRE-01] [PRE-02] [PRE-03]', async () => {
   const P = await utente('piero.prenota@example.test', { nome: 'Piero' });
   const iso = d => new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + d * 864e5).toISOString().slice(0, 10);
   const prof = (await ids(`users/${P.uid}/profili`))[0];
