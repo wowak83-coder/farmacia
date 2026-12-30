@@ -625,6 +625,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title">Profili</div><button class="link-btn" onclick="closeModal('modalProfili')">Fine</button></div>
     <div class="group" id="profileList"></div>
     <div id="profiliCondivisiWrap"></div>
+    <div id="casaWrap"></div>
     <div class="modal-actions">
       <button class="btn btn-soft btn-full" onclick="closeModal('modalProfili');apriProfilo(null)">Nuovo profilo</button>
       <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" onclick="apriCodice()">Ho un codice di invito</button>
@@ -2236,6 +2237,7 @@ window.protAttiva = async () => {
   if (K.normalizzaRecupero(document.getElementById('protRecConf').value) !== K.normalizzaRecupero(protForm?.recupero)) { err.textContent = 'La chiave non corrisponde. Controlla e riprova.'; return; }
   if (navigator.onLine === false) { err.textContent = 'Serve la connessione per attivare la protezione.'; return; }
   btn.disabled = true; btn.textContent = 'Attivo…'; err.textContent = '';
+  if (membriCasa.length) { btn.disabled = false; err.textContent = 'Con chi vive in casa la Protezione avanzata non è ancora disponibile: prima toglilo da Profili › La tua casa.'; return; }
   if (profili.some(p => Object.keys(p.membri || {}).length) && (await familiariSenzaProtezione().catch(() => ['?'])).length) { btn.disabled = false; protPasso1(); return; }
   document.getElementById('protChiudi').style.display = 'none';
   try {
@@ -2590,15 +2592,25 @@ function impostaStatoCasa(v) {
   try { if (statoCasa) localStorage.setItem('farm_casa_' + uid, JSON.stringify(statoCasa)); else localStorage.removeItem('farm_casa_' + uid); } catch {}
 }
 function casaPronta() { return !!statoCasa?.v && !protetto(); }
-// I farmaci del profilo aperto vengono dall'armadietto di casa? Solo per i profili nostri.
-function casaAttiva() { return casaPronta() && proprietario() === uid; }
-const casaCol = () => collection(db, 'users', uid, 'armadietto');
+// "Invita in casa" (parte 4): le case in cui viviamo come familiari (owner → { daNome }), da users/{uid}/case.
+const caseSeguite = new Map();
+// Di chi è l'armadietto di casa del profilo aperto: nostro per i profili nostri, del proprietario per i
+// profili di una casa in cui viviamo; null = farmaci del profilo, come prima della 1.0.8.
+function casaUid() {
+  if (proprietario() === uid) return casaPronta() ? uid : null;
+  return caseSeguite.has(proprietario()) && !profiloAttivo()?._protetto ? proprietario() : null;
+}
+function casaAttiva() { return !!casaUid(); }
+// I profili della casa: i nostri, o quelli del proprietario della casa in cui viviamo.
+function profiliCasa(u = casaUid()) { return u === uid ? profili : profiliCondivisi.filter(p => p._owner === u); }
+const armadiettoDi = u => collection(db, 'users', u, 'armadietto');
+const casaCol = () => armadiettoDi(casaUid() || uid);
 function medCol() { return casaAttiva() ? casaCol() : collection(db, profiloPath(), 'medicinali'); }
-function medRef(id) { return casaAttiva() ? doc(db, 'users', uid, 'armadietto', id) : doc(db, profiloPath(), 'medicinali', id); }
-// Profili (nostri, esistenti) dove il farmaco ha la copia.
+function medRef(id) { return casaAttiva() ? doc(db, 'users', casaUid(), 'armadietto', id) : doc(db, profiloPath(), 'medicinali', id); }
+// Profili (della casa, esistenti) dove il farmaco ha la copia.
 function copieDi(id) {
-  const m = medicinali.find(x => x.id === id);
-  return (m?.copie || []).filter(p => profili.some(x => x.id === p));
+  const m = medicinali.find(x => x.id === id), pc = profiliCasa();
+  return (m?.copie || []).filter(p => pc.some(x => x.id === p));
 }
 // Ripete sulle copie una modifica (o la cancellazione) fatta sull'armadietto. Non blocca: se una copia
 // non c'è più (profilo cancellato) l'errore si ignora.
@@ -2607,7 +2619,7 @@ function specchiaMed(id, mod, { elimina = false, copie = null } = {}) {
   const pulito = elimina ? null : AR.senzaCasa(mod);
   if (!elimina && !Object.keys(pulito).length) return;
   for (const p of copie || copieDi(id)) {
-    const r = doc(db, 'users', uid, 'profili', p, 'medicinali', id);
+    const r = doc(db, 'users', casaUid(), 'profili', p, 'medicinali', id);
     (elimina ? deleteDocFS(r) : updateDoc(r, pulito)).catch(e => console.warn('Copia del farmaco in', p, e?.code || e));
   }
 }
@@ -2630,7 +2642,8 @@ async function nuovoMed(dati) {
 // quel profilo lo trovano). Si controlla a ogni lettura delle terapie, così vale per ogni modo di salvarle.
 const copieInCorso = new Set();
 function assicuraCopie(profiloId, lista) {
-  if (!casaPronta() || !medicinaliDi?.startsWith(uid + '/') || !profili.some(x => x.id === profiloId)) return;
+  const u = casaUid();
+  if (!u || !medicinaliDi?.startsWith(u + '/') || !profiliCasa(u).some(x => x.id === profiloId)) return;
   const ids = new Set();
   for (const t of lista || []) for (const m of t.medicinali || []) if (m.medId) ids.add(m.medId);
   for (const id of ids) {
@@ -2638,20 +2651,23 @@ function assicuraCopie(profiloId, lista) {
     if (!med || (med.copie || []).includes(profiloId) || copieInCorso.has(k)) continue;
     copieInCorso.add(k);
     const b = writeBatch(db);
-    b.set(doc(db, 'users', uid, 'profili', profiloId, 'medicinali', id), AR.senzaCasa(med));
-    b.update(doc(db, 'users', uid, 'armadietto', id), { copie: arrayUnion(profiloId) });
+    b.set(doc(db, 'users', u, 'profili', profiloId, 'medicinali', id), AR.senzaCasa(med));
+    b.update(doc(db, 'users', u, 'armadietto', id), { copie: arrayUnion(profiloId) });
     b.commit().catch(e => console.warn('Copia per la terapia:', e?.code || e)).finally(() => copieInCorso.delete(k));
   }
 }
 // Terapie degli altri profili di casa: servono per le scorte (un farmaco cala con le dosi di tutti).
 const terapieAltri = new Map();   // profiloId → { unsub, lista }
+let terapieAltriDi = null;        // di quale casa sono
 function ascoltaTerapieCasa() {
-  const voluti = new Set(casaPronta() ? profili.map(p => p.id).filter(id => !(proprietario() === uid && id === currentProfiloId)) : []);
+  const u = casaUid();
+  if (u !== terapieAltriDi) { fermaTerapieCasa(); terapieAltriDi = u; }
+  const voluti = new Set(u ? profiliCasa(u).map(p => p.id).filter(id => id !== currentProfiloId) : []);
   for (const [id, x] of terapieAltri) if (!voluti.has(id)) { x.unsub(); terapieAltri.delete(id); }
   for (const id of voluti) {
     if (terapieAltri.has(id)) continue;
     const x = { lista: [], unsub: null };
-    x.unsub = onSnapshot(collection(db, 'users', uid, 'profili', id, 'terapie'), async snap => {
+    x.unsub = onSnapshot(collection(db, 'users', u, 'profili', id, 'terapie'), async snap => {
       x.lista = await leggiSnap(snap);
       assicuraCopie(id, x.lista);
       renderArmadietto(); renderScorteBanner?.();
@@ -2659,12 +2675,32 @@ function ascoltaTerapieCasa() {
     terapieAltri.set(id, x);
   }
 }
-function fermaTerapieCasa() { for (const x of terapieAltri.values()) x.unsub(); terapieAltri.clear(); }
+function fermaTerapieCasa() { for (const x of terapieAltri.values()) x.unsub(); terapieAltri.clear(); terapieAltriDi = null; }
 // Terapie che consumano le scorte: con l'armadietto di casa quelle di tutti i profili.
 function terapieScorte() {
   if (!casaAttiva() || !terapieAltri.size) return terapie;
   return [...terapie, ...[...terapieAltri.values()].flatMap(x => x.lista)];
 }
+// Profili nostri seguiti da chi non vive in casa: quel familiare scrive nelle copie del profilo (l'armadietto
+// non lo vede), e questa app riporta nell'armadietto quello che aggiunge o le scorte che aggiorna.
+const copieSeguite = new Map();   // profiloId → unsub
+let allineaTimer = null;
+function ascoltaCopieSeguite() {
+  const inCasa = new Set(membriCasa.map(m => m.uid));
+  const voluti = new Set(casaPronta() ? profili.filter(p => Object.keys(p.membri || {}).some(m => !inCasa.has(m))).map(p => p.id) : []);
+  for (const [id, u] of copieSeguite) if (!voluti.has(id)) { u(); copieSeguite.delete(id); }
+  for (const id of voluti) {
+    if (copieSeguite.has(id)) continue;
+    let primo = true;
+    copieSeguite.set(id, onSnapshot(collection(db, 'users', uid, 'profili', id, 'medicinali'), snap => {
+      if (primo) { primo = false; return; }
+      if (snap.metadata.hasPendingWrites || snap.metadata.fromCache || !snap.docChanges().length) return;
+      clearTimeout(allineaTimer);
+      allineaTimer = setTimeout(() => { if (casaPronta()) allineaCasa().catch(e => console.warn('Allineamento:', e?.code || e)); }, 1500);
+    }, e => console.warn('Copie seguite:', e?.code || e)));
+  }
+}
+function fermaCopieSeguite() { for (const u of copieSeguite.values()) u(); copieSeguite.clear(); clearTimeout(allineaTimer); }
 // Esegue le scritture di armadietto.js (percorsi relativi a users/{uid}) a blocchi.
 async function eseguiCasa(ops) {
   const ref = pc => pc.length ? doc(db, 'users', uid, ...pc) : doc(db, 'users', uid);
@@ -2705,7 +2741,7 @@ async function datiProfiliCasa(conDocumenti) {
   }));
 }
 async function allineaCasa() {
-  const casa = await getDocs(casaCol()).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  const casa = await getDocs(armadiettoDi(uid)).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
   const ops = AR.allineamentoCasa(casa, await datiProfiliCasa(false));
   if (ops.length) await eseguiCasa(ops);
 }
@@ -2724,7 +2760,7 @@ async function passaggioCasa() {
   const ops = AR.operazioniMigrazione(dati, piano, { adesso });
   setStatus('syncing', 'Preparo l\'armadietto…');
   await eseguiCasa(ops);
-  impostaStatoCasa(ops.at(-1).dati.armadietto);
+  impostaStatoCasa(ops.at(-1).dati.armadietto); ascoltaCopieSeguite();
   setStatus('connected', 'Sincronizzato');
   if (currentProfiloId && proprietario() === uid) startListeners();
   // Chi non aveva farmaci (account nuovo) non ha niente da scoprire: niente messaggio.
@@ -2754,25 +2790,26 @@ function mostraNovitaCasa(opz) {
 // Prima di attivare la Protezione avanzata: i farmaci tornano nei profili (la chiave di casa arriverà dopo).
 async function tornaAiProfili() {
   if (!statoCasa?.v) return;
-  const casa = await getDocs(casaCol()).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  const casa = await getDocs(armadiettoDi(uid)).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
   await eseguiCasa(AR.operazioniRitorno(casa, { profiliIds: profili.map(p => p.id), primoProfilo: profili[0]?.id || '' }));
   impostaStatoCasa(null);
   fermaTerapieCasa();
 }
 async function eliminaArmadiettoCasa() {
-  const s = await getDocs(casaCol()).catch(() => null);
+  const s = await getDocs(armadiettoDi(uid)).catch(() => null);
   const refs = s?.docs.map(d => d.ref) || [];
   for (let i = 0; i < refs.length; i += 450) { const b = writeBatch(db); refs.slice(i, i + 450).forEach(r => b.delete(r)); await b.commit(); }
 }
 // L'armadietto di casa anche quando è aperto un profilo condiviso da un familiare (che ha i suoi farmaci).
 async function medicinaliCasa() {
-  if (medicinaliDi === uid + '/' + currentProfiloId && casaAttiva()) return medicinali;
-  return getDocs(casaCol()).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
+  if (medicinaliDi === uid + '/' + currentProfiloId && casaUid() === uid) return medicinali;
+  return getDocs(armadiettoDi(uid)).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
 }
 // Terapie di tutta la casa viste dal profilo pid (le sue sono terP, appena lette).
 function terapieCasaPer(pid, terP) {
   const altre = [...terapieAltri].filter(([id]) => id !== pid).flatMap(([, x]) => x.lista);
   const aperta = proprietario() === uid && currentProfiloId !== pid ? terapie : [];
+  if (terapieAltriDi !== uid) return [...terP, ...aperta];
   return [...terP, ...altre, ...aperta];
 }
 // I farmaci di un profilo (per "Farmaci che non servono più"): quelli con la sua copia o nelle sue terapie.
@@ -2899,6 +2936,7 @@ async function avviaApp() {
   if (unsubProfili || !uid) return;
   initProfili();
   initCondivisi();
+  initCasa();
   initAvvisi();
   preparaAzioniNotifiche().then(() => setTimeout(() => { const a = azioniInAttesa; azioniInAttesa = []; a.forEach(azioneNotifica); }, 1500));
   setTimeout(preparaOrologio, 1500);
@@ -3255,6 +3293,7 @@ async function chiudiSessione({ esciNativo = true } = {}) {
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
   stopListeners();
   fermaTerapieCasa(); casaControllata = false; statoCasa = null;
+  fermaCasa();
   fermaCondivisi();
   await fermaAvvisi(true);
   svuotaWidget();
@@ -3401,6 +3440,7 @@ window.eliminaAccount = async () => {
     fermaSpazio();
     if (unsubProfili) { unsubProfili(); unsubProfili = null; }
     await pulisciFamiglia();
+    await pulisciCasa();
     fermaCondivisi();
     const profiliSnap = await getDocs(collection(db, 'users', uid, 'profili'));
     for (const p of profiliSnap.docs) await eliminaProfiloCompleto(p.id);
@@ -3488,7 +3528,7 @@ async function initProfili() {
       if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
       renderContatti(); renderRiepilogoOggi();
-      if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); preparaCasa(); }
+      if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); preparaCasa(); allineaProfiliCasa(); ascoltaCopieSeguite(); }
       ascoltaTerapieCasa();
 
       // Se non ci sono profili, crea "Io" di default
@@ -3658,6 +3698,113 @@ function fermaCondivisi() {
   profiliCondivisi = []; puntatoriCondivisi = []; currentOwner = null; ripristinoCondiviso = null;
 }
 
+// ---- "Invita in casa" (F-32 parte 4) ----
+// Il proprietario invita con un codice "casa"; chi entra scrive users/{owner}/casa/{sé} e il puntatore
+// users/{sé}/case/{owner}. L'app del proprietario lo aggiunge (ruolo 'modifica') a tutti i profili, anche a
+// quelli creati dopo; l'app del familiare crea i puntatori condivisi per ogni profilo, così i profili di casa
+// compaiono come quelli condivisi, ma con i farmaci presi dall'armadietto di casa del proprietario.
+let membriCasa = [], unsubMembriCasa = null, unsubCase = null;
+const unsubProfiliCasa = new Map();
+function initCasa() {
+  fermaCasa();
+  unsubMembriCasa = onSnapshot(collection(db, 'users', uid, 'casa'), snap => {
+    membriCasa = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+    allineaProfiliCasa(); ascoltaCopieSeguite();
+    if (document.getElementById('modalProfili')?.style.display === 'flex') renderCasa();
+  }, e => console.warn('Casa:', e?.code || e));
+  unsubCase = onSnapshot(collection(db, 'users', uid, 'case'), { includeMetadataChanges: true }, snap => {
+    const owners = new Map(snap.docs.filter(d => !d.metadata.hasPendingWrites).map(d => [d.id, d.data()]));
+    let cambiate = false;
+    for (const o of [...caseSeguite.keys()]) if (!owners.has(o)) { caseSeguite.delete(o); unsubProfiliCasa.get(o)?.(); unsubProfiliCasa.delete(o); cambiate = true; }
+    for (const [o, d] of owners) {
+      if (!caseSeguite.has(o)) cambiate = true;
+      caseSeguite.set(o, { daNome: d.daNome || '' });
+      if (!unsubProfiliCasa.has(o)) unsubProfiliCasa.set(o, onSnapshot(collection(db, 'users', o, 'profili'), ps => {
+        // Ogni profilo della casa in cui ci hanno già aggiunto: il puntatore lo crea questa app.
+        const ho = new Set(puntatoriCondivisi.map(c => c._chiave));
+        for (const pd of ps.docs) {
+          const k = FAM.chiaveCondiviso(o, pd.id);
+          if (ho.has(k) || !(pd.data().membri || {})[uid]) continue;
+          setDocFS(doc(db, 'users', uid, 'condivisi', k), { owner: o, profiloId: pd.id, ruolo: 'modifica', daNome: String(d.daNome || '').slice(0, 80), aggiunto: Date.now() })
+            .catch(e => console.warn('Profilo di casa:', e?.code || e));
+        }
+      }, e => {
+        // Il proprietario ci ha tolti dalla casa: il puntatore non serve più.
+        if (e?.code === 'permission-denied') deleteDocFS(doc(db, 'users', uid, 'case', o)).catch(() => {});
+        else console.warn('Profili di casa:', e?.code || e);
+      }));
+    }
+    if (cambiate && currentProfiloId && proprietario() !== uid) startListeners();
+    if (document.getElementById('modalProfili')?.style.display === 'flex') renderCasa();
+  }, e => console.warn('Case:', e?.code || e));
+}
+// Eliminazione dell'account: si esce dalle case in cui si vive e si svuota la propria.
+async function pulisciCasa() {
+  for (const o of [...caseSeguite.keys()]) {
+    await deleteDocFS(doc(db, 'users', o, 'casa', uid)).catch(() => {});
+    await deleteDocFS(doc(db, 'users', o, 'membri', uid)).catch(() => {});
+    await deleteDocFS(doc(db, 'users', uid, 'case', o)).catch(() => {});
+  }
+  for (const m of membriCasa) await deleteDocFS(doc(db, 'users', uid, 'casa', m.uid)).catch(() => {});
+  fermaCasa();
+}
+function fermaCasa() {
+  unsubMembriCasa?.(); unsubMembriCasa = null; unsubCase?.(); unsubCase = null; fermaCopieSeguite();
+  for (const u of unsubProfiliCasa.values()) u();
+  unsubProfiliCasa.clear(); caseSeguite.clear(); membriCasa = [];
+}
+// Proprietario: ogni membro di casa è nei membri di ogni profilo, con 'modifica'.
+function allineaProfiliCasa() {
+  if (!membriCasa.length || !profili.length) return;
+  for (const { profiloId, campi } of FAM.allineaMembriCasa(profili, membriCasa))
+    updateDocFS(doc(db, 'users', uid, 'profili', profiloId), campi).catch(e => console.warn('Membri di casa:', e?.code || e));
+}
+function renderCasa() {
+  const w = document.getElementById('casaWrap'); if (!w) return;
+  let html = '';
+  if (casaPronta() || membriCasa.length) {
+    const righe = membriCasa.map(m => `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(m.nome || 'Familiare')}</span><span class="row-sub" style="display:block">Vive in casa: vede e modifica tutto</span></span><button class="btn-x" aria-label="Togli dalla casa" onclick="togliDaCasa(${jsArg(m.uid)})">${ic('trash', 'sm')}</button></div>`).join('');
+    html += `<div class="section-title" style="margin:16px 4px 8px">La tua casa</div>
+      <div class="group">${righe || `<div class="row"><span class="row-main row-sub" style="white-space:normal">Chi vive con te può usare lo stesso armadietto: le dosi di ognuno fanno calare le stesse scorte.</span></div>`}</div>
+      ${protetto() ? `<p class="note-text" style="margin:8px 4px 0">Con la Protezione avanzata attiva l'invito in casa non è ancora disponibile.</p>`
+        : `<button class="btn btn-soft btn-full" style="margin-top:10px" onclick="apriInvitoCasa()">${ic('plus', 'sm')}Invita in casa</button>`}`;
+  }
+  for (const [o, c] of caseSeguite)
+    html += `<div class="section-title" style="margin:16px 4px 8px">Casa di ${esc(c.daNome || 'un familiare')}</div>
+      <div class="group"><div class="row"><span class="row-main row-sub" style="white-space:normal">Vedi l'armadietto e tutti i profili di questa casa.</span><button class="link-btn" onclick="esciDaCasa(${jsArg(o)})">Esci</button></div></div>`;
+  w.innerHTML = html;
+}
+window.apriInvitoCasa = () => {
+  if (!profili.length || protetto()) return;
+  invitoForm = { profiloId: profili[0].id, ruolo: 'modifica', codice: null, casa: true };
+  document.getElementById('invErr').textContent = '';
+  closeModal('modalProfili');
+  renderInvito();
+  openModal('modalInvito');
+};
+window.togliDaCasa = async membro => {
+  const m = membriCasa.find(x => x.uid === membro); const nome = m?.nome || 'questo familiare';
+  if (!confirm(`Togliere ${nome} dalla casa? Non vedrà più l'armadietto né i profili di casa.`)) return;
+  try {
+    await deleteDocFS(doc(db, 'users', uid, 'casa', membro));
+    for (const p of profili) if ((p.membri || {})[membro])
+      await updateDoc(doc(db, 'users', uid, 'profili', p.id), { [`membri.${membro}`]: deleteField(), [`membriNomi.${membro}`]: deleteField(), [`chiaviMembri.${membro}`]: deleteField() }).catch(e => console.error(e));
+    await deleteDocFS(doc(db, 'users', uid, 'membri', membro)).catch(() => {});
+    showToast(`${nome} non è più in casa`);
+  } catch (e) { console.error(e); showToast('Non riuscito, riprova'); }
+};
+window.esciDaCasa = async owner => {
+  const c = caseSeguite.get(owner);
+  if (!confirm(`Uscire dalla casa di ${c?.daNome || 'questo familiare'}? Non vedrai più il suo armadietto né i suoi profili; per rientrare servirà un invito nuovo.`)) return;
+  try {
+    await deleteDocFS(doc(db, 'users', owner, 'casa', uid));
+    for (const p of puntatoriCondivisi.filter(x => x.owner === owner)) await esciDaCondiviso(p).catch(e => console.error(e));
+    await deleteDocFS(doc(db, 'users', owner, 'membri', uid)).catch(() => {});
+    await deleteDocFS(doc(db, 'users', uid, 'case', owner));
+    showToast('Sei uscito dalla casa');
+  } catch (e) { console.error(e); showToast('Non riuscito, riprova'); }
+};
+
 // Proprietario: chi segue il profilo, e "Togli".
 function renderFamigliaProfilo() {
   const w = document.getElementById('pFamiglia');
@@ -3684,7 +3831,7 @@ window.togliMembro = async (profiloId, membro) => {
 let invitoForm = { profiloId: null, ruolo: 'modifica', codice: null };
 window.apriInvito = () => {
   const p = profili.find(x => x.id === profiloForm.id); if (!p) return;
-  invitoForm = { profiloId: p.id, ruolo: 'modifica', codice: null };
+  invitoForm = { profiloId: p.id, ruolo: 'modifica', codice: null, casa: false };
   document.getElementById('invErr').textContent = '';
   closeModal('modalNuovoProfilo');
   renderInvito();
@@ -3692,8 +3839,12 @@ window.apriInvito = () => {
 };
 function renderInvito() {
   const p = profili.find(x => x.id === invitoForm.profiloId);
-  document.getElementById('invTitolo').textContent = `Invita a seguire ${p?.nome || 'il profilo'}`;
-  document.getElementById('invSpiega').textContent = `Un familiare potrà vedere ${p?.nome ? `"${p.nome}"` : 'questo profilo'} dal suo telefono, con il suo account Cerottino. Gli altri tuoi profili restano privati.`;
+  document.getElementById('invTitolo').textContent = invitoForm.casa ? 'Invita in casa' : `Invita a seguire ${p?.nome || 'il profilo'}`;
+  document.getElementById('invSpiega').textContent = invitoForm.casa
+    ? 'Chi vive con te, con il suo account Cerottino, vedrà lo stesso armadietto e tutti i profili di casa e li potrà modificare. Le dosi di ognuno fanno calare le stesse scorte.'
+    : `Un familiare potrà vedere ${p?.nome ? `"${p.nome}"` : 'questo profilo'} dal suo telefono, con il suo account Cerottino. Gli altri tuoi profili restano privati.`;
+  document.querySelector('#modalInvito .seg').style.display = invitoForm.casa ? 'none' : '';
+  document.getElementById('invRuolo').style.display = invitoForm.casa ? 'none' : '';
   document.getElementById('invModifica').classList.toggle('on', invitoForm.ruolo === 'modifica');
   document.getElementById('invLettura').classList.toggle('on', invitoForm.ruolo === 'lettura');
   document.getElementById('invRuolo').textContent = 'Potrà: ' + FAM.RUOLI[invitoForm.ruolo].descrizione + '.';
@@ -3721,8 +3872,9 @@ window.creaInvito = async () => {
           scade: Timestamp.fromMillis(Date.now() + FAM.GIORNI_INVITO * 86400000),
           // Profilo protetto (F-08): il nome non va nell'invito (lo legge chiunque abbia il codice)
           // e chi lo riceve deve avere anche lui la protezione avanzata.
-          daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: p.chiave ? '' : String(p.nome || '').slice(0, 60),
+          daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: p.chiave || invitoForm.casa ? '' : String(p.nome || '').slice(0, 60),
           ...(p.chiave ? { protetto: true } : {}),
+          ...(invitoForm.casa ? { casa: true } : {}),
         });
         invitoForm.codice = codice; break;
       } catch (e) { if (tentativo >= 2) throw e; }   // codice già esistente (rarissimo): se ne prova un altro
@@ -3739,7 +3891,8 @@ window.creaInvito = async () => {
 };
 window.condividiInvito = async () => {
   const p = profili.find(x => x.id === invitoForm.profiloId); if (!p || !invitoForm.codice) return;
-  const testo = FAM.testoInvito({ daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: p.nome, codice: invitoForm.codice, ruolo: invitoForm.ruolo });
+  const testo = invitoForm.casa ? FAM.testoInvitoCasa({ daNome: FAM.nomeVisibile(auth.currentUser), codice: invitoForm.codice })
+    : FAM.testoInvito({ daNome: FAM.nomeVisibile(auth.currentUser), nomeProfilo: p.nome, codice: invitoForm.codice, ruolo: invitoForm.ruolo });
   try {
     if (isNative && Share) await Share.share({ title: 'Invito a Cerottino', text: testo, dialogTitle: 'Manda l\'invito' });
     else if (navigator.share) await navigator.share({ title: 'Invito a Cerottino', text: testo });
@@ -3779,7 +3932,10 @@ window.continuaCodice = async () => {
     try {
       const s = await getDoc(doc(db, 'inviti', codice));
       const inv = s.exists() ? s.data() : null;
-      const st = FAM.statoInvito(inv, { uid, condivisi: puntatoriCondivisi });
+      let st = FAM.statoInvito(inv, { uid, condivisi: puntatoriCondivisi });
+      // Invito in casa: seguire già un profilo di quella casa va bene, viverci già no.
+      if (inv?.casa && st === 'gia-membro') st = 'ok';
+      if (inv?.casa && caseSeguite.has(inv.owner)) { err.textContent = 'Vivi già in questa casa.'; return; }
       if (st !== 'ok') { err.textContent = FAM.MESSAGGI_INVITO[st]; return; }
       if (inv.protetto && !prot.privata) {
         err.textContent = protetto() ? 'Prima completa lo sblocco della protezione avanzata, poi riprova.'
@@ -3787,6 +3943,11 @@ window.continuaCodice = async () => {
         return;
       }
       invitoTrovato = { ...inv, codice };
+      if (inv.casa) {
+        document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita nella sua casa: vedrai il suo armadietto e tutti i profili di casa, e li potrai modificare. I tuoi profili e il tuo armadietto restano tuoi.`;
+        btn.textContent = 'Entra nella casa';
+        return;
+      }
       document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita a seguire ${inv.nomeProfilo ? 'il profilo <b>' + esc(inv.nomeProfilo) + '</b>' : 'un suo profilo protetto'}: ${esc(FAM.RUOLI[inv.ruolo]?.descrizione || '')}. Lo troverai in Profili, sotto "Condivisi con te".`;
       btn.textContent = `Segui ${inv.nomeProfilo || 'il profilo'}`;
     } catch (e) { console.error(e); err.textContent = 'Non riesco a controllare il codice. Controlla la connessione e riprova.'; }
@@ -3797,17 +3958,22 @@ window.continuaCodice = async () => {
   btn.disabled = true;
   try {
     const b = writeBatchFS(db);
+    const casa = !!invitoTrovato.casa, giaDentro = puntatoriCondivisi.some(c => c.owner === owner && c.profiloId === profiloId);
     b.update(doc(db, 'inviti', codice), { usato: true, usatoDa: uid });
-    b.update(doc(db, 'users', owner, 'profili', profiloId), { [`membri.${uid}`]: ruolo, [`membriNomi.${uid}`]: FAM.nomeVisibile(auth.currentUser), invito: codice });
+    if (!giaDentro) b.update(doc(db, 'users', owner, 'profili', profiloId), { [`membri.${uid}`]: ruolo, [`membriNomi.${uid}`]: FAM.nomeVisibile(auth.currentUser), invito: codice });
     b.set(doc(db, 'users', owner, 'membri', uid), { invito: codice });
-    b.set(doc(db, 'users', uid, 'condivisi', FAM.chiaveCondiviso(owner, profiloId)), { owner, profiloId, ruolo, daNome: String(daNome || '').slice(0, 80), aggiunto: Date.now() });
+    if (!giaDentro) b.set(doc(db, 'users', uid, 'condivisi', FAM.chiaveCondiviso(owner, profiloId)), { owner, profiloId, ruolo, daNome: String(daNome || '').slice(0, 80), aggiunto: Date.now() });
+    if (casa) {
+      b.set(doc(db, 'users', owner, 'casa', uid), { invito: codice, nome: FAM.nomeVisibile(auth.currentUser).slice(0, 80), dal: Date.now() });
+      b.set(doc(db, 'users', uid, 'case', owner), { owner, daNome: String(daNome || '').slice(0, 80), aggiunto: Date.now() });
+    }
     // Il profilo può arrivare dall'ascolto dei condivisi prima che il server confermi: lo apriamo appena c'è.
     const chiave = FAM.chiaveCondiviso(owner, profiloId);
     ripristinoCondiviso = chiave;
     try { await b.commit(); } catch (e) { if (ripristinoCondiviso === chiave) ripristinoCondiviso = null; throw e; }
     if (ripristinoCondiviso === chiave && profiliCondivisi.some(x => x._chiave === chiave)) { ripristinoCondiviso = null; switchProfilo(profiloId, owner, true); }
     closeModal('modalCodice');
-    showToast(`Ora segui ${nomeProfilo || 'il profilo'}`);
+    showToast(casa ? `Sei nella casa di ${daNome || 'un familiare'}` : `Ora segui ${nomeProfilo || 'il profilo'}`);
   } catch (e) {
     console.error(e);
     err.textContent = 'Non è stato possibile seguire il profilo: il codice potrebbe essere scaduto o già usato. Chiedi un invito nuovo.';
@@ -4130,9 +4296,9 @@ function startListeners() {
   // Ordine per nome sul telefono: con la protezione il nome è cifrato e Firestore non lo può ordinare
   // (anzi, orderBy('nome') escluderebbe i documenti senza il campo).
   unsubMed = onSnapshot(medCol(),
-    aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; if(document.getElementById('modalTerapia').style.display==='flex') renderTMedSelector(); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
+    aperti(lista => { medicinaliTutti = lista.sort(perNome); medicinali = farmaciVisibili(); medicinaliDi = proprietario()+'/'+currentProfiloId; if(document.getElementById('modalTerapia').style.display==='flex') renderTMedSelector(); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
-    aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; if (proprietario() === uid) assicuraCopie(currentProfiloId, lista); renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
+    aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; assicuraCopie(currentProfiloId, lista); if (soloTerapie()) medicinali = farmaciVisibili(); renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
     aperti(lista => { documenti = lista; documentiDi = proprietario()+'/'+currentProfiloId; renderDocumenti(); renderRiepilogoOggi(); provaAprireDaNotifica(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
@@ -4141,6 +4307,17 @@ function startListeners() {
     e => console.error('Agenda:', e));
   renderAgenda();
   ascoltaTerapieCasa();
+}
+// "Condividi il profilo" (F-32): chi segue un profilo di un'altra casa vede solo i farmaci delle sue terapie
+// (e quelli che aggiunge lui in questa sessione, per poterli mettere in una terapia). Gli altri farmaci del
+// proprietario restano suoi.
+let medicinaliTutti = [];
+const aggiuntiQui = new Set();
+function soloTerapie() { return proprietario() !== uid && !casaAttiva(); }
+function farmaciVisibili() {
+  if (!soloTerapie()) return medicinaliTutti;
+  const ids = new Set(AR.farmaciVisibiliA(medicinaliTutti, terapie).map(m => m.id));
+  return medicinaliTutti.filter(m => ids.has(m.id) || aggiuntiQui.has(m.id));
 }
 function stopListeners() {
   giroAscolti++;
@@ -5531,7 +5708,7 @@ function sezioneMed(m){ return AR.sezioneDi(m,profiloAttivo()); }
 window.setArmSezione = z => { armSezione=z===armSezione?'tutte':z; renderArmadietto(); };
 window.setArmFilter = (f) => { armFilter=f===armFilter&&f!=='tutti'?'tutti':f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));renderArmadietto(); };
 const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno','modalApp'];
-window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
+window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') { renderProfileList(); renderCasa(); } if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
 window.closeModal = id => { document.getElementById(id).style.display='none'; if(id==='modalMed'&&medPerTerapia) tornaAllaTerapia(); };
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -5548,7 +5725,7 @@ window.selectColor = c => { selectedColor=c; renderColorPicker(); renderTipoProf
 function inTerapiaPer(medId){
   if(!casaAttiva()) return '';
   const oggi=oggiLocale(), attive=l=>(l||[]).filter(t=>t.attiva&&(t.cronica||!t.fine||t.fine>=oggi));
-  const per=AR.profiliInTerapia(medId,profili.map(p=>({profilo:p,terapie:attive(p.id===currentProfiloId?terapie:terapieAltri.get(p.id)?.lista)})));
+  const per=AR.profiliInTerapia(medId,profiliCasa().map(p=>({profilo:p,terapie:attive(p.id===currentProfiloId?terapie:terapieAltri.get(p.id)?.lista)})));
   return per.map(p=>p.nome).filter(Boolean).join(', ');
 }
 function terapieAttiveDi(medId){
@@ -5744,7 +5921,7 @@ window.apriNonServeProfilo = async () => {
   openModal('modalNonServe');
   let meds;
   try {
-    meds = casaAttiva() ? farmaciDelProfilo(p.id, p.id === currentProfiloId && proprietario() === uid ? terapie : terapieAltri.get(p.id)?.lista)
+    meds = casaUid() === uid ? farmaciDelProfilo(p.id, p.id === currentProfiloId && proprietario() === uid ? terapie : terapieAltri.get(p.id)?.lista)
       : (p.id === currentProfiloId && proprietario() === uid) ? medicinali
       : await leggiSnap(await getDocs(collection(db, 'users', uid, 'profili', p.id, 'medicinali')));
   } catch (e) { console.error(e); document.getElementById('nsBody').innerHTML = '<p class="note-text">Farmaci non caricati. Controlla la connessione e riprova.</p>'; return; }
@@ -7598,6 +7775,7 @@ async function salvaMedicinaleOra() {
   if(dati.gtin&&dati.aic) ricordaCodice(dati.gtin,dati.aic);
   try{
     const nuovo=await nuovoMed(dati);
+    aggiuntiQui.add(nuovo.id);
     setStatus('connected','Sincronizzato');showToast(integratore?'Integratore aggiunto':'Farmaco aggiunto');
     const perTerapia=medPerTerapia;
     if(perTerapia) aggiungiMedAlForm(nuovo.id,nome);
@@ -7631,7 +7809,7 @@ window.eliminaMed = async id => {
   try{
     const batch=writeBatch(db);
     terUsate.forEach(t=>{
-      const ref=t._p?doc(db,'users',uid,'profili',t._p,'terapie',t.id):doc(db,profiloPath(),'terapie',t.id);
+      const ref=t._p?doc(db,'users',casaUid(),'profili',t._p,'terapie',t.id):doc(db,profiloPath(),'terapie',t.id);
       if(idVuote.has(t.id)) batch.delete(ref);
       else batch.update(ref,{medicinali:(t.medicinali||[]).filter(x=>x.medId!==id)});
     });
@@ -7640,7 +7818,7 @@ window.eliminaMed = async id => {
       terapieIds:(d.terapieIds||[]).filter(x=>!idVuote.has(x)) }));
     batch.delete(medRef(id));
     // Le copie nei profili (si possono cancellare anche se non ci sono: nessun errore).
-    if(casaAttiva()) for(const pid of new Set([...copieDi(id),currentProfiloId])) batch.delete(doc(db,'users',uid,'profili',pid,'medicinali',id));
+    if(casaAttiva()) for(const pid of new Set([...copieDi(id),currentProfiloId])) batch.delete(doc(db,'users',casaUid(),'profili',pid,'medicinali',id));
     await batch.commit();
     setStatus('connected','Sincronizzato');
     closeModal('modalDettaglio');showToast(terVuote.length?'Farmaco e terapia eliminati':'Farmaco eliminato');

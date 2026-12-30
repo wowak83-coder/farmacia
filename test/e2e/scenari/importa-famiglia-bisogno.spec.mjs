@@ -118,13 +118,13 @@ scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] 
   const profB = await testo(B, '#modalProfili');
   await E(B, () => closeModal('modalProfili'));
   await E(B, () => showPage('Armadietto')); await B.waitForTimeout(500); const bodyB = await E(B, () => document.body.innerText);
-  ok('FAM-03', /Anna/.test(riep) && /Mamma/.test(riep) && /Condivisi con te/i.test(profB) && /Pressione prova/.test(bodyB),
-    `riepilogo "${riep}"; tasto "${btnB}"; toast "${tB}"; Profili mostra "Condivisi con te": ${/Condivisi con te/.test(profB)}; farmaco della mamma visibile: ${/Pressione prova/.test(bodyB)}`);
+  ok('FAM-03', /Anna/.test(riep) && /Mamma/.test(riep) && /Condivisi con te/i.test(profB) && !/Pressione prova/.test(bodyB),
+    `riepilogo "${riep}"; tasto "${btnB}"; toast "${tB}"; Profili mostra "Condivisi con te": ${/Condivisi con te/i.test(profB)}; farmaco della mamma senza terapia nascosto (F-32: chi segue vede solo i farmaci delle terapie): ${!/Pressione prova/.test(bodyB)}`);
   ok('FAM-12', !/Antidolorifico prova/.test(bodyB) && !/\bIo\b[^\n]*Anna/.test(profB) && (profB.match(/Condivisi con te([\s\S]*)/i)?.[1] || '').includes('Mamma'),
     'Profili di B: ' + profB.replace(/\n+/g, ' | ').slice(0, 220));
   // B modifica
   await aggiungiFarmaco(B, 'Vitamina da B', 5);
-  await A.waitForTimeout(1500);
+  await A.waitForTimeout(4500); // l'app di A lo riporta dalla copia del profilo all'armadietto di casa
   const bodyA = await E(A, () => document.body.innerText);
   ok('FAM-06', /Vitamina da B/.test(bodyA), 'il farmaco aggiunto da B compare ad A: ' + /Vitamina da B/.test(bodyA));
   // C con lo stesso codice e codice inventato

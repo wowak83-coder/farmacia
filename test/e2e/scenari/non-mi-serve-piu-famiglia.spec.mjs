@@ -13,7 +13,7 @@ scenario('non-mi-serve-piu-famiglia [CNT-07] [DON-01] [DON-02] [DON-03] [DON-04]
   for (const n of Object.keys(meds)) await aggiungiFarmaco(D, n, 10);
   const docs = (await leggi(`users/${D.uid}/profili/${pD}/medicinali`)).documents;
   const id = n => docs.find(d => d.fields.nome.stringValue === n).name.split('/').pop();
-  for (const [n, s] of Object.entries(meds)) { const f = { scadenza: s ? { stringValue: s } : { stringValue: '' } }; if (n === 'Vaccino prova') f.categoria = { stringValue: 'Vaccino' }; await patch(docs.find(d => d.fields.nome.stringValue === n).name, f); }
+  for (const [n, s] of Object.entries(meds)) { const f = { scadenza: s ? { stringValue: s } : { stringValue: '' } }; if (n === 'Vaccino prova') f.categoria = { stringValue: 'Vaccino' }; const nm = docs.find(d => d.fields.nome.stringValue === n).name; await patch(nm, f); await patch(nm.replace(`/profili/${pD}/medicinali/`, '/armadietto/'), f); }
   await D.waitForTimeout(2000);
   const valuta = async n => { await E(D, i => { apriDettaglio(i); }, id(n)); await D.waitForTimeout(300); const det = await txt(D, '#modalDettaglio'); await E(D, i => apriNonServe(i), id(n)); await D.waitForTimeout(400); const t = await txt(D, '#modalNonServe'); const link = await E(D, () => document.querySelector('#modalNonServe a[href*="bancofarmaceutico"]')?.href || ''); await E(D, () => closeModal('modalNonServe')); return { det, t, link }; };
   await T('DON-01', async () => { const r = await valuta('Valido prova');

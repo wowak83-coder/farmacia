@@ -21,6 +21,11 @@ scenario('protezione-famiglia [PRT-10] [PRT-13] [PRT-14] [PRT-15] [PRT-18]', asy
   const A = await utente('alba.fam@example.test', { nome: 'Alba' });
   await nuovoProfilo(A, 'Mamma'); const pM = (await leggi(`users/${A.uid}/profili`)).documents.find(d => d.fields.nome.stringValue === 'Mamma').name.split('/').pop();
   await vaiProfilo(A, pM); await aggiungiFarmaco(A, 'Pillola mamma', 30);
+  // Chi segue un profilo vede solo i farmaci delle sue terapie (F-32): la pillola è in una terapia della mamma.
+  { const idP = (await leggi(`users/${A.uid}/profili/${pM}/medicinali`)).documents.find(d => d.fields.nome?.stringValue === 'Pillola mamma').name.split('/').pop();
+    await patch(`users/${A.uid}/profili/${pM}/terapie/terPillola`, { nome: { stringValue: 'Pressione' }, attiva: { booleanValue: true }, inizio: { stringValue: new Date().toISOString().slice(0, 10) }, createdAt: { integerValue: String(Date.now()) },
+      medicinali: { arrayValue: { values: [{ mapValue: { fields: { medId: { stringValue: idP }, nome: { stringValue: 'Pillola mamma' }, quantita: { integerValue: '1' }, orari: { arrayValue: { values: [{ stringValue: '08:00' }] } } } } }] } } });
+    await A.waitForTimeout(1500); }
   const invito = async () => { await E(A, i => apriProfilo(i), pM); await A.waitForTimeout(400); await E(A, () => apriInvito()); await A.waitForTimeout(300); await E(A, () => creaInvito()); await A.waitForTimeout(2500); const c = (await testo(A, '#invCodice')).replace(/\s/g, ''); await E(A, () => { closeModal('modalInvito'); closeModal('modalNuovoProfilo'); }); return c; };
   const prova = async (P, c) => { await E(P, () => apriCodice()); await P.waitForTimeout(300); await P.fill('#codInput', c); await E(P, () => continuaCodice()); await P.waitForTimeout(2000); return { err: await testo(P, '#codErr'), riep: await testo(P, '#codRiepilogo') }; };
   const segui = async (P, c) => { const r = await prova(P, c); await E(P, () => continuaCodice()); await P.waitForTimeout(4000); return r; };
@@ -61,7 +66,8 @@ scenario('protezione-famiglia [PRT-10] [PRT-13] [PRT-14] [PRT-15] [PRT-18]', asy
     await A.waitForFunction(() => document.getElementById('modalProtezione').style.display === 'none', { timeout: 90000 }).catch(() => {}); await A.waitForTimeout(3000);
     const r = await raw(`users/${A.uid}/profili/${pM}/medicinali`);
     await B.reload(); await B.waitForTimeout(6000); await E(B, ([i, o]) => { switchProfilo(i, o, true); showPage('Armadietto'); }, [pM, A.uid]); await B.waitForTimeout(3000);
-    const legge = /Pillola mamma/.test(await testo(B, 'body')) && /Sciroppo da Bruno/.test(await testo(B, 'body'));
+    // Chi segue vede solo i farmaci delle terapie (F-32): lo sciroppo senza terapia, dopo la ricarica, non si vede più.
+    const legge = /Pillola mamma/.test(await testo(B, 'body'));
     ok('PRT-18', /Pillola mamma/.test(r) && /Sciroppo da Bruno/.test(r) && legge, `Alba disattiva ("${await toast(A)}"): dati di Mamma in chiaro ${/Pillola mamma/.test(r)}; Bruno (ancora protetto) continua a leggere Mamma: ${legge}`);
   });
   await T('PRT-10', async () => {
