@@ -38,11 +38,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/versione-sw.mjs
-          if git diff --quiet -- sw.js; then echo "Niente da cambiare"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Versione cache sito $(grep -o "farmacia-v[0-9]*" sw.js | head -1)"
-          git push origin HEAD:main
+          # Più merge di fila: main può cambiare mentre l'azione gira e il push viene rifiutato.
+          # Allora riparte da main aggiornato e riprova (fino a 5 volte).
+          for tentativo in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            node scripts/versione-sw.mjs
+            if git diff --quiet -- sw.js; then echo "Niente da cambiare"; exit 0; fi
+            git commit -qam "Versione cache sito $(grep -o "farmacia-v[0-9]*" sw.js | head -1)"
+            if git push origin HEAD:main; then break; fi
+            if [ "$tentativo" = 5 ]; then echo "Push rifiutato 5 volte"; exit 1; fi
+            echo "main è cambiato, riprovo"; sleep $((tentativo * 3))
+          done
           # Le modifiche fatte da un'azione a volte non fanno ripartire la pubblicazione del sito: la chiediamo noi.
           gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || echo "Pubblicazione del sito non richiesta (partirà comunque col prossimo cambiamento)"
