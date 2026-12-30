@@ -186,7 +186,7 @@ Sull'iPhone vero restano le prove 5, 6 e 7 qui sopra.
 | Sezioni Farmaci / Veterinari / Integratori / Parafarmaci, "In terapia per", scorrimento | scenario `armadietto-casa` (CASA-06, CASA-07) |
 | "Invita in casa" e "Condividi il profilo" con tre account | scenari `invita-in-casa` (CASA-09, CASA-10) e `protezione-famiglia` + `test/famiglia.test.mjs` |
 | Mittente delle email dell'account (verifica, nuova password, cambio email) | `test/email-account.test.mjs` |
-| Chiave di casa con la Protezione avanzata: l'armadietto resta di casa ed è cifrato; lo legge solo chi in casa ha attivato la protezione; l'invito si vede anche con la protezione; disattivando torna in chiaro | regole della casa, `test/protezione.test.mjs` e scenario e2e con tre account (PR della chiave di casa) |
+| Chiave di casa con la Protezione avanzata: non si attiva se in casa c'è chi non ha la protezione; l'armadietto resta di casa, cifrato, e il familiare protetto riceve la chiave, legge e aggiunge; disattivando torna in chiaro e la chiave si toglie | scenario `chiave-casa` (CASA-14…17) + `test/regole-casa.emu.mjs` + `test/protezione.test.mjs` |
 | Regole del database della casa | `test/regole-casa.emu.mjs` (in `test:full`) |
 | Veterinari partner nei Contatti di un animale | `test/veterinari-partner.test.mjs` + VET-01 in `libretto-rev` |
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
