@@ -13,6 +13,9 @@ export const SCHELETRO = {
   // Agenda (F-12): giorno, ora e ripetizione restano in chiaro (promemoria); il resto (tipo, titolo, luogo,
   // medico, note, cosa portare, domande) va in `cif`.
   appuntamento: ['data', 'ora', 'ripeti', 'ricordaPrenotare', 'createdAt', 'updatedAt'],
+  // Armadietto di casa (F-32): come un farmaco, più sezione e profili con la copia (servono alle app vecchie
+  // e alle regole). Si cifra con la chiave di casa, non con quella di un profilo.
+  armadio: ['quantita', 'unita', 'scadenza', 'soglia', 'ricetta', 'ricettaChiesta', 'dataAggiornaScorte', 'scorteTs', 'sezione', 'copie', 'createdAt', 'updatedAt'],
 };
 // Dentro le liste: dei farmaci di una terapia restano orari, fasi e quantità (servono ai promemoria
 // e alle scorte), degli allegati percorso e dimensione (servono allo spazio). Il resto va in `cif`.
@@ -26,6 +29,7 @@ export const inScheletro = (tipo, campo) => SCHELETRO[tipo].includes(String(camp
 export const TOGLI = Symbol('togli');
 export function tipoDaPercorso(path) {
   const p = String(path || '').split('/');
+  if (p[0] === 'users' && p[2] === 'armadietto' && p.length === 4) return 'armadio';
   if (p[0] !== 'users' || p[2] !== 'profili') return null;
   if (p.length === 4) return 'profilo';
   if (p.length === 6) return { medicinali: 'medicinale', terapie: 'terapia', documenti: 'documento', appuntamenti: 'appuntamento' }[p[4]] || null;

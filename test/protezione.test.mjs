@@ -11,6 +11,8 @@ const terapia = { nome: 'Cura del mal di schiena', note: 'dopo i pasti', cronica
 test('percorsi', () => {
   assert.equal(P.tipoDaPercorso('users/u/profili/p'), 'profilo');
   assert.equal(P.tipoDaPercorso('users/u/profili/p/terapie/t'), 'terapia');
+  assert.equal(P.tipoDaPercorso('users/u/armadietto/m'), 'armadio');
+  assert.equal(P.tipoDaPercorso('users/u/armadietto'), null);
   assert.equal(P.tipoDaPercorso('users/u/profili/p/uso/x'), null);
   assert.equal(P.tipoDaPercorso('inviti/x'), null);
 });
@@ -79,4 +81,14 @@ test('modifica: TOGLI elimina un campo cifrato', async () => {
   const letto = await P.apri('medicinale', k, { quantita: 3, ...m });
   assert.equal(letto.note, undefined);
   assert.equal(letto.nome, 'A');
+});
+
+test('armadio: sezione, copie e scorte in chiaro, nome e note cifrati', async () => {
+  const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  const dati = { nome: 'Tachipirina', note: 'dopo cena', sezione: 'farmaco', copie: ['p1', 'p2'], quantita: 20, unita: 'compresse', scorteTs: 5 };
+  const chiuso = await P.chiudi('armadio', k, dati);
+  assert.equal(chiuso.nome, undefined); assert.equal(chiuso.note, undefined);
+  assert.equal(chiuso.sezione, 'farmaco'); assert.deepEqual(chiuso.copie, ['p1', 'p2']); assert.equal(chiuso.quantita, 20);
+  assert.equal(typeof chiuso.cif, 'string');
+  assert.deepEqual(await P.apri('armadio', k, chiuso), dati);
 });
