@@ -65,8 +65,20 @@ final class Modello: NSObject, ObservableObject, WCSessionDelegate {
         guard let dati, dose.segnabile,
               let j = try? JSONEncoder().encode(Presa(voci: dose.voci, u: dati.u)),
               let corpo = String(data: j, encoding: .utf8) else { return }
-        // transferUserInfo arriva anche se l'iPhone è lontano o l'app è chiusa (appena possibile).
-        if !prova { WCSession.default.transferUserInfo(["presa": corpo]) }
+        // Con l'iPhone raggiungibile sendMessage arriva subito (con Cerottino aperta la dose si segna in
+        // un attimo); transferUserInfo invece può metterci minuti, iOS lo consegna "appena possibile".
+        // Se l'iPhone è lontano o il messaggio fallisce si ripiega su transferUserInfo, che arriva comunque.
+        if !prova {
+            let s = WCSession.default
+            if s.activationState == .activated && s.isReachable {
+                s.sendMessage(["presa": corpo], replyHandler: { _ in }, errorHandler: { e in
+                    NSLog("Cerottino Presa: messaggio non consegnato (\(e.localizedDescription)), riprovo in coda")
+                    WCSession.default.transferUserInfo(["presa": corpo])
+                })
+            } else {
+                s.transferUserInfo(["presa": corpo])
+            }
+        }
         segnate.insert(dose.quando)
     }
 
