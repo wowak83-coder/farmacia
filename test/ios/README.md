@@ -96,6 +96,12 @@ Mentre gira vedrai il simulatore muoversi da solo: non toccarlo.
 
 ---
 
+### Widget sulla Home del simulatore (una volta sola)
+
+Per il flusso `06-widget.yaml`: nel simulatore, sulla prima pagina della Home, tieni premuto su uno spazio vuoto
+→ **Modifica** (o il **+** in alto a sinistra) → cerca **Cerottino** → scegli il widget **piccolo** → **Aggiungi widget** → **Fine**.
+Resta lì anche nei giri successivi.
+
 ## Quando un flusso iPhone fallisce
 
 - Il Terminale dice quale passo non è riuscito (per esempio `Tap on "Salva nell'armadietto"... FAILED`).
@@ -116,6 +122,7 @@ apri il file `.yaml` e cambia il testo tra virgolette.
 | `03-farmaco.yaml` | aggiunge un farmaco a mano, lo ritrova, lo elimina | sì |
 | `04-documento-foto.yaml` | nuovo documento con una foto dalla libreria del simulatore, poi eliminato | no |
 | `05-rubrica.yaml` | "Dalla rubrica del telefono": si apre la rubrica senza chiedere permessi, si sceglie Kate Bell (contatto d'esempio del simulatore) | no |
+| `06-widget.yaml` | torna alla Home e controlla che il widget di Cerottino abbia ricevuto i dati ("Nessuna dose in programma" o "Prossima dose", non "Apri Cerottino…"). Serve il widget già sulla Home del simulatore, se no viene saltato | no |
 | `09-uscita.yaml` | esce dall'account e torna alla pagina di accesso | sì |
 
 `_comune-dentro.yaml` (chiude consenso e guida se compaiono) e `_chiudi-tastiera.yaml` (tocca "Fine" sopra la tastiera) sono pezzi riusati.
@@ -129,7 +136,7 @@ non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
 2. Con la sveglia attiva: suona, **Rimanda** la fa risuonare dopo 10 minuti, **Spegni** → "Sì" apre Oggi e segna la dose.
 3. Fotocamera: scansione di una confezione e foto di un documento.
 4. Face ID all'apertura (se attivo).
-5. Widget nella schermata Home e Apple Watch mostrano la prossima dose.
+5. Apple Watch mostra la prossima dose (il widget lo controlla `06-widget.yaml`).
 
 ### Novità della 1.0.7
 
