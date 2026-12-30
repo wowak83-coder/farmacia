@@ -96,6 +96,26 @@ Mentre gira vedrai il simulatore muoversi da solo: non toccarlo.
 
 ---
 
+### Apple Watch (una volta sola: il target di test in Xcode)
+
+Il test dell'Apple Watch (`test/watch/CerottinoWatchUITests.swift`) gira sul simulatore watchOS con XCUITest: Maestro sul Watch non funziona.
+Apre l'app del Watch con dati finti (non serve l'iPhone abbinato) e controlla la prossima dose, il nome del farmaco,
+il conto di oggi, che **Presa** la tolga dalla lista e che senza dati compaia "Apri Cerottino sull'iPhone".
+Finché il target non c'è, `npm run test:ios` e `test:full` lo saltano.
+
+1. Nel progetto dove crei i target (come per la complicazione), dopo `git pull`, apri `ios/App/App.xcodeproj`.
+2. **File › New › Target…** › **watchOS** › **UI Testing Bundle** › Next.
+   Product Name: `CerottinoWatchUITests`. Target to be Tested: **Cerottino Watch App**. Finish.
+3. Xcode crea la cartella `ios/App/CerottinoWatchUITests` con due file. Cancella `CerottinoWatchUITestsLaunchTests.swift`
+   (tasto destro › Delete › Move to Trash) e metti il nostro test al posto dell'altro, dal Terminale nella cartella del progetto:
+   `cp test/watch/CerottinoWatchUITests.swift ios/App/CerottinoWatchUITests/`
+4. **Product › Scheme › Manage Schemes…**: spunta **Shared** sulla riga **Cerottino Watch App** (così il test si lancia anche dal Terminale).
+5. Prova: in alto scegli lo schema **Cerottino Watch App** e un simulatore Apple Watch, poi **Product › Test** (⌘U). Devono passare 4 test.
+6. Mandami il commit (o la patch) del progetto Xcode, come per la complicazione.
+
+Dal Terminale: `npm run test:ios` lancia prima Maestro e poi il Watch. Per scegliere un simulatore preciso:
+`CEROTTINO_WATCH_SIMULATORE="Apple Watch Series 11 (46mm)" npm run test:ios`.
+
 ## Quando un flusso iPhone fallisce
 
 - Il Terminale dice quale passo non è riuscito (per esempio `Tap on "Salva nell'armadietto"... FAILED`).
