@@ -264,8 +264,8 @@ Raccoglie o condivide dati? **Sì**. Criptati in transito? **Sì**. L'utente pu�
 Puoi aggiungerne altri più avanti.
 
 ### Livello API
-L'app punta ad **Android 16 (API 36)**, quello che Google chiede per le app nuove e gli aggiornamenti dal 31 agosto 2026.
-Ogni anno Google alza il requisito: nell'estate 2027 servirà aggiornare Capacitor e passare all'API 37.
+L'app punta ad **Android 17 (API 37)** con Capacitor 9 (minimo Android 8, API 26).
+Ogni anno Google alza il requisito: con Capacitor 9 (dicembre 2026) siamo già all'API 37.
 
 ## 4b. Promemoria come sveglia (F-13)
 

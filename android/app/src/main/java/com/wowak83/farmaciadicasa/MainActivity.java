@@ -2,6 +2,7 @@ package com.wowak83.farmaciadicasa;
 
 import android.content.Intent;
 import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -12,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CalendarioPlugin.class);
         registerPlugin(SvegliaPlugin.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         // App aperta da un tasto della sveglia delle dosi (F-13).
         SvegliaPlugin.gestisciIntent(this, getIntent());
     }

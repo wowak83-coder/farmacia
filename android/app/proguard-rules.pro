@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Cerottino: plugin scritti a mano (Widget, Calendario, Sveglia) e receiver chiamati per nome dal sistema.
+-keep class com.wowak83.farmaciadicasa.** { *; }
