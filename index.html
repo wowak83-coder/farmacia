@@ -1486,6 +1486,23 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div class="field" id="tInizioCronicaWrap" style="display:none">
         <label for="tInizioCronica">Inizio</label><input type="date" id="tInizioCronica" onchange="aggiornaFasiForm()"/>
       </div>
+      <div class="field">
+        <label for="tFreq">Quando</label>
+        <select id="tFreq" onchange="aggiornaFrequenzaForm()">
+          <option value="giorno">Ogni giorno</option>
+          <option value="alterni">A giorni alterni</option>
+          <option value="settimana">Certi giorni della settimana</option>
+          <option value="ogni">Ogni tot giorni o settimane</option>
+          <option value="mese">Una volta al mese</option>
+        </select>
+      </div>
+      <div class="field" id="tFreqSettWrap" style="display:none"><span class="label">Giorni</span><div class="scelte" id="tFreqGiorni" role="group" aria-label="Giorni della settimana"></div></div>
+      <div class="form-row" id="tFreqOgniWrap" style="display:none">
+        <div class="field"><label for="tFreqN">Ogni</label><input type="number" id="tFreqN" min="1" max="90" inputmode="numeric" value="7"/></div>
+        <div class="field"><label for="tFreqUnita">Unità</label><select id="tFreqUnita"><option value="1">giorni</option><option value="7" selected>settimane</option></select></div>
+      </div>
+      <div class="field" id="tFreqMeseWrap" style="display:none"><label for="tFreqMese">Giorno del mese</label><input type="number" id="tFreqMese" min="1" max="31" inputmode="numeric"/>
+        <p class="note-text" style="margin:6px 0 0">Nei mesi più corti vale l'ultimo giorno del mese.</p></div>
       <div class="section-title">Farmaci della terapia</div>
       <div id="tMedSelectorWrap"></div>
       <button class="btn btn-plain btn-full" id="tNuovoFarmaco" onclick="nuovoFarmacoPerTerapia()" style="margin-top:8px">Inserisci un nuovo farmaco</button>
@@ -4335,6 +4352,9 @@ function riprogrammaNotificheNative() {
         terP.forEach(t => {
           if (!t.attiva || t.archiviata) return;
           if (!t.cronica && t.fine && t.fine < oggi) return;
+          // Frequenza (F-29): sul sito una terapia non quotidiana suona solo oggi, se oggi è un suo giorno.
+          const soloOggi = !!calc.normalizzaFrequenza(t.frequenza);
+          if (soloOggi && !calc.terapiaPrevistaIl(t, oggi)) return;
           (t.medicinali || []).map(m0 => calc.medIl(t, m0, oggi)).forEach(m => (m.alarms || []).forEach(orario => {
             const [hour, minute] = String(orario).split(':').map(Number);
             if (!Number.isInteger(hour) || !Number.isInteger(minute)) return;
@@ -4350,14 +4370,15 @@ function riprogrammaNotificheNative() {
                 title: `${m.nome || 'Farmaco'}` + (molti ? ` · ${p.nome}` : ''),
                 body: `${calc.volteAlGiorno(m)}× ${m.posQxDose}${m.posIstr ? ' — ' + m.posIstr : ''}`
               } : { title: NOTIF_ANONIME.titolo, body: NOTIF_ANONIME.dose }),
-              schedule: { on: { hour, minute }, allowWhileIdle: true }
+              schedule: { on: { hour, minute }, allowWhileIdle: true },
+              ...(soloOggi ? { giorno: oggi } : {})
             });
           }));
         });
       }
       if (!isNative) {
         await inviaSveglieWeb(notifiche.map(n => ({ titolo: n.title, testo: n.body,
-          ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}` })));
+          ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}`, ...(n.giorno ? { giorno: n.giorno } : {}) })));
         return;
       }
       // Le dosi rimandate (id da ID_RIMANDO) restano: le ha chieste la persona dal tasto "Rimanda".
@@ -5088,6 +5109,13 @@ function shake(el){ el.style.animation='none';el.offsetHeight;el.style.animation
 function consumoGiornaliero(medId){ return calc.consumoGiornaliero(medId,terapie); }
 function scorteReali(med){ return calc.scorteReali(med,terapie); }
 function giorniScorte(med){ return calc.giorniScorte(med,terapie); }
+// Consumo medio leggibile (F-29): sotto 1 al giorno si dice alla settimana o al mese (0,14 al giorno → 1 alla settimana).
+function testoConsumo(c,unita){
+  const t=(n,per)=>{ n=Math.round(n*100)/100; return `${fmtNum(n)} ${unitaTxt(n,unita)} ${per}`; };
+  if(c>=1||Number.isInteger(c)) return t(c,'al giorno');
+  if(c*7>=0.95) return t(c*7,'alla settimana');
+  return t(c*30.4,'al mese');
+}
 function sogliaMed(med){ return calc.sogliaMed(med); }
 function isScorteBassa(med){ return calc.isScorteBassa(med,terapie); }
 function ricettaChiesta(med){ return calc.ricettaGiaChiesta(med,oggiLocale()); }
@@ -5284,7 +5312,7 @@ function renderDettaglio(){
   const pill=pillScadenza(m);
   righe.push(['Scadenza', pill.includes(esc(fmtDate(m.scadenza)))?pill:`${pill} <span class="row-value">${esc(fmtDate(m.scadenza))}</span>`]);
   if(reali!==null) righe.push([consumo?'Rimaste':'Quantità', `<span class="row-value">${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}</span>`]);
-  if(consumo) righe.push(['Consumo', `<span class="row-value">${fmtNum(consumo)} ${esc(unitaTxt(consumo,m.unita))} al giorno</span>`]);
+  if(consumo) righe.push(['Consumo', `<span class="row-value">${esc(testoConsumo(consumo,m.unita))}</span>`]);
   if(consumo&&reali!==null) righe.push(['Avvisami', `<span class="row-value">${sogliaMed(m)} giorni prima</span>`]);
   else if(reali!==null&&m.minimo!=null&&m.minimo!=='') righe.push(['Avvisami', `<span class="row-value">quando ne restano ${fmtNum(m.minimo)}</span>`]);
   if(m.specie) righe.push(['Per', `<span class="row-value">${esc(m.specie)}</span>`]);
@@ -6758,7 +6786,8 @@ function testoDosaggio(m, medInfo, t){
 }
 function cardTerapia(t){
   const statusBadge=t.attiva?'':'<span class="pill pill-gray">In pausa</span>';
-  const durata=t.cronica?`Continuativa, dal ${esc(fmtDateFull(t.inizio))}`:`Dal ${esc(fmtDateFull(t.inizio))} al ${esc(fmtDateFull(t.fine))}`;
+  const freq=calc.normalizzaFrequenza(t.frequenza);
+  const durata=(t.cronica?`Continuativa, dal ${esc(fmtDateFull(t.inizio))}`:`Dal ${esc(fmtDateFull(t.inizio))} al ${esc(fmtDateFull(t.fine))}`)+(freq?` · ${esc(calc.descriviFrequenza(freq).toLowerCase())}`:'');
   const meds=(t.medicinali||[]).map(m=>{
     const medInfo=medicinali.find(x=>x.id===m.medId);
     const nome=medInfo?medInfo.nome:m.nome||'?';
@@ -7259,7 +7288,7 @@ window.apriAggiornaScorte = (id, modo = '') => {
   const reali = segue ? scorteReali(m) : null, consumo = consumoGiornaliero(id), u = m.unita || '';
   document.getElementById('scorteModalNome').textContent = m.nome;
   document.getElementById('scorteInfo').textContent = !segue ? 'Non segui ancora le scorte di questo farmaco: scrivi quante ne hai.'
-    : `Ne restano ${fmtNum(reali)} ${unitaTxt(reali, u)}${consumo ? ` · ne usi ${fmtNum(consumo)} al giorno con le terapie` : ''}`;
+    : `Ne restano ${fmtNum(reali)} ${unitaTxt(reali, u)}${consumo ? ` · ne usi ${testoConsumo(consumo, u)} con le terapie` : ''}`;
   document.getElementById('scorteCompra').style.display = segue ? '' : 'none';
   document.getElementById('scorteUsa').style.display = segue && !consumo ? '' : 'none';
   document.getElementById('scorteNuovaLbl').textContent = segue ? 'Oppure: quante ne hai adesso?' : 'Quante ne hai adesso?';
@@ -7448,6 +7477,50 @@ if(isNative&&!isAndroid){
 }
 
 // ---- TERAPIA FORM ----
+// ---- FREQUENZA DELLA TERAPIA (F-29): ogni giorno, a giorni alterni, certi giorni, ogni N giorni/settimane, una volta al mese ----
+const NOMI_GIORNI_BREVI=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+let freqGiorni=new Set();
+function giornoSettimanaDi(iso){ const [y,m,d]=(iso||oggiLocale()).split('-').map(Number); return new Date(y,m-1,d).getDay()||7; }
+function inizioDalForm(){ return document.getElementById('tCronica').checked?document.getElementById('tInizioCronica').value:document.getElementById('tInizio').value; }
+function renderFreqGiorni(){
+  document.getElementById('tFreqGiorni').innerHTML=NOMI_GIORNI_BREVI.map((n,i)=>`<button type="button" class="chip${freqGiorni.has(i+1)?' active':''}" aria-pressed="${freqGiorni.has(i+1)}" onclick="toggleFreqGiorno(${i+1})">${n}</button>`).join('');
+}
+window.toggleFreqGiorno=g=>{ freqGiorni.has(g)?freqGiorni.delete(g):freqGiorni.add(g); renderFreqGiorni(); };
+window.aggiornaFrequenzaForm=()=>{
+  const v=document.getElementById('tFreq').value;
+  document.getElementById('tFreqSettWrap').style.display=v==='settimana'?'':'none';
+  document.getElementById('tFreqOgniWrap').style.display=v==='ogni'?'grid':'none';
+  document.getElementById('tFreqMeseWrap').style.display=v==='mese'?'':'none';
+  if(v==='settimana'&&!freqGiorni.size){ freqGiorni.add(giornoSettimanaDi(inizioDalForm())); }
+  if(v==='settimana') renderFreqGiorni();
+  const mese=document.getElementById('tFreqMese');
+  if(v==='mese'&&!mese.value) mese.value=Number((inizioDalForm()||oggiLocale()).slice(8,10));
+};
+function frequenzaNelForm(f){
+  f=calc.normalizzaFrequenza(f);
+  freqGiorni=new Set(f?.tipo==='settimana'?f.giorni:[]);
+  document.getElementById('tFreqN').value=7; document.getElementById('tFreqUnita').value='7'; document.getElementById('tFreqMese').value='';
+  let v='giorno';
+  if(f?.tipo==='ogni'&&f.n===2) v='alterni';
+  else if(f?.tipo==='ogni'){ v='ogni'; const sett=f.n%7===0; document.getElementById('tFreqUnita').value=sett?'7':'1'; document.getElementById('tFreqN').value=sett?f.n/7:f.n; }
+  else if(f?.tipo==='settimana') v='settimana';
+  else if(f?.tipo==='mese'){ v='mese'; document.getElementById('tFreqMese').value=f.giorno; }
+  document.getElementById('tFreq').value=v;
+  aggiornaFrequenzaForm();
+}
+// Restituisce la frequenza da salvare (null = ogni giorno) o { errore }.
+function frequenzaDalForm(){
+  const v=document.getElementById('tFreq').value;
+  if(v==='alterni') return {tipo:'ogni',n:2};
+  if(v==='settimana'){ if(!freqGiorni.size) return {errore:'Scegli almeno un giorno della settimana'}; return calc.normalizzaFrequenza({tipo:'settimana',giorni:[...freqGiorni]}); }
+  if(v==='ogni'){
+    const n=parseInt(document.getElementById('tFreqN').value)*parseInt(document.getElementById('tFreqUnita').value);
+    if(!(n>=1&&n<=calc.MAX_OGNI)) return {errore:`Scrivi ogni quanti giorni (da 1 a ${calc.MAX_OGNI})`};
+    return calc.normalizzaFrequenza({tipo:'ogni',n});
+  }
+  if(v==='mese'){ const g=parseInt(document.getElementById('tFreqMese').value); if(!(g>=1&&g<=31)) return {errore:'Scrivi il giorno del mese (da 1 a 31)'}; return {tipo:'mese',giorno:g}; }
+  return null;
+}
 window.apriNuovaTerapia = () => {
   if(!medicinali.length){showToast('Prima aggiungi un farmaco all\'armadietto');showPage('Armadietto');return;}
   terapiaForm={selectedMeds:{}};terInModifica=null;
@@ -7455,6 +7528,7 @@ window.apriNuovaTerapia = () => {
   // L'inizio serve ai calcoli di scorte e dosi: di norma è oggi.
   document.getElementById('tInizio').value=oggiLocale();document.getElementById('tInizioCronica').value=oggiLocale();
   document.getElementById('tCronica').checked=false;toggleCronica();
+  frequenzaNelForm(null);
   titoliModuloTerapia();
   renderTMedSelector();renderTMedDetails();openModal('modalTerapia');
 };
@@ -7481,6 +7555,7 @@ window.apriModificaTerapia = id => {
   document.getElementById('tFine').value=t.cronica?'':(t.fine||'');
   document.getElementById('tInizioCronica').value=t.cronica?(t.inizio||''):'';
   toggleCronica();
+  frequenzaNelForm(t.frequenza);
   titoliModuloTerapia();
   renderTMedSelector();renderTMedDetails();openModal('modalTerapia');
 };
@@ -7626,6 +7701,8 @@ async function salvaTerapiaOra() {
   let fine=cronica?null:document.getElementById('tFine').value;
   if(!inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('Indica la data di inizio');return;}
   if(fine&&inizio&&fine<inizio){shake(document.querySelector('#modalTerapia .modal'));showToast('La fine non può essere prima dell\'inizio');return;}
+  const frequenza=frequenzaDalForm();
+  if(frequenza?.errore){shake(document.querySelector('#modalTerapia .modal'));showToast(frequenza.errore);return;}
   const dosiValide=v=>{const n=numeroDa(v);return Number.isFinite(n)&&n>0?n:1;};
   // Quantità per volta vuota, 0 o negativa (LIM-028): prima diventava 1 senza dirlo.
   const qSbagliata=Object.values(terapiaForm.selectedMeds).find(d=>d.fasi?.length?d.fasi.some(f=>!(numeroDa(f.q)>0)):!(numeroDa(d.qxDose)>0));
@@ -7665,18 +7742,18 @@ async function salvaTerapiaOra() {
       const consumo=t=>{const m={};(t?.medicinali||[]).forEach(x=>{m[x.medId]=x.bisogno?'al bisogno':x.fasi?.length?JSON.stringify(x.fasi)+(x.alarms||[]).join():(parseFloat(x.posDosi)||0)*(parseFloat(x.posQxDose)||0);});return m;};
       const cPrima=consumo(prima), cDopo=consumo({medicinali:medicinaliTerapia});
       const cambiati=new Set([...Object.keys(cPrima),...Object.keys(cDopo)].filter(id=>cPrima[id]!==cDopo[id]));
-      if(prima&&(prima.inizio!==inizio||(prima.fine||null)!==(fine||null))) Object.keys({...cPrima,...cDopo}).forEach(id=>cambiati.add(id));
+      if(prima&&(prima.inizio!==inizio||(prima.fine||null)!==(fine||null)||JSON.stringify(calc.normalizzaFrequenza(prima.frequenza))!==JSON.stringify(frequenza))) Object.keys({...cPrima,...cDopo}).forEach(id=>cambiati.add(id));
       cambiati.forEach(id=>{
         const med=medicinali.find(x=>x.id===id);
         if(med&&med.quantita!=null) batch.update(doc(db,profiloPath(),'medicinali',id),{quantita:scorteReali(med),dataAggiornaScorte:oggi,scorteTs:Date.now()});
       });
-      batch.update(doc(db,profiloPath(),'terapie',terInModifica),{nome,note,cronica,inizio,fine,medicinali:medicinaliTerapia});
+      batch.update(doc(db,profiloPath(),'terapie',terInModifica),{nome,note,cronica,inizio,fine,frequenza:frequenza||deleteField(),medicinali:medicinaliTerapia});
       await batch.commit();
       terInModifica=null;
       setStatus('connected','Sincronizzato');showToast('Terapia aggiornata');closeModal('modalTerapia');
       return;
     }
-    await addDoc(terCol(),{nome,note,cronica,inizio,fine,attiva:true,medicinali:medicinaliTerapia,createdAt:Date.now()});
+    await addDoc(terCol(),{nome,note,cronica,inizio,fine,...(frequenza?{frequenza}:{}),attiva:true,medicinali:medicinaliTerapia,createdAt:Date.now()});
     setStatus('connected','Sincronizzato');showToast('Terapia salvata');closeModal('modalTerapia');
   }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
 }
