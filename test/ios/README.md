@@ -102,6 +102,26 @@ Per il flusso `06-widget.yaml`: nel simulatore, sulla prima pagina della Home, t
 → **Modifica** (o il **+** in alto a sinistra) → cerca **Cerottino** → scegli il widget **piccolo** → **Aggiungi widget** → **Fine**.
 Resta lì anche nei giri successivi.
 
+### Apple Watch (una volta sola: il target di test in Xcode)
+
+Il test dell'Apple Watch (`test/watch/CerottinoWatchUITests.swift`) gira sul simulatore watchOS con XCUITest: Maestro sul Watch non funziona.
+Apre l'app del Watch con dati finti (non serve l'iPhone abbinato) e controlla la prossima dose, il nome del farmaco,
+il conto di oggi, che **Presa** la tolga dalla lista e che senza dati compaia "Apri Cerottino sull'iPhone".
+Finché il target non c'è, `npm run test:ios` e `test:full` lo saltano.
+
+1. Nel progetto dove crei i target (come per la complicazione), dopo `git pull`, apri `ios/App/App.xcodeproj`.
+2. **File › New › Target…** › **watchOS** › **UI Testing Bundle** › Next.
+   Product Name: `CerottinoWatchUITests`. Target to be Tested: **Cerottino Watch App**. Finish.
+3. Xcode crea la cartella `ios/App/CerottinoWatchUITests` con due file. Cancella `CerottinoWatchUITestsLaunchTests.swift`
+   (tasto destro › Delete › Move to Trash) e metti il nostro test al posto dell'altro, dal Terminale nella cartella del progetto:
+   `cp test/watch/CerottinoWatchUITests.swift ios/App/CerottinoWatchUITests/`
+4. **Product › Scheme › Manage Schemes…**: spunta **Shared** sulla riga **Cerottino Watch App** (così il test si lancia anche dal Terminale).
+5. Prova: in alto scegli lo schema **Cerottino Watch App** e un simulatore Apple Watch, poi **Product › Test** (⌘U). Devono passare 4 test.
+6. Mandami il commit (o la patch) del progetto Xcode, come per la complicazione.
+
+Dal Terminale: `npm run test:ios` lancia prima Maestro e poi il Watch. Per scegliere un simulatore preciso:
+`CEROTTINO_WATCH_SIMULATORE="Apple Watch Series 11 (46mm)" npm run test:ios`.
+
 ## Quando un flusso iPhone fallisce
 
 - Il Terminale dice quale passo non è riuscito (per esempio `Tap on "Salva nell'armadietto"... FAILED`).
@@ -136,7 +156,8 @@ non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
 2. Con la sveglia attiva: suona, **Rimanda** la fa risuonare dopo 10 minuti, **Spegni** → "Sì" apre Oggi e segna la dose.
 3. Fotocamera: scansione di una confezione e foto di un documento.
 4. Face ID all'apertura (se attivo).
-5. Apple Watch mostra la prossima dose (il widget lo controlla `06-widget.yaml`).
+
+Widget (`06-widget.yaml`) e app dell'Apple Watch (`test/watch`) ora li controlla `npm run test:ios`.
 
 ### Novità della 1.0.7
 
@@ -153,5 +174,5 @@ Quasi tutto adesso è automatico:
 
 Restano a mano, sull'iPhone vero con l'Apple Watch, solo le cose di sistema che il simulatore non fa:
 
-6. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
-7. **Rimanda dalla sveglia vera, a telefono bloccato**: dopo "Rimanda", widget e Watch mostrano la dose rimandata come prossima.
+5. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
+6. **Rimanda dalla sveglia vera, a telefono bloccato**: dopo "Rimanda", widget e Watch mostrano la dose rimandata come prossima.

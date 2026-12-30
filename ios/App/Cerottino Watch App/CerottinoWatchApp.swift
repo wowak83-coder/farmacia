@@ -29,8 +29,14 @@ final class Modello: NSObject, ObservableObject, WCSessionDelegate {
     @Published var segnate: Set<Double> = []
     private let chiave = "datiOrologio"
 
+    /// Solo per i test automatici (test/watch, XCUITest): dati finti passati all'avvio, niente iPhone.
+    private var prova = false
+
     override init() {
         super.init()
+        #if DEBUG
+        if let s = ProcessInfo.processInfo.environment["CEROTTINO_DATI_PROVA"] { prova = true; leggi(s); return }
+        #endif
         if let s = UserDefaults.standard.string(forKey: chiave) { leggi(s) }
         if WCSession.isSupported() { WCSession.default.delegate = self; WCSession.default.activate() }
     }
@@ -60,7 +66,7 @@ final class Modello: NSObject, ObservableObject, WCSessionDelegate {
               let j = try? JSONEncoder().encode(Presa(voci: dose.voci, u: dati.u)),
               let corpo = String(data: j, encoding: .utf8) else { return }
         // transferUserInfo arriva anche se l'iPhone è lontano o l'app è chiusa (appena possibile).
-        WCSession.default.transferUserInfo(["presa": corpo])
+        if !prova { WCSession.default.transferUserInfo(["presa": corpo]) }
         segnate.insert(dose.quando)
     }
 

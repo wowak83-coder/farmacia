@@ -3,7 +3,7 @@
 //
 //   npm run test:small   prima di ogni rilascio piccolo (circa 5 minuti)
 //   npm run test:full    test a tappeto prima di una versione importante (circa 1 ora)
-//   npm run test:ios     solo i flussi Maestro sul simulatore iPhone
+//   npm run test:ios     solo i flussi Maestro sul simulatore iPhone e il test dell'Apple Watch
 //
 // I blocchi che non si possono fare su questo computer (per esempio Maestro non installato, o l'account
 // di prova non impostato) vengono saltati con un messaggio, non fanno fallire tutto.
@@ -95,6 +95,27 @@ const ios = ({ build = true, soloSmall = false } = {}) => blocco('App iPhone sul
     '--format', 'junit', '--output', 'e2e-risultati/maestro.xml', 'test/ios']);
 });
 
+// App per Apple Watch: test XCUITest sul simulatore watchOS (target CerottinoWatchUITests, vedi test/ios/README.md).
+const watch = () => blocco('App Apple Watch sul simulatore (XCUITest)', () => {
+  if (process.platform !== 'darwin') { console.log(c.giallo('Saltato: serve un Mac.')); return 'saltato'; }
+  const progetto = fs.readFileSync(path.join(ROOT, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8');
+  if (!progetto.includes('CerottinoWatchUITests')) {
+    console.log(c.giallo('Saltato: manca il target CerottinoWatchUITests in Xcode. Vedi test/ios/README.md, "Apple Watch".'));
+    return 'saltato';
+  }
+  let id = null;
+  try {
+    const elenco = JSON.parse(spawnSync('xcrun', ['simctl', 'list', 'devices', 'available', '-j'], { encoding: 'utf8' }).stdout);
+    const orologi = Object.entries(elenco.devices).filter(([r]) => r.includes('watchOS')).flatMap(([, d]) => d);
+    const voluto = process.env.CEROTTINO_WATCH_SIMULATORE;
+    id = (orologi.find(d => voluto ? d.name === voluto : d.name.includes('Apple Watch')) || (voluto ? null : orologi[0]))?.udid;
+  } catch { /* sotto il messaggio */ }
+  if (!id) { console.log(c.giallo('Saltato: nessun simulatore Apple Watch. In Xcode: Window › Devices and Simulators › +.')); return 'saltato'; }
+  return esegui('xcodebuild', ['test', '-project', 'ios/App/App.xcodeproj', '-scheme', 'Cerottino Watch App',
+    '-destination', `platform=watchOS Simulator,id=${id}`, '-derivedDataPath', 'build/watch-simulatore',
+    '-only-testing:CerottinoWatchUITests', '-quiet']);
+});
+
 // --- le suite ------------------------------------------------------------------------------------
 
 if (tipo === 'small') {
@@ -106,8 +127,10 @@ if (tipo === 'small') {
   regole();
   web();
   ios();
+  watch();
 } else if (tipo === 'ios') {
   ios({ build: !process.argv.includes('--senza-build') });
+  watch();
 } else {
   console.error('Uso: node scripts/suite.mjs small | full | ios');
   process.exit(2);
@@ -122,7 +145,7 @@ for (const e of esiti) {
 }
 const falliti = esiti.filter(e => e.esito === false);
 if (falliti.length) {
-  console.log('\n' + c.rosso('Qualcosa è rosso.') + ' Resoconto del sito: npm run e2e:report. Flussi iPhone: ~/.maestro/tests (screenshot del passo fallito).');
+  console.log('\n' + c.rosso('Qualcosa è rosso.') + ' Resoconto del sito: npm run e2e:report. Flussi iPhone: ~/.maestro/tests (screenshot del passo fallito). Apple Watch: l\'errore è sopra, nell\'output di xcodebuild.');
 } else if (esiti.some(e => e.esito === 'saltato')) {
   console.log('\n' + c.giallo('Tutto verde, ma qualche blocco è stato saltato: leggi sopra il motivo.'));
 } else {
