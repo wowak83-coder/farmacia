@@ -39,8 +39,10 @@ scenario('profili-armadietto-terapie-documenti [ACT-11] [ACT-12] [ARM-07] [ARM-1
     await vaiProfilo(U, U.lungoId); await aggiungiFarmaco(U, 'Solo di Rinominato', 2);
     await U.reload(); await U.waitForTimeout(3500);
     const arm = await txt(U, '#pageArmadietto');
+    const pill = await E(U, () => document.getElementById('headerProfileName')?.textContent || '');
     await vaiProfilo(U, prof0); const arm0 = await txt(U, '#pageArmadietto');
-    ok('PRO-04', arm.includes('Solo di Rinominato') && !arm0.includes('Solo di Rinominato'), `dopo il riavvio resta il profilo scelto (farmaco visibile: ${arm.includes('Solo di Rinominato')}); tornando a "Io" il farmaco non c'è: ${!arm0.includes('Solo di Rinominato')}`);
+    // Dalla 1.0.8 l'armadietto è di casa: il farmaco aggiunto da "Rinominato" c'è anche in "Io".
+    ok('PRO-04', arm.includes('Solo di Rinominato') && /Rinominato/.test(pill) && arm0.includes('Solo di Rinominato'), `dopo il riavvio resta il profilo scelto ("${pill}", farmaco visibile: ${arm.includes('Solo di Rinominato')}); tornando a "Io" il farmaco c'è (armadietto di casa): ${arm0.includes('Solo di Rinominato')}`);
   });
   await T('TER-04', async () => {
     await vaiProfilo(U, prof0);
@@ -48,7 +50,8 @@ scenario('profili-armadietto-terapie-documenti [ACT-11] [ACT-12] [ARM-07] [ARM-1
     const t = await toast(U); const m = await E(U, () => document.getElementById('modalTerapia').style.display);
     const sel = await txt(U, '#tMedSelectorWrap');
     await E(U, () => closeModal('modalTerapia'));
-    ok('TER-04', /prima un farmaco|aggiungi.*farmac/i.test(t + ' ' + sel), `profilo senza farmaci: toast "${t}", finestra ${m}, testo "${sel.slice(0, 100)}"`);
+    // Dalla 1.0.8: un profilo senza farmaci suoi propone quelli dell'armadietto di casa.
+    ok('TER-04', m === 'flex' && /Solo di Rinominato/.test(sel), `profilo senza farmaci suoi: toast "${t}", finestra ${m}, scelta "${sel.slice(0, 100)}"`);
   });
   // profilo animale (U ha 2 profili: Io + Rinominato → il terzo è ancora gratuito)
   let animId;
