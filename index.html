@@ -880,8 +880,11 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-head"><div class="modal-title">Hai preso la dose?</div></div>
     <div class="form-col">
       <p class="note-text" style="margin:0" id="dpTesto"></p>
-      <button class="btn btn-primary btn-full" onclick="rispostaDosePresa(true)">Sì, segna come presa</button>
-      <button class="btn btn-plain btn-full" id="dpNo" onclick="rispostaDosePresa(false)">Non ancora, ricordamelo</button>
+      <div class="group" id="dpRighe" style="display:none"></div>
+      <div class="form-col" id="dpUno" style="gap:10px">
+        <button class="btn btn-primary btn-full" onclick="rispostaDosePresa(true)">Sì, segna come presa</button>
+        <button class="btn btn-plain btn-full" id="dpNo" onclick="rispostaDosePresa(false)">Non ancora, ricordamelo</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2393,7 +2396,7 @@ import * as LT from './lettura.js';
 import * as K from './cripto.js';
 import * as P from './protezione.js';
 import * as AVV from './avvisi.js';
-import { creaDatiWidget, creaDatiOrologio, creaSveglie, TITOLO_SVEGLIA } from './widget.js';
+import { creaDatiWidget, creaDatiOrologio, creaSveglie, vociPerProfilo, TITOLO_SVEGLIA } from './widget.js';
 import { usaAesJs } from './zipcifrato.js';
 import { creaZip, creaZipProtetto, fileEsportazione, nomeSicuro, leggiZip, leggiEsportazione, riepilogoImport, puliscoDati, senzaFamiglia } from './esporta.js';
 import { problemiPassword, forzaPassword, NOMI_FORZA, messaggioErrore, normalizzaEmail, emailValida,
@@ -4641,16 +4644,59 @@ async function aggiornaWidget(voci, dosi, adesso, dettagli) {
 // "Presa" toccato su Apple Watch o sulla sveglia (F-13): l'iPhone mette le dosi in coda (anche ad app chiusa) e qui le segniamo
 // con lo stesso codice del tasto "Presa" delle notifiche. Si svuota la coda all'avvio e a ogni nuovo tocco.
 let orologioPronto = false, orologioInCorso = false, attesaDosePresa = null;
-function chiediDosePresa(ora) {
-  document.getElementById('dpTesto').textContent = `Se rispondi sì, segno come presa la dose${ora ? ' delle ' + ora : ''}.`;
-  document.getElementById('dpNo').textContent = `Non ancora, ricordamelo tra ${MINUTI_RIMANDO} min`;
-  document.getElementById('modalDosePresa').style.display = 'flex';
-  return new Promise(res => { attesaDosePresa = res; });
+// Chi deve prendere cosa: nome del profilo e farmaci della dose, letti dalle terapie (solo dentro l'app, dopo lo sblocco:
+// la sveglia a schermo bloccato resta anonima).
+async function descriviGruppo(g) {
+  const p = g.o && g.o !== uid ? profiliCondivisi.find(x => x._owner === g.o && x.id === g.p) : profili.find(x => x.id === g.p);
+  const nomi = [];
+  for (const v of g.voci) {
+    const medId = String(v.c || '').split('@')[0];
+    try {
+      const ref = doc(db, 'users', g.o || uid, 'profili', g.p, 'terapie', v.t);
+      const s = await getDoc(ref);
+      const t = s.exists() ? await leggi(ref.path, s.data()) : null;
+      const m = (t?.medicinali || []).find(x => x.medId === medId);
+      if (m?.nome && !nomi.includes(m.nome)) nomi.push(m.nome);
+    } catch (e) { console.warn('Dose della sveglia:', e?.code || e); }
+  }
+  return { nome: p?.nome || '', farmaci: nomi.join(', ') };
 }
-window.rispostaDosePresa = v => {
+// Ritorna [{ voci, presa }] per profilo. Un profilo solo: Sì / Non ancora; più profili alla stessa ora: una riga per ciascuno.
+async function chiediDosePresa(x) {
+  const ora = String(x.voci?.[0]?.c || '').split('@')[1];
+  const gruppi = vociPerProfilo(x.voci);
+  const desc = await Promise.all(gruppi.map(descriviGruppo));
+  const righe = document.getElementById('dpRighe'), uno = document.getElementById('dpUno'), testo = document.getElementById('dpTesto');
+  document.getElementById('dpNo').textContent = `Non ancora, ricordamelo tra ${MINUTI_RIMANDO} min`;
+  const chi = d => d.nome ? `<b>${esc(d.nome)}</b>${d.farmaci ? ' · ' + esc(d.farmaci) : ''}` : esc(d.farmaci || 'La dose');
+  if (gruppi.length <= 1) {
+    righe.style.display = 'none'; uno.style.display = '';
+    testo.innerHTML = desc[0] && (desc[0].nome || desc[0].farmaci)
+      ? `${chi(desc[0])}, dose${ora ? ' delle ' + ora : ''}. Se rispondi sì, la segno come presa.`
+      : `Se rispondi sì, segno come presa la dose${ora ? ' delle ' + ora : ''}.`;
+  } else {
+    uno.style.display = 'none'; righe.style.display = '';
+    testo.textContent = `Alle ${ora || 'stessa ora'} tocca a ${gruppi.length} persone: segna chi l'ha presa. Per gli altri te lo ricordo tra ${MINUTI_RIMANDO} min.`;
+    righe.innerHTML = gruppi.map((g, i) => `<div class="row" id="dpRiga${i}" style="flex-wrap:wrap;gap:8px">
+      <span class="row-main" style="white-space:normal">${chi(desc[i])}</span>
+      <span style="display:flex;gap:6px"><button class="btn btn-primary" style="height:36px;padding:0 14px" onclick="rispostaDosePresa(true,${i})">Presa</button>
+      <button class="btn btn-plain" style="height:36px;padding:0 12px" onclick="rispostaDosePresa(false,${i})">Non ancora</button></span></div>`).join('');
+  }
+  document.getElementById('modalDosePresa').style.display = 'flex';
+  return new Promise(res => { attesaDosePresa = { res, gruppi, risposte: new Array(gruppi.length).fill(null) }; });
+}
+window.rispostaDosePresa = (v, i) => {
+  const a = attesaDosePresa; if (!a) return;
+  if (i === undefined) a.risposte.fill(!!v);
+  else {
+    a.risposte[i] = !!v;
+    const r = document.getElementById('dpRiga' + i);
+    if (r) r.querySelector('span:last-child').innerHTML = `<span class="row-sub">${v ? '✓ Presa' : 'Te lo ricordo'}</span>`;
+    if (a.risposte.some(x => x === null)) return;
+  }
   document.getElementById('modalDosePresa').style.display = 'none';
-  const r = attesaDosePresa; attesaDosePresa = null;
-  if (r) r(!!v);
+  attesaDosePresa = null;
+  a.res(a.gruppi.map((g, k) => ({ voci: g.voci, presa: !!a.risposte[k] })));
 };
 // Prima di chiedere aspettiamo che l'app sia sbloccata (Face ID) e visibile.
 async function attendiSblocco() {
@@ -4681,18 +4727,20 @@ async function presaDaOrologio() {
       let x; try { x = JSON.parse(r); } catch { continue; }
       // Dalla sveglia (tasto "Spegni" di iOS, F-13) si segna solo dopo un sì.
       if (x.chiedi) {
-        const ora = String(x.voci?.[0]?.c || '').split('@')[1];
         if (!(await attendiSblocco())) continue;
-        if (!(await chiediDosePresa(ora))) {
-          // "Non ancora": la dose resta da prendere, la ricordiamo tra MINUTI_RIMANDO minuti. Con la sveglia attiva
-          // risuona come sveglia; altrimenti (o se AlarmKit rifiuta) arriva la notifica con Presa e Rimanda.
-          await rimandaDaSveglia(x);
-          continue;
-        }
+        // Si apre subito il profilo della dose (il primo, se sono più persone alla stessa ora), poi si chiede.
+        vaiAlleDosi(x.voci?.[0]);
+        const risposte = await chiediDosePresa(x);
+        const prese = risposte.filter(r => r.presa).flatMap(r => r.voci), dopo = risposte.filter(r => !r.presa).flatMap(r => r.voci);
+        if (prese.length) await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: prese, u: x.u } } });
+        // "Non ancora": la dose resta da prendere, la ricordiamo tra MINUTI_RIMANDO minuti. Con la sveglia attiva
+        // risuona come sveglia; altrimenti (o se AlarmKit rifiuta) arriva la notifica con Presa e Rimanda.
+        if (dopo.length) await rimandaDaSveglia({ ...x, voci: dopo });
+        // Si resta su Oggi nel profilo di chi l'ha presa, dove la dose appare segnata.
+        if (prese.length) vaiAlleDosi(prese[0]);
+        continue;
       }
       await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: x.voci, u: x.u } } });
-      // Dopo il sì alla sveglia si è nell'app: si va su Oggi, dove la dose appare segnata (nel profilo della dose).
-      if (x.chiedi) vaiAlleDosi(x.voci?.[0]);
     }
   } catch (e) { if (!/not implemented/i.test(e?.message || '')) console.error('Orologio:', e); }
   finally { orologioInCorso = false; }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { creaDatiWidget, vistaWidget } from '../widget.js';
+import { creaDatiWidget, vistaWidget, vociPerProfilo } from '../widget.js';
 import { prossimeDosi } from '../calcoli.js';
 
 const t = { id: 't', nome: 'T', attiva: true, cronica: true, inizio: '2026-12-01',
@@ -129,4 +129,15 @@ test('dose rimandata e passata, segnata quella dopo: widget e Watch mostrano anc
   const vf = [{ terapia: fatto, profilo: { id: 'p' } }];
   v = vistaWidget(creaDatiWidget(vf, prossimeDosi(vf, adesso, { giorni: 2 }), adesso, { proprietario }), adesso);
   assert.equal(v.prossima.ora, '08:00'); assert.equal(v.domani, true); assert.equal(v.daPrendere, false);
+});
+
+test('sveglia: dosi della stessa ora divise per profilo', () => {
+  const v = [
+    { o: 'u', p: 'luca', t: 't1', c: 'tachi@08:00' }, { o: 'u', p: 'sara', t: 't2', c: 'tachi@08:00' },
+    { o: 'u', p: 'luca', t: 't3', c: 'vit@08:00' }, null,
+  ];
+  const g = vociPerProfilo(v);
+  assert.deepEqual(g.map(x => x.p), ['luca', 'sara']);
+  assert.equal(g[0].voci.length, 2);
+  assert.deepEqual(vociPerProfilo(undefined), []);
 });
