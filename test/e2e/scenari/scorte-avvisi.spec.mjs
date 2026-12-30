@@ -96,6 +96,18 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
     const clip = await E(U, () => navigator.clipboard.readText());
     ok('ARM-34', /Antidolorifico prova/.test(avv) && btn && /Antidolorifico prova/.test(lista) && /Cerotti/.test(lista2) && /Antidolorifico prova/.test(clip) && /Cerotti/.test(clip), `avvisi: "${avv.replace(/\n/g, ' / ').slice(0, 140)}"; pulsante "Lista per la farmacia" ${btn}; lista: "${lista2.replace(/\n/g, ' / ')}"; testo copiato: "${clip.replace(/\n/g, ' / ').slice(0, 200)}"`);
   });
+  await T('LST-01', async () => {
+    // Lista divisa: prima quelli con la ricetta (con il tasto per chiederla al medico), poi il resto. Niente interruttori.
+    await E(U, () => { apriListaSpesa(); aggiungiAllaLista('Antibiotico prova', true); }); await U.waitForTimeout(300);
+    const t = await testo(U, '#listaVoci');
+    const sw = await E(U, () => document.querySelectorAll('#listaVoci input[type=checkbox]').length);
+    const chiedi = await E(U, () => !!document.querySelector('#listaVoci button[onclick="chiediRicetteLista()"]'));
+    const ordine = t.search(/Antibiotico prova/) < t.search(/Senza ricetta/i) && t.search(/Senza ricetta/i) < t.search(/Cerotti/);
+    await E(U, () => chiediRicetteLista()); await U.waitForTimeout(500);
+    const msg = await E(U, () => document.getElementById('modalMessaggio').style.display !== 'none' ? (document.querySelector('#msgA button.on')?.textContent || '') + ' / ' + (document.querySelector('#msgScopi .chip.active')?.textContent || '') : '');
+    await E(U, () => closeModal('modalMessaggio')).catch(() => {});
+    ok('LST-01', /Serve la ricetta/i.test(t) && sw === 0 && chiedi && ordine && /Medico \/ Chiedi la ricetta/.test(msg), `lista: "${t.replace(/\n/g, ' / ').slice(0, 200)}"; interruttori ${sw}; tasto medico ${chiedi}; messaggio: "${msg.slice(0, 120)}"`);
+  });
   await T('CNT-19', async () => {
     await E(U, () => { showPage('Contatti'); apriTurni(); }); await U.waitForTimeout(800);
     const t0 = await testo(U, '#modalTurni');

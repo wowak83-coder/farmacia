@@ -1266,8 +1266,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <div class="modal-overlay" id="modalLista" style="display:none" onclick="closeModalOutside(event,'modalLista')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Lista per la farmacia">
     <div class="modal-head"><div class="modal-title">Lista per la farmacia</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
-    <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro, poi mandala alla tua farmacia o condividila.</div>
-    <div class="group" id="listaVoci"></div>
+    <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro. Per quelli con la ricetta, prima chiedila al medico.</div>
+    <div id="listaVoci" class="form-col" style="gap:14px"></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="listaAltro" maxlength="80" placeholder="Farmaco o altro (es. cerotti)" aria-label="Aggiungi alla lista: farmaco o altro" autocomplete="off" autocorrect="off" spellcheck="false" oninput="suggerisciLista()" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiAllaLista()}" style="flex:1"/><button class="btn btn-soft" onclick="aggiungiAllaLista()">Aggiungi</button></div>
     <div class="group" id="listaSugg" style="display:none;margin-top:6px"></div>
     <div class="row-between" style="margin:8px 4px 0"><span class="note-text" style="margin:0">La lista si salva da sola.</span><button class="link-btn" style="font-size:15px" onclick="svuotaLista()">Svuota la lista</button></div>
@@ -6269,7 +6269,7 @@ function renderRiepilogoOggi(){
   }
   const scaduti=medicinali.filter(m=>giorniAScadenza(m.scadenza)!==null&&giorniAScadenza(m.scadenza)<0).length;
   const inScadenza=medicinali.filter(m=>{const g=giorniAScadenza(m.scadenza);return g!==null&&g>=0&&g<=30;}).length;
-  const daPrendere=listaUnita().voci.filter(v=>v.si);
+  const daPrendere=listaUnita().voci;
   const righe=[];
   if(daPrendere.length){
     const nomi=daPrendere.slice(0,3).map(v=>v.nome).join(', ')+(daPrendere.length>3?` e altr${daPrendere.length===4?'o':'i'} ${daPrendere.length-3}`:'');
@@ -7357,11 +7357,24 @@ window.apriListaSpesa = chi => {
   caricaCatalogo().catch(() => {});   // per i suggerimenti mentre si scrive
 };
 function renderListaSpesa() {
+  // Due gruppi (non più l'interruttore "lo chiedo / no"): prima ciò che serve la ricetta, da chiedere al medico,
+  // poi il resto. La ✕ toglie un farmaco dalla lista.
   const el = document.getElementById('listaVoci');
-  el.innerHTML = lista.voci.length ? lista.voci.map((v, i) => `<label class="row" for="lv${i}"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(v.nome)}</span>${v.ricetta ? '<span class="row-sub" style="display:block">Serve la ricetta</span>' : ''}</span><input type="checkbox" id="lv${i}" class="switch" ${v.si ? 'checked' : ''} onchange="spuntaLista(${i},this.checked)"/><button class="link-btn" style="padding:0 0 0 12px;color:var(--muted)" aria-label="Togli ${esc(v.nome)} dalla lista" onclick="event.preventDefault();togliDallaLista(${i})">${ic('x', 'sm')}</button></label>`).join('')
-    : '<div class="row" style="cursor:default"><span class="row-main row-sub" style="white-space:normal">Nessun farmaco con le scorte basse. Puoi aggiungere qui sotto quello che ti serve.</span></div>';
+  const riga = v => { const i = lista.voci.indexOf(v); return `<div class="row" style="cursor:default"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(v.nome)}</span></span><button class="link-btn" style="padding:0 0 0 12px;color:var(--muted)" aria-label="Togli ${esc(v.nome)} dalla lista" onclick="togliDallaLista(${i})">${ic('x', 'sm')}</button></div>`; };
+  const conRic = lista.voci.filter(v => v.ricetta), senza = lista.voci.filter(v => !v.ricetta);
+  const animale = isAnimale(profiloAttivo());
+  el.innerHTML = !lista.voci.length
+    ? '<div class="group"><div class="row" style="cursor:default"><span class="row-main row-sub" style="white-space:normal">Nessun farmaco con le scorte basse. Puoi aggiungere qui sotto quello che ti serve.</span></div></div>'
+    : (conRic.length ? `<div><div class="section-title" style="margin:0 0 4px">Serve la ricetta</div><p class="note-text" style="margin:0 4px 8px">Prima chiedila al ${animale ? 'veterinario' : 'medico'}, poi vai in farmacia.</p>
+        <div class="group">${conRic.map(riga).join('')}</div>
+        <button class="btn btn-soft btn-full btn-sm" style="margin-top:8px" onclick="chiediRicetteLista()">${ic('steth', 'sm')}Chiedi ${conRic.length === 1 ? 'la ricetta' : 'le ricette'} al ${animale ? 'veterinario' : 'medico'}</button></div>` : '')
+    + (senza.length ? `<div><div class="section-title" style="margin:0 0 8px">${conRic.length ? 'Senza ricetta' : 'Da prendere'}</div><div class="group">${senza.map(riga).join('')}</div></div>` : '');
 }
-window.spuntaLista = (i, v) => { lista.voci[i].si = v; salvaLista(); };
+window.chiediRicetteLista = () => {
+  const v = lista.voci.filter(x => x.ricetta); if (!v.length) return;
+  closeModal('modalLista');
+  apriMessaggio({ a: 'medico', scopo: 'ricetta', farmaci: v.map(x => x.nome) });
+};
 window.togliDallaLista = i => {
   const [v] = lista.voci.splice(i, 1);
   if (v?.id && !lista.tolti.includes(v.id)) lista.tolti.push(v.id);
@@ -7379,7 +7392,7 @@ function salvaLista() {
   const pa = profiloAttivo(); if (pa) { pa.listaFarmacia = { voci: lista.voci, tolti: lista.tolti }; renderRiepilogoOggi(); }
   clearTimeout(timerSalvaLista);
   timerSalvaLista = setTimeout(() => {
-    const voci = lista.voci.slice(0, 60).map(v => ({ nome: String(v.nome).slice(0, 80), si: !!v.si, ...(v.id ? { id: v.id } : {}), ...(v.ricetta ? { ricetta: true } : {}) }));
+    const voci = lista.voci.slice(0, 60).map(v => ({ nome: String(v.nome).slice(0, 80), si: true, ...(v.id ? { id: v.id } : {}), ...(v.ricetta ? { ricetta: true } : {}) }));
     updateDoc(doc(db, profiloPath()), { listaFarmacia: { voci, tolti: lista.tolti.slice(0, 200), agg: Date.now() } })
       .catch(e => { console.error(e); showToast('Lista non salvata: ' + motivoErrore(e)); });
   }, 400);
@@ -7405,14 +7418,14 @@ function renderSuggLista() {
   const metti = (nome, sub, ricetta) => { const k = nome.toLowerCase(); if (visti.has(k) || giaInLista.has(k)) return; visti.add(k); voci.push({ nome, sub, ricetta }); };
   medicinali.filter(m => (m.nome || '').toLowerCase().includes(nq)).slice(0, 4)
     .forEach(m => metti(m.nome, 'Nel tuo armadietto', !!m.ricetta && !isIntegratore(m)));
-  try { cerca(q, 8, isAnimale(profiloAttivo())).forEach(g => metti(titoloCase(g.nome), g.pa ? titoloCase(g.pa) : 'Dal catalogo dei farmaci', false)); } catch {}
+  try { cerca(q, 8, isAnimale(profiloAttivo())).forEach(g => metti(titoloCase(g.nome), (g.pa ? titoloCase(g.pa) : 'Dal catalogo dei farmaci') + (g.ricetta ? ' · serve la ricetta' : ''), !!g.ricetta)); } catch {}
   suggLista = voci.slice(0, 6);
   if (!suggLista.length) { chiudiSuggLista(); return; }
   box.innerHTML = suggLista.map((v, i) => `<button class="row" onclick="scegliSuggLista(${i})"><span class="row-main"><span class="row-title wrap">${esc(v.nome)}</span><span class="row-sub" style="display:block">${esc(v.sub)}</span></span><span class="chev">${ic('plus', 'sm')}</span></button>`).join('');
   box.style.display = 'block';
 }
 window.scegliSuggLista = i => { const v = suggLista[i]; if (v) aggiungiAllaLista(v.nome, v.ricetta); };
-function vociScelte() { aggiungiAllaLista(); return lista.voci.filter(v => v.si); }
+function vociScelte() { aggiungiAllaLista(); return lista.voci; }
 window.mandaListaFarmacia = () => {
   const v = vociScelte(); if (!v.length) { shake(document.querySelector('#modalLista .modal')); return; }
   closeModal('modalLista');

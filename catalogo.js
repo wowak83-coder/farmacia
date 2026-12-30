@@ -203,7 +203,9 @@ export function cerca(testo, max = 40, animale = false) {
   }
   risultati.sort((a, b) => b[0] - a[0]);
   return risultati.slice(0, max).map(([, i]) => ({ id: i, nome: gruppi[i].nome, pa: gruppi[i].pa, omeopatico: gruppi[i].tipo === 1,
-    veterinario: gruppi[i].tipo === 3, specie: gruppi[i].specie }));
+    veterinario: gruppi[i].tipo === 3, specie: gruppi[i].specie,
+    // Serve la ricetta (fornitura R o H) per almeno una delle sue confezioni: nella lista per la farmacia.
+    ricetta: gruppi[i].farmaci.some(f => /^[RH]/.test(f[6] || '')) }));
 }
 
 // Le confezioni di un gruppo, senza doppioni (le importazioni parallele ripetono le stesse descrizioni).
