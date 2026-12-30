@@ -1,0 +1,9 @@
+# Face ID sul simulatore (2 di 4): il blocco è attivo; riaprendo l'app i dati restano coperti finché non si sblocca.
+appId: com.wowak83.farmaciadicasa
+name: Face ID 2 - riapertura bloccata
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "I tuoi dati sanitari sono protetti.*"
+    timeout: 60000

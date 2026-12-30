@@ -96,6 +96,28 @@ const ios = ({ build = true, soloSmall = false } = {}) => blocco('App iPhone sul
     '--format', 'junit', '--output', 'e2e-risultati/maestro.xml', 'test/ios']);
 });
 
+// Face ID sul simulatore: blocco dell'app attivato, riapertura bloccata, sblocco, blocco tolto.
+// Maestro non sa simulare il volto: tra un flusso e l'altro la suite manda al simulatore le notifiche di Apple
+// "volto registrato" e "volto riconosciuto" (notifyutil … BiometricKit). Si fa dopo i flussi Maestro, con l'app già installata.
+const faceId = () => blocco('Face ID sul simulatore (Maestro)', () => {
+  if (process.platform !== 'darwin') { console.log(c.giallo('Saltato: serve un Mac.')); return 'saltato'; }
+  const maestro = esiste('maestro') ? 'maestro' : path.join(process.env.HOME || '', '.maestro/bin/maestro');
+  const email = process.env.CEROTTINO_TEST_EMAIL, password = process.env.CEROTTINO_TEST_PASSWORD;
+  if ((!fs.existsSync(maestro) && maestro !== 'maestro') || !email || !password) {
+    console.log(c.giallo('Saltato: servono Maestro e l\'account di prova (come per i flussi iPhone).'));
+    return 'saltato';
+  }
+  const notifica = (...a) => spawnSync('xcrun', ['simctl', 'spawn', SIMULATORE, 'notifyutil', ...a], { stdio: 'ignore' });
+  const volto = () => { spawnSync('sleep', ['3']); notifica('-p', 'com.apple.BiometricKit_Sim.pearl.match'); spawnSync('sleep', ['2']); };
+  const flusso = f => esegui(maestro, ['test', '-e', `EMAIL=${email}`, '-e', `PASSWORD=${password}`, `test/ios/faceid/${f}`]);
+  spawnSync('xcrun', ['simctl', 'boot', SIMULATORE], { stdio: 'ignore' });
+  // Face ID "registrato" sul simulatore (Features › Face ID › Enrolled).
+  notifica('-s', 'com.apple.BiometricKit.enrollmentChanged', '1');
+  notifica('-p', 'com.apple.BiometricKit.enrollmentChanged');
+  return flusso('1-attiva.yaml') && (volto(), flusso('2-riapri.yaml'))
+    && (volto(), flusso('3-disattiva.yaml')) && (volto(), flusso('4-libera.yaml'));
+});
+
 // App per Apple Watch: test XCUITest sul simulatore watchOS (target CerottinoWatchUITests, vedi test/ios/README.md).
 const watch = () => blocco('App Apple Watch sul simulatore (XCUITest)', () => {
   if (process.platform !== 'darwin') { console.log(c.giallo('Saltato: serve un Mac.')); return 'saltato'; }
@@ -124,16 +146,18 @@ const watch = () => blocco('App Apple Watch sul simulatore (XCUITest)', () => {
 
 if (tipo === 'small') {
   logica();
-  web(['base.spec.mjs', 'oggi.spec.mjs', 'versione-105.spec.mjs', 'versione-107.spec.mjs', 'scenari/frequenza.spec.mjs', 'scenari/prenotare.spec.mjs']);
+  web(['base.spec.mjs', 'oggi.spec.mjs', 'versione-105.spec.mjs', 'versione-107.spec.mjs', 'versione-108.spec.mjs', 'scenari/frequenza.spec.mjs', 'scenari/prenotare.spec.mjs']);
   ios({ soloSmall: true });
 } else if (tipo === 'full') {
   logica();
   regole();
   web();
   ios();
+  faceId();
   watch();
 } else if (tipo === 'ios') {
   ios({ build: !process.argv.includes('--senza-build') });
+  faceId();
   watch();
 } else {
   console.error('Uso: node scripts/suite.mjs small | full | ios');

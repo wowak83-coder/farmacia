@@ -1,0 +1,13 @@
+# Face ID sul simulatore (3 di 4): dopo il volto riconosciuto si entra; poi si disattiva il blocco (chiede di nuovo Face ID).
+appId: com.wowak83.farmaciadicasa
+name: Face ID 3 - sbloccata, disattiva il blocco
+---
+- extendedWaitUntil:
+    visible: "Oggi"
+    timeout: 30000
+- assertNotVisible: "I tuoi dati sanitari sono protetti.*"
+- tapOn: "Altro"
+- tapOn: "Account e impostazioni.*"
+- scrollUntilVisible:
+    element: "Blocca con Face ID"
+- tapOn: "Blocca con Face ID"

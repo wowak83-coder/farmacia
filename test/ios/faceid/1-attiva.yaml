@@ -1,0 +1,19 @@
+# Face ID sul simulatore (1 di 4): attiva "Blocca con Face ID" in Account. La suite poi simula il volto giusto.
+# Si lancia da scripts/suite.mjs (blocco "Face ID sul simulatore"), non da solo: tra un passo e l'altro
+# la suite manda al simulatore il "volto riconosciuto" (notifyutil … pearl.match).
+appId: com.wowak83.farmaciadicasa
+name: Face ID 1 - attiva il blocco
+---
+- launchApp
+- runFlow: ../_comune-dentro.yaml
+- tapOn: "Altro"
+- tapOn: "Account e impostazioni.*"
+- scrollUntilVisible:
+    element: "Blocca con Face ID"
+- tapOn: "Blocca con Face ID"
+# La prima volta iOS chiede il permesso di usare Face ID.
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"

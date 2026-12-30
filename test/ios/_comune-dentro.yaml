@@ -6,8 +6,22 @@ appId: com.wowak83.farmaciadicasa
 # Fino a 90 s: con il Mac impegnato il simulatore può metterci più di 30 s solo ad avviare WebKit
 # (28/12: pagina ancora bianca dopo 33 s, la pagina era appena partita).
 - extendedWaitUntil:
-    visible: "Continua con email|Oggi|Acconsento.*|Salta"
+    visible: "Continua con email|Oggi|Acconsento.*|Salta|Cerottino è bloccato"
     timeout: 90000
+# Blocco Face ID rimasto acceso da un giro della prova Face ID interrotto: si esce e si rientra (toglie il blocco).
+- runFlow:
+    when:
+      visible: "Cerottino è bloccato"
+    commands:
+      - tapOn: "Non riesci a sbloccare.*"
+      - runFlow:
+          when:
+            visible: "Esci|OK"
+          commands:
+            - tapOn: "Esci|OK"
+      - extendedWaitUntil:
+          visible: "Continua con email"
+          timeout: 30000
 - runFlow:
     when:
       visible: "Continua con email"
