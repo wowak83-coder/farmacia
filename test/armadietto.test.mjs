@@ -110,3 +110,28 @@ test('testoNovita', () => {
   assert.match(t, /2 farmaci che erano in più profili/);
   assert.doesNotMatch(A.testoNovita({ profili: 1 }), /profili\./);
 });
+
+test('operazioniMigrazione: copia, doppioni sostituiti nei profili, ricollegamenti, segno finale', () => {
+  const p = profili();
+  p[1].documenti = [{ id: 'd1', medicinaliIds: ['m4'] }, { id: 'd2', medicinaliIds: [] }];
+  const k = A.trovaDoppioni(p)[0].chiave;
+  const piano = A.pianoMigrazione(p, { unisci: new Set([k]) });
+  const ops = A.operazioniMigrazione(p, piano, { adesso: 7 });
+  const s = o => `${o.op} ${o.percorso.join('/')}`;
+  const elenco = ops.map(s);
+  assert.equal(elenco.filter(x => x.startsWith('set armadietto/')).length, 5);
+  assert.ok(elenco.includes('set profili/p2/medicinali/m1'));
+  assert.ok(elenco.includes('delete profili/p2/medicinali/m4'));
+  assert.ok(elenco.includes('set profili/p1/medicinali/m1'));
+  assert.ok(!elenco.includes('delete profili/p1/medicinali/m1'));
+  assert.ok(elenco.includes('update profili/p2/terapie/t2'));
+  assert.ok(!elenco.includes('update profili/p1/terapie/t1'));
+  assert.ok(elenco.includes('update profili/p2/documenti/d1'));
+  assert.ok(!elenco.includes('update profili/p2/documenti/d2'));
+  assert.equal(ops.find(o => o.percorso.join('/') === 'profili/p2/medicinali/m1').dati.sezione, undefined);
+  assert.deepEqual(ops.at(-1), { op: 'merge', percorso: [], dati: { armadietto: { v: 1, dal: 7, uniti: 1 } } });
+  // Senza doppioni uniti: solo copie e il segno.
+  const semplici = A.operazioniMigrazione(p, A.pianoMigrazione(p));
+  assert.equal(semplici.length, 7);
+  assert.equal(A.aBlocchi(new Array(900).fill(0)).map(b => b.length).join(','), '400,400,100');
+});

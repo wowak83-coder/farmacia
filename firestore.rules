@@ -6,6 +6,7 @@ rules_version = '2';
 //   users/{uid}/profili/{profiloId}/medicinali/{medId}
 //   users/{uid}/profili/{profiloId}/terapie/{terapiaId}
 //   users/{uid}/profili/{profiloId}/documenti/{docId}
+//   users/{uid}/armadietto/{medId}   (armadietto di casa, F-32)
 // Ogni utente autenticato può leggere e scrivere SOLO sotto users/{suo uid}, tranne i profili
 // che il proprietario condivide in famiglia (F-02): chi è in profili/{p}.membri li vede
 // ('lettura') o li modifica anche ('modifica'). Si entra solo con un codice di invito (inviti/{codice}).
@@ -53,7 +54,12 @@ service cloud.firestore {
       // Il documento dell'utente contiene solo il consenso privacy/termini
       // e il segno "guida iniziale già vista".
       allow create, update: if isOwner(userId)
-        && request.resource.data.keys().hasOnly(['consenso', 'guida', 'protezione'])
+        && request.resource.data.keys().hasOnly(['consenso', 'guida', 'protezione', 'armadietto'])
+        && (!('armadietto' in request.resource.data)
+            || (request.resource.data.armadietto is map
+                && request.resource.data.armadietto.keys().hasOnly(['v', 'dal', 'uniti'])
+                && request.resource.data.armadietto.v is int
+                && (!('uniti' in request.resource.data.armadietto) || request.resource.data.armadietto.uniti is int)))
         && (!('protezione' in request.resource.data) || protezioneValida(request.resource.data.protezione))
         && request.resource.data.consenso is map
         && request.resource.data.consenso.versione is string
@@ -63,6 +69,23 @@ service cloud.firestore {
                 && request.resource.data.guida.keys().hasOnly(['versione', 'web', 'data'])
                 && (!('versione' in request.resource.data.guida) || request.resource.data.guida.versione is int)
                 && (!('web' in request.resource.data.guida) || request.resource.data.guida.web is int)));
+
+      // Armadietto di casa (F-32, dalla 1.0.8): un solo armadietto per l'account; terapie, dosi e documenti
+      // restano nei profili. Stessi controlli dei farmaci del profilo, più la sezione. Per ora solo il
+      // proprietario: chi vive in casa ("Invita in casa") e chi segue un profilo arriveranno dopo.
+      match /armadietto/{medId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && sizeOk()
+          && (!('sezione' in request.resource.data)
+              || request.resource.data.sezione in ['farmaco', 'veterinario', 'integratore', 'parafarmaco'])
+          && ((!('cif' in request.resource.data)
+               && request.resource.data.nome is string
+               && request.resource.data.nome.size() > 0
+               && request.resource.data.nome.size() <= 200
+               && (!('note' in request.resource.data)
+                   || request.resource.data.note.size() <= 2000))
+              || cifrato(['nome', 'note']));
+      }
 
       // Profili: 3 col piano gratuito, illimitati (fino a 100) con Plus. Ogni profilo nuovo nasce
       // "contato" (contato: true) e nello stesso batch alza il contatore users/{uid}/spazio/profili.

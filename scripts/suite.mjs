@@ -44,6 +44,7 @@ const regole = () => blocco('Regole di sicurezza del database', () => {
     ['firestore,storage', 'test/regole-famiglia.emu.mjs'],
     ['firestore,storage', 'test/regole-spazio.emu.mjs'],
     ['firestore', 'test/regole-agenda.emu.mjs'],
+    ['firestore', 'test/regole-armadietto.emu.mjs'],
     ['firestore', 'test/avvisi.emu.mjs'],
   ];
   // La prova degli avvisi carica la Cloud Function: le servono i file comuni e le sue dipendenze.
