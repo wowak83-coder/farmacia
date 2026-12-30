@@ -143,7 +143,10 @@ apri il file `.yaml` e cambia il testo tra virgolette.
 
 Solo quello che il simulatore non può fare: sveglie vere, notifiche con i tasti, fotocamera, Watch abbinato.
 Face ID, widget, app del Watch, PDF di più pagine e i testi della sveglia sono automatici.
-Prima di una versione nuova, con la build di TestFlight (circa 15 minuti):
+Prima di una versione nuova lancia `npm run test:mano`: guarda cosa è cambiato dall'ultima versione provata
+(`test/ios/ultimo-rilascio.txt`) e dice quali di queste prove servono davvero; le altre si saltano, perché quel codice
+non è cambiato e l'ultima volta erano passate. Quando una versione esce in App Store, aggiorna quel file (versione e commit).
+Le prove da fare, con la build di TestFlight:
 
 1. **Sveglia vera, telefono bloccato**, meglio con due profili alla stessa ora: suona; **Rimanda** → dopo l'ora widget e
    complicazione dicono "Da prendere"; quando risuona **Spegni** → Face ID → una riga per ciascun profilo → "Sì" segna le dosi.
@@ -196,6 +199,7 @@ Quello che resta a mano è nell'elenco qui sopra (prove 1 e 4).
 | PDF di più pagine nel visore delle app (pdf.js 6): tutte le pagine disegnate | DOC-30 in `test/e2e/versione-108.spec.mjs` |
 | Collegamenti del sito a Instagram, TikTok, Facebook e App Store (dati per Google, PR 175) | `test/collegamenti-sito.test.mjs` |
 | Face ID all'apertura, anche con la Protezione avanzata | flussi `test/ios/faceid/` + CASA-14…17 |
+| Casa protetta, un familiare toglie la sua protezione: avviso, "Armadietto protetto", chiave tolta e rifatta quando la riattiva | scenario `casa-membro-senza-protezione` (CASA-19…21, PR 174) + `test/regole-casa.emu.mjs` |
 | Regole del database della casa | `test/regole-casa.emu.mjs` (in `test:full`) |
 | Veterinari partner nei Contatti di un animale | `test/veterinari-partner.test.mjs` + VET-01 in `libretto-rev` |
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
