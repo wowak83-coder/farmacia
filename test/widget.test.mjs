@@ -75,3 +75,22 @@ test('sveglie (F-13): una per orario anche con i dettagli, solo future e segnabi
   assert.equal(creaSveglie(gruppi, new Date(2026, 11, 19, 20, 0)).length, 2);
   assert.equal(creaSveglie(gruppi, adesso, { max: 1 }).length, 1);
 });
+
+test('dose rimandata: è la prossima nel widget e sul Watch', () => {
+  const t2 = { ...t, prese: {} };
+  const v2 = [{ terapia: t2, profilo: { id: 'p' } }];
+  const ore8e05 = new Date(2026, 11, 19, 8, 5);
+  const alle = new Date(2026, 11, 19, 8, 15).getTime();
+  const rimandi = [{ quando: alle, voci: [{ o: 'U', p: 'p', t: 't', g: '2026-12-19', c: 'a@08:00' }] }];
+  const w = creaDatiWidget(v2, prossimeDosi(v2, ore8e05, { giorni: 2 }), ore8e05, { rimandi });
+  assert.equal(vistaWidget(w, ore8e05).prossima.ora, '08:15');
+  assert.equal(vistaWidget(w, ore8e05).prossima.n, 1);
+  const o = creaDatiOrologio(v2, ore8e05, { u: 'U', proprietario: () => 'U', rimandi });
+  assert.equal(o.dosi[0].ora, '08:15');
+  assert.equal(o.dosi[0].quando, alle);
+  assert.deepEqual(o.dosi[0].voci[0].c, 'a@08:00');   // "Presa" segna ancora la dose delle 8
+  assert.equal(o.dosi[1].ora, '20:00');
+  // un rimando vecchio di oltre un'ora non conta più
+  const tardi = new Date(2026, 11, 19, 10, 0);
+  assert.equal(vistaWidget(creaDatiWidget(v2, prossimeDosi(v2, tardi, { giorni: 2 }), tardi, { rimandi }), tardi).prossima.ora, '20:00');
+});
