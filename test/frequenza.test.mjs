@@ -65,3 +65,23 @@ test('descrizione', () => {
   assert.equal(descriviFrequenza({ tipo: 'settimana', giorni: [7] }), 'La domenica');
   assert.equal(descriviFrequenza({ tipo: 'mese', giorno: 15 }), 'Una volta al mese, il 15');
 });
+
+// Prova 7 della 1.0.7 (prima a mano): widget, Apple Watch e sveglie seguono la frequenza come i promemoria.
+import { creaDatiWidget, creaDatiOrologio, creaSveglie } from '../widget.js';
+import { gruppiNotifiche } from '../calcoli.js';
+test('a giorni alterni: widget, Watch e sveglie solo nei giorni previsti', () => {
+  const voci = [{ terapia: { ...ter({ tipo: 'ogni', n: 2 }), prese: {} }, profilo: { id: 'p' } }];
+  // 1/12 previsto (inizio), 2/12 no, 3/12 sì.
+  const ore6del2 = new Date(2026, 11, 2, 6, 0);
+  const w = creaDatiWidget(voci, prossimeDosi(voci, ore6del2, { giorni: 2 }), ore6del2);
+  assert.deepEqual(w.giorni['2026-12-02'], { previste: 0, prese: 0 });
+  assert.deepEqual(w.giorni['2026-12-03'], { previste: 1, prese: 0 });
+  assert.ok(w.orari.every(o => !String(o.giorno || o.g || '').includes('2026-12-02')));
+  const o = creaDatiOrologio(voci, ore6del2, { u: 'U', proprietario: () => 'U' });
+  assert.deepEqual(o.conto, { previste: 0, prese: 0 });
+  assert.ok(o.dosi.length > 0 && o.dosi.every(d => d.voci.every(v => v.g !== '2026-12-02')));
+  const dosi = prossimeDosi(voci, ore6del2, { giorni: 3 });
+  const s = creaSveglie(gruppiNotifiche(dosi, { anonime: true, proprietario: () => 'U' }), ore6del2, { u: 'U' });
+  assert.ok(s.length > 0);
+  for (const x of s) assert.notEqual(new Date(x.quando ?? x.data ?? x.ts).getDate(), 2);
+});

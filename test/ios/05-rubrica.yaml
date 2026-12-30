@@ -1,0 +1,24 @@
+# F-27 (prova 9 della 1.0.7): "Dalla rubrica del telefono" apre la rubrica di iOS senza chiedere permessi
+# e riempie il contatto. Il simulatore ha già dei contatti d'esempio (Kate Bell, John Appleseed…).
+# Non salva niente: alla fine tocca Annulla.
+appId: com.wowak83.farmaciadicasa
+name: Contatto dalla rubrica
+---
+- launchApp
+- runFlow: _comune-dentro.yaml
+- tapOn: "Altro"
+- tapOn: "Contatti ed emergenza.*"
+- tapOn:
+    text: "Aggiungi"
+    index: 0
+- tapOn: "Dalla rubrica del telefono"
+# Nessuna richiesta di permesso: si apre subito l'elenco dei contatti di sistema.
+- assertNotVisible: ".*vorrebbe accedere ai tuoi contatti.*|.*Would Like to Access Your Contacts.*"
+- extendedWaitUntil:
+    visible: "Kate Bell"
+    timeout: 15000
+- tapOn: "Kate Bell"
+- extendedWaitUntil:
+    visible: "Controlla i dati e tocca Salva|Kate Bell"
+    timeout: 10000
+- tapOn: "Annulla"
