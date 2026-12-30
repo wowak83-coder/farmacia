@@ -1997,16 +1997,27 @@ async function cifraArmadietto(avanza = () => {}) {
 }
 // Proprietario: la chiave di casa a chi vive in casa e ha la protezione (gli altri la ricevono quando la attivano).
 let consegnaCasaInCorso = false;
+// Impronta della chiave pubblica del familiare, salvata nel pacco ("per"): se il familiare toglie e poi
+// rimette la protezione ha una coppia nuova, e il pacco vecchio va rifatto.
+async function impronta(pubblica) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(pubblica))));
+  return btoa(String.fromCharCode(...h.slice(0, 12)));
+}
 async function consegnaChiaviCasa() {
-  if (!prot.account || !casaPronta() || !statoCasa?.chiave || consegnaCasaInCorso || !membriCasa.some(m => !m.chiave)) return;
+  if (!prot.account || !casaPronta() || !statoCasa?.chiave || consegnaCasaInCorso || !membriCasa.length) return;
   consegnaCasaInCorso = true;
   try {
     const k = await chiaveCasa(uid);
     if (!k) return;
-    for (const m of membriCasa.filter(x => !x.chiave)) {
+    for (const m of membriCasa) {
       const pub = await getDoc(doc(db, 'chiaviPubbliche', m.uid)).catch(() => null);
-      if (!pub?.exists()) continue;
-      await updateDocFS(doc(db, 'users', uid, 'casa', m.uid), { chiave: await K.consegnaChiave(k, pub.data().pubblica) });
+      const ref = doc(db, 'users', uid, 'casa', m.uid);
+      if (!pub) continue;
+      // Il familiare ha tolto la sua protezione: la chiave di casa che aveva non gli serve più.
+      if (!pub.exists()) { if (m.chiave) await updateDocFS(ref, { chiave: deleteField() }); continue; }
+      const per = await impronta(pub.data().pubblica);
+      if (m.chiave?.per === per) continue;
+      await updateDocFS(ref, { chiave: { ...(await K.consegnaChiave(k, pub.data().pubblica)), per } });
     }
   } catch (e) { console.error('Chiave di casa ai familiari:', e); }
   finally { consegnaCasaInCorso = false; }
@@ -2031,7 +2042,9 @@ const TITOLI_GESTIONE = { passphrase: 'Cambia la passphrase', recupero: 'Nuova c
 window.protGestisci = cosa => {
   protForm = { cosa };
   corpoProt(`<p class="note-text" style="margin:0"><b>${TITOLI_GESTIONE[cosa]}</b></p>
-    ${cosa === 'disattiva' ? `<p class="note-text" style="margin:0">I tuoi dati, foto e PDF tornano salvati in chiaro sul server, come prima di attivare la protezione. ${profiliCondivisi.some(p => p._protetto) ? '<b>Non potrai più vedere i profili protetti che i familiari condividono con te.</b>' : ''}</p>` : ''}
+    ${cosa === 'disattiva' ? `<p class="note-text" style="margin:0">I tuoi dati, foto e PDF tornano salvati in chiaro sul server, come prima di attivare la protezione. ${(() => { const casa = [...caseSeguite].find(([o]) => profiliCondivisi.some(p => p._owner === o && p._protetto));
+      return casa ? `<b>Non potrai più vedere l'armadietto e i profili della casa di ${esc(casa[1].daNome || 'un familiare')} finché non riattivi la protezione.</b>`
+        : profiliCondivisi.some(p => p._protetto) ? '<b>Non potrai più vedere i profili protetti che i familiari condividono con te.</b>' : ''; })()}</p>` : ''}
     <div class="field"><label for="protVecchia">Passphrase attuale o chiave di recupero</label><input type="password" id="protVecchia" autocomplete="current-password"/></div>
     ${cosa === 'passphrase' ? `<div class="field"><label for="protPass">Nuova passphrase</label><input type="password" id="protPass" autocomplete="new-password" oninput="forzaProt()"/></div>
     <p class="note-text" style="margin:-6px 0 0" id="protForza">Almeno 12 caratteri, o 4 parole.</p>
@@ -2224,14 +2237,19 @@ async function consegnaChiaviMembri() {
   try {
     for (const p of profili) {
       if (!p.chiave) continue;
-      const mancano = Object.keys(p.membri || {}).filter(m => !p.chiaviMembri?.[m]);
-      if (!mancano.length) continue;
+      const membri = Object.keys(p.membri || {});
+      if (!membri.length) continue;
       const k = await chiaveProfilo(uid, p.id).catch(() => null);
       if (!k) continue;
-      for (const m of mancano) {
+      for (const m of membri) {
         const pub = await getDoc(doc(db, 'chiaviPubbliche', m)).catch(() => null);
-        if (!pub?.exists()) continue;   // il familiare non ha ancora la protezione: vedrà il profilo quando la attiva
-        await updateDocFS(doc(db, 'users', uid, 'profili', p.id), { [`chiaviMembri.${m}`]: await K.consegnaChiave(k, pub.data().pubblica) });
+        if (!pub) continue;
+        const ref = doc(db, 'users', uid, 'profili', p.id);
+        // Senza protezione (non ancora attivata, o tolta): niente chiave; la vedrà quando la attiva.
+        if (!pub.exists()) { if (p.chiaviMembri?.[m]) await updateDocFS(ref, { [`chiaviMembri.${m}`]: deleteField() }); continue; }
+        const per = await impronta(pub.data().pubblica);
+        if (p.chiaviMembri?.[m]?.per === per) continue;
+        await updateDocFS(ref, { [`chiaviMembri.${m}`]: { ...(await K.consegnaChiave(k, pub.data().pubblica)), per } });
       }
     }
   } catch (e) { console.error('Chiavi ai familiari:', e); }
@@ -5977,6 +5995,11 @@ function renderArmadietto() {
       return;
     }
     lista.innerHTML=`<div><div class="section-title" style="margin:0 0 8px">${items.length===1?'1 risultato':items.length+' risultati'}</div><div class="group">${items.map(m=>rigaMedicinale(m,true)).join('')}</div></div>`;
+    return;
+  }
+  // Casa protetta e noi senza protezione avanzata: l'armadietto c'è, ma non lo possiamo leggere.
+  if(!items.length && proprietario()!==uid && caseSeguite.has(proprietario()) && !casaUid()){
+    lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('lock')}</div><p>Armadietto protetto</p><small>La casa di ${esc(caseSeguite.get(proprietario())?.daNome||'questo familiare')} usa la protezione avanzata: per vedere l'armadietto riattivala anche tu (Account › Protezione avanzata).</small></div>`;
     return;
   }
   if(!items.length){

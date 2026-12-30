@@ -432,7 +432,7 @@ service cloud.firestore {
       // chiusa con la sua chiave pubblica (ECDH), o la toglie quando disattiva la protezione.
       allow update: if isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiave'])
-        && (!('chiave' in request.resource.data) || (request.resource.data.chiave is map && request.resource.data.chiave.keys().hasOnly(['epk', 'chiave']) && request.resource.data.chiave.chiave is string && request.resource.data.chiave.chiave.size() <= 2000));
+        && (!('chiave' in request.resource.data) || (request.resource.data.chiave is map && request.resource.data.chiave.keys().hasOnly(['epk', 'chiave', 'per']) && request.resource.data.chiave.chiave is string && request.resource.data.chiave.chiave.size() <= 2000));
       allow delete: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
     }
     // Le case in cui vivo (solo puntatori).
