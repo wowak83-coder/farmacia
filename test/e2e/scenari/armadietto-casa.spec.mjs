@@ -101,3 +101,70 @@ scenario('armadietto-casa [CASA-01] [CASA-02] [CASA-03] [CASA-04] [CASA-05]', as
       `nell'armadietto ${c?.nome?.stringValue}, copie ${JSON.stringify(c?.copie)}; nessun messaggio ${finestra}`);
   });
 });
+
+scenario('armadietto-sezioni [CASA-06] [CASA-07] [CASA-08]', async () => {
+  const SUF = Date.now().toString(36).slice(-5);
+  const U = await utente(`sez.${SUF}@example.test`, { nome: 'Sara' });
+  const P0 = (await ids(`users/${U.uid}/profili`))[0];
+  for (let i = 0; i < 20 && !(await leggi(`users/${U.uid}`)).fields?.armadietto; i++) await U.waitForTimeout(500);
+  await U.reload(); await U.waitForTimeout(3000);
+  await nuovoProfilo(U, 'Nonna');
+  const P1 = (await ids(`users/${U.uid}/profili`)).find(x => x !== P0);
+  await aggiungiFarmaco(U, 'Pomata nonna', '1');
+  // Un integratore: sezione Integratori.
+  await E(U, () => { apriAggiungi(); inserisciAMano(); }); await U.waitForTimeout(300);
+  await E(U, () => { document.getElementById('mIntegratore').checked = true; document.getElementById('mNome').value = 'Magnesio'; document.getElementById('mQuantita').value = '30'; salvaMedicinale(); }); await U.waitForTimeout(1500);
+  const casa = () => leggi(`users/${U.uid}/armadietto`).then(r => r.documents || []);
+  const idDi = async n => (await casa()).find(d => nomeDi(d) === n)?.name.split('/').pop();
+
+  await T('CASA-06', async () => {
+    await E(U, () => showPage('Armadietto')); await U.waitForTimeout(800);
+    const chips = await testo(U, '#armSezioni');
+    const intDoc = (await casa()).find(d => nomeDi(d) === 'Magnesio');
+    await E(U, () => setArmSezione('integratore')); await U.waitForTimeout(400);
+    const soloInt = await testo(U, '#listaMedicinali');
+    await E(U, () => setArmSezione('integratore')); await U.waitForTimeout(300);
+    // La sezione si cambia dal modulo: la pomata va nei Parafarmaci.
+    const pom = await idDi('Pomata nonna');
+    await E(U, i => apriModificaMed(i), pom); await U.waitForTimeout(400);
+    const campo = await E(U, () => getComputedStyle(document.getElementById('mSezioneWrap')).display);
+    await E(U, () => { document.getElementById('mSezione').value = 'parafarmaco'; salvaMedicinale(); }); await U.waitForTimeout(1500);
+    const sz = (await leggi(`users/${U.uid}/armadietto/${pom}`)).fields?.sezione?.stringValue;
+    const copia = (await leggi(`users/${U.uid}/profili/${P1}/medicinali/${pom}`)).fields;
+    ok('CASA-06', /Farmaci/.test(chips) && /Integratori/.test(chips) && intDoc?.fields.sezione?.stringValue === 'integratore' && /Magnesio/.test(soloInt) && !/Pomata/.test(soloInt)
+      && campo !== 'none' && sz === 'parafarmaco' && !!copia && !copia.sezione,
+      `sezioni "${chips.replace(/\n/g, ' ')}"; magnesio in ${intDoc?.fields.sezione?.stringValue}; filtro integratori "${soloInt.replace(/\n/g, ' / ').slice(0, 80)}"; campo sezione ${campo}; pomata → ${sz}; copia senza sezione ${!!copia && !copia.sezione}`);
+  });
+
+  await T('CASA-07', async () => {
+    // "In terapia per": la terapia della nonna sulla pomata, vista dal profilo di Sara.
+    const pom = await idDi('Pomata nonna');
+    await crea(`users/${U.uid}/profili/${P1}/terapie/terNonna`, { nome: { stringValue: 'Ginocchio' }, attiva: { booleanValue: true }, cronica: { booleanValue: true }, inizio: { stringValue: new Date().toISOString().slice(0, 10) }, createdAt: { integerValue: String(Date.now()) },
+      medicinali: { arrayValue: { values: [{ mapValue: { fields: { medId: { stringValue: pom }, alarms: { arrayValue: { values: [{ stringValue: '20:00' }] } }, posDosi: { integerValue: '1' }, posQxDose: { integerValue: '1' } } } }] } } });
+    await vaiProfilo(U, P0); await E(U, () => showPage('Armadietto')); await U.waitForTimeout(1500);
+    const riga = await testo(U, '#listaMedicinali');
+    await E(U, i => apriDettaglio(i), pom); await U.waitForTimeout(400);
+    const det = await testo(U, '#modalDettaglio'); await E(U, () => closeModal('modalDettaglio'));
+    ok('CASA-07', /In terapia per Nonna/.test(riga) && /In terapia per\s*Nonna/.test(det) && /Sezione\s*Parafarmaci/.test(det),
+      `riga: "${(riga.match(/Pomata[^\n]*\n[^\n]*/) || [''])[0].replace(/\n/g, ' / ')}"; scheda: ${/In terapia per\s*Nonna/.test(det)}, sezione ${/Sezione\s*Parafarmaci/.test(det)}`);
+  });
+
+  await T('CASA-08', async () => {
+    // Gesti: a destra nella lista per la farmacia, a sinistra elimina (con conferma).
+    const mag = await idDi('Magnesio');
+    const box = await U.locator(`.riga-med[data-med="${mag}"]`).boundingBox();
+    const scorri = async dx => U.evaluate(([id, dx]) => {
+      const r = document.querySelector(`.riga-med[data-med="${id}"]`), b = r.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+      const t = (cx) => new Touch({ identifier: 1, target: r, clientX: cx, clientY: y });
+      r.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(x)], changedTouches: [t(x)] }));
+      for (let i = 1; i <= 5; i++) r.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [t(x + dx * i / 5)], changedTouches: [t(x + dx * i / 5)] }));
+      r.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(x + dx)] }));
+    }, [mag, dx]);
+    await scorri(120); await U.waitForTimeout(1200);
+    const lista = (await leggi(`users/${U.uid}/profili/${P0}`)).fields?.listaFarmacia?.mapValue?.fields?.voci?.arrayValue?.values?.map(v => v.mapValue.fields.nome.stringValue) || [];
+    // Il confirm lo accetta già la pagina di prova (nuovaPagina).
+    await scorri(-120); await U.waitForTimeout(2000);
+    const resta = await idDi('Magnesio');
+    ok('CASA-08', !!box && lista.includes('Magnesio') && !resta, `riga trovata ${!!box}; lista per la farmacia: ${lista.join(', ')}; dopo lo scorrimento a sinistra il magnesio c'è ancora: ${!!resta}`);
+  });
+});

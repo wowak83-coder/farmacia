@@ -107,6 +107,13 @@ svg.i.xs{width:16px;height:16px;}
 .pill-gray{background:var(--fill);color:var(--muted);}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px;}
 .chips::-webkit-scrollbar{display:none;}
+/* Armadietto: scorrere una riga a sinistra la elimina, a destra la mette nella lista per la farmacia. */
+.riga-med{position:relative;}
+.riga-med.scorre{transition:none;}
+.riga-med.torna{transition:transform .2s ease;}
+.riga-med[data-swipe]::before{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:15px;font-weight:600;padding:0 16px;width:120px;}
+.riga-med[data-swipe="sx"]::before{content:'Elimina';left:100%;color:#fff;background:var(--danger,#c62828);}
+.riga-med[data-swipe="dx"]::before{content:'Alla lista';right:100%;justify-content:flex-end;color:#fff;background:var(--accent);}
 .chip{font-size:14px;font-weight:500;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);white-space:nowrap;cursor:pointer;flex-shrink:0;}
 .chip.active{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:600;}
 .chip .n{opacity:.6;margin-left:2px;}
@@ -535,6 +542,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <button class="chip" data-f="scorte" onclick="setArmFilter('scorte')">Scorte basse<span class="n" id="cntScorte"></span></button>
     <button class="chip" id="chipIntegratori" style="display:none" data-f="integratori" onclick="setArmFilter('integratori')">Integratori<span class="n" id="cntIntegratori"></span></button>
   </div>
+  <div class="chips" id="armSezioni" style="display:none"></div>
   <div class="notices" id="scorteProattivoList"></div>
   <div id="listaMedicinali" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
@@ -1147,6 +1155,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div class="field"><label for="mSoglia">Avvisami quando restano scorte per (giorni)</label><input type="number" id="mSoglia" value="7" min="1" max="60" inputmode="numeric"/></div>
       <div class="field" id="mLottoWrap" style="display:none"><label for="mLotto">Lotto</label><input type="text" id="mLotto" maxlength="500"/></div>
       <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" maxlength="2000" placeholder="Facoltative"/></div>
+      <div class="field" id="mSezioneWrap" style="display:none"><label for="mSezione">Sezione dell'armadietto</label><select id="mSezione"><option value="">Scegli da sola</option><option value="farmaco">Farmaci</option><option value="veterinario">Veterinari</option><option value="integratore">Integratori</option><option value="parafarmaco">Parafarmaci</option></select></div>
       </div></details>
       <div class="modal-actions" style="margin-top:6px">
         <button class="btn btn-primary btn-full" id="mSalva" onclick="salvaMedicinale()">Salva nell'armadietto</button>
@@ -5477,6 +5486,49 @@ function corrispondeRicerca(m,parole){
   return parole.every(p=>testo.includes(p));
 }
 // Toccare di nuovo il filtro attivo torna a "Tutti"; l'evidenziato segue sempre il filtro vero.
+let armSezione='tutte';
+// Gesti sulle righe dell'armadietto (solo dita, non mouse): oltre 90 px si esegue l'azione.
+(()=>{
+  let r=null,x0=0,y0=0,dx=0,orizzontale=null;
+  document.addEventListener('touchstart',e=>{
+    const riga=e.target.closest?.('#listaMedicinali .riga-med');
+    if(!riga||soloLettura()){ r=null; return; }
+    r=riga; x0=e.touches[0].clientX; y0=e.touches[0].clientY; dx=0; orizzontale=null;
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(!r) return;
+    const mx=e.touches[0].clientX-x0, my=e.touches[0].clientY-y0;
+    if(orizzontale===null&&(Math.abs(mx)>10||Math.abs(my)>10)) orizzontale=Math.abs(mx)>Math.abs(my)*1.3;
+    if(!orizzontale) return;
+    dx=Math.max(-130,Math.min(130,mx));
+    r.classList.add('scorre'); r.classList.remove('torna');
+    r.style.transform=`translateX(${dx}px)`;
+    if(dx<-20) r.dataset.swipe='sx'; else if(dx>20) r.dataset.swipe='dx'; else delete r.dataset.swipe;
+  },{passive:true});
+  document.addEventListener('touchend',()=>{
+    if(!r) return;
+    const riga=r, id=riga.dataset.med, fatto=orizzontale&&Math.abs(dx)>=90, verso=dx;
+    r=null;
+    riga.classList.remove('scorre'); riga.classList.add('torna'); riga.style.transform='';
+    setTimeout(()=>delete riga.dataset.swipe,200);
+    if(!orizzontale) return;
+    // Il tocco finito dopo uno scorrimento non deve aprire la scheda.
+    const ferma=ev=>{ ev.stopImmediatePropagation(); ev.preventDefault(); };
+    riga.addEventListener('click',ferma,{capture:true,once:true});
+    setTimeout(()=>riga.removeEventListener('click',ferma,{capture:true}),400);
+    if(!fatto) return;
+    if(verso<0) eliminaMed(id);
+    else mettiInLista(id);
+  });
+})();
+window.mettiInLista = id => {
+  const m=medicinali.find(x=>x.id===id); if(!m) return;
+  Object.assign(lista, listaUnita());
+  aggiungiAllaLista(m.nome, !!m.ricetta);
+  showToast(`${m.nome} nella lista per la farmacia`);
+};
+function sezioneMed(m){ return AR.sezioneDi(m,profiloAttivo()); }
+window.setArmSezione = z => { armSezione=z===armSezione?'tutte':z; renderArmadietto(); };
 window.setArmFilter = (f) => { armFilter=f===armFilter&&f!=='tutti'?'tutti':f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));renderArmadietto(); };
 const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno','modalApp'];
 window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') renderProfileList(); if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
@@ -5492,6 +5544,13 @@ function renderColorPicker() {
 window.selectColor = c => { selectedColor=c; renderColorPicker(); renderTipoProfilo(); };
 
 // ---- RENDER ARMADIETTO ----
+// Armadietto di casa: "Nonno, Io" = i profili con una terapia attiva che usa il farmaco (vuoto senza armadietto).
+function inTerapiaPer(medId){
+  if(!casaAttiva()) return '';
+  const oggi=oggiLocale(), attive=l=>(l||[]).filter(t=>t.attiva&&(t.cronica||!t.fine||t.fine>=oggi));
+  const per=AR.profiliInTerapia(medId,profili.map(p=>({profilo:p,terapie:attive(p.id===currentProfiloId?terapie:terapieAltri.get(p.id)?.lista)})));
+  return per.map(p=>p.nome).filter(Boolean).join(', ');
+}
 function terapieAttiveDi(medId){
   const oggi=new Date().toISOString().split('T')[0];
   return terapie.filter(t=>{
@@ -5516,9 +5575,10 @@ function rigaMedicinale(m,conPrincipio){
   if(!destra) destra=`<span class="row-value">${m.scadenza?esc(fmtDate(m.scadenza)):''}</span>`;
   const reali=scorteReali(m);
   const qta=reali!==null?`${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}`:'';
-  const inTerapia=terapieAttiveDi(m.id).length?'In terapia':'';
+  const per=inTerapiaPer(m.id);
+  const inTerapia=per?`In terapia per ${esc(per)}`:terapieAttiveDi(m.id).length?'In terapia':'';
   const sub=[conPrincipio&&m.principio?esc(titoloCase(m.principio)):(inTerapia||esc(m.categoria||'')),qta].filter(Boolean).join(' · ');
-  return `<button class="row" onclick="apriDettaglio(${jsArg(m.id)})">
+  return `<button class="row riga-med" data-med="${esc(m.id)}" onclick="apriDettaglio(${jsArg(m.id)})">
     <span class="row-main"><span class="row-title" style="display:block">${esc(m.nome)}</span><span class="row-sub" style="display:block">${sub}</span></span>
     ${destra}
   </button>`;
@@ -5532,13 +5592,20 @@ function renderArmadietto() {
   const cnt=(id,n)=>document.getElementById(id).textContent=n?' '+n:'';
   cnt('cntTutti',medicinali.length);cnt('cntWarn',warn);cnt('cntExp',exp);cnt('cntScorte',sb);
   const nInt=medicinali.filter(isIntegratore).length; cnt('cntIntegratori',nInt);
-  document.getElementById('chipIntegratori').style.display=nInt?'':'none';
-  if(!nInt&&armFilter==='integratori') armFilter='tutti';
+  // Con l'armadietto di casa le sezioni (Farmaci, Veterinari, Integratori, Parafarmaci) prendono il posto del filtro Integratori.
+  const sezioni=casaAttiva()?AR.SEZIONI.map(z=>({...z,n:medicinali.filter(m=>sezioneMed(m)===z.id).length})).filter(z=>z.n):[];
+  if(!sezioni.some(z=>z.id===armSezione)) armSezione='tutte';
+  const boxSez=document.getElementById('armSezioni');
+  boxSez.style.display=sezioni.length>1?'':'none';
+  boxSez.innerHTML=sezioni.length>1?[{id:'tutte',nome:'Tutte',n:0},...sezioni].map(z=>`<button class="chip ${armSezione===z.id?'active':''}" data-s="${z.id}" onclick="setArmSezione('${z.id}')">${esc(z.nome)}${z.n?`<span class="n"> ${z.n}</span>`:''}</button>`).join(''):'';
+  document.getElementById('chipIntegratori').style.display=nInt&&!casaAttiva()?'':'none';
+  if((!nInt||casaAttiva())&&armFilter==='integratori') armFilter='tutti';
   document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));
   document.getElementById('armCercaBox').style.display=medicinali.length?'':'none';
 
   let items=medicinali.filter(m=>{
     const s=getScadStatus(m.scadenza);
+    if(armSezione!=='tutte'&&sezioneMed(m)!==armSezione)return false;
     if(armFilter==='tutti')return true;
     if(armFilter==='scorte')return isScorteBassa(m);
     if(armFilter==='integratori')return isIntegratore(m);
@@ -5549,7 +5616,7 @@ function renderArmadietto() {
     items=items.filter(m=>corrispondeRicerca(m,parole));
     if(!items.length){
       const altrove=armFilter!=='tutti'&&medicinali.some(m=>corrispondeRicerca(m,parole));
-      lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('pill')}</div><p>Nessun farmaco trovato</p><small>${altrove?'Con questo filtro non c\'è, ma tra tutti i farmaci sì':'Non c\'è nell\'armadietto di '+esc(profiloAttivo()?.nome||'questo profilo')}</small>${altrove?'<button class="btn btn-plain" style="margin-top:14px" onclick="setArmFilter(\'tutti\',document.querySelector(\'#armFilters .chip\'))">Cerca in tutti</button>':'<button class="btn btn-plain" style="margin-top:14px" onclick="cercaNelCatalogo()">Cerca nel catalogo per aggiungerlo</button>'}</div>`;
+      lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('pill')}</div><p>Nessun farmaco trovato</p><small>${altrove?'Con questo filtro non c\'è, ma tra tutti i farmaci sì':(casaAttiva()?'Non c\'è nell\'armadietto di casa':'Non c\'è nell\'armadietto di '+esc(profiloAttivo()?.nome||'questo profilo'))}</small>${altrove?'<button class="btn btn-plain" style="margin-top:14px" onclick="setArmFilter(\'tutti\',document.querySelector(\'#armFilters .chip\'))">Cerca in tutti</button>':'<button class="btn btn-plain" style="margin-top:14px" onclick="cercaNelCatalogo()">Cerca nel catalogo per aggiungerlo</button>'}</div>`;
       return;
     }
     lista.innerHTML=`<div><div class="section-title" style="margin:0 0 8px">${items.length===1?'1 risultato':items.length+' risultati'}</div><div class="group">${items.map(m=>rigaMedicinale(m,true)).join('')}</div></div>`;
@@ -5609,6 +5676,8 @@ function renderDettaglio(){
   if(m.lotto) righe.push(['Lotto', `<span class="row-value">${esc(m.lotto)}</span>`]);
   if(!isIntegratore(m)) righe.push([`<label for="detRicetta" style="font-size:17px;font-weight:400;color:var(--ink);cursor:pointer">Serve la ricetta</label>`, `<input type="checkbox" class="switch" id="detRicetta" ${m.ricetta?'checked':''} onchange="impostaRicetta(${jsArg(m.id)},this.checked)"/>`]);
   if(ter.length) righe.push(['Terapie', `<span class="row-value" style="text-align:right">${ter.map(t=>esc(t.nome)).join(', ')}</span>`]);
+  { const per=inTerapiaPer(m.id); if(per) righe.push(['In terapia per', `<span class="row-value" style="text-align:right">${esc(per)}</span>`]); }
+  if(casaAttiva()) righe.push(['Sezione', `<span class="row-value">${esc(AR.SEZIONI.find(z=>z.id===sezioneMed(m))?.nome||'')}</span>`]);
   let stock='';
   if(consumo&&reali!==null&&g!==null){
     const pct=Math.min(100,Math.round((g/30)*100));
@@ -7265,6 +7334,8 @@ window.apriModificaMed = id => {
   const set = (k, v) => { document.getElementById(k).value = v ?? ''; };
   set('mNome', m.nome); set('mScadenza', m.scadenza); set('mQuantita', (() => { const r = m.quantita == null || m.quantita === '' ? null : scorteReali(m); return r == null ? (m.quantita ?? '') : String(Math.round(r * 100) / 100).replace('.', ','); })()); set('mNote', m.note); set('mLotto', m.lotto);
   set('mSoglia', m.soglia || 7);
+  set('mSezione', casaAttiva() ? sezioneMed(m) : '');
+  document.getElementById('mSezioneWrap').style.display = casaAttiva() ? '' : 'none';
   document.getElementById('mCategoria').value = m.categoria || 'Altro';
   document.getElementById('mUnita').value = m.unita || 'compresse';
   document.getElementById('mRicetta').checked = !!m.ricetta;
@@ -7288,6 +7359,7 @@ window.apriAggiungi = () => {
   document.getElementById('mIntegratore').checked=false;
   aggiornaModuloIntegratore();
   document.getElementById('mSoglia').value='7';
+  document.getElementById('mSezione').value=''; document.getElementById('mSezioneWrap').style.display=casaAttiva()?'':'none';
   document.getElementById('mCategoria').value='Altro';
   document.getElementById('mUnita').value='compresse';
   document.getElementById('aifaQ').value='';
@@ -7487,6 +7559,8 @@ async function salvaMedicinaleOra() {
   const dati={nome,scadenza:document.getElementById('mScadenza').value,categoria:document.getElementById('mCategoria').value,quantita,unita:document.getElementById('mUnita').value,note:document.getElementById('mNote').value.trim().slice(0,2000),soglia,ricetta:integratore?false:document.getElementById('mRicetta').checked,createdAt:Date.now()};
   if(integratore) dati.tipo='integratore';
   else if(medInModifica&&isIntegratore(medicinali.find(x=>x.id===medInModifica))) dati.tipo='';
+  // Armadietto di casa: la sezione scelta (vuota = la propone l'app da tipo, catalogo e categoria).
+  if(casaAttiva()){ const sz=document.getElementById('mSezione').value; dati.sezione=sz||AR.sezioneDi({...dati,sezione:''},profiloAttivo()); }
   if(medInModifica){
     const prima=medicinali.find(x=>x.id===medInModifica);
     const { createdAt, ...modifiche }=dati;
