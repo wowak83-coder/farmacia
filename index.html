@@ -4093,7 +4093,7 @@ async function aggiornaWidget(voci, dosi, adesso, dettagli) {
   if (!isNative || !Widget) return;
   try {
     await Widget.aggiorna({
-      dati: JSON.stringify(creaDatiWidget(voci, dosi, adesso, { dettagli, rimandi: leggiRimandi() })),
+      dati: JSON.stringify(creaDatiWidget(voci, dosi, adesso, { dettagli, rimandi: leggiRimandi(), proprietario: p => p._owner || uid })),
       // Apple Watch (solo iPhone): dosi con le voci per il tasto "Presa" dall'orologio.
       ...(isAndroid ? {} : { orologio: JSON.stringify(creaDatiOrologio(voci, adesso, { dettagli, u: uid, proprietario: p => p._owner || uid, rimandi: leggiRimandi() })) })
     });

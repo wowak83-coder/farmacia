@@ -22,7 +22,7 @@ function rimandiAttivi(rimandi, adesso) {
 }
 const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
-export function creaDatiWidget(voci, prossime, adesso = new Date(), { dettagli = false, giorni = 3, rimandi = [] } = {}) {
+export function creaDatiWidget(voci, prossime, adesso = new Date(), { dettagli = false, giorni = 3, rimandi = [], proprietario = p => p?._owner } = {}) {
   // Dosi previste e prese per i prossimi giorni (oggi compreso), di tutti i profili con i promemoria.
   const contaGiorni = {};
   for (let i = 0; i < giorni; i++) {
@@ -44,7 +44,23 @@ export function creaDatiWidget(voci, prossime, adesso = new Date(), { dettagli =
     if (dettagli && nome && !r.nomi.includes(nome)) r.nomi.push(nome);
     perOrario.set(k, r);
   }
-  for (const r of rimandiAttivi(rimandi, adesso)) {
+  // Dosi delle ultime ore non ancora segnate: restano "da prendere" finché non si segnano (come sul Watch).
+  // Prima il widget mostrava solo le dosi future e una dose saltata o rimandata spariva appena passava l'ora.
+  // Se la dose è rimandata conta l'orario del rimando, non quello di partenza.
+  const attivi = rimandiAttivi(rimandi, adesso);
+  const chiaviRimandate = new Set(attivi.flatMap(r => r.voci.map(chiaveVoce)));
+  const dal = new Date(adesso.getTime() - ORE_INDIETRO * 3600000);
+  const passate = prossimeDosi(voci || [], dal, { giorni: 2, max: 200 }).filter(d => d.quando <= adesso);
+  for (const g of gruppiNotifiche(passate, { anonime: true, proprietario })) {
+    const restano = g.voci.filter(v => !chiaviRimandate.has(chiaveVoce(v)));
+    if (!restano.length) continue;
+    const k = +g.quando;
+    const r = perOrario.get(k) || { quando: k, giorno: g.d.giorno, ora: g.d.ora, n: 0, nomi: [] };
+    r.n += restano.length;
+    if (dettagli) for (const d of passate) if (+d.quando === k && d.m?.nome && !r.nomi.includes(d.m.nome)) r.nomi.push(d.m.nome);
+    perOrario.set(k, r);
+  }
+  for (const r of attivi) {
     const k = +r.quando, d = new Date(k);
     const o = perOrario.get(k) || { quando: k, giorno: isoLocale(d), ora: hhmm(d), n: 0, nomi: [] };
     o.n += r.voci.length;
@@ -61,9 +77,11 @@ export function vistaWidget(dati, adesso = new Date()) {
   if (!dati || dati.v !== VERSIONE_DATI) return { stato: 'vuoto' };
   const oggi = isoLocale(adesso);
   const conto = dati.giorni?.[oggi] || null;
-  const prossima = (dati.orari || []).find(o => o.quando > adesso.getTime()) || null;
+  // La prima dose non segnata: anche passata, fino a ORE_INDIETRO ore dopo il suo orario ("da prendere").
+  const ms = adesso.getTime();
+  const prossima = (dati.orari || []).find(o => o.quando > ms - ORE_INDIETRO * 3600000) || null;
   if (!prossima && !conto?.previste) return { stato: 'nessuna', conto };
-  return { stato: 'ok', conto, prossima, domani: prossima ? prossima.giorno !== oggi : false };
+  return { stato: 'ok', conto, prossima, daPrendere: prossima ? prossima.quando <= ms : false, domani: prossima ? prossima.giorno !== oggi : false };
 }
 
 // ---- APPLE WATCH (F-05, fase 2) ----

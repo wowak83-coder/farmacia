@@ -9,14 +9,18 @@ import SwiftUI
 let gruppoOrologio = "group.com.wowak83.farmaciadicasa"
 let chiaveOrologio = "datiOrologio"
 
+private let oreDaPrendere: Double = 3   // widget.js › ORE_INDIETRO
+
 private struct DoseC: Decodable { let quando: Double; let giorno: String; let ora: String; let n: Int }
 private struct ContoC: Decodable { let previste: Int; let prese: Int }
 private struct DatiC: Decodable { let v: Int; let oggi: String; let conto: ContoC; let dosi: [DoseC] }
 
 struct VoceComplicazione: TimelineEntry {
     let date: Date
-    /// Prossima dose dopo `date` (nil = nessuna nei prossimi giorni ricevuti).
+    /// Prima dose non segnata: la prossima dopo `date` o una delle ultime 3 ore ancora da prendere
+    /// (come nell'app del Watch). nil = nessuna nei prossimi giorni ricevuti.
     let prossima: Date?
+    var daPrendere: Bool { prossima.map { $0 <= date } ?? false }
     let oraProssima: String
     let domani: Bool
     /// Conto di oggi; nil se i dati non sono di oggi (l'iPhone non li ha ancora aggiornati).
@@ -37,7 +41,8 @@ struct FornitoreComplicazione: TimelineProvider {
     }
     private func voce(_ dati: DatiC?, al momento: Date) -> VoceComplicazione {
         guard let dati else { return VoceComplicazione(date: momento, prossima: nil, oraProssima: "", domani: false, fatte: nil, previste: nil, vuoto: true) }
-        let p = dati.dosi.first { Date(timeIntervalSince1970: $0.quando / 1000) > momento }
+        // L'iPhone manda solo dosi non segnate (comprese quelle delle ultime ore, spostate all'orario del rimando).
+        let p = dati.dosi.first { Date(timeIntervalSince1970: $0.quando / 1000) > momento.addingTimeInterval(-oreDaPrendere * 3600) }
         let oggi = oggiISO(momento)
         let diOggi = dati.oggi == oggi && dati.conto.previste > 0
         return VoceComplicazione(date: momento, prossima: p.map { Date(timeIntervalSince1970: $0.quando / 1000) },
@@ -60,7 +65,9 @@ struct FornitoreComplicazione: TimelineProvider {
         for d in dati?.dosi ?? [] {
             let t = Date(timeIntervalSince1970: d.quando / 1000).addingTimeInterval(60)
             if t > adesso { momenti.append(t) }
-            if momenti.count >= 12 { break }
+            let fine = Date(timeIntervalSince1970: d.quando / 1000).addingTimeInterval(oreDaPrendere * 3600)
+            if fine > adesso { momenti.append(fine) }   // smette di essere "da prendere"
+            if momenti.count >= 24 { break }
         }
         if let mezzanotte = Calendar.current.nextDate(after: adesso, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) {
             momenti.append(mezzanotte)
@@ -80,6 +87,7 @@ struct VistaComplicazione: View {
     private var testoProssima: String {
         if voce.vuoto { return "Apri Cerottino" }
         guard voce.prossima != nil else { return "Nessuna dose" }
+        if voce.daPrendere { return "Da prendere \(voce.oraProssima)" }
         return voce.domani ? "Domani \(voce.oraProssima)" : voce.oraProssima
     }
 
@@ -98,11 +106,11 @@ struct VistaComplicazione: View {
             Image(systemName: "bandage.fill").font(.title3)
                 .widgetLabel { Text(voce.vuoto || voce.prossima == nil ? "Cerottino" : testoProssima) }
         case .accessoryInline:
-            Label(voce.vuoto || voce.prossima == nil ? "Cerottino" : "Prossima dose \(testoProssima)", systemImage: "bandage.fill")
+            Label(voce.vuoto || voce.prossima == nil ? "Cerottino" : voce.daPrendere ? testoProssima : "Prossima dose \(testoProssima)", systemImage: "bandage.fill")
         default:   // .accessoryRectangular
             VStack(alignment: .leading, spacing: 2) {
                 Label("Cerottino", systemImage: "bandage.fill").font(.headline).widgetAccentable()
-                Text(voce.prossima == nil || voce.vuoto ? testoProssima : "Prossima: \(testoProssima)")
+                Text(voce.prossima == nil || voce.vuoto || voce.daPrendere ? testoProssima : "Prossima: \(testoProssima)")
                 if let f = voce.fatte, let p = voce.previste { Text("Oggi \(f) di \(p)").foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

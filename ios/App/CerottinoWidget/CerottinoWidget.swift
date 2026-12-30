@@ -12,6 +12,8 @@ import ActivityKit
 let gruppoApp = "group.com.wowak83.farmaciadicasa"
 let chiaveDati = "datiWidget"
 let verdeCerottino = Color(red: 0x1F / 255, green: 0x6F / 255, blue: 0x55 / 255)
+/// Una dose non segnata resta "da prendere" per 3 ore dopo il suo orario (come sul Watch, widget.js › ORE_INDIETRO).
+let oreDaPrendere: Double = 3
 
 struct OrarioDose: Codable, Hashable {
     let quando: Double   // millisecondi, come Date.getTime() in JavaScript
@@ -49,8 +51,15 @@ struct Momento: TimelineEntry {
     let date: Date
     let vuoto: Bool              // l'app non ha ancora scritto nulla (o l'utente è uscito)
     let conto: ContoGiorno?
-    let prossime: [OrarioDose]   // la prima è la prossima dose
+    let prossime: [OrarioDose]   // la prima è la prossima dose (o una passata non ancora segnata)
     let oggi: String
+    /// La prima dose è già passata e non è segnata (saltata o rimandata).
+    var daPrendere: Bool { (prossime.first?.quando ?? .infinity) <= date.timeIntervalSince1970 * 1000 }
+}
+
+func titoloPrima(_ m: Momento, _ p: OrarioDose) -> String {
+    if m.daPrendere { return "Da prendere" }
+    return p.giorno == m.oggi ? "Prossima dose" : giornoRelativo(p.giorno, oggi: m.oggi, lungo: true)
 }
 
 func momento(_ dati: DatiWidget?, _ adesso: Date) -> Momento {
@@ -60,7 +69,7 @@ func momento(_ dati: DatiWidget?, _ adesso: Date) -> Momento {
     let ms = adesso.timeIntervalSince1970 * 1000
     let oggi = giornoIso(adesso)
     return Momento(date: adesso, vuoto: false, conto: dati.giorni[oggi],
-                   prossime: Array(dati.orari.filter { $0.quando > ms }.prefix(4)), oggi: oggi)
+                   prossime: Array(dati.orari.filter { $0.quando > ms - oreDaPrendere * 3_600_000 }.prefix(4)), oggi: oggi)
 }
 
 struct Fornitore: TimelineProvider {
@@ -83,6 +92,9 @@ struct Fornitore: TimelineProvider {
         for o in dati?.orari ?? [] {
             let d = Date(timeIntervalSince1970: o.quando / 1000 + 60)
             if d > adesso && istanti.count < 40 { istanti.insert(d) }
+            // e quando una dose non segnata smette di essere "da prendere"
+            let fine = Date(timeIntervalSince1970: o.quando / 1000 + oreDaPrendere * 3600)
+            if fine > adesso && istanti.count < 40 { istanti.insert(fine) }
         }
         if let mezzanotte = Calendar.current.nextDate(after: adesso, matching: DateComponents(hour: 0, minute: 0, second: 30),
                                                       matchingPolicy: .nextTime) {
@@ -131,7 +143,7 @@ struct VistaPiccola: View {
             if m.vuoto {
                 Text("Apri Cerottino per vedere le prossime dosi").font(.footnote).foregroundColor(.secondary)
             } else if let p = m.prossime.first {
-                Text(p.giorno == m.oggi ? "Prossima dose" : giornoRelativo(p.giorno, oggi: m.oggi, lungo: true)).font(.caption).foregroundColor(.secondary)
+                Text(titoloPrima(m, p)).font(.caption).foregroundColor(m.daPrendere ? .orange : .secondary)
                 Text(p.ora).font(.system(size: 34, weight: .bold, design: .rounded)).minimumScaleFactor(0.7)
                 Text(testoDosi(p)).font(.caption).lineLimit(1)
             } else {
@@ -193,7 +205,7 @@ struct VistaRettangolare: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let p = m.prossime.first {
-                Text(p.giorno == m.oggi ? "Prossima dose" : giornoRelativo(p.giorno, oggi: m.oggi, lungo: true)).font(.caption).widgetAccentable()
+                Text(titoloPrima(m, p)).font(.caption).widgetAccentable()
                 Text(p.ora).font(.headline)
             } else {
                 Text("Cerottino").font(.caption).widgetAccentable()
@@ -230,7 +242,7 @@ struct VistaWidget: View {
     var body: some View {
         switch famiglia {
         case .accessoryInline:
-            Text(m.prossime.first.map { "Prossima dose \(testoQuando($0, oggi: m.oggi))" } ?? "Cerottino")
+            Text(m.prossime.first.map { "\(m.daPrendere ? "Da prendere" : "Prossima dose") \(testoQuando($0, oggi: m.oggi))" } ?? "Cerottino")
         case .accessoryRectangular:
             VistaRettangolare(m: m)
         case .accessoryCircular:
