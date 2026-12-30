@@ -141,3 +141,16 @@ export function creaSveglie(gruppi, adesso = new Date(), { u = '', max = MAX_SVE
   }
   return [...perOra].map(([quando, voci]) => ({ quando, dati: JSON.stringify({ voci, u }) }));
 }
+
+// Dopo la sveglia (F-13): le dosi di un orario divise per profilo, nell'ordine in cui arrivano,
+// così la domanda dice a chi tocca (per esempio due figli con la Tachipirina alla stessa ora).
+export function vociPerProfilo(voci) {
+  const gruppi = new Map();
+  for (const v of voci || []) {
+    if (!v || typeof v !== 'object') continue;
+    const k = (v.o || '') + '/' + (v.p || '');
+    if (!gruppi.has(k)) gruppi.set(k, { o: v.o || '', p: v.p || '', voci: [] });
+    gruppi.get(k).voci.push(v);
+  }
+  return [...gruppi.values()];
+}
