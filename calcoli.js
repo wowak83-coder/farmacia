@@ -81,6 +81,69 @@ function unitaGiorno(t, m, giorno) {
   return volteAlGiorno(e) * (parseFloat(e.posQxDose) || 0);
 }
 
+// ---- FREQUENZA (F-29) ----
+// Quando vale una terapia (campo t.frequenza; senza il campo vale tutti i giorni, come prima):
+//   { tipo: 'ogni', n: 2 }              ogni n giorni contando dall'inizio (2 = a giorni alterni, 7 = una volta a settimana)
+//   { tipo: 'settimana', giorni: [1, 4] } solo in quei giorni della settimana (1 = lunedì … 7 = domenica)
+//   { tipo: 'mese', giorno: 15 }         una volta al mese, quel giorno (nei mesi più corti l'ultimo giorno del mese)
+// Nei giorni esclusi la terapia non ha dosi: niente promemoria, niente dosi saltate, niente consumo.
+export const MAX_OGNI = 90;
+export function normalizzaFrequenza(f) {
+  if (!f || typeof f !== 'object') return null;
+  if (f.tipo === 'ogni') {
+    const n = Math.min(MAX_OGNI, Math.max(1, parseInt(f.n) || 1));
+    return n > 1 ? { tipo: 'ogni', n } : null;
+  }
+  if (f.tipo === 'settimana') {
+    const giorni = [...new Set((f.giorni || []).map(Number).filter(g => Number.isInteger(g) && g >= 1 && g <= 7))].sort();
+    return giorni.length && giorni.length < 7 ? { tipo: 'settimana', giorni } : null;
+  }
+  if (f.tipo === 'mese') {
+    const giorno = parseInt(f.giorno);
+    return giorno >= 1 && giorno <= 31 ? { tipo: 'mese', giorno } : null;
+  }
+  return null;
+}
+function giornoSettimana(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).getDay() || 7;
+}
+// Il giorno rientra nella frequenza della terapia? (Inizio, fine e pause li controlla terapiaPrevistaIl.)
+export function giornoDellaFrequenza(t, giorno) {
+  const f = normalizzaFrequenza(t?.frequenza);
+  if (!f) return true;
+  if (f.tipo === 'ogni') {
+    const dal = t.inizio || (t.createdAt ? isoLocale(new Date(t.createdAt)) : null);
+    if (!dal) return true;
+    const off = differenzaGiorni(dal, giorno);
+    return off >= 0 && off % f.n === 0;
+  }
+  if (f.tipo === 'settimana') return f.giorni.includes(giornoSettimana(giorno));
+  const [y, m, d] = giorno.split('-').map(Number);
+  const ultimo = new Date(y, m, 0).getDate();
+  return d === Math.min(f.giorno, ultimo);
+}
+// Parte dei giorni in cui si prende (per il consumo medio al giorno e i giorni di scorta).
+export function quotaFrequenza(f) {
+  f = normalizzaFrequenza(f);
+  if (!f) return 1;
+  if (f.tipo === 'ogni') return 1 / f.n;
+  if (f.tipo === 'settimana') return f.giorni.length / 7;
+  return 12 / 365;
+}
+const NOMI_GIORNI = ['', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+export function descriviFrequenza(f) {
+  f = normalizzaFrequenza(f);
+  if (!f) return 'Ogni giorno';
+  if (f.tipo === 'ogni') return f.n === 2 ? 'A giorni alterni' : f.n === 7 ? 'Una volta a settimana' : f.n % 7 === 0 ? `Ogni ${f.n / 7} settimane` : `Ogni ${f.n} giorni`;
+  if (f.tipo === 'settimana') {
+    const nomi = f.giorni.map(g => (g === 7 ? 'la ' : 'il ') + NOMI_GIORNI[g]);
+    const testo = nomi.length > 1 ? nomi.slice(0, -1).join(', ') + ' e ' + nomi.at(-1) : nomi[0];
+    return testo[0].toUpperCase() + testo.slice(1);
+  }
+  return `Una volta al mese, il ${f.giorno}`;
+}
+
 // ---- SCORTE ----
 // Date locali (LIM-031): con UTC tra mezzanotte e le 2 una terapia finita ieri contava ancora.
 function terapiaInCorso(t, oggiStr) {
@@ -94,7 +157,8 @@ export function consumoGiornaliero(medId, terapie, adesso = new Date()) {
   terapie.forEach(t => {
     if (!terapiaInCorso(t, oggi)) return;
     (t.medicinali || []).forEach(m => {
-      if (m.medId === medId) tot += unitaGiorno(t, m, isoLocale(adesso));
+      // Media al giorno: una terapia settimanale consuma 1/7 della dose del suo giorno (F-29).
+      if (m.medId === medId) tot += unitaGiorno(t, m, isoLocale(adesso)) * quotaFrequenza(t.frequenza);
     });
   });
   return tot;
@@ -272,7 +336,7 @@ export function giornoAvvisoRicetta(med, terapie, adesso = new Date()) {
 }
 
 // ---- DOSI PREVISTE E STORICO ----
-// La terapia era prevista in quel giorno? Considera inizio, fine, data di creazione e pause.
+// La terapia era prevista in quel giorno? Considera inizio, fine, data di creazione, pause e frequenza (F-29).
 export function terapiaPrevistaIl(t, giorno) {
   if (t.inizio && giorno < t.inizio) return false;
   if (t.createdAt) {
@@ -287,7 +351,7 @@ export function terapiaPrevistaIl(t, giorno) {
     // Pausa in corso: se sappiamo da quando, i giorni prima restano validi.
     if (!t.pausaDal || giorno >= t.pausaDal) return false;
   }
-  return true;
+  return giornoDellaFrequenza(t, giorno);
 }
 
 // Dosi di un giorno: quelle previste dagli orari attuali, più quelle segnate come prese

@@ -7,6 +7,8 @@ import AppIntents
 import SwiftUI
 import EventKit
 import EventKitUI
+import Contacts
+import ContactsUI
 import Vision
 import UserNotifications
 #if canImport(FoundationModels)
@@ -392,7 +394,7 @@ struct PresaDoseIntent: LiveActivityIntent {
     init(dati: String, sveglia: String? = nil) { self.dati = dati; self.sveglia = sveglia }
 
     func perform() async throws -> some IntentResult {
-        if #available(iOS 26.0, *), let sveglia { SveglieDosi.togliRiserva(sveglia) }
+        if let sveglia { SveglieDosi.togliRiserva(sveglia) }   // la struct è già solo iOS 26
         Orologio.shared.accodaPresa(SveglieDosi.conConferma(dati))
         return .result()
     }
@@ -522,5 +524,59 @@ public class LettorePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         #endif
         call.resolve(["esito": "nonDisponibile"])
+    }
+}
+
+// MARK: - Rubrica (F-27)
+
+/// "Dalla rubrica" nei Contatti: apre il selettore di sistema e restituisce solo il contatto scelto
+/// (nome, telefoni, email, indirizzo). Il selettore non chiede il permesso sulla rubrica e l'app non
+/// vede gli altri contatti. Sta in questo file per non cambiare il progetto Xcode.
+@objc(RubricaPlugin)
+public class RubricaPlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDelegate {
+    public let identifier = "RubricaPlugin"
+    public let jsName = "Rubrica"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "scegli", returnType: CAPPluginReturnPromise)
+    ]
+    private var chiamata: CAPPluginCall?
+
+    @objc func scegli(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let vc = self.bridge?.viewController else { call.resolve(["esito": "nonDisponibile"]); return }
+            let picker = CNContactPickerViewController()
+            picker.delegate = self
+            picker.displayedPropertyKeys = [CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactPostalAddressesKey]
+            self.chiamata?.resolve(["esito": "annullato"])
+            self.chiamata = call
+            vc.present(picker, animated: true)
+        }
+    }
+
+    public func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+        chiamata?.resolve(["esito": "annullato"])
+        chiamata = nil
+    }
+
+    public func contactPicker(_ picker: CNContactPickerViewController, didSelect contatto: CNContact) {
+        // Si legge solo ciò che il selettore ha caricato (una chiave mancante farebbe chiudere l'app).
+        let ha = { (k: String) in contatto.isKeyAvailable(k) }
+        let nome = [ha(CNContactNamePrefixKey) ? contatto.namePrefix : "", ha(CNContactGivenNameKey) ? contatto.givenName : "",
+                    ha(CNContactFamilyNameKey) ? contatto.familyName : ""]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        let mobili: Set<String> = [CNLabelPhoneNumberMobile, CNLabelPhoneNumberiPhone]
+        let telefoni: [[String: Any]] = (ha(CNContactPhoneNumbersKey) ? contatto.phoneNumbers : []).map { t in
+            ["numero": t.value.stringValue, "mobile": mobili.contains(t.label ?? "")]
+        }
+        let email = (ha(CNContactEmailAddressesKey) ? contatto.emailAddresses : []).map { String($0.value) }
+        let organizzazione = ha(CNContactOrganizationNameKey) ? contatto.organizationName : ""
+        var indirizzo = ""
+        if ha(CNContactPostalAddressesKey), let a = contatto.postalAddresses.first?.value {
+            indirizzo = [a.street, [a.postalCode, a.city].filter { !$0.isEmpty }.joined(separator: " ")]
+                .filter { !$0.isEmpty }.joined(separator: ", ")
+        }
+        chiamata?.resolve(["esito": "scelto", "nome": nome, "organizzazione": organizzazione,
+                           "telefoni": telefoni, "email": email, "indirizzo": indirizzo])
+        chiamata = nil
     }
 }

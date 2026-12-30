@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import WatchConnectivity
+import WidgetKit
 
 // App per Apple Watch (F-05, fase 2).
 // L'iPhone manda le dosi (widget.js › creaDatiOrologio) con WatchConnectivity; qui le mostriamo
@@ -46,6 +47,10 @@ final class Modello: NSObject, ObservableObject, WCSessionDelegate {
         DispatchQueue.main.async {
             UserDefaults.standard.set(s, forKey: self.chiave)
             self.leggi(s)
+            // Complicazione sul quadrante (F-30): legge gli stessi dati dal gruppo condiviso.
+            // Senza App Group sul target (vedi WATCH.md) suiteName è nil e la complicazione mostra "Apri Cerottino".
+            UserDefaults(suiteName: "group.com.wowak83.farmaciadicasa")?.set(s, forKey: self.chiave)
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 

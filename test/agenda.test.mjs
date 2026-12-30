@@ -190,3 +190,32 @@ test('promemoria personalizzabili (F-21)', () => {
   assert.equal(G.descriviAvvisi(['vigilia', 'ore2'], '18:00'), 'Il giorno prima alle 18:00, 2 ore prima');
   assert.deepEqual(G.normalizza({ data: '2027-01-10', avvisi: ['ore1', 'x'], oraVigilia: '19:15' }).avvisi, ['ore1']);
 });
+
+// ---- F-28: da prenotare ----
+test('da prenotare: senza data, a parte in dividi', () => {
+  const adesso = new Date(2027, 0, 10, 12);
+  const l = [{ id: 'a', data: '2027-01-12' }, { id: 'p', data: '', prenotaCon: 'medico', createdAt: 2 }, { id: 'b', data: '2027-01-02' }];
+  const { prossimi, passati, daFissare } = G.dividi(l, adesso);
+  assert.deepEqual(prossimi.map(x => x.id), ['a']);
+  assert.deepEqual(passati.map(x => x.id), ['b']);
+  assert.deepEqual(daFissare.map(x => x.id), ['p']);
+  assert.equal(G.daPrenotare(l[1]), true);
+  assert.equal(G.descriviPrenotaCon(l[1]), 'Da prenotare con il medico');
+  assert.equal(G.descriviPrenotaCon(l[1], true), 'Da prenotare con il veterinario');
+  assert.deepEqual(G.promemoria(l[1], adesso), []);
+});
+test('da prenotare: normalizza tiene con chi e il promemoria solo senza data', () => {
+  const n = G.normalizza({ titolo: 'Ecografia', data: '', prenotaCon: 'struttura', ricordaPrenotare: '2027-01-15' });
+  assert.equal(n.prenotaCon, 'struttura'); assert.equal(n.ricordaPrenotare, '2027-01-15');
+  const fissato = G.normalizza({ titolo: 'Ecografia', data: '2027-02-01', prenotaCon: 'struttura', ricordaPrenotare: '2027-01-15' });
+  assert.equal(fissato.prenotaCon, undefined); assert.equal(fissato.ricordaPrenotare, undefined);
+  assert.equal(G.normalizza({ data: '', prenotaCon: 'boh' }).prenotaCon, undefined);
+});
+test('da prenotare: promemoria alle 9 del giorno scelto, solo nel futuro', () => {
+  const a = { titolo: 'Ecografia', data: '', ricordaPrenotare: '2027-01-15', prenotaCon: 'struttura' };
+  assert.deepEqual(G.promemoriaPrenotare(a, new Date(2027, 0, 10)), new Date(2027, 0, 15, 9, 0));
+  assert.equal(G.promemoriaPrenotare(a, new Date(2027, 0, 15, 10)), null);
+  assert.equal(G.promemoriaPrenotare({ ...a, data: '2027-02-01' }, new Date(2027, 0, 10)), null);
+  assert.deepEqual(G.testoPrenotare(a), { title: 'Cerottino', body: 'Hai un appuntamento da prenotare.' });
+  assert.deepEqual(G.testoPrenotare(a, { dettagli: true }), { title: 'Prenota: Ecografia', body: 'Ricordati di prenotare con la struttura.' });
+});

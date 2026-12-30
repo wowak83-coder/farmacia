@@ -94,3 +94,18 @@ test('più farmacie e medici: chiavi, elenco, posto libero, compattazione', () =
   assert.deepEqual(senzaPrima, { farmacia: { nome: 'B' }, farmacia2: { nome: 'C' }, medico: { nome: 'Rossi' } });
   assert.equal(C.pulisciContatto({ nome: 'Bianchi', ruolo: '  Cardiologo ' }).ruolo, 'Cardiologo');
 });
+
+// ---- F-27: dalla rubrica ----
+test('dalla rubrica: fisso in Telefono, cellulare in WhatsApp, prima email valida', async () => {
+  const { contattoDaRubrica } = await import('../contatti.js');
+  const c = contattoDaRubrica({ nome: 'Dott. Rossi', organizzazione: 'Studio Rossi',
+    telefoni: [{ numero: '333 1234567', mobile: true }, { numero: '02 1234567', mobile: false }], email: ['nonvalida', 'rossi@studio.it'], indirizzo: 'Via Roma 1, 20100 Milano' });
+  assert.deepEqual(c, { nome: 'Dott. Rossi', telefono: '02 1234567', whatsapp: '333 1234567', email: 'rossi@studio.it', indirizzo: 'Via Roma 1, 20100 Milano' });
+});
+test('dalla rubrica: solo cellulare va in Telefono; per la farmacia vale il nome dell\'azienda', async () => {
+  const { contattoDaRubrica } = await import('../contatti.js');
+  assert.deepEqual(contattoDaRubrica({ nome: 'Mario', organizzazione: 'Farmacia Centrale', telefoni: [{ numero: '+39 333 1234567', mobile: true }] }, 'farmacia'),
+    { nome: 'Farmacia Centrale', telefono: '+39 333 1234567' });
+  assert.deepEqual(contattoDaRubrica({ nome: 'Anna', telefoni: ['abc'] }), { nome: 'Anna' });
+  assert.deepEqual(contattoDaRubrica(null), {});
+});

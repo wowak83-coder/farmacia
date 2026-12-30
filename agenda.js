@@ -51,14 +51,45 @@ export function passato(a, adesso = new Date()) {
   return fine < adesso;
 }
 
-// Prossimi (dal più vicino) e passati (dal più recente). Senza data valida finiscono tra i prossimi, in fondo.
+// ---- DA PRENOTARE (F-28) ----
+// Un appuntamento senza data è "da prenotare": si sa che serve (una visita, un esame) ma non è ancora fissato.
+//   prenotaCon: 'struttura' (CUP, ospedale, centro) | 'medico' → chi va chiamato; cifrato con la protezione
+//   ricordaPrenotare: 'AAAA-MM-GG' → quel giorno alle 9 un promemoria "ricordati di prenotare"; in chiaro (promemoria)
+// "Ho prenotato" gli dà una data e lo fa diventare un appuntamento normale.
+export const PRENOTA_CON = [
+  { id: 'struttura', nome: 'La struttura', spiega: 'CUP, ospedale, centro analisi' },
+  { id: 'medico', nome: 'Il medico', spiega: 'Lo studio del medico' },
+];
+export const ORA_RICORDA_PRENOTARE = 9;
+export const daPrenotare = a => !!a && !dataValida(a.data);
+export function descriviPrenotaCon(a, animale = false) {
+  if (a?.prenotaCon === 'struttura') return 'Da prenotare con la struttura';
+  if (a?.prenotaCon === 'medico') return animale ? 'Da prenotare con il veterinario' : 'Da prenotare con il medico';
+  return 'Da prenotare';
+}
+// Promemoria per prenotare: il giorno scelto alle 9, finché non ha una data.
+export function promemoriaPrenotare(a, adesso = new Date()) {
+  if (!daPrenotare(a) || !dataValida(a.ricordaPrenotare)) return null;
+  const [y, m, g] = a.ricordaPrenotare.split('-').map(Number);
+  const q = new Date(y, m - 1, g, ORA_RICORDA_PRENOTARE, 0);
+  return q > adesso ? q : null;
+}
+export function testoPrenotare(a, { dettagli = false, profilo = '', animale = false } = {}) {
+  if (!dettagli) return { title: 'Cerottino', body: 'Hai un appuntamento da prenotare.' };
+  return { title: `Prenota: ${a.titolo || nomeTipo(a.tipo)}` + (profilo ? ` · ${profilo}` : ''),
+    body: descriviPrenotaCon(a, animale).replace('Da prenotare', 'Ricordati di prenotare') + '.' };
+}
+
+// Prossimi (dal più vicino) e passati (dal più recente). Quelli senza data stanno a parte, in daFissare
+// (dal più recente inserito), e non sono né prossimi né passati.
 export function dividi(lista, adesso = new Date()) {
-  const prossimi = [], passati = [];
-  for (const a of lista || []) (passato(a, adesso) ? passati : prossimi).push(a);
+  const prossimi = [], passati = [], daFissare = [];
+  for (const a of lista || []) (daPrenotare(a) ? daFissare : passato(a, adesso) ? passati : prossimi).push(a);
   const t = a => inizio(a)?.getTime() ?? Infinity;
   prossimi.sort((a, b) => t(a) - t(b));
   passati.sort((a, b) => t(b) - t(a));
-  return { prossimi, passati };
+  daFissare.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return { prossimi, passati, daFissare };
 }
 
 // Promemoria scelti per ogni appuntamento (F-21). Senza scelta valgono quelli predefiniti (Account, su questo
@@ -185,6 +216,11 @@ export function normalizza(d) {
     domande: (Array.isArray(d.domande) ? d.domande : []).filter(q => q && typeof q === 'object').map(q => ({ id: testo(q.id, 20) || Math.random().toString(36).slice(2, 10),
       testo: testo(q.testo, 500), fatta: !!q.fatta, risposta: testo(q.risposta, 1000) })).filter(q => q.testo).slice(0, 50),
   };
+  // Da prenotare (F-28): con chi, e quando ricordarlo. Con una data questi campi non servono più.
+  if (!out.data) {
+    if (PRENOTA_CON.some(x => x.id === d.prenotaCon)) out.prenotaCon = d.prenotaCon;
+    if (dataValida(d.ricordaPrenotare)) out.ricordaPrenotare = d.ricordaPrenotare;
+  }
   const av = pulisciAvvisi(d.avvisi);
   if (av) out.avvisi = av;
   if (oraValida(d.oraVigilia)) out.oraVigilia = d.oraVigilia;
