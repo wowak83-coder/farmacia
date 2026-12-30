@@ -111,6 +111,9 @@ const watch = () => blocco('App Apple Watch sul simulatore (XCUITest)', () => {
     id = (orologi.find(d => voluto ? d.name === voluto : d.name.includes('Apple Watch')) || (voluto ? null : orologi[0]))?.udid;
   } catch { /* sotto il messaggio */ }
   if (!id) { console.log(c.giallo('Saltato: nessun simulatore Apple Watch. In Xcode: Window › Devices and Simulators › +.')); return 'saltato'; }
+  // Il Mac ha un limite di processi: con il simulatore iPhone ancora acceso quello del Watch può non partire
+  // ("Unable to boot device due to insufficient system resources"). Maestro ha finito: spengo tutto.
+  spawnSync('xcrun', ['simctl', 'shutdown', 'all'], { stdio: 'ignore' });
   return esegui('xcodebuild', ['test', '-project', 'ios/App/App.xcodeproj', '-scheme', 'Cerottino Watch App',
     '-destination', `platform=watchOS Simulator,id=${id}`, '-derivedDataPath', 'build/watch-simulatore',
     '-only-testing:CerottinoWatchUITests', '-quiet']);
