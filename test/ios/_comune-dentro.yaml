@@ -34,3 +34,17 @@ appId: com.wowak83.farmaciadicasa
 - extendedWaitUntil:
     visible: "Oggi"
     timeout: 30000
+# Dalla 1.0.8 (armadietto di casa, F-32): alla prima apertura, dopo il caricamento, può chiedere se unire
+# i farmaci uguali e poi presentare l'armadietto di casa. Con l'account di prova di solito non compare (niente farmaci).
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      visible: "Farmaci uguali in più profili"
+    commands:
+      - tapOn: "Continua"
+- runFlow:
+    when:
+      visible: "Vai all'armadietto"
+    commands:
+      - tapOn: "Vai all'armadietto"

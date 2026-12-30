@@ -137,7 +137,7 @@ apri il file `.yaml` e cambia il testo tra virgolette.
 | `06-widget.yaml` | torna alla Home e controlla che il widget di Cerottino abbia ricevuto i dati ("Nessuna dose in programma" o "Prossima dose", non "Apri Cerottino…"). Serve il widget già sulla Home del simulatore, se no viene saltato | no |
 | `09-uscita.yaml` | esce dall'account e torna alla pagina di accesso | sì |
 
-`_comune-dentro.yaml` (chiude consenso e guida se compaiono) e `_chiudi-tastiera.yaml` (tocca "Fine" sopra la tastiera) sono pezzi riusati.
+`_comune-dentro.yaml` (chiude consenso, guida e il messaggio dell'armadietto di casa se compaiono) e `_chiudi-tastiera.yaml` (tocca "Fine" sopra la tastiera) sono pezzi riusati.
 
 ## Cosa resta da provare a mano su un iPhone vero
 
@@ -145,9 +145,21 @@ Il simulatore non fa suonare le sveglie, non ha la fotocamera, Face ID va simula
 non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
 
 1. Un promemoria arriva all'ora giusta; dalla notifica, tenendo premuto, **Presa** e **Rimanda** funzionano.
+   Le dosi con la sveglia non mandano la notifica: per questa prova spegni "Promemoria come sveglia" in Account, poi riaccendilo.
 2. Con la sveglia attiva: suona, **Rimanda** la fa risuonare dopo 10 minuti, **Spegni** → "Sì" apre Oggi e segna la dose.
 3. Fotocamera: scansione di una confezione e foto di un documento.
 4. Face ID all'apertura (se attivo).
+
+Con l'Apple Watch (dalla 1.0.7, il simulatore non collega Watch e iPhone veri):
+
+5. **Complicazione** sul quadrante: mostra la prossima dose e si aggiorna dopo "Presa".
+6. **Rimanda dalla sveglia, a telefono bloccato**: widget e complicazione mostrano la dose rimandata; passata l'ora,
+   se non è segnata, dicono "Da prendere" (per 3 ore). Il 30/12 questa prova ha trovato un errore (PR 161).
+7. **Presa dal Watch**: con Cerottino aperta sul telefono, la dose risulta segnata anche lì (il 30/12 non arrivava, PR 163).
+   Se non arriva: Console.app sul Mac, il tuo iPhone, cerca "Cerottino Presa".
+
+Sito, solo dopo cambi importanti: installazione sulla schermata Home da Safari (si apre a tutto schermo).
+La notifica del sito con la pagina aperta è stata messa da parte il 30/12 (non arrivava: da rivedere).
 
 Widget (`06-widget.yaml`) e app dell'Apple Watch (`CerottinoWatchUITests`) ora li controlla `npm run test:ios`.
 
@@ -162,9 +174,26 @@ Quasi tutto adesso è automatico:
 | Dalla rubrica del telefono | flusso Maestro `05-rubrica.yaml` (iPhone) + CNT-21 (sito: tasto solo con il Contact Picker) |
 | "Non ancora, ricordamelo" leggibile con iPhone scuro e tema chiaro | SVE-18 (contrasto almeno 4,5) |
 | Lista per la farmacia divisa, tasto per la ricetta | LST-01 in `scorte-avvisi` |
-| Dose rimandata su widget e Watch | `test/widget.test.mjs` (caso dei rimandi) |
+| Dose rimandata su widget e Watch, anche dopo la sua ora ("Da prendere") | `test/widget.test.mjs` (casi dei rimandi e della prova del 30/12) |
 
-Restano a mano, sull'iPhone vero con l'Apple Watch, solo le cose di sistema che il simulatore non fa:
+Sull'iPhone vero restano le prove 5, 6 e 7 qui sopra.
 
-5. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
-6. **Rimanda dalla sveglia vera, a telefono bloccato**: dopo "Rimanda", widget e Watch mostrano la dose rimandata come prossima.
+### Novità della 1.0.8
+
+| Prova | Dove è automatica |
+|---|---|
+| Armadietto di casa: passaggio alla prima apertura, farmaci uguali uniti solo se lo scegli, scorte che calano con le terapie di tutti | `test/armadietto.test.mjs` + scenario `armadietto-casa` (CASA-01…08) |
+| Sezioni Farmaci / Veterinari / Integratori / Parafarmaci, "In terapia per", scorrimento | scenario `armadietto-casa` (CASA-06, CASA-07) |
+| "Invita in casa" e "Condividi il profilo" con tre account; niente invito con la Protezione avanzata | scenari `invita-in-casa` (CASA-09, CASA-10) e `protezione-famiglia` + `test/famiglia.test.mjs` |
+| Regole del database della casa | `test/regole-casa.emu.mjs` (in `test:full`) |
+| Veterinari partner nei Contatti di un animale | `test/veterinari-partner.test.mjs` + VET-01 in `libretto-rev` |
+| Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
+
+A mano, una volta sola sull'iPhone vero:
+
+8. **Prima apertura della 1.0.8 sul tuo account**: prima di installarla fai **Esporta i dati** (ZIP) in Account,
+   per avere una copia. Poi apri l'app: compare "Un armadietto per tutta la casa" (e, se hai lo stesso farmaco in più profili,
+   la domanda per unirli). Controlla che farmaci, scorte e terapie ci siano tutti, anche nei profili degli animali.
+9. **PDF di più pagine** (pdf.js 6): apri un documento PDF lungo, scorri tutte le pagine e chiudilo.
+10. **"Password dimenticata"** dalla pagina di accesso, dopo il deploy delle functions (firebase-admin 14, nodemailer 11):
+    l'email arriva da noreply@cerottino.it e il link funziona.
