@@ -187,7 +187,7 @@ details.altri>.form-col{padding-top:8px}
 .t-actions{display:flex;gap:8px;margin-top:12px;}
 
 /* BUTTONS */
-.btn{font-size:17px;font-weight:600;height:50px;padding:0 20px;border:none;border-radius:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.btn{font-size:17px;font-weight:600;height:50px;padding:0 20px;border:none;border-radius:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--fill);color:var(--ink);font-family:inherit;}
 .btn:disabled{opacity:.4;cursor:not-allowed;}
 .btn-primary{background:var(--accent-fill);color:#fff;}
 .btn-primary:active{background:var(--accent-dark);}
@@ -869,7 +869,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="form-col">
       <p class="note-text" style="margin:0" id="dpTesto"></p>
       <button class="btn btn-primary btn-full" onclick="rispostaDosePresa(true)">Sì, segna come presa</button>
-      <button class="btn btn-full" id="dpNo" onclick="rispostaDosePresa(false)">Non ancora, ricordamelo</button>
+      <button class="btn btn-plain btn-full" id="dpNo" onclick="rispostaDosePresa(false)">Non ancora, ricordamelo</button>
     </div>
   </div>
 </div>
