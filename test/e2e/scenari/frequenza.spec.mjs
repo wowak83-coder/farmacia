@@ -1,7 +1,7 @@
 // F-29: terapie a giorni alterni, in certi giorni della settimana, ogni N settimane o una volta al mese.
 import { scenario, ok, utente, E, testo, aggiungiFarmaco, leggi, ids } from './compat.mjs';
 
-scenario('frequenza ', async () => {
+scenario('frequenza [FRQ-01] [FRQ-02] [FRQ-03] [FRQ-04] [FRQ-05]', async () => {
   const S = await utente('franca.frequenza@example.test', { nome: 'Franca' });
   const iso = d => new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + d * 864e5).toISOString().slice(0, 10);
   const gSett = d => { const [y, m, g] = iso(d).split('-').map(Number); return new Date(y, m - 1, g).getDay() || 7; };

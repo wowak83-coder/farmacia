@@ -130,3 +130,22 @@ non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
 4. Face ID all'apertura (se attivo).
 5. Widget nella schermata Home e Apple Watch mostrano la prossima dose.
 6. Esci e rientra con la password.
+
+### Novità della 1.0.7
+
+Da provare una volta sull'iPhone, in aggiunta ai 6 punti sopra:
+
+7. **Terapia a giorni alterni o in certi giorni** (F-29): crea una terapia "un giorno sì e uno no". Il promemoria e la sveglia
+   arrivano solo nei giorni previsti. Il giorno dopo widget e Watch non mostrano la dose.
+8. **Da prenotare** (F-28): segna una visita senza data con "Ricordami di prenotare". Il mattino dopo, alle 9, arriva
+   il promemoria. In Agenda › Da prenotare il tasto per chiamare il medico apre il telefono.
+9. **Dalla rubrica del telefono** (F-27): in Contatti, nuovo contatto › "Dalla rubrica del telefono". Si apre la rubrica
+   di iOS **senza** chiedere il permesso, e nome e numero si riempiono.
+10. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
+11. **Sveglia in modalità scura** (PR 134): con l'iPhone in modalità scura e il tema dell'app su Chiaro, dopo **Spegni**
+    il tasto "Non ancora, ricordamelo" si legge bene.
+12. **Lista per la farmacia** (PR 140): la lista è divisa in "Serve la ricetta" e "Senza ricetta". Il tasto per chiedere
+    la ricetta al medico apre il messaggio con i farmaci giusti.
+
+Sul sito, a mano: "Dalla rubrica" c'è solo con Chrome su Android (Contact Picker). Su Safari e Chrome desktop il tasto
+non deve comparire.

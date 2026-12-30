@@ -59,7 +59,7 @@ L'esito compare in fondo alla PR; il resoconto si scarica da Actions → la cors
   e usa la copia di Firebase in `lib/firebase` (i file del repository non cambiano).
 - `aiuti.mjs` ha le funzioni comuni: azzera gli emulatori, crea un utente di prova e fa l'accesso, aggiunge farmaci e terapie.
   Il "fixture" `utente` dà a ogni test un utente nuovo già dentro l'app; gli errori JavaScript della pagina fanno fallire il test.
-- `base.spec.mjs`, `oggi.spec.mjs` e `versione-105.spec.mjs` (novità della 1.0.5) sono test brevi, uno per caso del test plan, e girano anche nella small.
+- `base.spec.mjs`, `oggi.spec.mjs` e `versione-105.spec.mjs` (novità della 1.0.5) sono test brevi, uno per caso del test plan. Girano nella small insieme agli scenari `frequenza` e `prenotare` (novità della 1.0.7).
 - `scenari/` sono percorsi lunghi che provano molti casi di fila sullo stesso utente (come una sessione vera):
   ogni caso è un passo con il suo codice (`[FAM-03]`), e un caso fallito non ferma gli altri.
   Gli esiti di ogni scenario finiscono anche in `e2e-risultati/esiti-<scenario>.json`, comodi per il foglio.
@@ -81,6 +81,8 @@ L'esito compare in fondo alla PR; il resoconto si scarica da Actions → la cors
 | `libretto-rev` | libretto dell'animale, ricetta veterinaria, funzioni accese per tutti |
 | `guida` | guida breve e completa |
 | `scorte-avvisi` | scorte, lista della spesa, avvisi degli appuntamenti, farmacie di turno |
+| `frequenza` | terapie a giorni alterni, in certi giorni della settimana o una volta al mese (F-29) |
+| `prenotare` | appuntamenti da prenotare, senza data, e "Ho prenotato" (F-28) |
 
 Sono nati dagli script con cui sono stati eseguiti a mano i test plan (dicembre 2026) e sono stati adattati alla struttura "Oggi".
 
@@ -93,7 +95,8 @@ Gli scenari coprono circa 250 casi web del test plan. Restano fuori:
 - **AVV-03**: l'installazione del sito sulla schermata Home del telefono (il test controlla solo che il manifest ci sia).
 - **ACC-03**: l'accesso con Google apre la finestra di Google, che serve internet. Su GitHub può passare, in un ambiente senza
   rete fallisce: in quel caso non è un bug.
-- Tutto quello che è solo dell'app (iPhone, Watch, widget, sveglia, fotocamera vera): resta nel test plan per iOS.
+- Tutto quello che è solo dell'app (iPhone, Watch, widget, sveglia, fotocamera vera, rubrica): è in `test/ios/README.md`,
+  "Cosa resta da provare a mano su un iPhone vero".
 
 Alcuni casi sono spenti con `if (0)` perché una versione più nuova dello stesso caso è in un altro scenario
 (ARM-24, NOT-08, FAM-13 in `documenti-notifiche-esporta`) oppure perché il comportamento dell'app è cambiato
