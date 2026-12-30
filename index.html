@@ -1539,7 +1539,7 @@ import { collection, doc, updateDoc as updateDocFS, deleteDoc as deleteDocFS, on
   from './lib/firebase/firebase-firestore.js';
 import { ref as sRef, uploadBytes, getBlob, deleteObject, listAll }
   from './lib/firebase/firebase-storage.js';
-import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore } from './firebase-init.js';
+import { auth, db, storage, isNative, isAndroid, piattaforma, FirebaseMessaging, LocalNotifications, FirebaseAuthentication, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore, Rubrica } from './firebase-init.js';
 // Scritture che non restano appese senza rete: Firestore le tiene sul telefono e le manda quando
 // la rete torna, ma la sua promessa si risolve solo con la risposta del server. Se la risposta non
 // arriva in pochi secondi (o siamo offline) andiamo avanti e lo diciamo, invece di bloccare la finestra.
@@ -8046,12 +8046,37 @@ window.apriContatto = (chi, precompila) => {
   document.getElementById('ctRimuovi').style.display = C.contattoVuoto(contattoDi(chi)) ? 'none' : '';
   contattoBozza = { codice: c.codice, lat: c.lat, lon: c.lon };
   const trova = document.getElementById('ctTrova');
-  trova.innerHTML = tipo !== 'farmacia' ? '' :
+  // F-27: "Dalla rubrica" (selettore di sistema: l'app riceve solo il contatto scelto).
+  const rubrica = rubricaDisponibile() ? `<button class="btn btn-plain btn-full btn-sm" style="margin-bottom:14px" onclick="contattoDallaRubrica()">${ic('user', 'sm')}Dalla rubrica del telefono</button>` : '';
+  trova.innerHTML = rubrica + (tipo !== 'farmacia' ? '' :
     precompila ? `<p class="note-text" style="margin:0 4px 14px">Il Ministero non pubblica i numeri delle farmacie. <a href="${esc(F.linkCercaTelefono({ nomeRaw: c.nome, indirizzo: c.indirizzo || '', comune: '' }))}" target="_blank" rel="noopener">Cerca il telefono online</a> o leggilo sullo scontrino, poi scrivilo qui.</p>`
-    : `<button class="btn btn-plain btn-full btn-sm" style="margin-bottom:14px" onclick="closeModal('modalContatto');apriFarmacie(${jsArg(chi)})">${ic('pin', 'sm')}Scegli tra le farmacie vicine</button>`;
+    : `<button class="btn btn-plain btn-full btn-sm" style="margin-bottom:14px" onclick="closeModal('modalContatto');apriFarmacie(${jsArg(chi)})">${ic('pin', 'sm')}Scegli tra le farmacie vicine</button>`);
   openModal('modalContatto');
 };
 let contattoBozza = {};
+function rubricaDisponibile() { return !!Rubrica || (!isNative && 'contacts' in navigator && typeof navigator.contacts?.select === 'function'); }
+window.contattoDallaRubrica = async () => {
+  let voce = null;
+  try {
+    if (Rubrica) {
+      const r = await Rubrica.scegli();
+      if (r?.esito !== 'scelto') { if (r?.esito === 'nonDisponibile') showToast('Rubrica non disponibile su questo telefono'); return; }
+      voce = r;
+    } else {
+      // Contact Picker del browser (Chrome su Android): anche qui solo il contatto scelto.
+      const [c] = await navigator.contacts.select(['name', 'tel', 'email', 'address'], { multiple: false });
+      if (!c) return;
+      const a = c.address?.[0];
+      voce = { nome: c.name?.[0] || '', telefoni: (c.tel || []).map(n => ({ numero: n, mobile: false })), email: c.email || [],
+        indirizzo: a ? [a.addressLine?.join(' '), [a.postalCode, a.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '' };
+    }
+  } catch (e) { console.error('Rubrica:', e); showToast('Contatto non letto, riprova'); return; }
+  const c = C.contattoDaRubrica(voce, C.tipoContatto(contattoChi));
+  if (C.contattoVuoto(c)) { showToast('Il contatto scelto non ha né nome né numero'); return; }
+  // Si riempiono solo i campi che il contatto ha: ruolo, orari e note restano come sono.
+  for (const k of ['nome', 'telefono', 'whatsapp', 'email', 'indirizzo']) if (c[k]) document.getElementById('ct' + k[0].toUpperCase() + k.slice(1)).value = c[k];
+  showToast('Controlla i dati e tocca Salva');
+};
 window.salvaContatto = async () => {
   const p = profiloAttivo(); if (!p || !uid) return;
   const grezzo = { ...contattoBozza };

@@ -97,7 +97,7 @@ export const storage = getStorage(app);
 // NativeBiometric: blocco con Face ID / Touch ID / impronta. PrivacyScreen: nasconde i dati nell'elenco app aperte.
 // App: tasto "Indietro" di Android.
 let FirebaseAuthentication = null, FirebaseMessaging = null, LocalNotifications = null, Filesystem = null, Share = null,
-  NativeBiometric = null, PrivacyScreen = null, App = null, Widget = null, Sveglia = null, Calendario = null, Lettore = null;
+  NativeBiometric = null, PrivacyScreen = null, App = null, Widget = null, Sveglia = null, Calendario = null, Lettore = null, Rubrica = null;
 if (isNative) {
   const { registerPlugin } = await import('./vendor/capacitor-core.js');
   FirebaseAuthentication = registerPlugin('FirebaseAuthentication');
@@ -117,5 +117,7 @@ if (isNative) {
   Calendario = registerPlugin('Calendario');
   // F-16: testo dalle foto (Vision) e campi estratti dal modello sul telefono. Solo iOS: altrove manca.
   if (!isAndroid) Lettore = registerPlugin('Lettore');
+  // F-27: "Dalla rubrica" nei Contatti, col selettore di sistema (nessun permesso sulla rubrica).
+  Rubrica = registerPlugin('Rubrica');
 }
-export { FirebaseAuthentication, FirebaseMessaging, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore };
+export { FirebaseAuthentication, FirebaseMessaging, LocalNotifications, Filesystem, Share, NativeBiometric, PrivacyScreen, App, Widget, Sveglia, Calendario, Lettore, Rubrica };
