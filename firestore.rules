@@ -57,7 +57,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['consenso', 'guida', 'protezione', 'armadietto'])
         && (!('armadietto' in request.resource.data)
             || (request.resource.data.armadietto is map
-                && request.resource.data.armadietto.keys().hasOnly(['v', 'dal', 'uniti'])
+                && request.resource.data.armadietto.keys().hasOnly(['v', 'dal', 'uniti', 'chiave'])
+                && (!('chiave' in request.resource.data.armadietto) || (request.resource.data.armadietto.chiave is string && request.resource.data.armadietto.chiave.size() <= 2000))
                 && request.resource.data.armadietto.v is int
                 && (!('uniti' in request.resource.data.armadietto) || request.resource.data.armadietto.uniti is int)))
         && (!('protezione' in request.resource.data) || protezioneValida(request.resource.data.protezione))
@@ -427,6 +428,11 @@ service cloud.firestore {
         && get(invito(request.resource.data.invito)).data.owner == userId
         && get(invito(request.resource.data.invito)).data.get('casa', false) == true
         && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid;
+      // Chiave di casa (Protezione avanzata): il proprietario lascia al familiare la chiave dell'armadietto
+      // chiusa con la sua chiave pubblica (ECDH), o la toglie quando disattiva la protezione.
+      allow update: if isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chiave'])
+        && (!('chiave' in request.resource.data) || (request.resource.data.chiave is map && request.resource.data.chiave.keys().hasOnly(['epk', 'chiave']) && request.resource.data.chiave.chiave is string && request.resource.data.chiave.chiave.size() <= 2000));
       allow delete: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
     }
     // Le case in cui vivo (solo puntatori).

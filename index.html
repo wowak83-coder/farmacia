@@ -1654,6 +1654,7 @@ async function leggiCassaforte() {
       .catch(async e => { console.warn('Protezione, uso la copia locale:', e?.message); return await getDocFromCache(r); });
     const p = s.data()?.protezione || null;
     if (p) localStorage.setItem(loc, JSON.stringify(p)); else localStorage.removeItem(loc);
+    casaChiaveChiusa = s.data()?.armadietto?.chiave || null;
     impostaStatoCasa(s.data()?.armadietto || null);
     return p;
   } catch (e) {
@@ -1744,6 +1745,23 @@ function chiaveProfilo(owner, id) {
   p.then(k => { if (!k) prot.chiavi.delete(ch); }, () => prot.chiavi.delete(ch));
   return p;
 }
+// Chiave dell'armadietto di casa (F-32): la nostra è chiusa con la chiave dell'account in users/{uid}.armadietto.chiave;
+// chi vive in casa la riceve dal proprietario in users/{owner}/casa/{noi}.chiave (ECDH, come i profili condivisi).
+function chiaveCasa(owner) {
+  const ch = owner + '/#casa';
+  if (owner === uid ? !prot.account : !prot.privata) return Promise.resolve(null);
+  if (prot.chiavi.has(ch)) return prot.chiavi.get(ch);
+  const p = (async () => {
+    if (owner === uid) { const c = statoCasa?.chiave || casaChiaveChiusa; return c ? K.apriChiave(c, prot.account) : null; }
+    const pacco = (await getDoc(doc(db, 'users', owner, 'casa', uid)).catch(() => null))?.data()?.chiave;
+    return pacco ? K.riceviChiave(pacco, prot.privata) : null;
+  })();
+  prot.chiavi.set(ch, p);
+  p.then(k => { if (!k) prot.chiavi.delete(ch); }, () => prot.chiavi.delete(ch));
+  return p;
+}
+// Chiave per un documento: dell'armadietto di casa o del profilo.
+function chiaveDi(tipo, owner, profiloId) { return tipo === 'armadio' ? chiaveCasa(owner) : chiaveProfilo(owner, profiloId); }
 const segnaposto = tipo => tipo === 'documento' ? { titolo: 'Documento protetto', tipo: 'altro' } : { nome: tipo === 'profilo' ? 'Profilo protetto' : 'Dato protetto' };
 // Documento letto da Firestore → come lo usa l'app. Senza protezione torna uguale.
 async function leggi(path, dati) {
@@ -1755,7 +1773,7 @@ async function leggi(path, dati) {
   const cifrato = typeof dati.cif === 'string';
   if (!cifrato && !(tipo === 'terapia' && dati.bisogno && prot.account)) return dati;
   let k = null;
-  try { k = await chiaveProfilo(owner, profiloId); } catch (e) { console.error('Chiave profilo:', e); }
+  try { k = await chiaveDi(tipo, owner, profiloId); } catch (e) { console.error('Chiave profilo:', e); }
   if (!k) { if (cifrato && owner === uid && !prot.account) richiediSbloccoTardivo(); return cifrato ? { ...segnaposto(tipo), ...dati } : dati; }
   try { return await P.apri(tipo, k, dati); }
   catch (e) { console.error('Decifratura:', path, e); return { ...segnaposto(tipo), ...dati }; }
@@ -1788,7 +1806,10 @@ async function chiavePerScrivere(ref) {
   const tipo = P.tipoDaPercorso(ref?.path);
   if (!tipo) return null;
   const [, owner, , profiloId] = ref.path.split('/');
-  const k = await chiaveProfilo(owner, profiloId).catch(() => null);
+  const k = await chiaveDi(tipo, owner, profiloId).catch(() => null);
+  // Armadietto protetto di un'altra casa senza la sua chiave: non si scrive (finirebbe in chiaro).
+  if (!k && tipo === 'armadio' && owner !== uid && profiliCondivisi.some(x => x._owner === owner && x._protetto))
+    throw Object.assign(new Error('Armadietto protetto: serve la protezione avanzata'), { code: 'protetto' });
   if (!k && owner !== uid && profiliCondivisi.find(x => x._owner === owner && x.id === profiloId)?._protetto)
     throw Object.assign(new Error('Profilo protetto: serve la protezione avanzata'), { code: 'protetto' });
   return { tipo, owner, profiloId, k };
@@ -1819,6 +1840,7 @@ async function perScrivere(ref, dati, opzioni) {
 // Documento com'è ora (già aperto): dalle liste in memoria o, se manca, da Firestore.
 async function attualeDi(ref, tipo, owner, profiloId) {
   if (tipo === 'profilo') { const p = owner === uid ? profili.find(x => x.id === ref.id) : profiliCondivisi.find(x => x._owner === owner && x.id === ref.id); if (p) return p; }
+  else if (tipo === 'armadio') { if (casaUid() === owner) { const x = medicinaliTutti.find(d => d.id === ref.id); if (x) return x; } }
   else if (proprietario() === owner && currentProfiloId === profiloId) {
     const x = ({ medicinale: medicinali, terapia: terapie, documento: documenti, appuntamento: appuntamenti }[tipo] || []).find(d => d.id === ref.id);
     if (x) return x;
@@ -1927,6 +1949,7 @@ async function completaCifratura(avanza = () => {}) {
       await b.commit();
       avanza(`Cifro i dati (${Math.min(i + 200, tutti.length)} di ${tutti.length})…`);
     }
+    if (statoCasa?.v) await cifraArmadietto(avanza);
     consegnaChiaviMembri();
     const file = await cifraAllegatiEsistenti(n => avanza(`Cifro foto e PDF (${n})…`));
     prot.fileSaltati = file.saltati;
@@ -1940,6 +1963,48 @@ async function completaCifratura(avanza = () => {}) {
   } finally { prot.occupata = false; }
 }
 
+// Armadietto di casa con la protezione: nasce la chiave di casa (chiusa con quella dell'account nel segno
+// users/{uid}.armadietto) e i farmaci si riscrivono cifrati. Si può ripetere: salta quelli già fatti.
+async function assicuraChiaveCasa() {
+  const ch = uid + '/#casa';
+  if (statoCasa?.chiave || casaChiaveChiusa) return chiaveCasa(uid);
+  const k = await K.nuovaChiave();
+  const chiave = await K.chiudiChiave(k, prot.account);
+  await setDocFS(doc(db, 'users', uid), { armadietto: { chiave } }, { merge: true });
+  casaChiaveChiusa = chiave;
+  if (statoCasa) impostaStatoCasa({ ...statoCasa, chiave });
+  prot.chiavi.set(ch, Promise.resolve(k));
+  return k;
+}
+async function cifraArmadietto(avanza = () => {}) {
+  const k = await assicuraChiaveCasa();
+  if (!k) throw new Error('chiave di casa non disponibile');
+  const daFare = (await getDocs(armadiettoDi(uid))).docs.filter(d => typeof d.data().cif !== 'string');
+  for (let i = 0; i < daFare.length; i += 200) {
+    const b = writeBatchFS(db);
+    for (const d of daFare.slice(i, i + 200)) b.set(d.ref, await P.chiudi('armadio', k, d.data()));
+    await b.commit();
+    avanza(`Cifro l'armadietto di casa (${Math.min(i + 200, daFare.length)} di ${daFare.length})…`);
+  }
+  consegnaChiaviCasa(); ascoltaCopieSeguite();
+  if (currentProfiloId && casaUid() === uid) startListeners();
+}
+// Proprietario: la chiave di casa a chi vive in casa e ha la protezione (gli altri la ricevono quando la attivano).
+let consegnaCasaInCorso = false;
+async function consegnaChiaviCasa() {
+  if (!prot.account || !casaPronta() || !statoCasa?.chiave || consegnaCasaInCorso || !membriCasa.some(m => !m.chiave)) return;
+  consegnaCasaInCorso = true;
+  try {
+    const k = await chiaveCasa(uid);
+    if (!k) return;
+    for (const m of membriCasa.filter(x => !x.chiave)) {
+      const pub = await getDoc(doc(db, 'chiaviPubbliche', m.uid)).catch(() => null);
+      if (!pub?.exists()) continue;
+      await updateDocFS(doc(db, 'users', uid, 'casa', m.uid), { chiave: await K.consegnaChiave(k, pub.data().pubblica) });
+    }
+  } catch (e) { console.error('Chiave di casa ai familiari:', e); }
+  finally { consegnaCasaInCorso = false; }
+}
 // Sull'app: dopo l'attivazione si propone il blocco con Face ID / impronta (decisione del 20/12:
 // passphrase solo la prima volta su un dispositivo, poi lo sblocco del telefono).
 async function proponiFaceId() {
@@ -2092,6 +2157,25 @@ async function disattivaProtezione(avanza = () => {}) {
         await setDocFS(p.ref, profilo);
       } catch (e) { console.error('Disattiva profilo', p.id, e); falliti.push({ dove: 'profilo ' + p.id, e }); }
     }
+    // Armadietto di casa: torna in chiaro, poi la chiave di casa sparisce (anche quelle date a chi vive in casa).
+    if (statoCasa?.chiave || casaChiaveChiusa) {
+      const kc = await chiaveCasa(uid).catch(() => null);
+      const primaDi = falliti.length;
+      if (!kc) falliti.push({ dove: 'armadietto di casa', e: new Error('chiave di casa non disponibile') });
+      else for (const d of (await getDocs(armadiettoDi(uid))).docs) {
+        const x = d.data();
+        if (typeof x.cif !== 'string') continue;
+        try { const { id, ...pulito } = await P.apri('armadio', kc, x); await setDocFS(d.ref, pulito); avanza(`Riporto i dati in chiaro (${++n})…`); }
+        catch (e) { console.error('Disattiva', d.ref.path, e); falliti.push({ dove: 'armadietto ' + d.id, e }); }
+      }
+      if (falliti.length === primaDi) {
+        // Prima si scorda la chiave qui, così chi ascolta "casa" non la riconsegna mentre la togliamo.
+        casaChiaveChiusa = null; prot.chiavi.delete(uid + '/#casa');
+        if (statoCasa) { const { chiave, ...resto } = statoCasa; impostaStatoCasa(resto); }
+        await updateDocFS(doc(db, 'users', uid), { 'armadietto.chiave': deleteField() });
+        for (const m of membriCasa) if (m.chiave) await updateDocFS(doc(db, 'users', uid, 'casa', m.uid), { chiave: deleteField() }).catch(e => console.error(e));
+      }
+    }
     if (falliti.length) {
       const e = Object.assign(new Error(`${falliti.length} dati non riportati in chiaro`), { falliti, code: 'parziale' });
       throw e;
@@ -2153,6 +2237,8 @@ async function familiariSenzaProtezione() {
   for (const p of profili)
     for (const [m, nome] of Object.entries(p.membriNomi || {}))
       if ((p.membri || {})[m] && !(await getDoc(doc(db, 'chiaviPubbliche', m)).catch(() => null))?.exists()) senza.push(nome || 'un familiare');
+  for (const m of membriCasa)
+    if (!(await getDoc(doc(db, 'chiaviPubbliche', m.uid)).catch(() => null))?.exists()) senza.push(m.nome || 'un familiare');
   return [...new Set(senza)];
 }
 function aggiornaRigaProtezione() {
@@ -2237,12 +2323,9 @@ window.protAttiva = async () => {
   if (K.normalizzaRecupero(document.getElementById('protRecConf').value) !== K.normalizzaRecupero(protForm?.recupero)) { err.textContent = 'La chiave non corrisponde. Controlla e riprova.'; return; }
   if (navigator.onLine === false) { err.textContent = 'Serve la connessione per attivare la protezione.'; return; }
   btn.disabled = true; btn.textContent = 'Attivo…'; err.textContent = '';
-  if (membriCasa.length) { btn.disabled = false; err.textContent = 'Con chi vive in casa la Protezione avanzata non è ancora disponibile: prima toglilo da Profili › La tua casa.'; return; }
-  if (profili.some(p => Object.keys(p.membri || {}).length) && (await familiariSenzaProtezione().catch(() => ['?'])).length) { btn.disabled = false; protPasso1(); return; }
+  if ((membriCasa.length || profili.some(p => Object.keys(p.membri || {}).length)) && (await familiariSenzaProtezione().catch(() => ['?'])).length) { btn.disabled = false; protPasso1(); return; }
   document.getElementById('protChiudi').style.display = 'none';
   try {
-    // Armadietto di casa (F-32): finché non c'è la chiave di casa i farmaci tornano nei profili, che si cifrano.
-    if (statoCasa?.v) { stato.textContent = 'Riporto i farmaci nei profili…'; await tornaAiProfili(); if (currentProfiloId && proprietario() === uid) startListeners(); }
     const protezione = { ...protForm.cassaforte, prova: protForm.prova, stato: 'in-corso', dal: Date.now() };
     // Con la rete bloccata la scrittura non finisce mai (LIM-060): dopo 20 s ci si ferma e lo si dice.
     let attesa;
@@ -2588,18 +2671,23 @@ function soloLettura() { const p = profiloAttivo(); return eCondiviso(p) && p._r
 // un profilo leggono da lì): ogni scrittura sull'armadietto si ripete sulle copie (specchiaMed).
 // Con la Protezione avanzata l'armadietto non si usa ancora (serve la chiave di casa, F-32 parte 4).
 let statoCasa = null;
+// La chiave di casa chiusa, anche prima che il passaggio all'armadietto sia finito (account protetti).
+let casaChiaveChiusa = null;
 function impostaStatoCasa(v) {
+  if (v?.chiave) casaChiaveChiusa = v.chiave;
   statoCasa = v && Number.isInteger(v.v) ? v : null;
   try { if (statoCasa) localStorage.setItem('farm_casa_' + uid, JSON.stringify(statoCasa)); else localStorage.removeItem('farm_casa_' + uid); } catch {}
 }
-function casaPronta() { return !!statoCasa?.v && !protetto(); }
+// Con la Protezione avanzata l'armadietto si usa solo quando è cifrato con la chiave di casa (armadietto.chiave):
+// durante l'attivazione, o se un'app vecchia ha attivato la protezione, si usano le copie nei profili.
+function casaPronta() { return !!statoCasa?.v && (!protetto() || !!statoCasa.chiave); }
 // "Invita in casa" (parte 4): le case in cui viviamo come familiari (owner → { daNome }), da users/{uid}/case.
 const caseSeguite = new Map();
 // Di chi è l'armadietto di casa del profilo aperto: nostro per i profili nostri, del proprietario per i
 // profili di una casa in cui viviamo; null = farmaci del profilo, come prima della 1.0.8.
 function casaUid() {
   if (proprietario() === uid) return casaPronta() ? uid : null;
-  return caseSeguite.has(proprietario()) && !profiloAttivo()?._protetto ? proprietario() : null;
+  return caseSeguite.has(proprietario()) && (!profiloAttivo()?._protetto || !!prot.privata) ? proprietario() : null;
 }
 function casaAttiva() { return !!casaUid(); }
 // I profili della casa: i nostri, o quelli del proprietario della casa in cui viviamo.
@@ -2726,9 +2814,12 @@ async function preparaCasa() {
   try {
     // Protezione attivata da un'app vecchia dopo il passaggio: le copie nei profili (già cifrate) sono
     // complete, l'armadietto in chiaro si toglie.
+    // Con la chiave di casa (dalla 1.0.8) l'armadietto resta, cifrato; serve la chiave dell'account sbloccata.
     if (protetto()) {
-      if (statoCasa?.v) { await eliminaArmadiettoCasa(); await updateDocFS(doc(db, 'users', uid), { armadietto: deleteField() }); impostaStatoCasa(null); }
-      return;
+      if (statoCasa?.v && !statoCasa.chiave && prot.cassaforte?.stato === 'attiva') {
+        await eliminaArmadiettoCasa(); await updateDocFS(doc(db, 'users', uid), { armadietto: deleteField() }); impostaStatoCasa(null);
+      }
+      if (!prot.account || prot.cassaforte?.stato !== 'attiva') { casaControllata = false; return; }
     }
     if (!statoCasa?.v) await passaggioCasa();
     else await allineaCasa();
@@ -2742,14 +2833,16 @@ async function datiProfiliCasa(conDocumenti) {
   }));
 }
 async function allineaCasa() {
-  const casa = await getDocs(armadiettoDi(uid)).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  const casa = await getDocs(armadiettoDi(uid)).then(leggiSnap);
   const ops = AR.allineamentoCasa(casa, await datiProfiliCasa(false));
   if (ops.length) await eseguiCasa(ops);
 }
 // Il passaggio dagli armadietti per profilo a quello di casa (prima apertura della 1.0.8).
 async function passaggioCasa() {
   const dati = await datiProfiliCasa(true);
-  if (protetto() || statoCasa?.v) return;
+  if (statoCasa?.v || (protetto() && !prot.account)) return;
+  // Account protetto: la chiave di casa nasce prima, così l'armadietto si scrive già cifrato.
+  if (protetto()) await assicuraChiaveCasa();
   const totale = dati.reduce((n, p) => n + p.medicinali.length, 0);
   const doppioni = AR.trovaDoppioni(dati);
   const unisci = doppioni.length ? await chiediDoppioni(doppioni) : new Set();
@@ -2761,7 +2854,7 @@ async function passaggioCasa() {
   const ops = AR.operazioniMigrazione(dati, piano, { adesso });
   setStatus('syncing', 'Preparo l\'armadietto…');
   await eseguiCasa(ops);
-  impostaStatoCasa(ops.at(-1).dati.armadietto); ascoltaCopieSeguite();
+  impostaStatoCasa({ ...ops.at(-1).dati.armadietto, ...(casaChiaveChiusa ? { chiave: casaChiaveChiusa } : {}) }); ascoltaCopieSeguite();
   setStatus('connected', 'Sincronizzato');
   if (currentProfiloId && proprietario() === uid) startListeners();
   // Chi non aveva farmaci (account nuovo) non ha niente da scoprire: niente messaggio.
@@ -2791,7 +2884,7 @@ function mostraNovitaCasa(opz) {
 // Prima di attivare la Protezione avanzata: i farmaci tornano nei profili (la chiave di casa arriverà dopo).
 async function tornaAiProfili() {
   if (!statoCasa?.v) return;
-  const casa = await getDocs(armadiettoDi(uid)).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  const casa = await getDocs(armadiettoDi(uid)).then(leggiSnap);
   await eseguiCasa(AR.operazioniRitorno(casa, { profiliIds: profili.map(p => p.id), primoProfilo: profili[0]?.id || '' }));
   impostaStatoCasa(null);
   fermaTerapieCasa();
@@ -2804,7 +2897,7 @@ async function eliminaArmadiettoCasa() {
 // L'armadietto di casa anche quando è aperto un profilo condiviso da un familiare (che ha i suoi farmaci).
 async function medicinaliCasa() {
   if (medicinaliDi === uid + '/' + currentProfiloId && casaUid() === uid) return medicinali;
-  return getDocs(armadiettoDi(uid)).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
+  return getDocs(armadiettoDi(uid)).then(leggiSnap).catch(() => []);
 }
 // Terapie di tutta la casa viste dal profilo pid (le sue sono terP, appena lette).
 function terapieCasaPer(pid, terP) {
@@ -3293,7 +3386,7 @@ async function chiudiSessione({ esciNativo = true } = {}) {
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
   stopListeners();
-  fermaTerapieCasa(); casaControllata = false; statoCasa = null;
+  fermaTerapieCasa(); casaControllata = false; statoCasa = null; casaChiaveChiusa = null;
   fermaCasa();
   fermaCondivisi();
   await fermaAvvisi(true);
@@ -3529,7 +3622,7 @@ async function initProfili() {
       if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
       renderContatti(); renderRiepilogoOggi();
-      if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); preparaCasa(); allineaProfiliCasa(); ascoltaCopieSeguite(); }
+      if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); consegnaChiaviCasa(); preparaCasa(); allineaProfiliCasa(); ascoltaCopieSeguite(); }
       ascoltaTerapieCasa();
 
       // Se non ci sono profili, crea "Io" di default
@@ -3710,7 +3803,7 @@ function initCasa() {
   fermaCasa();
   unsubMembriCasa = onSnapshot(collection(db, 'users', uid, 'casa'), snap => {
     membriCasa = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
-    allineaProfiliCasa(); ascoltaCopieSeguite();
+    allineaProfiliCasa(); ascoltaCopieSeguite(); consegnaChiaviCasa();
     if (document.getElementById('modalProfili')?.style.display === 'flex') renderCasa();
   }, e => console.warn('Casa:', e?.code || e));
   unsubCase = onSnapshot(collection(db, 'users', uid, 'case'), { includeMetadataChanges: true }, snap => {
@@ -3767,8 +3860,8 @@ function renderCasa() {
     const righe = membriCasa.map(m => `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(m.nome || 'Familiare')}</span><span class="row-sub" style="display:block">Vive in casa: vede e modifica tutto</span></span><button class="btn-x" aria-label="Togli dalla casa" onclick="togliDaCasa(${jsArg(m.uid)})">${ic('trash', 'sm')}</button></div>`).join('');
     html += `<div class="section-title" style="margin:16px 4px 8px">La tua casa</div>
       <div class="group">${righe || `<div class="row"><span class="row-main row-sub" style="white-space:normal">Chi vive con te può usare lo stesso armadietto: le dosi di ognuno fanno calare le stesse scorte.</span></div>`}</div>
-      ${protetto() ? `<p class="note-text" style="margin:8px 4px 0">Con la Protezione avanzata attiva l'invito in casa non è ancora disponibile.</p>`
-        : `<button class="btn btn-soft btn-full" style="margin-top:10px" onclick="apriInvitoCasa()">${ic('plus', 'sm')}Invita in casa</button>`}`;
+      <button class="btn btn-soft btn-full" style="margin-top:10px" onclick="apriInvitoCasa()">${ic('plus', 'sm')}Invita in casa</button>
+      ${protetto() ? `<p class="note-text" style="margin:8px 4px 0">Con la Protezione avanzata, chi entra in casa deve attivarla anche lui: solo così riceve la chiave di casa e legge l'armadietto.</p>` : ''}`;
   }
   for (const [o, c] of caseSeguite)
     html += `<div class="section-title" style="margin:16px 4px 8px">Casa di ${esc(c.daNome || 'un familiare')}</div>
@@ -3776,7 +3869,7 @@ function renderCasa() {
   w.innerHTML = html;
 }
 window.apriInvitoCasa = () => {
-  if (!profili.length || protetto()) return;
+  if (!profili.length) return;
   invitoForm = { profiloId: profili[0].id, ruolo: 'modifica', codice: null, casa: true };
   document.getElementById('invErr').textContent = '';
   closeModal('modalProfili');
@@ -3940,6 +4033,7 @@ window.continuaCodice = async () => {
       if (st !== 'ok') { err.textContent = FAM.MESSAGGI_INVITO[st]; return; }
       if (inv.protetto && !prot.privata) {
         err.textContent = protetto() ? 'Prima completa lo sblocco della protezione avanzata, poi riprova.'
+          : inv.casa ? 'Questa casa usa la protezione avanzata: per entrare attivala anche tu (Account › Protezione avanzata), poi inserisci di nuovo il codice.'
           : 'Questo profilo usa la protezione avanzata: per seguirlo attivala anche tu (Account › Protezione avanzata), poi inserisci di nuovo il codice.';
         return;
       }
