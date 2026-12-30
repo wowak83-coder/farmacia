@@ -202,14 +202,14 @@ export function testoNovita({ profili = 0, doppioniUniti = 0 } = {}) {
 // profili: [{ id, medicinali, terapie, documenti }]; piano: risultato di pianoMigrazione.
 export function operazioniMigrazione(profili = [], piano = { farmaci: [], rimappa: {} }, { adesso = Date.now() } = {}) {
   const ops = [];
-  for (const f of piano.farmaci) ops.push({ op: 'set', percorso: ['armadietto', f.id], dati: f.dati });
+  // copie: i profili dove il farmaco resta anche (per le app vecchie e per chi segue il profilo).
+  for (const f of piano.farmaci) ops.push({ op: 'set', percorso: ['armadietto', f.id], dati: { ...f.dati, copie: [...new Set(f.origini.map(o => o.profiloId))] } });
   let uniti = 0;
   for (const f of piano.farmaci) {
     if (f.origini.length < 2) continue;
     uniti++;
     for (const o of f.origini) {
-      const { sezione, ...perProfilo } = f.dati;   // nel profilo come prima, senza la sezione
-      ops.push({ op: 'set', percorso: ['profili', o.profiloId, 'medicinali', f.id], dati: perProfilo });
+      ops.push({ op: 'set', percorso: ['profili', o.profiloId, 'medicinali', f.id], dati: senzaCasa(f.dati) });   // nel profilo come prima
       if (o.medId !== f.id) ops.push({ op: 'delete', percorso: ['profili', o.profiloId, 'medicinali', o.medId] });
     }
   }
@@ -233,4 +233,60 @@ export function aBlocchi(ops = [], dimensione = 400) {
   const out = [];
   for (let i = 0; i < ops.length; i += dimensione) out.push(ops.slice(i, i + dimensione));
   return out;
+}
+
+// Il farmaco com'è nella copia del profilo: senza i campi che servono solo all'armadietto di casa.
+export function senzaCasa(dati = {}) {
+  const { sezione, copie, id, ...resto } = dati;
+  return resto;
+}
+
+// Campi delle scorte: quando un'app vecchia aggiorna le scorte nella copia del profilo, l'armadietto le prende.
+export const CAMPI_SCORTE = ['quantita', 'dataAggiornaScorte', 'scorteTs'];
+
+// Allineamento a ogni apertura (dalla 1.0.8, finché ci sono app vecchie che scrivono nei profili).
+// casa: [{ id, ...dati }] dell'armadietto; profili: [{ id, tipo, medicinali: [{ id, ... }] }].
+// Restituisce le scritture da fare sull'armadietto:
+//   - un farmaco aggiunto in un profilo da un'app vecchia (o da un'importazione) entra nell'armadietto;
+//   - un profilo che ha la copia ma non è in copie ci viene aggiunto;
+//   - scorte aggiornate nella copia dopo quelle dell'armadietto (scorteTs più recente) passano all'armadietto.
+// Niente cancellazioni: una copia che manca può essere solo una scrittura non ancora arrivata.
+export function allineamentoCasa(casa = [], profili = []) {
+  const perId = new Map(casa.map(m => [m.id, m]));
+  const nuovi = new Map(), modifiche = new Map();
+  for (const p of profili) for (const med of p.medicinali || []) {
+    const c = perId.get(med.id);
+    if (!c) {
+      const n = nuovi.get(med.id);
+      if (n) { if (!n.copie.includes(p.id)) n.copie.push(p.id); continue; }
+      nuovi.set(med.id, { ...senzaCasa(med), sezione: sezioneDi(med, p), copie: [p.id] });
+      continue;
+    }
+    const mod = modifiche.get(med.id) || {};
+    const copie = mod.copie || c.copie || [];
+    if (!copie.includes(p.id)) mod.copie = [...copie, p.id];
+    const tsCopia = Number(med.scorteTs) || 0, tsCasa = Number(mod.scorteTs ?? c.scorteTs) || 0;
+    if (tsCopia > tsCasa) for (const k of CAMPI_SCORTE) if (med[k] !== undefined) mod[k] = med[k];
+    if (Object.keys(mod).length) modifiche.set(med.id, mod);
+  }
+  return [
+    ...[...nuovi].map(([id, dati]) => ({ op: 'set', percorso: ['armadietto', id], dati })),
+    ...[...modifiche].map(([id, dati]) => ({ op: 'update', percorso: ['armadietto', id], dati })),
+  ];
+}
+
+// Ritorno agli armadietti per profilo (prima di attivare la Protezione avanzata, finché la chiave di casa
+// non c'è): ogni farmaco torna in ogni profilo di copie, o nel primo profilo se non ne ha; poi l'armadietto
+// si svuota e il segno del passaggio si toglie. primoProfilo: id del profilo che lo riceve se non ha copie.
+export function operazioniRitorno(casa = [], { profiliIds = [], primoProfilo = '' } = {}) {
+  const esistono = new Set(profiliIds);
+  const ops = [];
+  for (const m of casa) {
+    let dove = (m.copie || []).filter(p => esistono.has(p));
+    if (!dove.length && primoProfilo) dove = [primoProfilo];
+    for (const p of dove) ops.push({ op: 'set', percorso: ['profili', p, 'medicinali', m.id], dati: senzaCasa(m) });
+  }
+  for (const m of casa) ops.push({ op: 'delete', percorso: ['armadietto', m.id] });
+  ops.push({ op: 'togli-segno', percorso: [] });
+  return ops;
 }

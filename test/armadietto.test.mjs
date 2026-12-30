@@ -135,3 +135,33 @@ test('operazioniMigrazione: copia, doppioni sostituiti nei profili, ricollegamen
   assert.equal(semplici.length, 7);
   assert.equal(A.aBlocchi(new Array(900).fill(0)).map(b => b.length).join(','), '400,400,100');
 });
+
+test('allineamentoCasa: farmaci nuovi dalle app vecchie, copie e scorte più recenti', () => {
+  const casa = [
+    { id: 'a', nome: 'A', quantita: 10, scorteTs: 100, copie: ['p1'] },
+    { id: 'b', nome: 'B', quantita: 5, scorteTs: 300, copie: ['p1', 'p2'] },
+  ];
+  const profili = [
+    { id: 'p1', medicinali: [{ id: 'a', nome: 'A', quantita: 8, scorteTs: 200, dataAggiornaScorte: '2026-12-30' }, { id: 'b', nome: 'B', quantita: 7, scorteTs: 250 }] },
+    { id: 'p2', tipo: 'animale', medicinali: [{ id: 'a', nome: 'A', quantita: 10, scorteTs: 100 }, { id: 'n', nome: 'Collare', categoria: 'Antiparassitario' }, { id: 'b', nome: 'B' }] },
+  ];
+  const ops = A.allineamentoCasa(casa, profili);
+  const per = id => ops.find(o => o.percorso[1] === id);
+  assert.deepEqual(per('n'), { op: 'set', percorso: ['armadietto', 'n'], dati: { nome: 'Collare', categoria: 'Antiparassitario', sezione: 'veterinario', copie: ['p2'] } });
+  assert.deepEqual(per('a').dati, { quantita: 8, scorteTs: 200, dataAggiornaScorte: '2026-12-30', copie: ['p1', 'p2'] }, 'scorte più recenti nella copia + nuova copia');
+  assert.equal(per('b'), undefined, 'b è già a posto (scorte dell\'armadietto più recenti)');
+  assert.deepEqual(A.allineamentoCasa(casa, []), []);
+});
+
+test('operazioniRitorno: i farmaci tornano nei profili, poi l\'armadietto si svuota', () => {
+  const casa = [{ id: 'a', nome: 'A', sezione: 'farmaco', copie: ['p1', 'cancellato'] }, { id: 'b', nome: 'B', sezione: 'parafarmaco', copie: [] }];
+  const ops = A.operazioniRitorno(casa, { profiliIds: ['p1', 'p2'], primoProfilo: 'p1' });
+  assert.deepEqual(ops, [
+    { op: 'set', percorso: ['profili', 'p1', 'medicinali', 'a'], dati: { nome: 'A' } },
+    { op: 'set', percorso: ['profili', 'p1', 'medicinali', 'b'], dati: { nome: 'B' } },
+    { op: 'delete', percorso: ['armadietto', 'a'] },
+    { op: 'delete', percorso: ['armadietto', 'b'] },
+    { op: 'togli-segno', percorso: [] },
+  ]);
+  assert.deepEqual(A.senzaCasa({ id: 'x', nome: 'N', sezione: 'farmaco', copie: ['p'] }), { nome: 'N' });
+});

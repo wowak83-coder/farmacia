@@ -1186,6 +1186,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
   </div>
 </div>
 
+<!-- MODAL: ARMADIETTO DI CASA (F-32): doppioni da unire e novità alla prima apertura della 1.0.8 -->
+<div class="modal-overlay" id="modalCasa" style="display:none;z-index:240">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="casaTitolo">
+    <div class="modal-head"><div class="modal-title" id="casaTitolo">Un armadietto per tutta la casa</div></div>
+    <div id="casaBody" style="display:flex;flex-direction:column;gap:14px"></div>
+    <div class="modal-actions" id="casaAzioni"></div>
+  </div>
+</div>
+
 <!-- MODAL: AGGIORNA SCORTE -->
 <div class="modal-overlay" id="modalScorte" style="display:none" onclick="closeModalOutside(event,'modalScorte')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Aggiorna scorte">
@@ -1635,9 +1644,11 @@ async function leggiCassaforte() {
       .catch(async e => { console.warn('Protezione, uso la copia locale:', e?.message); return await getDocFromCache(r); });
     const p = s.data()?.protezione || null;
     if (p) localStorage.setItem(loc, JSON.stringify(p)); else localStorage.removeItem(loc);
+    impostaStatoCasa(s.data()?.armadietto || null);
     return p;
   } catch (e) {
     console.error('Protezione:', e);
+    try { impostaStatoCasa(JSON.parse(localStorage.getItem('farm_casa_' + uid) || 'null')); } catch {}
     try { return JSON.parse(localStorage.getItem(loc) || 'null'); } catch { return null; }
   }
 }
@@ -2219,6 +2230,8 @@ window.protAttiva = async () => {
   if (profili.some(p => Object.keys(p.membri || {}).length) && (await familiariSenzaProtezione().catch(() => ['?'])).length) { btn.disabled = false; protPasso1(); return; }
   document.getElementById('protChiudi').style.display = 'none';
   try {
+    // Armadietto di casa (F-32): finché non c'è la chiave di casa i farmaci tornano nei profili, che si cifrano.
+    if (statoCasa?.v) { stato.textContent = 'Riporto i farmaci nei profili…'; await tornaAiProfili(); if (currentProfiloId && proprietario() === uid) startListeners(); }
     const protezione = { ...protForm.cassaforte, prova: protForm.prova, stato: 'in-corso', dal: Date.now() };
     // Con la rete bloccata la scrittura non finisce mai (LIM-060): dopo 20 s ci si ferma e lo si dice.
     let attesa;
@@ -2274,6 +2287,7 @@ import * as F from './farmacie.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as DONA from './dona.js';
+import * as AR from './armadietto.js';
 import * as AG from './agenda.js';
 import * as AN from './animali.js';
 import { fotoValida, fotoDaFile } from './foto-profilo.js';
@@ -2555,7 +2569,209 @@ function profiloPath() {
 }
 function eCondiviso(p) { return !!p?._owner && p._owner !== uid; }
 function soloLettura() { const p = profiloAttivo(); return eCondiviso(p) && p._ruolo !== 'modifica'; }
-function medCol() { return collection(db, profiloPath(), 'medicinali'); }
+// ---- Armadietto di casa (F-32, dalla 1.0.8) ----
+// Dopo il passaggio (users/{uid}.armadietto.v) i farmaci dell'account stanno in users/{uid}/armadietto e
+// sono gli stessi per tutti i profili di casa; terapie, dosi, agenda e documenti restano per profilo.
+// Per qualche versione ogni farmaco resta ANCHE nei profili elencati in copie (le app vecchie e chi segue
+// un profilo leggono da lì): ogni scrittura sull'armadietto si ripete sulle copie (specchiaMed).
+// Con la Protezione avanzata l'armadietto non si usa ancora (serve la chiave di casa, F-32 parte 4).
+let statoCasa = null;
+function impostaStatoCasa(v) {
+  statoCasa = v && Number.isInteger(v.v) ? v : null;
+  try { if (statoCasa) localStorage.setItem('farm_casa_' + uid, JSON.stringify(statoCasa)); else localStorage.removeItem('farm_casa_' + uid); } catch {}
+}
+function casaPronta() { return !!statoCasa?.v && !protetto(); }
+// I farmaci del profilo aperto vengono dall'armadietto di casa? Solo per i profili nostri.
+function casaAttiva() { return casaPronta() && proprietario() === uid; }
+const casaCol = () => collection(db, 'users', uid, 'armadietto');
+function medCol() { return casaAttiva() ? casaCol() : collection(db, profiloPath(), 'medicinali'); }
+function medRef(id) { return casaAttiva() ? doc(db, 'users', uid, 'armadietto', id) : doc(db, profiloPath(), 'medicinali', id); }
+// Profili (nostri, esistenti) dove il farmaco ha la copia.
+function copieDi(id) {
+  const m = medicinali.find(x => x.id === id);
+  return (m?.copie || []).filter(p => profili.some(x => x.id === p));
+}
+// Ripete sulle copie una modifica (o la cancellazione) fatta sull'armadietto. Non blocca: se una copia
+// non c'è più (profilo cancellato) l'errore si ignora.
+function specchiaMed(id, mod, { elimina = false, copie = null } = {}) {
+  if (!casaAttiva()) return;
+  const pulito = elimina ? null : AR.senzaCasa(mod);
+  if (!elimina && !Object.keys(pulito).length) return;
+  for (const p of copie || copieDi(id)) {
+    const r = doc(db, 'users', uid, 'profili', p, 'medicinali', id);
+    (elimina ? deleteDocFS(r) : updateDoc(r, pulito)).catch(e => console.warn('Copia del farmaco in', p, e?.code || e));
+  }
+}
+async function aggiornaMed(id, mod) {
+  await updateDoc(medRef(id), mod);
+  specchiaMed(id, mod);
+}
+// Farmaco nuovo: nell'armadietto di casa con la copia nel profilo aperto (stesso id), altrimenti come prima.
+async function nuovoMed(dati) {
+  if (!casaAttiva()) return addDoc(medCol(), dati);
+  const ref = doc(casaCol());
+  const copia = doc(db, profiloPath(), 'medicinali', ref.id);
+  const b = writeBatch(db);
+  b.set(ref, { ...dati, sezione: AR.sezioneDi(dati, profiloAttivo()), copie: [currentProfiloId] });
+  b.set(copia, AR.senzaCasa(dati));
+  await b.commit();
+  return ref;
+}
+// Un farmaco usato in una terapia di un profilo deve avere la copia anche lì (le app vecchie e chi segue
+// quel profilo lo trovano). Si controlla a ogni lettura delle terapie, così vale per ogni modo di salvarle.
+const copieInCorso = new Set();
+function assicuraCopie(profiloId, lista) {
+  if (!casaPronta() || !medicinaliDi?.startsWith(uid + '/') || !profili.some(x => x.id === profiloId)) return;
+  const ids = new Set();
+  for (const t of lista || []) for (const m of t.medicinali || []) if (m.medId) ids.add(m.medId);
+  for (const id of ids) {
+    const med = medicinali.find(x => x.id === id), k = profiloId + '/' + id;
+    if (!med || (med.copie || []).includes(profiloId) || copieInCorso.has(k)) continue;
+    copieInCorso.add(k);
+    const b = writeBatch(db);
+    b.set(doc(db, 'users', uid, 'profili', profiloId, 'medicinali', id), AR.senzaCasa(med));
+    b.update(doc(db, 'users', uid, 'armadietto', id), { copie: arrayUnion(profiloId) });
+    b.commit().catch(e => console.warn('Copia per la terapia:', e?.code || e)).finally(() => copieInCorso.delete(k));
+  }
+}
+// Terapie degli altri profili di casa: servono per le scorte (un farmaco cala con le dosi di tutti).
+const terapieAltri = new Map();   // profiloId → { unsub, lista }
+function ascoltaTerapieCasa() {
+  const voluti = new Set(casaPronta() ? profili.map(p => p.id).filter(id => !(proprietario() === uid && id === currentProfiloId)) : []);
+  for (const [id, x] of terapieAltri) if (!voluti.has(id)) { x.unsub(); terapieAltri.delete(id); }
+  for (const id of voluti) {
+    if (terapieAltri.has(id)) continue;
+    const x = { lista: [], unsub: null };
+    x.unsub = onSnapshot(collection(db, 'users', uid, 'profili', id, 'terapie'), async snap => {
+      x.lista = await leggiSnap(snap);
+      assicuraCopie(id, x.lista);
+      renderArmadietto(); renderScorteBanner?.();
+    }, e => console.warn('Terapie di casa:', e?.code || e));
+    terapieAltri.set(id, x);
+  }
+}
+function fermaTerapieCasa() { for (const x of terapieAltri.values()) x.unsub(); terapieAltri.clear(); }
+// Terapie che consumano le scorte: con l'armadietto di casa quelle di tutti i profili.
+function terapieScorte() {
+  if (!casaAttiva() || !terapieAltri.size) return terapie;
+  return [...terapie, ...[...terapieAltri.values()].flatMap(x => x.lista)];
+}
+// Esegue le scritture di armadietto.js (percorsi relativi a users/{uid}) a blocchi.
+async function eseguiCasa(ops) {
+  const ref = pc => pc.length ? doc(db, 'users', uid, ...pc) : doc(db, 'users', uid);
+  for (const blocco of AR.aBlocchi(ops)) {
+    const b = writeBatch(db);
+    for (const o of blocco) {
+      if (o.op === 'set') b.set(ref(o.percorso), o.dati);
+      else if (o.op === 'update') b.update(ref(o.percorso), o.dati);
+      else if (o.op === 'delete') b.delete(ref(o.percorso));
+      else if (o.op === 'merge') b.set(ref(o.percorso), o.dati, { merge: true });
+      else if (o.op === 'togli-segno') b.update(ref([]), { armadietto: deleteField() });
+    }
+    await b.commit();
+  }
+}
+// Una volta per sessione, quando arrivano i profili dal server: il passaggio (se non è ancora fatto)
+// o l'allineamento con quello che hanno scritto le app vecchie.
+let casaControllata = false;
+async function preparaCasa() {
+  if (casaControllata || !uid || prot.occupata) return;
+  casaControllata = true;
+  try {
+    // Protezione attivata da un'app vecchia dopo il passaggio: le copie nei profili (già cifrate) sono
+    // complete, l'armadietto in chiaro si toglie.
+    if (protetto()) {
+      if (statoCasa?.v) { await eliminaArmadiettoCasa(); await updateDocFS(doc(db, 'users', uid), { armadietto: deleteField() }); impostaStatoCasa(null); }
+      return;
+    }
+    if (!statoCasa?.v) await passaggioCasa();
+    else await allineaCasa();
+  } catch (e) { console.error('Armadietto di casa:', e); casaControllata = false; }
+}
+async function datiProfiliCasa(conDocumenti) {
+  return Promise.all(profili.map(async p => {
+    const leggiSub = sub => getDocs(collection(db, 'users', uid, 'profili', p.id, sub)).then(leggiSnap);
+    const [medicinali, terapie, documenti] = await Promise.all([leggiSub('medicinali'), leggiSub('terapie'), conDocumenti ? leggiSub('documenti') : []]);
+    return { id: p.id, nome: p.nome, tipo: p.tipo, medicinali, terapie, documenti };
+  }));
+}
+async function allineaCasa() {
+  const casa = await getDocs(casaCol()).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  const ops = AR.allineamentoCasa(casa, await datiProfiliCasa(false));
+  if (ops.length) await eseguiCasa(ops);
+}
+// Il passaggio dagli armadietti per profilo a quello di casa (prima apertura della 1.0.8).
+async function passaggioCasa() {
+  const dati = await datiProfiliCasa(true);
+  if (protetto() || statoCasa?.v) return;
+  const totale = dati.reduce((n, p) => n + p.medicinali.length, 0);
+  const doppioni = AR.trovaDoppioni(dati);
+  const unisci = doppioni.length ? await chiediDoppioni(doppioni) : new Set();
+  const oggi = oggiLocale(), adesso = Date.now();
+  const scorteOggi = m => { const p = dati.find(x => x.medicinali.includes(m)); return calc.scorteReali(m, p?.terapie || []); };
+  const piano = AR.pianoMigrazione(dati, { unisci, scorteOggi, oggi, adesso });
+  const mancanti = AR.farmaciMancanti(dati, piano);
+  if (mancanti.length) console.warn('Armadietto di casa: farmaci delle terapie non trovati', mancanti);
+  const ops = AR.operazioniMigrazione(dati, piano, { adesso });
+  setStatus('syncing', 'Preparo l\'armadietto…');
+  await eseguiCasa(ops);
+  impostaStatoCasa(ops.at(-1).dati.armadietto);
+  setStatus('connected', 'Sincronizzato');
+  if (currentProfiloId && proprietario() === uid) startListeners();
+  // Chi non aveva farmaci (account nuovo) non ha niente da scoprire: niente messaggio.
+  if (totale) mostraNovitaCasa({ profili: dati.filter(p => p.medicinali.length).length, doppioniUniti: unisci.size });
+}
+function chiediDoppioni(gruppi) {
+  return new Promise(fine => {
+    document.getElementById('casaTitolo').textContent = 'Farmaci uguali in più profili';
+    document.getElementById('casaBody').innerHTML = `<p class="note-text" style="margin:0">Da questa versione c'è un solo armadietto per tutta la casa. Questi farmaci sono in più profili: uniti diventano uno solo, con le scorte sommate. Le terapie restano di ciascuno.</p>
+      <div class="group">${gruppi.map((g, i) => `<label class="row" style="gap:12px"><input type="checkbox" checked data-casa="${i}" style="width:22px;height:22px;flex:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">${esc(g.nome || '')}</span><span class="row-sub" style="display:block;white-space:normal">${esc(g.voci.map(v => v.profiloNome).filter(Boolean).join(', '))}</span></span></label>`).join('')}</div>
+      <p class="note-text" style="margin:0">Togli la spunta per tenerli separati (per esempio se sono due confezioni diverse).</p>`;
+    document.getElementById('casaAzioni').innerHTML = `<button class="btn btn-primary btn-full" id="casaContinua">Continua</button>`;
+    document.getElementById('casaContinua').onclick = () => {
+      const scelti = new Set([...document.querySelectorAll('#casaBody input[data-casa]')].filter(x => x.checked).map(x => gruppi[Number(x.dataset.casa)].chiave));
+      document.getElementById('modalCasa').style.display = 'none';
+      fine(scelti);
+    };
+    document.getElementById('modalCasa').style.display = 'flex';
+  });
+}
+function mostraNovitaCasa(opz) {
+  document.getElementById('casaTitolo').textContent = 'Un armadietto per tutta la casa';
+  document.getElementById('casaBody').innerHTML = AR.testoNovita(opz).split('\n\n').map(t => `<p style="margin:0">${esc(t)}</p>`).join('');
+  document.getElementById('casaAzioni').innerHTML = `<button class="btn btn-primary btn-full" onclick="document.getElementById('modalCasa').style.display='none';showPage('Armadietto')">Vai all'armadietto</button>`;
+  document.getElementById('modalCasa').style.display = 'flex';
+}
+// Prima di attivare la Protezione avanzata: i farmaci tornano nei profili (la chiave di casa arriverà dopo).
+async function tornaAiProfili() {
+  if (!statoCasa?.v) return;
+  const casa = await getDocs(casaCol()).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  await eseguiCasa(AR.operazioniRitorno(casa, { profiliIds: profili.map(p => p.id), primoProfilo: profili[0]?.id || '' }));
+  impostaStatoCasa(null);
+  fermaTerapieCasa();
+}
+async function eliminaArmadiettoCasa() {
+  const s = await getDocs(casaCol()).catch(() => null);
+  const refs = s?.docs.map(d => d.ref) || [];
+  for (let i = 0; i < refs.length; i += 450) { const b = writeBatch(db); refs.slice(i, i + 450).forEach(r => b.delete(r)); await b.commit(); }
+}
+// L'armadietto di casa anche quando è aperto un profilo condiviso da un familiare (che ha i suoi farmaci).
+async function medicinaliCasa() {
+  if (medicinaliDi === uid + '/' + currentProfiloId && casaAttiva()) return medicinali;
+  return getDocs(casaCol()).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
+}
+// Terapie di tutta la casa viste dal profilo pid (le sue sono terP, appena lette).
+function terapieCasaPer(pid, terP) {
+  const altre = [...terapieAltri].filter(([id]) => id !== pid).flatMap(([, x]) => x.lista);
+  const aperta = proprietario() === uid && currentProfiloId !== pid ? terapie : [];
+  return [...terP, ...altre, ...aperta];
+}
+// I farmaci di un profilo (per "Farmaci che non servono più"): quelli con la sua copia o nelle sue terapie.
+function farmaciDelProfilo(pid, ter) {
+  const ids = new Set();
+  for (const t of ter || []) for (const m of t.medicinali || []) if (m.medId) ids.add(m.medId);
+  return medicinali.filter(m => (m.copie || []).includes(pid) || ids.has(m.id));
+}
 function terCol() { return collection(db, profiloPath(), 'terapie'); }
 function docCol() { return collection(db, profiloPath(), 'documenti'); }
 function appCol() { return collection(db, profiloPath(), 'appuntamenti'); }
@@ -3029,6 +3245,7 @@ async function chiudiSessione({ esciNativo = true } = {}) {
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
   if (isNative && PrivacyScreen) await PrivacyScreen.disable().catch(() => {});
   stopListeners();
+  fermaTerapieCasa(); casaControllata = false; statoCasa = null;
   fermaCondivisi();
   await fermaAvvisi(true);
   svuotaWidget();
@@ -3183,6 +3400,8 @@ window.eliminaAccount = async () => {
     await eliminaCartellaStorage(sRef(storage, `users/${uid}`));
     // Poi le prenotazioni di spazio rimaste e il contatore (si può cancellare solo quando è a zero).
     await azzeraSpazio();
+    fermaTerapieCasa();
+    await eliminaArmadiettoCasa();
     await deleteDocFS(doc(db, 'chiaviPubbliche', uid)).catch(() => {});
     await deleteDoc(doc(db, 'users', uid));
     // Apple chiede di revocare anche il collegamento "Accedi con Apple".
@@ -3260,7 +3479,8 @@ async function initProfili() {
       if (document.getElementById('modalNuovoProfilo')?.style.display === 'flex') renderFamigliaProfilo();
       riprogrammaNotificheNative();
       renderContatti(); renderRiepilogoOggi();
-      if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); }
+      if (!snap.metadata.fromCache) { adottaProfili(); consegnaChiaviMembri(); preparaCasa(); }
+      ascoltaTerapieCasa();
 
       // Se non ci sono profili, crea "Io" di default
       if (profili.length === 0) {
@@ -3903,7 +4123,7 @@ function startListeners() {
   unsubMed = onSnapshot(medCol(),
     aperti(lista => { medicinali = lista.sort(perNome); medicinaliDi = proprietario()+'/'+currentProfiloId; if(document.getElementById('modalTerapia').style.display==='flex') renderTMedSelector(); renderArmadietto(); renderTerapie(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); }));
   unsubTer = onSnapshot(query(terCol(), orderBy('createdAt','desc')),
-    aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
+    aperti(lista => { terapie = lista; terapieDi = proprietario()+'/'+currentProfiloId; if (proprietario() === uid) assicuraCopie(currentProfiloId, lista); renderTerapie(); renderArmadietto(); aggiornaDettaglioAperto(); riprogrammaNotificheNative(); renderContatti(); aggiornaAgendaCollegata(); }));
   unsubDoc = onSnapshot(docCol(),
     aperti(lista => { documenti = lista; documentiDi = proprietario()+'/'+currentProfiloId; renderDocumenti(); renderRiepilogoOggi(); provaAprireDaNotifica(); aggiornaDettaglioAperto(); aggiornaDocDettaglioAperto(); aggiornaAgendaCollegata(); }),
     e => console.error('Documenti:', e));
@@ -3911,6 +4131,7 @@ function startListeners() {
     aperti(lista => { appuntamenti = lista; appuntamentiDi = proprietario()+'/'+currentProfiloId; renderAgenda(); renderRiepilogoOggi(); aggiornaAppDettaglioAperto(); riprogrammaNotificheNative(); provaAprireDaNotifica(); if (isAnimale(profiloAttivo())) renderContatti(); }),
     e => console.error('Agenda:', e));
   renderAgenda();
+  ascoltaTerapieCasa();
 }
 function stopListeners() {
   giroAscolti++;
@@ -4292,6 +4513,7 @@ function riprogrammaNotificheNative() {
       const orariAnonimi = new Set();
       const elenco = profiliPerPromemoria();
       const molti = elenco.length > 1;
+      const ricetteFatte = new Set();   // armadietto di casa: un promemoria ricetta per farmaco, non per profilo
       for (const p of elenco) {
         // Profilo aperto: usiamo i dati degli ascoltatori, che contengono già le modifiche appena fatte
         // (getDocs sul sito può rispondere con lo stato del server prima della scrittura: BUG-44).
@@ -4301,10 +4523,15 @@ function riprogrammaNotificheNative() {
           : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'terapie')));
         // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
         if (isNative && terP.some(t => t.attiva && !t.archiviata)) {
-          const meds = medicinaliDi === chiave ? medicinali
+          // Armadietto di casa: i farmaci delle terapie di questo profilo, con le scorte che calano per tutti.
+          const diCasa = casaPronta() && !p._owner;
+          const meds = diCasa ? (await medicinaliCasa()).filter(m => terP.some(t => (t.medicinali || []).some(x => x.medId === m.id)) && !ricetteFatte.has(m.id))
+            : medicinaliDi === chiave ? medicinali
             : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'medicinali')));
+          const terCalc = diCasa ? terapieCasaPer(p.id, terP) : terP;
           meds.forEach(med => {
-            const giorno = calc.giornoAvvisoRicetta(med, terP, adesso);
+            if (diCasa) ricetteFatte.add(med.id);
+            const giorno = calc.giornoAvvisoRicetta(med, terCalc, adesso);
             if (!giorno) return;
             const [y, mo, g] = giorno.split('-').map(Number);
             let quando = new Date(y, mo - 1, g, 9, 0);
@@ -4314,7 +4541,7 @@ function riprogrammaNotificheNative() {
               const [ay, am, ad] = [adesso.getFullYear(), adesso.getMonth(), adesso.getDate()];
               quando = [new Date(ay, am, ad, 9), new Date(ay, am, ad, 18), new Date(ay, am, ad + 1, 9)].find(x => x > adesso);
             }
-            const gg = calc.giorniScorte(med, terP, adesso);
+            const gg = calc.giorniScorte(med, terCalc, adesso);
             const testo = dettagli ? {
               title: `Chiedi la ricetta per ${med.nome}` + (molti ? ` · ${p.nome}` : ''),
               body: gg > 0 ? `Le scorte stanno finendo (circa ${gg} giorni). Chiedila al medico per tempo.` : 'Le scorte sono finite o quasi. Chiedila al medico.'
@@ -5168,9 +5395,9 @@ function fmtDateFull(s){ if(!s)return '—';const[y,m,d]=s.split('-');return`${d
 function iniziale(n){ return (String(n||'?').trim()[0]||'?').toUpperCase(); }
 function shake(el){ el.style.animation='none';el.offsetHeight;el.style.animation='shake .3s ease';el.addEventListener('animationend',()=>el.style.animation='',{once:true}); }
 // Calcoli delle scorte: la logica è in calcoli.js, qui li applichiamo al profilo aperto.
-function consumoGiornaliero(medId){ return calc.consumoGiornaliero(medId,terapie); }
-function scorteReali(med){ return calc.scorteReali(med,terapie); }
-function giorniScorte(med){ return calc.giorniScorte(med,terapie); }
+function consumoGiornaliero(medId){ return calc.consumoGiornaliero(medId,terapieScorte()); }
+function scorteReali(med){ return calc.scorteReali(med,terapieScorte()); }
+function giorniScorte(med){ return calc.giorniScorte(med,terapieScorte()); }
 // Consumo medio leggibile (F-29): sotto 1 al giorno si dice alla settimana o al mese (0,14 al giorno → 1 alla settimana).
 function testoConsumo(c,unita){
   const t=(n,per)=>{ n=Math.round(n*100)/100; return `${fmtNum(n)} ${unitaTxt(n,unita)} ${per}`; };
@@ -5179,7 +5406,7 @@ function testoConsumo(c,unita){
   return t(c*30.4,'al mese');
 }
 function sogliaMed(med){ return calc.sogliaMed(med); }
-function isScorteBassa(med){ return calc.isScorteBassa(med,terapie); }
+function isScorteBassa(med){ return calc.isScorteBassa(med,terapieScorte()); }
 function ricettaChiesta(med){ return calc.ricettaGiaChiesta(med,oggiLocale()); }
 
 function testoGiorniScorte(g){ return g===null?'sta finendo':g<=0?'finisce oggi':g===1?'finisce domani':`finisce tra ${g} giorni`; }
@@ -5448,7 +5675,8 @@ window.apriNonServeProfilo = async () => {
   openModal('modalNonServe');
   let meds;
   try {
-    meds = (p.id === currentProfiloId && proprietario() === uid) ? medicinali
+    meds = casaAttiva() ? farmaciDelProfilo(p.id, p.id === currentProfiloId && proprietario() === uid ? terapie : terapieAltri.get(p.id)?.lista)
+      : (p.id === currentProfiloId && proprietario() === uid) ? medicinali
       : await leggiSnap(await getDocs(collection(db, 'users', uid, 'profili', p.id, 'medicinali')));
   } catch (e) { console.error(e); document.getElementById('nsBody').innerHTML = '<p class="note-text">Farmaci non caricati. Controlla la connessione e riprova.</p>'; return; }
   const g = DONA.raggruppa(meds, oggiLocale());
@@ -6262,12 +6490,12 @@ window.gestisciPlus=async()=>{ window.open(await urlGestione(),'_blank'); };
 
 window.impostaRicetta = async (id,val) => {
   if(!uid||!currentProfiloId) return;
-  try{ await updateDoc(doc(db,profiloPath(),'medicinali',id),{ricetta:!!val}); }
+  try{ await aggiornaMed(id,{ricetta:!!val}); }
   catch(e){ console.error(e); showToast('Non salvato, riprova'); }
 };
 window.segnaRicettaChiesta = async id => {
   if(!uid||!currentProfiloId) return;
-  try{ await updateDoc(doc(db,profiloPath(),'medicinali',id),{ricettaChiesta:oggiLocale()}); showToast('Ok, non te lo ricordo più'); }
+  try{ await aggiornaMed(id,{ricettaChiesta:oggiLocale()}); showToast('Ok, non te lo ricordo più'); }
   catch(e){ console.error(e); showToast('Non salvato, riprova'); }
 };
 
@@ -6789,6 +7017,8 @@ window.importaDati = async (input) => {
       }
     }
     stato.textContent = testoPrima;
+    // Armadietto di casa: i farmaci importati entrano anche lì.
+    if (statoCasa?.v && !protetto()) { casaControllata = false; setTimeout(preparaCasa, 1500); }
     if (primo) switchProfilo(primo);
     const note = [
       esclusi.length ? `Profili non importati per il limite del piano: ${esclusi.map(p => p.profilo.nome).join(', ')}.` : '',
@@ -7265,7 +7495,7 @@ async function salvaMedicinaleOra() {
     if(prima&&prima.quantita!==quantita){ modifiche.dataAggiornaScorte=oggiLocale(); modifiche.scorteTs=Date.now(); }
     setStatus('syncing','Salvo...');
     try{
-      await updateDoc(doc(db,profiloPath(),'medicinali',medInModifica),modifiche);
+      await aggiornaMed(medInModifica,modifiche);
       // Da integratore a farmaco (LIM-050): "senza massimo" non vale più, torna il massimo predefinito.
       let massimoRimesso=false;
       if(dati.tipo===''&&isIntegratore(prima)){
@@ -7293,7 +7523,7 @@ async function salvaMedicinaleOra() {
   // così la prossima scansione lo riconosce anche su un altro profilo o se il salvataggio non è riuscito.
   if(dati.gtin&&dati.aic) ricordaCodice(dati.gtin,dati.aic);
   try{
-    const nuovo=await addDoc(medCol(),dati);
+    const nuovo=await nuovoMed(dati);
     setStatus('connected','Sincronizzato');showToast(integratore?'Integratore aggiunto':'Farmaco aggiunto');
     const perTerapia=medPerTerapia;
     if(perTerapia) aggiungiMedAlForm(nuovo.id,nome);
@@ -7311,7 +7541,9 @@ window.eliminaMed = async id => {
   const oggi=oggiLocale();
   // Tutte le terapie con questo farmaco, anche quelle in archivio. Se resta l'unico farmaco la terapia
   // si elimina con tutto lo storico delle assunzioni; altrimenti il farmaco si toglie solo dall'elenco.
-  const terUsate=terapie.filter(t=>(t.medicinali||[]).some(x=>x.medId===id));
+  // Con l'armadietto di casa anche le terapie degli altri profili (t._p = il loro profilo).
+  const tutte=casaAttiva()?[...terapie,...[...terapieAltri].flatMap(([pid,x])=>x.lista.map(t=>({...t,_p:pid})))]:terapie;
+  const terUsate=tutte.filter(t=>(t.medicinali||[]).some(x=>x.medId===id));
   const terVuote=terUsate.filter(t=>!(t.medicinali||[]).some(x=>x.medId!==id));
   const terRidotte=terUsate.filter(t=>!terVuote.includes(t)&&!A.terapiaInArchivio(t,oggi));
   const idVuote=new Set(terVuote.map(t=>t.id));
@@ -7325,14 +7557,16 @@ window.eliminaMed = async id => {
   try{
     const batch=writeBatch(db);
     terUsate.forEach(t=>{
-      const ref=doc(db,profiloPath(),'terapie',t.id);
+      const ref=t._p?doc(db,'users',uid,'profili',t._p,'terapie',t.id):doc(db,profiloPath(),'terapie',t.id);
       if(idVuote.has(t.id)) batch.delete(ref);
       else batch.update(ref,{medicinali:(t.medicinali||[]).filter(x=>x.medId!==id)});
     });
     docUsati.forEach(d=>batch.update(doc(db,profiloPath(),'documenti',d.id),{
       medicinaliIds:(d.medicinaliIds||[]).filter(x=>x!==id),
       terapieIds:(d.terapieIds||[]).filter(x=>!idVuote.has(x)) }));
-    batch.delete(doc(db,profiloPath(),'medicinali',id));
+    batch.delete(medRef(id));
+    // Le copie nei profili (si possono cancellare anche se non ci sono: nessun errore).
+    if(casaAttiva()) for(const pid of new Set([...copieDi(id),currentProfiloId])) batch.delete(doc(db,'users',uid,'profili',pid,'medicinali',id));
     await batch.commit();
     setStatus('connected','Sincronizzato');
     closeModal('modalDettaglio');showToast(terVuote.length?'Farmaco e terapia eliminati':'Farmaco eliminato');
@@ -7376,7 +7610,7 @@ async function scriviScorte(quantita, extra = {}, msg = 'Scorte aggiornate') {
   setStatus('syncing', 'Salvo...');
   try {
     // La nuova quantità vale da adesso: il calcolo dinamico riparte da qui.
-    await updateDoc(doc(db, profiloPath(), 'medicinali', aggiornaScorteMedId), {
+    await aggiornaMed(aggiornaScorteMedId, {
       quantita: Math.round(quantita * 100) / 100, dataAggiornaScorte: oggiLocale(), scorteTs: Date.now(), ...extra,
     });
     setStatus('connected', 'Sincronizzato');
@@ -7417,7 +7651,7 @@ window.salvaAggiornaScorte = () => {
   if (t === '') {   // solo l'avviso è cambiato
     if (!('minimo' in min)) { closeModal('modalScorte'); return; }
     setStatus('syncing', 'Salvo...');
-    updateDoc(doc(db, profiloPath(), 'medicinali', aggiornaScorteMedId), min)
+    aggiornaMed(aggiornaScorteMedId, min)
       .then(() => { setStatus('connected', 'Sincronizzato'); showToast('Avviso salvato'); closeModal('modalScorte'); })
       .catch(e => { console.error(e); setStatus('', 'Errore'); showToast(`Non salvato (${motivoErrore(e)}). Riprova.`); });
     return;
@@ -7818,12 +8052,14 @@ async function salvaTerapiaOra() {
       const cPrima=consumo(prima), cDopo=consumo({medicinali:medicinaliTerapia});
       const cambiati=new Set([...Object.keys(cPrima),...Object.keys(cDopo)].filter(id=>cPrima[id]!==cDopo[id]));
       if(prima&&(prima.inizio!==inizio||(prima.fine||null)!==(fine||null)||JSON.stringify(calc.normalizzaFrequenza(prima.frequenza))!==JSON.stringify(frequenza))) Object.keys({...cPrima,...cDopo}).forEach(id=>cambiati.add(id));
+      const scorte=[];
       cambiati.forEach(id=>{
         const med=medicinali.find(x=>x.id===id);
-        if(med&&med.quantita!=null) batch.update(doc(db,profiloPath(),'medicinali',id),{quantita:scorteReali(med),dataAggiornaScorte:oggi,scorteTs:Date.now()});
+        if(med&&med.quantita!=null){ const mod={quantita:scorteReali(med),dataAggiornaScorte:oggi,scorteTs:Date.now()}; batch.update(medRef(id),mod); scorte.push([id,mod]); }
       });
       batch.update(doc(db,profiloPath(),'terapie',terInModifica),{nome,note,cronica,inizio,fine,frequenza:frequenza||deleteField(),medicinali:medicinaliTerapia});
       await batch.commit();
+      scorte.forEach(([id,mod])=>specchiaMed(id,mod));
       terInModifica=null;
       setStatus('connected','Sincronizzato');showToast('Terapia aggiornata');closeModal('modalTerapia');
       return;
