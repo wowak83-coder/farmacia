@@ -59,7 +59,7 @@ L'esito compare in fondo alla PR; il resoconto si scarica da Actions → la cors
   e usa la copia di Firebase in `lib/firebase` (i file del repository non cambiano).
 - `aiuti.mjs` ha le funzioni comuni: azzera gli emulatori, crea un utente di prova e fa l'accesso, aggiunge farmaci e terapie.
   Il "fixture" `utente` dà a ogni test un utente nuovo già dentro l'app; gli errori JavaScript della pagina fanno fallire il test.
-- `base.spec.mjs`, `oggi.spec.mjs` e `versione-105.spec.mjs` (novità della 1.0.5) sono test brevi, uno per caso del test plan. Girano nella small insieme agli scenari `frequenza` e `prenotare` (novità della 1.0.7).
+- `base.spec.mjs`, `oggi.spec.mjs` e `versione-105.spec.mjs` (novità della 1.0.5) sono test brevi, uno per caso del test plan. Girano nella small insieme a `versione-107.spec.mjs` e agli scenari `frequenza` e `prenotare` (novità della 1.0.7).
 - `scenari/` sono percorsi lunghi che provano molti casi di fila sullo stesso utente (come una sessione vera):
   ogni caso è un passo con il suo codice (`[FAM-03]`), e un caso fallito non ferma gli altri.
   Gli esiti di ogni scenario finiscono anche in `e2e-risultati/esiti-<scenario>.json`, comodi per il foglio.

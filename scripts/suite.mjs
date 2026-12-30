@@ -98,7 +98,7 @@ const ios = ({ build = true, soloSmall = false } = {}) => blocco('App iPhone sul
 
 if (tipo === 'small') {
   logica();
-  web(['base.spec.mjs', 'oggi.spec.mjs', 'versione-105.spec.mjs', 'scenari/frequenza.spec.mjs', 'scenari/prenotare.spec.mjs']);
+  web(['base.spec.mjs', 'oggi.spec.mjs', 'versione-105.spec.mjs', 'versione-107.spec.mjs', 'scenari/frequenza.spec.mjs', 'scenari/prenotare.spec.mjs']);
   ios({ soloSmall: true });
 } else if (tipo === 'full') {
   logica();

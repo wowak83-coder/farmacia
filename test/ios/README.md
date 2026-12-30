@@ -115,6 +115,7 @@ apri il file `.yaml` e cambia il testo tra virgolette.
 | `02-schede.yaml` | le schede Oggi, Armadietto, Agenda, Altro si aprono | sì |
 | `03-farmaco.yaml` | aggiunge un farmaco a mano, lo ritrova, lo elimina | sì |
 | `04-documento-foto.yaml` | nuovo documento con una foto dalla libreria del simulatore, poi eliminato | no |
+| `05-rubrica.yaml` | "Dalla rubrica del telefono": si apre la rubrica senza chiedere permessi, si sceglie Kate Bell (contatto d'esempio del simulatore) | no |
 | `09-uscita.yaml` | esce dall'account e torna alla pagina di accesso | sì |
 
 `_comune-dentro.yaml` (chiude consenso e guida se compaiono) e `_chiudi-tastiera.yaml` (tocca "Fine" sopra la tastiera) sono pezzi riusati.
@@ -133,19 +134,18 @@ non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
 
 ### Novità della 1.0.7
 
-Da provare una volta sull'iPhone, in aggiunta ai 6 punti sopra:
+Quasi tutto adesso è automatico:
 
-7. **Terapia a giorni alterni o in certi giorni** (F-29): crea una terapia "un giorno sì e uno no". Il promemoria e la sveglia
-   arrivano solo nei giorni previsti. Il giorno dopo widget e Watch non mostrano la dose.
-8. **Da prenotare** (F-28): segna una visita senza data con "Ricordami di prenotare". Il mattino dopo, alle 9, arriva
-   il promemoria. In Agenda › Da prenotare il tasto per chiamare il medico apre il telefono.
-9. **Dalla rubrica del telefono** (F-27): in Contatti, nuovo contatto › "Dalla rubrica del telefono". Si apre la rubrica
-   di iOS **senza** chiedere il permesso, e nome e numero si riempiono.
-10. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
-11. **Sveglia in modalità scura** (PR 134): con l'iPhone in modalità scura e il tema dell'app su Chiaro, dopo **Spegni**
-    il tasto "Non ancora, ricordamelo" si legge bene.
-12. **Lista per la farmacia** (PR 140): la lista è divisa in "Serve la ricetta" e "Senza ricetta". Il tasto per chiedere
-    la ricetta al medico apre il messaggio con i farmaci giusti.
+| Prova | Dove è automatica |
+|---|---|
+| Giorni alterni: promemoria, sveglie, widget e Watch solo nei giorni previsti | `test/frequenza.test.mjs` (npm test) + scenario `frequenza` (sito) |
+| Da prenotare: promemoria alle 9 e tasto per chiamare il medico | `test/agenda.test.mjs` + scenario `prenotare` + PRE-04 in `test/e2e/versione-107.spec.mjs` |
+| Dalla rubrica del telefono | flusso Maestro `05-rubrica.yaml` (iPhone) + CNT-21 (sito: tasto solo con il Contact Picker) |
+| "Non ancora, ricordamelo" leggibile con iPhone scuro e tema chiaro | SVE-18 (contrasto almeno 4,5) |
+| Lista per la farmacia divisa, tasto per la ricetta | LST-01 in `scorte-avvisi` |
+| Dose rimandata su widget e Watch | `test/widget.test.mjs` (caso dei rimandi) |
 
-Sul sito, a mano: "Dalla rubrica" c'è solo con Chrome su Android (Contact Picker). Su Safari e Chrome desktop il tasto
-non deve comparire.
+Restano a mano, sull'iPhone vero con l'Apple Watch, solo le cose di sistema che il simulatore non fa:
+
+7. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
+8. **Rimanda dalla sveglia vera, a telefono bloccato**: dopo "Rimanda", widget e Watch mostrano la dose rimandata come prossima.
