@@ -250,14 +250,18 @@ scenario('agenda-integratori-lettura [ACT-23] [AGE-02] [AGE-05] [AGE-06] [AGE-07
   await T('INT-04', async () => {
     await aggiungiFarmaco(U, 'Farmaco normale', 10);
     await E(U, () => showPage('Armadietto')); await U.waitForTimeout(600);
-    const chip = await vis('chipIntegratori');
-    await E(U, () => setArmFilter('integratori', document.getElementById('chipIntegratori'))); await U.waitForTimeout(400);
+    // Con l'armadietto di casa (F-32) il filtro Integratori diventa la sezione Integratori.
+    const sez = await E(U, () => !!document.querySelector('#armSezioni [data-s="integratore"]') && getComputedStyle(document.getElementById('armSezioni')).display !== 'none');
+    const chip = sez || await vis('chipIntegratori');
+    if (sez) await E(U, () => setArmSezione('integratore'));
+    else await E(U, () => setArmFilter('integratori', document.getElementById('chipIntegratori')));
+    await U.waitForTimeout(400);
     const l = await testo(U, '#pageArmadietto');
     await E(U, id => apriModificaMed(id), MI); await U.waitForTimeout(400);
     const tit = await E(U, () => document.getElementById('mTitolo').textContent);
     await E(U, () => { document.getElementById('mNote') && (document.getElementById('mNote').value = 'dopo allenamento'); salvaMedicinale(); }); await U.waitForTimeout(1500);
     const m = (await docs(`${base}/medicinali`)).find(x => x.id === MI);
-    await E(U, () => setArmFilter('tutti', document.querySelector('.chip')));
+    await E(U, s => s ? setArmSezione('tutte') : setArmFilter('tutti', document.querySelector('.chip')), sez);
     ok('INT-04', chip && /Creatina/.test(l) && !/Farmaco normale/.test(l) && m.tipo === 'integratore', `filtro visibile ${chip}; con il filtro solo integratori ${/Creatina/.test(l) && !/Farmaco normale/.test(l)}; modifica "${tit}", dopo il salvataggio tipo ${m.tipo}`);
   });
   await T('INT-05', async () => {

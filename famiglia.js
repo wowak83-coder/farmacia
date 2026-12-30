@@ -8,8 +8,8 @@ export const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const LUNGHEZZA_CODICE = 8;
 export const GIORNI_INVITO = 7;
 export const RUOLI = {
-  modifica: { nome: 'Può modificare', descrizione: 'vede e modifica farmaci, terapie e documenti' },
-  lettura: { nome: 'Solo da vedere', descrizione: 'vede farmaci, terapie e documenti, senza modificarli' },
+  modifica: { nome: 'Può modificare', descrizione: 'vede e modifica terapie e documenti, e i farmaci delle sue terapie' },
+  lettura: { nome: 'Solo da vedere', descrizione: 'vede terapie, documenti e i farmaci delle sue terapie, senza modificarli' },
 };
 
 export function nuovoCodice(casuali = n => crypto.getRandomValues(new Uint8Array(n))) {
@@ -37,6 +37,31 @@ export function testoInvito({ daNome, nomeProfilo, codice, ruolo }) {
     + `(${RUOLI[ruolo]?.descrizione || RUOLI.lettura.descrizione}).\n\n`
     + `Apri Cerottino → Profili → "Ho un codice di invito" e scrivi: ${codice}\n`
     + `Oppure apri ${linkInvito(codice)}\n\nIl codice vale ${GIORNI_INVITO} giorni e si usa una volta sola.`;
+}
+
+// "Invita in casa" (F-32 parte 4): chi vive in casa vede l'armadietto e tutti i profili, e li può modificare.
+export function testoInvitoCasa({ daNome, codice }) {
+  return `${daNome || 'Un familiare'} ti invita nella sua casa su Cerottino: vedrete lo stesso armadietto `
+    + `e tutti i profili di casa, e le dosi di ognuno faranno calare le stesse scorte.\n\n`
+    + `Apri Cerottino → Profili → "Ho un codice di invito" e scrivi: ${codice}\n`
+    + `Oppure apri ${linkInvito(codice)}\n\nIl codice vale ${GIORNI_INVITO} giorni e si usa una volta sola.`;
+}
+
+// Profili di casa da allineare: per ogni profilo, i membri di casa che mancano (o non hanno 'modifica').
+// membriCasa: [{ uid, nome }]. Restituisce [{ profiloId, campi }] con i campi da scrivere (membri.X, membriNomi.X).
+export function allineaMembriCasa(profili = [], membriCasa = []) {
+  const out = [];
+  for (const p of profili) {
+    const campi = {};
+    for (const m of membriCasa) {
+      if (!m?.uid) continue;
+      if ((p.membri || {})[m.uid] !== 'modifica') campi[`membri.${m.uid}`] = 'modifica';
+      const nome = String(m.nome || '').slice(0, 80);
+      if (nome && (p.membriNomi || {})[m.uid] !== nome) campi[`membriNomi.${m.uid}`] = nome;
+    }
+    if (Object.keys(campi).length) out.push({ profiloId: p.id, campi });
+  }
+  return out;
 }
 
 // 'non-trovato' | 'tuo' | 'usato' | 'scaduto' | 'gia-membro' | 'ok'

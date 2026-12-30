@@ -74,8 +74,8 @@ service cloud.firestore {
       // restano nei profili. Stessi controlli dei farmaci del profilo, più la sezione. Per ora solo il
       // proprietario: chi vive in casa ("Invita in casa") e chi segue un profilo arriveranno dopo.
       match /armadietto/{medId} {
-        allow read, delete: if isOwner(userId);
-        allow create, update: if isOwner(userId) && sizeOk()
+        allow read, delete: if isOwner(userId) || membroCasa(userId);
+        allow create, update: if (isOwner(userId) || membroCasa(userId)) && sizeOk()
           && (!('sezione' in request.resource.data)
               || request.resource.data.sezione in ['farmaco', 'veterinario', 'integratore', 'parafarmaco'])
           && ((!('cif' in request.resource.data)
@@ -92,7 +92,7 @@ service cloud.firestore {
       // I profili creati prima del limite non hanno il segno: restano tutti, e l'app li "adotta"
       // nel contatore (senza controllare il limite) così da contarli da lì in poi.
       match /profili/{profiloId} {
-        allow read: if isOwner(userId)
+        allow read: if isOwner(userId) || membroCasa(userId)
           || (request.auth != null && emailOk() && request.auth.uid in resource.data.get('membri', {}));
         allow delete: if isOwner(userId)
           && (resource.data.get('contato', false) != true
@@ -238,6 +238,13 @@ service cloud.firestore {
     }
     // Chi è membro di almeno un profilo di questo proprietario (users/{uid}/membri/{membro}):
     // serve per leggere e aggiornare il contatore dello spazio quando carica un documento.
+    // "Invita in casa" (F-32 parte 4): chi vive in casa (users/{uid}/casa/{membro}) vede e modifica l'armadietto
+    // e tutti i profili. L'app del proprietario lo aggiunge anche ai membri di ogni profilo (ruolo 'modifica'),
+    // così le regole dei profili, dei documenti e dei file restano quelle di sempre.
+    function membroCasa(userId) {
+      return request.auth != null && emailOk()
+        && exists(/databases/$(database)/documents/users/$(userId)/casa/$(request.auth.uid));
+    }
     function membroDi(userId) {
       return request.auth != null && emailOk()
         && exists(/databases/$(database)/documents/users/$(userId)/membri/$(request.auth.uid));
@@ -383,8 +390,9 @@ service cloud.firestore {
       allow list: if request.auth != null && resource.data.owner == request.auth.uid;
       allow create: if request.auth != null && isOwner(request.resource.data.owner)
         && codice.matches('^[A-HJ-NP-Z2-9]{8}$')
-        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'scade', 'usato', 'daNome', 'nomeProfilo', 'protetto'])
+        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'scade', 'usato', 'daNome', 'nomeProfilo', 'protetto', 'casa'])
         && (!('protetto' in request.resource.data) || request.resource.data.protetto is bool)
+        && (!('casa' in request.resource.data) || (request.resource.data.casa == true && request.resource.data.ruolo == 'modifica'))
         && request.resource.data.ruolo in ['modifica', 'lettura']
         && request.resource.data.usato == false
         && request.resource.data.scade is timestamp
@@ -408,6 +416,25 @@ service cloud.firestore {
         && get(invito(request.resource.data.invito)).data.owner == userId
         && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid;
       allow delete: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
+    }
+
+    // Chi vive in casa (F-32 parte 4): lo scrive il familiare entrando con un invito "casa".
+    match /users/{userId}/casa/{membroId} {
+      allow read: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
+      allow create: if request.auth != null && emailOk() && request.auth.uid == membroId && request.auth.uid != userId
+        && request.resource.data.keys().hasOnly(['invito', 'nome', 'dal'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+        && get(invito(request.resource.data.invito)).data.owner == userId
+        && get(invito(request.resource.data.invito)).data.get('casa', false) == true
+        && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid;
+      allow delete: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
+    }
+    // Le case in cui vivo (solo puntatori).
+    match /users/{userId}/case/{owner} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['owner', 'daNome', 'aggiunto'])
+        && request.resource.data.owner == owner;
     }
 
     // I profili che altri hanno condiviso con me (solo puntatori: i dati restano del proprietario).

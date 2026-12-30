@@ -59,7 +59,10 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
   await T('ARM-32', async () => {
     await aggiungiFarmaco(U, 'Antidolorifico prova', '3');
     const mid = (await leggi(`users/${U.uid}/profili/${P0}/medicinali`)).documents.find(d => d.fields.nome?.stringValue === 'Antidolorifico prova').name.split('/').pop();
-    await patch(`users/${U.uid}/profili/${P0}/medicinali/${mid}`, { confezione: { stringValue: '20 compresse rivestite' }, unita: { stringValue: 'compresse' } }); await U.waitForTimeout(1500);
+    // Dalla 1.0.8 l'app legge i farmaci dall'armadietto di casa (la copia nel profilo resta per le app vecchie).
+    for (const per of [`users/${U.uid}/profili/${P0}/medicinali/${mid}`, `users/${U.uid}/armadietto/${mid}`])
+      await patch(per, { confezione: { stringValue: '20 compresse rivestite' }, unita: { stringValue: 'compresse' } });
+    await U.waitForTimeout(1500);
     await E(U, i => apriAggiornaScorte(i, 'compra'), mid); await U.waitForTimeout(400);
     const per = await E(U, () => document.getElementById('scortePerConf').value); const info = await testo(U, '#scorteInfo');
     await E(U, () => { cambiaConfezioni(1); salvaComprato(); }); await U.waitForTimeout(1500); const t = await toast(U);

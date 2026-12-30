@@ -1,0 +1,61 @@
+// Prova delle regole di "Invita in casa" (F-32 parte 4) con gli emulatori Firebase:
+//   npx firebase emulators:exec --only firestore --project demo-cerottino "node test/regole-casa.emu.mjs"
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp } from 'firebase/firestore';
+
+const env = await initializeTestEnvironment({
+  projectId: 'demo-cerottino',
+  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+});
+await env.clearFirestore();
+const A = 'proprietaria', M = 'compagno', S = 'segue', C = 'estraneo';
+const db = u => env.authenticatedContext(u, { email_verified: true }).firestore();
+const scade = Timestamp.fromMillis(Date.now() + 5 * 86400000);
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'users', A, 'profili', 'p1'), { nome: 'Io', contato: true, membri: { [S]: 'lettura' } });
+  await setDoc(doc(f, 'users', A, 'profili', 'p2'), { nome: 'Figlio', contato: true });
+  await setDoc(doc(f, 'users', A, 'armadietto', 'm1'), { nome: 'Sciroppo', sezione: 'farmaco', copie: ['p1'] });
+});
+let ok = 0; const prova = async (nome, p) => { await p; ok++; console.log('ok', nome); };
+
+// L'invito in casa: solo con ruolo modifica.
+await prova('invito casa creato', assertSucceeds(setDoc(doc(db(A), 'inviti', 'CASA2345'), { owner: A, profiloId: 'p1', ruolo: 'modifica', usato: false, scade, daNome: 'Anna', nomeProfilo: '', casa: true })));
+await prova('invito casa in sola lettura rifiutato', assertFails(setDoc(doc(db(A), 'inviti', 'CASA2346'), { owner: A, profiloId: 'p1', ruolo: 'lettura', usato: false, scade, daNome: 'Anna', nomeProfilo: '', casa: true })));
+await prova('invito normale ancora valido', assertSucceeds(setDoc(doc(db(A), 'inviti', 'NARM2345'), { owner: A, profiloId: 'p2', ruolo: 'lettura', usato: false, scade, daNome: 'Anna', nomeProfilo: 'Figlio' })));
+
+await prova('prima di entrare non legge l\'armadietto', assertFails(getDocs(collection(db(M), 'users', A, 'armadietto'))));
+await prova('né l\'elenco dei profili', assertFails(getDocs(collection(db(M), 'users', A, 'profili'))));
+await prova('con un invito normale non si entra in casa', assertFails((() => {
+  const f = db(M), b = writeBatch(f);
+  b.update(doc(f, 'inviti', 'NARM2345'), { usato: true, usatoDa: M });
+  b.set(doc(f, 'users', A, 'casa', M), { invito: 'NARM2345', nome: 'Marco', dal: 1 });
+  return b.commit();
+})()));
+await prova('entra con l\'invito casa', assertSucceeds((() => {
+  const f = db(M), b = writeBatch(f);
+  b.update(doc(f, 'inviti', 'CASA2345'), { usato: true, usatoDa: M });
+  b.update(doc(f, 'users', A, 'profili', 'p1'), { [`membri.${M}`]: 'modifica', [`membriNomi.${M}`]: 'Marco', invito: 'CASA2345' });
+  b.set(doc(f, 'users', A, 'membri', M), { invito: 'CASA2345' });
+  b.set(doc(f, 'users', A, 'casa', M), { invito: 'CASA2345', nome: 'Marco', dal: 1 });
+  b.set(doc(f, 'users', M, 'case', A), { owner: A, daNome: 'Anna', aggiunto: 1 });
+  return b.commit();
+})()));
+await prova('ora legge l\'armadietto', assertSucceeds(getDocs(collection(db(M), 'users', A, 'armadietto'))));
+await prova('e lo modifica', assertSucceeds(updateDoc(doc(db(M), 'users', A, 'armadietto', 'm1'), { quantita: 3 })));
+await prova('e aggiunge un farmaco', assertSucceeds(setDoc(doc(db(M), 'users', A, 'armadietto', 'm2'), { nome: 'Cerotti', sezione: 'parafarmaco', copie: ['p1'] })));
+await prova('vede l\'elenco dei profili di casa', assertSucceeds(getDocs(collection(db(M), 'users', A, 'profili'))));
+await prova('la proprietaria lo aggiunge al secondo profilo', assertSucceeds(updateDoc(doc(db(A), 'users', A, 'profili', 'p2'), { [`membri.${M}`]: 'modifica', [`membriNomi.${M}`]: 'Marco' })));
+await prova('che lui può modificare', assertSucceeds(setDoc(doc(db(M), 'users', A, 'profili', 'p2', 'terapie', 't1'), { nome: 'Febbre', medicinali: [{ medId: 'm1' }] })));
+await prova('il segno casa non si scrive da soli', assertFails(setDoc(doc(db(C), 'users', A, 'casa', C), { invito: 'CASA2345', nome: 'X', dal: 1 })));
+await prova('chi segue solo un profilo non vede l\'armadietto', assertFails(getDocs(collection(db(S), 'users', A, 'armadietto'))));
+await prova('estraneo non legge la casa', assertFails(getDocs(collection(db(C), 'users', A, 'casa'))));
+await prova('il puntatore della casa è solo mio', assertFails(setDoc(doc(db(C), 'users', M, 'case', A), { owner: A, daNome: 'x', aggiunto: 1 })));
+await prova('puntatore con owner diverso dall\'id rifiutato', assertFails(setDoc(doc(db(M), 'users', M, 'case', A), { owner: C, daNome: 'x', aggiunto: 1 })));
+await prova('la proprietaria vede chi vive in casa', assertSucceeds(getDocs(collection(db(A), 'users', A, 'casa'))));
+await prova('esce da solo', assertSucceeds(deleteDoc(doc(db(M), 'users', A, 'casa', M))));
+await prova('e non legge più l\'armadietto', assertFails(getDocs(collection(db(M), 'users', A, 'armadietto'))));
+
+await env.cleanup();
+console.log(`\n${ok} controlli passati`);

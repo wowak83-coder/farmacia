@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuovoCodice, normalizzaCodice, codiceDaUrl, testoInvito, statoInvito, elencoMembri, restaMembro, nomeVisibile, ALFABETO } from '../famiglia.js';
+import * as FAM from '../famiglia.js';
 
 test('codici di invito', () => {
   const c = nuovoCodice();
@@ -33,4 +34,18 @@ test('testo, membri e nomi', () => {
   assert.equal(restaMembro([{ id: 'p1', membri: { m: 'modifica' } }], 'm', 'p1'), false);
   assert.equal(nomeVisibile({ email: 'luca.rossi@example.com' }), 'luca.rossi');
   assert.equal(nomeVisibile({ displayName: ' Luca ', email: 'x@y.it' }), 'Luca');
+});
+
+test('allineaMembriCasa: chi vive in casa è in ogni profilo con modifica', () => {
+  const profili = [
+    { id: 'p1', membri: { m1: 'modifica' }, membriNomi: { m1: 'Marco' } },
+    { id: 'p2', membri: { m1: 'lettura', s: 'lettura' } },
+    { id: 'p3' },
+  ];
+  assert.deepEqual(FAM.allineaMembriCasa(profili, [{ uid: 'm1', nome: 'Marco' }]), [
+    { profiloId: 'p2', campi: { 'membri.m1': 'modifica', 'membriNomi.m1': 'Marco' } },
+    { profiloId: 'p3', campi: { 'membri.m1': 'modifica', 'membriNomi.m1': 'Marco' } },
+  ]);
+  assert.deepEqual(FAM.allineaMembriCasa(profili, []), []);
+  assert.match(FAM.testoInvitoCasa({ daNome: 'Anna', codice: 'ABCD2345' }), /Anna ti invita nella sua casa.*ABCD2345/s);
 });
