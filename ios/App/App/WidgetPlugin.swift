@@ -394,7 +394,7 @@ struct PresaDoseIntent: LiveActivityIntent {
     init(dati: String, sveglia: String? = nil) { self.dati = dati; self.sveglia = sveglia }
 
     func perform() async throws -> some IntentResult {
-        if #available(iOS 26.0, *), let sveglia { SveglieDosi.togliRiserva(sveglia) }
+        if let sveglia { SveglieDosi.togliRiserva(sveglia) }   // la struct è già solo iOS 26
         Orologio.shared.accodaPresa(SveglieDosi.conConferma(dati))
         return .result()
     }
