@@ -149,9 +149,10 @@ service cloud.firestore {
                      || request.resource.data.esito.size() <= 2000)
                  && (!('domande' in request.resource.data)
                      || request.resource.data.domande.size() <= 50))
-                || cifrato(['tipo', 'titolo', 'luogo', 'medico', 'note', 'portare', 'domande', 'esito']))
+                || cifrato(['tipo', 'titolo', 'luogo', 'medico', 'note', 'portare', 'domande', 'esito', 'prenotaCon']))
+            // data vuota = ancora da prenotare (F-28)
             && request.resource.data.data is string
-            && request.resource.data.data.size() == 10
+            && (request.resource.data.data.size() == 10 || request.resource.data.data == '')
             && (!('ora' in request.resource.data) || request.resource.data.ora.size() <= 5);
         }
       }

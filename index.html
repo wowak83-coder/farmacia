@@ -1433,7 +1433,12 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <button type="button" class="btn btn-soft btn-full" id="appLeggiBtn" onclick="apriLeggi('app')">Compila da SMS o foto</button>
       <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta();aggiornaCampiTipo()"></select></div>
       <div class="field"><label for="appTitolo">Titolo</label><input type="text" id="appTitolo" maxlength="200" placeholder="Es. Visita cardiologica, Esami del sangue"/></div>
-      <div class="form-row">
+      <label class="check-row" for="appDaPren"><input type="checkbox" id="appDaPren" onchange="aggiornaDaPrenotareForm()"/>Ancora da prenotare, non ho una data</label>
+      <div class="form-col" id="appPrenWrap" style="display:none;gap:12px">
+        <div class="field"><span class="label">Da prenotare con</span><div class="scelte" id="appPrenCon" role="group" aria-label="Da prenotare con"></div></div>
+        <div class="field"><label for="appRicordaPren">Ricordami di prenotare il</label><input type="date" id="appRicordaPren"/></div>
+      </div>
+      <div class="form-row" id="appDataRow">
         <div class="field"><label for="appData">Giorno</label><input type="date" id="appData"/></div>
         <div class="field"><label for="appOra">Ora</label><input type="time" id="appOra"/></div>
       </div>
@@ -4327,6 +4332,13 @@ function riprogrammaNotificheNative() {
               promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '', ore: x.ore }), schedule: { at: x.quando, allowWhileIdle: true },
                 extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
             }
+            // Da prenotare (F-28): il giorno scelto alle 9, finché non ha una data.
+            for (const a of apps) {
+              const q = AG.promemoriaPrenotare(a, adesso);
+              if (!q || q - adesso > 60 * 86400000) continue;
+              promApp.push({ ...AG.testoPrenotare(a, { dettagli, profilo: molti ? p.nome : '', animale: isAnimale(p) }), schedule: { at: q, allowWhileIdle: true },
+                extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
+            }
             if (domandaEsitoAttiva()) for (const a of apps) {
               const q = AG.domandaEsito(a, adesso);
               if (!q || q - adesso > 60 * 86400000) continue;
@@ -4337,7 +4349,8 @@ function riprogrammaNotificheNative() {
               : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'documenti')));
             for (const d of docs) {
               if (d.tipo !== 'impegnativa') continue;
-              const collegato = d.appuntamentoId && apps.some(a => a.id === d.appuntamentoId);
+              // Collegata a un appuntamento ancora da prenotare (F-28): l'avviso di scadenza resta.
+              const collegato = d.appuntamentoId && apps.some(a => a.id === d.appuntamentoId && !AG.daPrenotare(a));
               for (const q of promemoriaImpegnativa({ ...d, appuntamentoId: collegato ? d.appuntamentoId : null }, adesso)) {
                 if (q - adesso > 60 * 86400000) continue;
                 const fra = Math.round((new Date(d.validoFino + 'T00:00') - new Date(q.getFullYear(), q.getMonth(), q.getDate())) / 86400000);
@@ -4479,12 +4492,14 @@ function traQuanto(a) {
 function rigaAppuntamento(a, passato) {
   const d = AG.inizio(a);
   const aperte = AG.domandeAperte(a).length;
-  const sub = [AG.nomeTipo(a.tipo), a.ora ? a.ora : '', a.luogo || a.medico || ''].filter(Boolean).map(esc).join(' · ');
-  const tra = !passato ? traQuanto(a) : '';
+  const pren = AG.daPrenotare(a);
+  const sub = (pren ? [AG.descriviPrenotaCon(a, isAnimale(profiloAttivo())), a.medico || a.luogo || '', a.ricordaPrenotare ? 'promemoria ' + fmtGiorno(a.ricordaPrenotare) : '']
+    : [AG.nomeTipo(a.tipo), a.ora ? a.ora : '', a.luogo || a.medico || '']).filter(Boolean).map(esc).join(' · ');
+  const tra = !passato && !pren ? traQuanto(a) : '';
   const pill = tra ? `<span class="pill ${tra === 'Oggi' || tra === 'Domani' ? 'pill-warn' : 'pill-gray'}">${tra}</span>`
     : aperte && !passato ? `<span class="pill pill-gray">${aperte === 1 ? '1 domanda' : aperte + ' domande'}</span>` : '';
   return `<button class="row" onclick="apriAppuntamento(${jsArg(a.id)})">
-    <span class="app-data${passato ? ' passato' : ''}">${d ? `<b>${d.getDate()}</b><small>${MESI_BREVI[d.getMonth()]}</small>` : '<b>?</b>'}</span>
+    <span class="app-data${passato ? ' passato' : ''}">${d ? `<b>${d.getDate()}</b><small>${MESI_BREVI[d.getMonth()]}</small>` : `<span aria-hidden="true">${ic('clock', 'sm')}</span><small>da fissare</small>`}</span>
     <span class="row-main" style="min-width:0"><span class="row-title" style="display:block;white-space:normal;overflow-wrap:anywhere">${esc(a.titolo || AG.nomeTipo(a.tipo))}</span><span class="row-sub" style="display:block;white-space:normal">${sub}</span></span>
     ${pill}
   </button>`;
@@ -4494,16 +4509,18 @@ function renderAgenda() {
   if (!lista || !agendaAttiva()) return;
   if (agendaVista === 'cron') { renderCronologia(lista); return; }
   const nome = esc(profiloAttivo()?.nome || 'questo profilo');
-  const { prossimi, passati } = AG.dividi(appuntamenti, new Date());
+  const { prossimi, passati, daFissare } = AG.dividi(appuntamenti, new Date());
   document.getElementById('agendaSub').textContent = prossimi.length
     ? (prossimi.length === 1 ? '1 appuntamento in programma' : prossimi.length + ' appuntamenti in programma') : '';
   if (!appuntamenti.length) {
     lista.innerHTML = `<div class="empty-state"><div class="empty-icon">${ic('clock')}</div><p>Nessun appuntamento</p><small>Tocca + per segnare una visita, un esame o un vaccino di ${nome}: ti ricordo il giorno prima cosa portare.</small></div>`;
     return;
   }
-  let html = prossimi.length
+  const htmlPren = daFissare.length
+    ? `<div><div class="section-title" style="margin:0 0 8px">Da prenotare</div><div class="group">${daFissare.map(a => rigaAppuntamento(a, false)).join('')}</div></div>` : '';
+  let html = htmlPren + (prossimi.length
     ? `<div><div class="section-title" style="margin:0 0 8px">Prossimi</div><div class="group">${prossimi.map(a => rigaAppuntamento(a, false)).join('')}</div></div>`
-    : `<div class="empty-state" style="padding-bottom:8px"><div class="empty-icon">${ic('check')}</div><p>Niente in programma</p><small>Tocca + per aggiungere il prossimo appuntamento</small></div>`;
+    : `<div class="empty-state" style="padding-bottom:8px"><div class="empty-icon">${ic('check')}</div><p>Niente in programma</p><small>Tocca + per aggiungere il prossimo appuntamento</small></div>`);
   if (passati.length) {
     const mostra = agendaTuttiPassati ? passati : passati.slice(0, 5);
     html += `<div><div class="section-title" style="margin:0 0 8px">Passati</div><div class="group">${mostra.map(a => rigaAppuntamento(a, true)).join('')}</div>`
@@ -4555,11 +4572,13 @@ function renderAppDettaglio() {
   const quandoSub = passato ? 'passato' : traQuanto(a) ? traQuanto(a).toLowerCase() : '';
   // Senza titolo il titolo è già il tipo ("Visita"): nel sottotitolo non lo ripetiamo.
   document.getElementById('appDetSub').textContent = a.titolo ? AG.nomeTipo(a.tipo) + (quandoSub ? ' · ' + quandoSub : '') : (quandoSub ? quandoSub.charAt(0).toUpperCase() + quandoSub.slice(1) : '');
-  const righe = [['Quando', quandoApp(a)]];
+  const pren = AG.daPrenotare(a);
+  const righe = [['Quando', pren ? AG.descriviPrenotaCon(a, isAnimale(profiloAttivo())) : quandoApp(a)]];
+  if (pren && a.ricordaPrenotare) righe.push(['Promemoria', fmtGiorno(a.ricordaPrenotare) + ' alle ' + AG.ORA_RICORDA_PRENOTARE]);
   if (a.luogo) righe.push(['Dove', a.luogo]);
   if (a.medico) righe.push(['Medico', a.medico]);
   if (a.ripeti) righe.push(['Si ripete', AG.RIPETI.find(r => r.mesi === a.ripeti)?.nome || '']);
-  if (isNative && !passato) { const pr = avvisiPredefiniti(); righe.push(['Avvisi', AG.descriviAvvisi(AG.pulisciAvvisi(a.avvisi) ?? pr.avvisi, AG.oraVigiliaDi(a, pr.oraVigilia))]); }
+  if (isNative && !passato && !pren) { const pr = avvisiPredefiniti(); righe.push(['Avvisi', AG.descriviAvvisi(AG.pulisciAvvisi(a.avvisi) ?? pr.avvisi, AG.oraVigiliaDi(a, pr.oraVigilia))]); }
   const porta = [...(a.digiuno ? ['A digiuno'] : []), ...(a.portare || [])];
   const ro = soloLettura();
   const domande = (a.domande || []).filter(q => q?.testo);
@@ -4577,15 +4596,24 @@ function renderAppDettaglio() {
     + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="appDetDomanda" maxlength="500" placeholder="Aggiungi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomanda(${jsArg(a.id)});}"/><button class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomanda(${jsArg(a.id)})">Aggiungi</button></div>`)
     + `</div>`)
     + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '')
-    + (AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : sezioneFatturePrima(a, ro));
+    + (pren ? sezioneChiama(a, ro) : AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : sezioneFatturePrima(a, ro));
   const prossima = passato ? AG.prossimaData(a) : '';
   const calendario = !passato && AG.inizio(a)
     ? `<button class="btn btn-soft btn-full" onclick="aggiungiACalendario(${jsArg(a.id)})">${ic('clock', 'sm')}Aggiungi al calendario</button>` : '';
   document.getElementById('appDetActions').innerHTML = ro ? calendario :
-    calendario + (prossima ? `<button class="btn btn-primary btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa il prossimo (${esc(fmtGiorno(prossima))})</button>`
+    (pren ? `<button class="btn btn-primary btn-full" onclick="hoPrenotato(${jsArg(a.id)})">Ho prenotato: scrivi giorno e ora</button>` : '')
+    + calendario + (prossima ? `<button class="btn btn-primary btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa il prossimo (${esc(fmtGiorno(prossima))})</button>`
       : passato ? `<button class="btn btn-soft btn-full" onclick="fissaProssimo(${jsArg(a.id)})">Fissa un controllo</button>` : '')
     + `<button class="btn btn-soft btn-full" onclick="apriModificaAppuntamento(${jsArg(a.id)})">Modifica</button>`
     + `<button class="btn btn-danger-soft btn-full" onclick="eliminaAppuntamento(${jsArg(a.id)})">Elimina appuntamento</button>`;
+}
+// Da prenotare: i medici dei Contatti da chiamare (se si prenota col medico).
+function sezioneChiama(a, ro) {
+  if (ro || a.prenotaCon !== 'medico') return '';
+  const medici = mediciDaChiamare();
+  if (!medici.length) return `<p class="note-text" style="margin:0">Salva il numero del ${nomeMedico()} in Contatti: qui trovi il tasto per chiamarlo.</p>`;
+  return `<div><div class="section-title" style="margin:0 0 8px">Chiama per prenotare</div><div style="display:flex;gap:8px;flex-wrap:wrap">${medici.map(c =>
+    `<a class="btn btn-soft btn-sm" style="text-decoration:none" href="${esc(C.linkCanale('chiama', c, ''))}">${ic('phone', 'sm')}${esc(c.nome || 'Chiama')}${c.ruolo ? ' · ' + esc(c.ruolo) : ''}</a>`).join('')}</div></div>`;
 }
 // Impegnativa collegata (F-20): la ricetta del medico per la visita o l'esame. Solo per le persone.
 function impegnativeDi(a) { return documenti.filter(d => d.tipo === 'impegnativa' && d.appuntamentoId === a.id); }
@@ -4851,6 +4879,10 @@ function compilaModuloApp(a, preset = {}) {
   document.getElementById('appTipo').value = a?.tipo || preset.tipo || 'visita';
   document.getElementById('appTitolo').value = a?.titolo || preset.titolo || '';
   document.getElementById('appData').value = a?.data || '';
+  // Da prenotare (F-28): senza data. "Ho prenotato" apre il modulo con la spunta tolta per scrivere giorno e ora.
+  appForm.prenotaCon = a?.prenotaCon || '';
+  document.getElementById('appDaPren').checked = preset.prenotato ? false : !!(a && AG.daPrenotare(a)) || !!preset.daPrenotare;
+  document.getElementById('appRicordaPren').value = a?.ricordaPrenotare || '';
   document.getElementById('appOra').value = a?.ora || '';
   document.getElementById('appLuogo').value = a?.luogo || '';
   document.getElementById('appMedico').value = a?.medico || '';
@@ -4863,7 +4895,7 @@ function compilaModuloApp(a, preset = {}) {
   const pred = avvisiPredefiniti();
   appForm.avvisi = new Set(AG.pulisciAvvisi(a?.avvisi) ?? pred.avvisi);
   document.getElementById('appOraVigilia').value = AG.oraVigiliaDi(a || {}, pred.oraVigilia);
-  renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo(); renderAvvisiForm();
+  renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo(); renderAvvisiForm(); aggiornaDaPrenotareForm();
   // "Altri dettagli" (si ripete, avvisi, note) aperto solo se c'è qualcosa di diverso dal solito.
   document.getElementById('appAltri').open = !!(document.getElementById('appNote').value.trim() || Number(document.getElementById('appRipeti').value) ||
     JSON.stringify([...appForm.avvisi]) !== JSON.stringify(pred.avvisi) || document.getElementById('appOraVigilia').value !== pred.oraVigilia);
@@ -4949,6 +4981,32 @@ window.apriModificaAppuntamento = id => {
   const a = appuntamenti.find(x => x.id === id); if (!a) return;
   closeModal('modalAppDettaglio'); compilaModuloApp(a); openModal('modalApp');
 };
+// ---- DA PRENOTARE (F-28) ----
+window.aggiornaDaPrenotareForm = () => {
+  const si = document.getElementById('appDaPren').checked;
+  document.getElementById('appPrenWrap').style.display = si ? 'flex' : 'none';
+  document.getElementById('appDataRow').style.display = si ? 'none' : 'grid';
+  if (si) renderPrenotaCon();
+  document.getElementById('appSalva').textContent = si ? 'Salva da prenotare' : appForm.id ? 'Salva appuntamento' : 'Salva appuntamento';
+};
+function renderPrenotaCon() {
+  const animale = isAnimale(profiloAttivo());
+  document.getElementById('appPrenCon').innerHTML = AG.PRENOTA_CON.map(x => {
+    const nome = x.id === 'medico' && animale ? 'Il veterinario' : x.nome;
+    return `<button type="button" class="chip${appForm.prenotaCon === x.id ? ' active' : ''}" aria-pressed="${appForm.prenotaCon === x.id}" title="${esc(x.spiega)}" onclick="scegliPrenotaCon(${jsArg(x.id)})">${esc(nome)}</button>`;
+  }).join('');
+}
+window.scegliPrenotaCon = id => { appForm.prenotaCon = appForm.prenotaCon === id ? '' : id; renderPrenotaCon(); };
+// "Ho prenotato": stesso appuntamento, ora con giorno e ora.
+window.hoPrenotato = id => {
+  const a = appuntamenti.find(x => x.id === id); if (!a) return;
+  closeModal('modalAppDettaglio'); compilaModuloApp(a, { prenotato: true }); appForm.prenotato = true; openModal('modalApp');
+  setTimeout(() => document.getElementById('appData').focus(), 300);
+};
+// Medici salvati nei Contatti con un telefono: da chiamare per prenotare.
+function mediciDaChiamare() {
+  return C.contattiDi(profiloAttivo()?.contatti, 'medico').map(x => x.c).filter(c => c && C.normalizzaTelefono(c.telefono));
+}
 let salvataggioApp = false;
 window.salvaAppuntamento = async () => {
   if (!uid || !currentProfiloId || salvataggioApp) return;
@@ -4961,7 +5019,10 @@ window.salvaAppuntamento = async () => {
     portare: [...appForm.portare], digiuno: appForm.digiuno, domande: appForm.domande, esito: appForm.esito, giorno: appForm.giorno,
     avvisi: AG.pulisciAvvisi([...appForm.avvisi]), oraVigilia: document.getElementById('appOraVigilia').value,
   };
-  if (!dati.data) { shake(document.querySelector('#modalApp .modal')); showToast('Scegli il giorno'); return; }
+  const daPren = document.getElementById('appDaPren').checked;
+  if (daPren) Object.assign(dati, { data: '', ora: '', ripeti: 0, prenotaCon: appForm.prenotaCon, ricordaPrenotare: document.getElementById('appRicordaPren').value });
+  if (!daPren && !dati.data) { shake(document.querySelector('#modalApp .modal')); showToast('Scegli il giorno, o segna "Ancora da prenotare"'); return; }
+  if (daPren && dati.ricordaPrenotare && dati.ricordaPrenotare < oggiLocale()) { shake(document.querySelector('#modalApp .modal')); showToast('Il promemoria per prenotare deve essere da oggi in poi'); return; }
   salvataggioApp = true; const btn = document.getElementById('appSalva'); btn.disabled = true;
   try {
     const nuovo = !appForm.id;
@@ -4973,7 +5034,7 @@ window.salvaAppuntamento = async () => {
       catch (e) { console.error('Impegnativa non collegata:', e); showToast('Appuntamento salvato, ma l\'impegnativa non è collegata. Collegala dall\'appuntamento.'); }
     }
     closeModal('modalApp');
-    showToast(nuovo ? 'Appuntamento salvato' : 'Appuntamento aggiornato');
+    showToast(daPren ? (nuovo ? 'Segnato da prenotare' : 'Salvato') : appForm.prenotato ? 'Appuntamento fissato' : nuovo ? 'Appuntamento salvato' : 'Appuntamento aggiornato');
     if (nuovo && isNative) requestNotifPerm();
     if (!nuovo) apriAppuntamento(id);
   } catch (e) { console.error(e); showToast(`Non salvato (${motivoErrore(e)}). Riprova.`); }
