@@ -193,3 +193,44 @@ export function testoNovita({ profili = 0, doppioniUniti = 0 } = {}) {
   righe.push('Le scorte di un farmaco calano con le dosi di tutti quelli che lo usano.');
   return righe.join('\n\n');
 }
+
+// Scritture del passaggio, in ordine, da eseguire a blocchi (writeBatch) dall'app. I percorsi sono
+// relativi a users/{uid}. Per qualche versione i farmaci restano ANCHE nei profili (le app vecchie
+// leggono da lì): per i doppioni uniti il farmaco unito prende il posto dei vecchi in ogni profilo.
+// L'ultima scrittura segna il passaggio come fatto (users/{uid}.armadietto), così se si interrompe
+// alla prossima apertura riparte da capo senza danni (le scritture sono idempotenti).
+// profili: [{ id, medicinali, terapie, documenti }]; piano: risultato di pianoMigrazione.
+export function operazioniMigrazione(profili = [], piano = { farmaci: [], rimappa: {} }, { adesso = Date.now() } = {}) {
+  const ops = [];
+  for (const f of piano.farmaci) ops.push({ op: 'set', percorso: ['armadietto', f.id], dati: f.dati });
+  let uniti = 0;
+  for (const f of piano.farmaci) {
+    if (f.origini.length < 2) continue;
+    uniti++;
+    for (const o of f.origini) {
+      const { sezione, ...perProfilo } = f.dati;   // nel profilo come prima, senza la sezione
+      ops.push({ op: 'set', percorso: ['profili', o.profiloId, 'medicinali', f.id], dati: perProfilo });
+      if (o.medId !== f.id) ops.push({ op: 'delete', percorso: ['profili', o.profiloId, 'medicinali', o.medId] });
+    }
+  }
+  for (const p of profili) {
+    const mappa = piano.rimappa[p.id] || {};
+    for (const t of p.terapie || []) {
+      const nuovo = ricollegaTerapia(t, mappa);
+      if (nuovo) ops.push({ op: 'update', percorso: ['profili', p.id, 'terapie', t.id], dati: nuovo });
+    }
+    for (const d of p.documenti || []) {
+      const nuovo = ricollegaDocumento(d, mappa);
+      if (nuovo) ops.push({ op: 'update', percorso: ['profili', p.id, 'documenti', d.id], dati: nuovo });
+    }
+  }
+  ops.push({ op: 'merge', percorso: [], dati: { armadietto: { v: VERSIONE_MIGRAZIONE, dal: adesso, uniti } } });
+  return ops;
+}
+
+// Divide le scritture in blocchi per writeBatch (massimo 500 per blocco; ne usiamo meno per stare larghi).
+export function aBlocchi(ops = [], dimensione = 400) {
+  const out = [];
+  for (let i = 0; i < ops.length; i += dimensione) out.push(ops.slice(i, i + dimensione));
+  return out;
+}
