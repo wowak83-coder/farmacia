@@ -137,7 +137,6 @@ non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
 3. Fotocamera: scansione di una confezione e foto di un documento.
 4. Face ID all'apertura (se attivo).
 5. Apple Watch mostra la prossima dose (il widget lo controlla `06-widget.yaml`).
-6. Esci e rientra con la password.
 
 ### Novità della 1.0.7
 
@@ -154,5 +153,5 @@ Quasi tutto adesso è automatico:
 
 Restano a mano, sull'iPhone vero con l'Apple Watch, solo le cose di sistema che il simulatore non fa:
 
-7. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
-8. **Rimanda dalla sveglia vera, a telefono bloccato**: dopo "Rimanda", widget e Watch mostrano la dose rimandata come prossima.
+6. **Complicazione del Watch** (F-30): aggiungila al quadrante. Mostra la prossima dose e si aggiorna dopo "Presa".
+7. **Rimanda dalla sveglia vera, a telefono bloccato**: dopo "Rimanda", widget e Watch mostrano la dose rimandata come prossima.
