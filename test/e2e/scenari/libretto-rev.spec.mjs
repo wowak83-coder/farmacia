@@ -1,11 +1,16 @@
 // Scenario portato dal banco di prova usato per il test plan: PR 81 (main 8398940): funzioni accese per tutti, REV, libretto, antiparassitario, guida, privacy.
 import { pdfProva, esportaZip, FILE, scenario, T, ok, RIS, browser, utente, E, toast, testo, aggiungiFarmaco, nuovoProfilo, vaiProfilo, nuovaPagina, leggi, ids, BASE, PW, oob, link, reset, fsx, fs, execSync, TMP, ROOT, expect } from './compat.mjs';
 
-scenario('libretto-rev [ACT-25] [AGE-01] [AGE-17] [CNT-15] [CNT-16] [CNT-17] [CNT-18] [DOC-17] [GUI-04]', async () => {
+scenario('libretto-rev [ACT-25] [AGE-01] [AGE-17] [CNT-15] [CNT-16] [CNT-17] [CNT-18] [DOC-17] [GUI-04] [VET-01]', async () => {
   const vis = (P, id) => E(P, id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; }, id);
   const SUF = Date.now().toString(36).slice(-5);
   const U = await utente(`ugo.${SUF}@example.test`, { nome: 'Ugo' });
   const P0 = (await ids(`users/${U.uid}/profili`))[0];
+  // F-33: elenco finto di veterinari partner, da caricare prima che si apra un profilo animale.
+  await U.route('**/partner-veterinari.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ partner: [
+    { id: 'vicino', nome: 'Ambulatorio Vicino', comune: 'Milano', lat: 45.4645, lon: 9.1905, telefono: '02 7654321' },
+    { id: 'lontano', nome: 'Clinica Lontana', comune: 'Pavia', lat: 45.185, lon: 9.155, telefono: '0382 123456' }] }) }));
+  await U.context().grantPermissions(['geolocation']); await U.context().setGeolocation({ latitude: 45.4642, longitude: 9.19 });
   if(!process.env.SOLO18) await T('AGE-01', async () => {
     const nav = await E(U, () => getComputedStyle(document.getElementById('navAgenda')).display !== 'none');
     await E(U, () => { showPage('Armadietto'); apriAggiungi(); }); await U.waitForTimeout(300);
@@ -95,6 +100,26 @@ scenario('libretto-rev [ACT-25] [AGE-01] [AGE-17] [CNT-15] [CNT-16] [CNT-17] [CN
   await T('ACT-25', async () => {
     const P2 = await U.context().newPage(); await P2.goto('http://127.0.0.1:8765/privacy.html'); const t = await P2.evaluate(() => document.body.innerText); await P2.close();
     ok('ACT-25', /Agenda, integratori e lettura/i.test(t) && /Dati degli animali/i.test(t), `sezioni: agenda/lettura ${/Agenda, integratori e lettura/i.test(t)}, animali ${/Dati degli animali/i.test(t)}; "${(t.match(/al calendario[^.]*\./i) || [''])[0].slice(0, 160)}"`);
+  });
+  await T('VET-01', async () => {
+    // Veterinari partner (F-33): riquadro solo nei Contatti dell'animale; posizione chiesta solo al tocco; max 2 entro 15 km.
+    await vaiProfilo(U, PA);
+    await E(U, () => showPage('Contatti')); await U.waitForTimeout(1500);
+    const prima = await testo(U, '#pageContatti');
+    await E(U, () => vetPartnerDaPosizione()); await U.waitForTimeout(1500);
+    const card = await testo(U, '#vetPartnerCard');
+    const perche = await E(U, () => document.querySelector('#vetPartnerCard details')?.textContent || '');
+    await E(U, () => document.querySelector('#vetPartnerCard button[onclick^="salvaVetPartner"]').click()); await U.waitForTimeout(400);
+    const form = await E(U, () => ({ nome: document.getElementById('ctNome').value, tel: document.getElementById('ctTelefono').value }));
+    await E(U, () => salvaContatto()); await U.waitForTimeout(2500);
+    const dopo = await testo(U, '#pageContatti');
+    const riquadro = await E(U, () => !!document.getElementById('vetPartnerCard'));
+    await vaiProfilo(U, P0); await E(U, () => showPage('Contatti')); await U.waitForTimeout(800);
+    const persona = await testo(U, '#pageContatti');
+    await vaiProfilo(U, PA);
+    ok('VET-01', /Veterinari partner vicino a te/i.test(prima) && !/Ambulatorio Vicino/.test(prima) && /Ambulatorio Vicino/.test(card) && !/Clinica Lontana/.test(card) && /Partner di Cerottino/.test(card) && /posizione resta sul telefono/.test(perche)
+      && form.nome === 'Ambulatorio Vicino' && /7654321/.test(form.tel) && /Ambulatorio Vicino[\s\S]*Partner di Cerottino/.test(dopo) && !riquadro && !/Veterinari partner/i.test(persona),
+      `prima del tocco: riquadro ${/Veterinari partner vicino a te/i.test(prima)}, nomi nascosti ${!/Ambulatorio Vicino/.test(prima)}; dopo: "${card.replace(/\n/g, ' / ').slice(0, 160)}"; scheda precompilata ${form.nome} ${form.tel}; salvato con etichetta ${/Partner di Cerottino/.test(dopo)}, riquadro sparito ${!riquadro}; profilo persona senza riquadro ${!/Veterinari partner/i.test(persona)}`);
   });
   // famiglia sola lettura sul profilo animale
   await T('CNT-18', async () => {
