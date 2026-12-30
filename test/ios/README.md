@@ -141,27 +141,31 @@ apri il file `.yaml` e cambia il testo tra virgolette.
 
 ## Cosa resta da provare a mano su un iPhone vero
 
-Il simulatore non fa suonare le sveglie, non ha la fotocamera, Face ID va simulato e le notifiche push
-non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
+Solo quello che il simulatore non può fare: sveglie vere, notifiche con i tasti, fotocamera, Watch abbinato.
+Face ID, widget, app del Watch, PDF di più pagine e i testi della sveglia sono automatici.
+Prima di una versione nuova, con la build di TestFlight (circa 15 minuti):
 
-1. Un promemoria arriva all'ora giusta; dalla notifica, tenendo premuto, **Presa** e **Rimanda** funzionano.
-   Le dosi con la sveglia non mandano la notifica: per questa prova spegni "Promemoria come sveglia" in Account, poi riaccendilo.
-2. Con la sveglia attiva: suona, **Rimanda** la fa risuonare dopo 10 minuti, **Spegni** → "Sì" apre Oggi e segna la dose.
-3. Fotocamera: scansione di una confezione e foto di un documento.
-4. Face ID all'apertura (se attivo).
-
-Con l'Apple Watch (dalla 1.0.7, il simulatore non collega Watch e iPhone veri):
-
-5. **Complicazione** sul quadrante: mostra la prossima dose e si aggiorna dopo "Presa".
-6. **Rimanda dalla sveglia, a telefono bloccato**: widget e complicazione mostrano la dose rimandata; passata l'ora,
-   se non è segnata, dicono "Da prendere" (per 3 ore). Il 30/12 questa prova ha trovato un errore (PR 161).
-7. **Presa dal Watch**: con Cerottino aperta sul telefono, la dose risulta segnata anche lì (il 30/12 non arrivava, PR 163).
+1. **Sveglia vera, telefono bloccato**, meglio con due profili alla stessa ora: suona; **Rimanda** → dopo l'ora widget e
+   complicazione dicono "Da prendere"; quando risuona **Spegni** → Face ID → una riga per ciascun profilo → "Sì" segna le dosi.
+2. **Notifica tenuta premuta**: **Presa** e **Rimanda** funzionano (per la prova spegni "Promemoria come sveglia" in Account, poi riaccendilo).
+3. **Fotocamera**: scansione di una confezione.
+4. **Presa dal Watch**: la dose risulta segnata anche sul telefono e la complicazione passa alla dose dopo.
    Se non arriva: Console.app sul Mac, il tuo iPhone, cerca "Cerottino Presa".
 
-Sito, solo dopo cambi importanti: installazione sulla schermata Home da Safari (si apre a tutto schermo).
-La notifica del sito con la pagina aperta è stata messa da parte il 30/12 (non arrivava: da rivedere).
+Una volta sola, quando esce una versione che cambia i dati (per la 1.0.8: l'armadietto di casa):
 
-Widget (`06-widget.yaml`) e app dell'Apple Watch (`CerottinoWatchUITests`) ora li controlla `npm run test:ios`.
+5. **Prima apertura con i tuoi dati veri**: prima fai Account › **Esporta i dati** (ZIP); poi controlla che farmaci,
+   scorte e terapie ci siano tutti, anche negli animali.
+
+Messe da parte: la notifica del sito con la pagina aperta (30/12, non arrivava), gli avvisi in famiglia con un
+secondo telefono, la sveglia su un telefono Android vero.
+
+### Face ID sul simulatore
+
+`npm run test:ios` e `test:full`, dopo i flussi, fanno la prova Face ID (`test/ios/faceid/`): attivano "Blocca con Face ID",
+riaprono l'app (deve comparire "Cerottino è bloccato"), sbloccano, tolgono il blocco. Il volto lo simula la suite con
+`notifyutil` sul simulatore (come Features › Face ID nel menu del Simulatore). Se si ferma a metà, al giro dopo i flussi
+escono dal blocco da soli con "Non riesci a sbloccare? Esci e accedi di nuovo".
 
 ### Novità della 1.0.7
 
@@ -176,7 +180,7 @@ Quasi tutto adesso è automatico:
 | Lista per la farmacia divisa, tasto per la ricetta | LST-01 in `scorte-avvisi` |
 | Dose rimandata su widget e Watch, anche dopo la sua ora ("Da prendere") | `test/widget.test.mjs` (casi dei rimandi e della prova del 30/12) |
 
-Sull'iPhone vero restano le prove 5, 6 e 7 qui sopra.
+Quello che resta a mano è nell'elenco qui sopra (prove 1 e 4).
 
 ### Novità della 1.0.8
 
@@ -189,19 +193,11 @@ Sull'iPhone vero restano le prove 5, 6 e 7 qui sopra.
 | Chiave di casa con la Protezione avanzata: non si attiva se in casa c'è chi non ha la protezione; l'armadietto resta di casa, cifrato, e il familiare protetto riceve la chiave, legge e aggiunge; disattivando torna in chiaro e la chiave si toglie | scenario `chiave-casa` (CASA-14…17) + `test/regole-casa.emu.mjs` + `test/protezione.test.mjs` |
 | Casa condivisa ben visibile: "Casa mia" / "Casa di …" nei Profili, "Armadietto · Casa di …", note in Aggiungi farmaco e Nuova terapia | CASA-18 in `chiave-casa` (PR 171) |
 | Sveglia con più persone alla stessa ora: dopo Spegni la domanda dice chi e cosa, una riga per persona | scenario `sveglia-figli` (SVE-19, SVE-20, PR 172) |
+| PDF di più pagine nel visore delle app (pdf.js 6): tutte le pagine disegnate | DOC-30 in `test/e2e/versione-108.spec.mjs` |
+| Collegamenti del sito a Instagram, TikTok, Facebook e App Store (dati per Google, PR 175) | `test/collegamenti-sito.test.mjs` |
+| Face ID all'apertura, anche con la Protezione avanzata | flussi `test/ios/faceid/` + CASA-14…17 |
 | Regole del database della casa | `test/regole-casa.emu.mjs` (in `test:full`) |
 | Veterinari partner nei Contatti di un animale | `test/veterinari-partner.test.mjs` + VET-01 in `libretto-rev` |
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
 
-A mano, una volta sola sull'iPhone vero:
-
-8. **Prima apertura della 1.0.8 sul tuo account**: prima di installarla fai **Esporta i dati** (ZIP) in Account,
-   per avere una copia. Poi apri l'app: compare "Un armadietto per tutta la casa" (e, se hai lo stesso farmaco in più profili,
-   la domanda per unirli). Controlla che farmaci, scorte e terapie ci siano tutti, anche nei profili degli animali.
-9. **PDF di più pagine** (pdf.js 6): apri un documento PDF lungo, scorri tutte le pagine e chiudilo.
-10. **"Password dimenticata"** dalla pagina di accesso, dopo il deploy delle functions (firebase-admin 14, nodemailer 11):
-    l'email arriva da noreply@cerottino.it e il link funziona. Passata il 30/12 dopo la PR 168: da rifare solo se cambiano le functions.
-11. **Protezione avanzata con l'armadietto di casa**: su un account già passato all'armadietto di casa attiva la protezione,
-    chiudi e riapri l'app con Face ID. I farmaci e le scorte ci sono tutti; "Invita in casa" resta disponibile.
-12. **Sveglia con due profili alla stessa ora** (per esempio due figli): fai suonare la sveglia vera, **Spegni**, Face ID:
-    la domanda mostra una riga per ciascun profilo, con il farmaco.
+A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altre sono nelle 4 prove di ogni versione.

@@ -1,0 +1,8 @@
+# Face ID sul simulatore (4 di 4): blocco disattivato, l'app si riapre senza chiedere nulla (l'account resta come prima).
+appId: com.wowak83.farmaciadicasa
+name: Face ID 4 - blocco tolto
+---
+- stopApp
+- launchApp
+- runFlow: ../_comune-dentro.yaml
+- assertNotVisible: "I tuoi dati sanitari sono protetti.*"
