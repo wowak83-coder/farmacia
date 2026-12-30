@@ -184,7 +184,11 @@ Sull'iPhone vero restano le prove 5, 6 e 7 qui sopra.
 |---|---|
 | Armadietto di casa: passaggio alla prima apertura, farmaci uguali uniti solo se lo scegli, scorte che calano con le terapie di tutti | `test/armadietto.test.mjs` + scenario `armadietto-casa` (CASA-01…08) |
 | Sezioni Farmaci / Veterinari / Integratori / Parafarmaci, "In terapia per", scorrimento | scenario `armadietto-casa` (CASA-06, CASA-07) |
-| "Invita in casa" e "Condividi il profilo" con tre account; niente invito con la Protezione avanzata | scenari `invita-in-casa` (CASA-09, CASA-10) e `protezione-famiglia` + `test/famiglia.test.mjs` |
+| "Invita in casa" e "Condividi il profilo" con tre account | scenari `invita-in-casa` (CASA-09, CASA-10) e `protezione-famiglia` + `test/famiglia.test.mjs` |
+| Mittente delle email dell'account (verifica, nuova password, cambio email) | `test/email-account.test.mjs` |
+| Chiave di casa con la Protezione avanzata: non si attiva se in casa c'è chi non ha la protezione; l'armadietto resta di casa, cifrato, e il familiare protetto riceve la chiave, legge e aggiunge; disattivando torna in chiaro e la chiave si toglie | scenario `chiave-casa` (CASA-14…17) + `test/regole-casa.emu.mjs` + `test/protezione.test.mjs` |
+| Casa condivisa ben visibile: "Casa mia" / "Casa di …" nei Profili, "Armadietto · Casa di …", note in Aggiungi farmaco e Nuova terapia | CASA-18 in `chiave-casa` (PR 171) |
+| Sveglia con più persone alla stessa ora: dopo Spegni la domanda dice chi e cosa, una riga per persona | scenario `sveglia-figli` (SVE-19, SVE-20, PR 172) |
 | Regole del database della casa | `test/regole-casa.emu.mjs` (in `test:full`) |
 | Veterinari partner nei Contatti di un animale | `test/veterinari-partner.test.mjs` + VET-01 in `libretto-rev` |
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
@@ -196,4 +200,8 @@ A mano, una volta sola sull'iPhone vero:
    la domanda per unirli). Controlla che farmaci, scorte e terapie ci siano tutti, anche nei profili degli animali.
 9. **PDF di più pagine** (pdf.js 6): apri un documento PDF lungo, scorri tutte le pagine e chiudilo.
 10. **"Password dimenticata"** dalla pagina di accesso, dopo il deploy delle functions (firebase-admin 14, nodemailer 11):
-    l'email arriva da noreply@cerottino.it e il link funziona.
+    l'email arriva da noreply@cerottino.it e il link funziona. Passata il 30/12 dopo la PR 168: da rifare solo se cambiano le functions.
+11. **Protezione avanzata con l'armadietto di casa**: su un account già passato all'armadietto di casa attiva la protezione,
+    chiudi e riapri l'app con Face ID. I farmaci e le scorte ci sono tutti; "Invita in casa" resta disponibile.
+12. **Sveglia con due profili alla stessa ora** (per esempio due figli): fai suonare la sveglia vera, **Spegni**, Face ID:
+    la domanda mostra una riga per ciascun profilo, con il farmaco.
