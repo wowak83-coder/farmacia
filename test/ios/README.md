@@ -102,22 +102,14 @@ Per il flusso `06-widget.yaml`: nel simulatore, su una pagina della Home (il flu
 → **Modifica** (o il **+** in alto a sinistra) → cerca **Cerottino** → scegli il widget **piccolo** → **Aggiungi widget** → **Fine**.
 Resta lì anche nei giri successivi.
 
-### Apple Watch (una volta sola: il target di test in Xcode)
+### Apple Watch
 
-Il test dell'Apple Watch (`test/watch/CerottinoWatchUITests.swift`) gira sul simulatore watchOS con XCUITest: Maestro sul Watch non funziona.
-Apre l'app del Watch con dati finti (non serve l'iPhone abbinato) e controlla la prossima dose, il nome del farmaco,
-il conto di oggi, che **Presa** la tolga dalla lista e che senza dati compaia "Apri Cerottino sull'iPhone".
-Finché il target non c'è, `npm run test:ios` e `test:full` lo saltano.
-
-1. Nel progetto dove crei i target (come per la complicazione), dopo `git pull`, apri `ios/App/App.xcodeproj`.
-2. **File › New › Target…** › **watchOS** › **UI Testing Bundle** › Next.
-   Product Name: `CerottinoWatchUITests`. Target to be Tested: **Cerottino Watch App**. Finish.
-3. Xcode crea la cartella `ios/App/CerottinoWatchUITests` con due file. Cancella `CerottinoWatchUITestsLaunchTests.swift`
-   (tasto destro › Delete › Move to Trash) e metti il nostro test al posto dell'altro, dal Terminale nella cartella del progetto:
-   `cp test/watch/CerottinoWatchUITests.swift ios/App/CerottinoWatchUITests/`
-4. **Product › Scheme › Manage Schemes…**: spunta **Shared** sulla riga **Cerottino Watch App** (così il test si lancia anche dal Terminale).
-5. Prova: in alto scegli lo schema **Cerottino Watch App** e un simulatore Apple Watch, poi **Product › Test** (⌘U). Devono passare 4 test.
-6. Mandami il commit (o la patch) del progetto Xcode, come per la complicazione.
+Il test dell'Apple Watch (`ios/App/CerottinoWatchUITests/CerottinoWatchUITests.swift`, target `CerottinoWatchUITests`)
+gira sul simulatore watchOS con XCUITest: Maestro sul Watch non funziona. Apre l'app del Watch con dati finti
+(non serve l'iPhone abbinato) e controlla la prossima dose, il nome del farmaco, il conto di oggi, che **Presa**
+la tolga dalla lista e che senza dati compaia "Apri Cerottino sull'iPhone".
+Da Xcode: schema **Cerottino Watch App**, un simulatore Apple Watch, **Product › Test** (⌘U).
+Con 8 GB di memoria tieni acceso un simulatore alla volta: la suite spegne quello dell'iPhone prima del Watch.
 
 Dal Terminale: `npm run test:ios` lancia prima Maestro e poi il Watch. Per scegliere un simulatore preciso:
 `CEROTTINO_WATCH_SIMULATORE="Apple Watch Series 11 (46mm)" npm run test:ios`.
@@ -157,7 +149,7 @@ non arrivano. Prima di una versione nuova, sull'iPhone (build di TestFlight):
 3. Fotocamera: scansione di una confezione e foto di un documento.
 4. Face ID all'apertura (se attivo).
 
-Widget (`06-widget.yaml`) e app dell'Apple Watch (`test/watch`) ora li controlla `npm run test:ios`.
+Widget (`06-widget.yaml`) e app dell'Apple Watch (`CerottinoWatchUITests`) ora li controlla `npm run test:ios`.
 
 ### Novità della 1.0.7
 

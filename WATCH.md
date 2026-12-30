@@ -38,28 +38,14 @@ Mai i nomi dei farmaci, anche con le notifiche con i dettagli: il quadrante è s
 Toccandola si apre Cerottino sul Watch. La "prossima dose" avanza da sola; il conto di oggi si
 aggiorna quando l'iPhone manda dati nuovi (cioè quando Cerottino sull'iPhone ricalcola i promemoria).
 
-Il codice è in `ios/App/CerottinoComplicazione/CerottinoComplicazione.swift`. L'app del Watch salva i dati
+Il codice è in `ios/App/Cerottino Complicazione/CerottinoComplicazione.swift` (target **Cerottino Complicazione**, creato il 30/12/2026). L'app del Watch salva i dati
 ricevuti anche nel gruppo `group.com.wowak83.farmaciadicasa` e chiede alla complicazione di ricaricarsi.
 
-### Una volta, in Xcode (sul Mac, in `~/Progetti/farmacia`, dopo il merge e `git pull`)
+### Prova
 
-1. **File › New › Target… › watchOS › Widget Extension** › Next.
-   - Product Name: `Cerottino Complicazione`
-   - **Togli** la spunta *Include Configuration App Intent*
-   - Embed in Application: **Cerottino Watch App**
-   - Finish; alla domanda *Activate scheme?* rispondi **Don't Activate**.
-2. Nel Terminale, dalla cartella del progetto, metti il nostro codice al posto di quello d'esempio:
-   ```
-   rm "ios/App/Cerottino Complicazione/"*.swift
-   cp ios/App/CerottinoComplicazione/CerottinoComplicazione.swift "ios/App/Cerottino Complicazione/"
-   ```
-3. Target **Cerottino Complicazione** › General: *Minimum Deployments* watchOS **10.0**; Version e Build
-   uguali a quelli dell'app.
-4. **App Group** (Signing & Capabilities › + Capability › App Groups › spunta `group.com.wowak83.farmaciadicasa`)
-   su **due** target: **Cerottino Watch App** e **Cerottino Complicazione**. Team: il tuo su entrambi.
-5. Prova: schema **App** sull'iPhone, poi sul Watch tieni premuto il quadrante › Modifica › Complicazioni ›
-   **Cerottino**. Se mostra "Apri Cerottino", apri Cerottino sull'iPhone e poi sul Watch una volta.
-6. Mandami il commit (o la patch) del progetto Xcode: tolgo io la cartella doppia `ios/App/CerottinoComplicazione`.
+Schema **App** sull'iPhone, poi sul Watch tieni premuto il quadrante › Modifica › Complicazioni › **Cerottino**.
+Se mostra "Apri Cerottino", apri Cerottino sull'iPhone e poi sul Watch una volta.
+Il target ha l'App Group `group.com.wowak83.farmaciadicasa`, come l'app del Watch: se si ricrea, va rimesso su entrambi.
 
 ## Cosa non fa (ancora)
 
