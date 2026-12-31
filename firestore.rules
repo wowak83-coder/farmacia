@@ -54,7 +54,13 @@ service cloud.firestore {
       // Il documento dell'utente contiene solo il consenso privacy/termini
       // e il segno "guida iniziale già vista".
       allow create, update: if isOwner(userId)
-        && request.resource.data.keys().hasOnly(['consenso', 'guida', 'protezione', 'armadietto'])
+        && request.resource.data.keys().hasOnly(['consenso', 'guida', 'protezione', 'armadietto', 'avanzate'])
+        // Funzioni avanzate accese dall'utente (1.0.8): solo due interruttori.
+        && (!('avanzate' in request.resource.data)
+            || (request.resource.data.avanzate is map
+                && request.resource.data.avanzate.keys().hasOnly(['seguire', 'protezione'])
+                && (!('seguire' in request.resource.data.avanzate) || request.resource.data.avanzate.seguire is bool)
+                && (!('protezione' in request.resource.data.avanzate) || request.resource.data.avanzate.protezione is bool)))
         && (!('armadietto' in request.resource.data)
             || (request.resource.data.armadietto is map
                 && request.resource.data.armadietto.keys().hasOnly(['v', 'dal', 'uniti', 'chiave'])
