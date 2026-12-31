@@ -61,6 +61,25 @@ await mandaPromemoriaWeb(new Date(2027, 0, 2, 9, 0, 1), finto);
 await prova('alle 9:00 la ricetta, anonima', Promise.resolve(assert.deepEqual(inviati.map(x => [x.a, x.m.testo]),
   [['https://push.example/a1', 'Una scorta sta per finire. Apri Cerottino per i dettagli.']])));
 await prova('Anna toglie l\'iscrizione', assertSucceeds(deleteDoc(doc(dbA, 'users', A, 'pushWeb', ID1))));
+
+// Avviso di dose saltata anche sul sito: la stessa notifica sui browser iscritti.
+await env.withSecurityRulesDisabled(async c => {
+  const d = c.firestore();
+  await setDoc(doc(d, 'users', A, 'profili', 'nonno'), { nome: 'Nonno', createdAt: 1 });
+  await setDoc(doc(d, 'users', A, 'profili', 'nonno', 'terapie', 't1'), { nome: 'T', attiva: true, cronica: true, inizio: '2026-12-01',
+    medicinali: [{ medId: 'm1', alarms: ['08:00'] }] });
+  await setDoc(doc(d, 'users', A, 'sorveglia', `${A}_nonno`), { owner: A, profiloId: 'nonno', aggiornato: 1 });
+  await setDoc(doc(d, 'users', A, 'pushWeb', ID1), iscr('https://push.example/a-sito', []));
+});
+const { controllaDosiSaltate } = await import('../functions/index.js');
+const web = [];
+const nessunFcm = async m => ({ successCount: 0, responses: m.tokens.map(() => ({ success: true })) });
+await controllaDosiSaltate(new Date(2027, 0, 3, 8, 35), nessunFcm, async (s, testo) => { web.push({ a: s.endpoint, m: JSON.parse(testo) }); });
+await prova('dose saltata: notifica sul browser', Promise.resolve(assert.deepEqual(web.map(x => [x.a, x.m.titolo, x.m.testo, x.m.tag]),
+  [['https://push.example/a-sito', 'Dose non segnata', 'Nonno: la dose delle 08:00 non è ancora segnata come presa.', 'cerottino-saltata']])));
+web.length = 0;
+await controllaDosiSaltate(new Date(2027, 0, 3, 8, 40), nessunFcm, async (s, testo) => { web.push(testo); });
+await prova('una volta sola', Promise.resolve(assert.equal(web.length, 0)));
 console.log(`\n${ok} prove superate`);
 await env.cleanup();
 process.exit(0);
