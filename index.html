@@ -2917,7 +2917,9 @@ async function datiProfiliCasa(conDocumenti) {
     return { id: p.id, nome: p.nome, tipo: p.tipo, medicinali, terapie, documenti };
   }));
 }
+let uscitaInCorso = false;
 async function allineaCasa() {
+  if (uscitaInCorso) return;
   const casa = await getDocs(armadiettoDi(uid)).then(leggiSnap);
   const ops = AR.allineamentoCasa(casa, await datiProfiliCasa(false));
   if (ops.length) await eseguiCasa(ops);
@@ -2978,8 +2980,21 @@ async function entraNellArmadiettoDiCasa() {
     if (!statoCasa?.v) await passaggioCasa();
     const miei = await getDocs(armadiettoDi(uid)).then(leggiSnap).catch(() => []);
     if (!miei.length) return;
-    const casa = await getDocs(armadiettoDi(o)).then(leggiSnap);
+    const daNome0 = caseSeguite.get(o)?.daNome || 'un familiare';
     const dati = await datiProfiliCasa(true);
+    // Fabrizio: chi entra sceglie se portare i suoi farmaci nell'armadietto di casa o lasciarli (si cancellano).
+    const porta = await chiediScelta(`Entri nella casa di ${daNome0}`,
+      `Hai già ${miei.length === 1 ? 'un farmaco' : miei.length + ' farmaci'} nel tuo armadietto. Vuoi aggiungerli all'armadietto di casa? Se li lasci, si cancellano: le tue terapie restano, ma senza scorte finché non aggiungi di nuovo il farmaco.`,
+      [{ testo: 'Aggiungili all\'armadietto di casa', val: true, primario: true }, { testo: 'Lasciali', val: false }]);
+    if (!porta) {
+      setStatus('syncing', 'Entro nella casa…');
+      await scordaFarmaci(dati, miei);
+      setStatus('connected', 'Sincronizzato');
+      showToast(`Sei nella casa di ${daNome0}`);
+      if (currentProfiloId) startListeners();
+      return;
+    }
+    const casa = await getDocs(armadiettoDi(o)).then(leggiSnap);
     const mieTer = dati.flatMap(p => p.terapie);
     const casaTer = (await Promise.all(profiliCondivisi.filter(p => p._owner === o).map(p =>
       getDocs(collection(db, 'users', o, 'profili', p.id, 'terapie')).then(leggiSnap).catch(() => [])))).flat();
@@ -3025,8 +3040,35 @@ async function entraNellArmadiettoDiCasa() {
   } catch (e) { console.error('Entrata in casa:', e); setStatus('', 'Errore'); }
   finally { entrataInCorso = false; }
 }
-// Uscire da una casa (o esserne tolti): i nostri profili non si condividono più con chi ci vive, e il nostro
-// armadietto riparte dai farmaci delle nostre terapie (le copie nei profili, che restano nostre).
+function chiediScelta(titolo, testo, scelte) {
+  return new Promise(fine => {
+    document.getElementById('casaTitolo').textContent = titolo;
+    document.getElementById('casaBody').innerHTML = `<p style="margin:0">${esc(testo)}</p>`;
+    document.getElementById('casaAzioni').innerHTML = scelte.map((x, i) => `<button class="btn ${x.primario ? 'btn-primary' : 'btn-plain'} btn-full" data-scelta="${i}">${esc(x.testo)}</button>`).join('');
+    document.querySelectorAll('#casaAzioni [data-scelta]').forEach(b => b.onclick = () => {
+      document.getElementById('modalCasa').style.display = 'none';
+      fine(scelte[Number(b.dataset.scelta)].val);
+    });
+    document.getElementById('modalCasa').style.display = 'flex';
+  });
+}
+// Farmaci che non seguono più i nostri profili (lasciati entrando in casa, o della casa da cui usciamo): le terapie
+// tengono il nome del farmaco, così si leggono ancora; si cancellano le copie nei profili e, se ci sono, i nostri doc.
+async function scordaFarmaci(dati, miei = []) {
+  const nomi = new Map([...miei, ...dati.flatMap(p => p.medicinali)].map(m => [m.id, m.nome]));
+  for (const p of dati) {
+    const base = ['users', uid, 'profili', p.id];
+    for (const t of p.terapie) {
+      if (!(t.medicinali || []).some(m => !m.nome && nomi.get(m.medId))) continue;
+      const { id, ...d } = { ...t, medicinali: t.medicinali.map(m => m.nome || !nomi.get(m.medId) ? m : { ...m, nome: nomi.get(m.medId) }) };
+      const r = doc(db, ...base, 'terapie', t.id); await setDocFS(r, await perScrivere(r, d)).catch(e => console.warn('Terapia, nome farmaco:', e?.code || e));
+    }
+    for (const c of p.medicinali) await deleteDocFS(doc(db, ...base, 'medicinali', c.id)).catch(() => {});
+  }
+  for (const m of miei) await deleteDocFS(doc(db, 'users', uid, 'armadietto', m.id)).catch(e => console.warn('Armadietto vecchio:', e?.code || e));
+}
+// Uscire da una casa (o esserne tolti): i nostri profili non si condividono più con chi ci vive, e si riparte
+// con un armadietto vuoto (scelta di Fabrizio): i farmaci restano alla casa, le terapie restano nostre col nome del farmaco.
 async function lasciaArmadiettoDiCasa(owner, altri = []) {
   const via = [owner, ...altri.map(m => m.uid)].filter(x => x && x !== uid);
   for (const p of profili) {
@@ -3034,9 +3076,15 @@ async function lasciaArmadiettoDiCasa(owner, altri = []) {
     for (const m of via) if ((p.membri || {})[m]) { campi[`membri.${m}`] = deleteField(); campi[`membriNomi.${m}`] = deleteField(); }
     if (Object.keys(campi).length) await updateDocFS(doc(db, 'users', uid, 'profili', p.id), campi).catch(e => console.warn('Uscita, familiari:', e?.code || e));
   }
+  uscitaInCorso = true; clearTimeout(allineaTimer);
   try {
-    if (statoCasa?.v) await allineaCasa(); else { casaControllata = false; await preparaCasa(); }
+    await scordaFarmaci(await datiProfiliCasa(true));
+    if (!statoCasa?.v) { uscitaInCorso = false; casaControllata = false; await preparaCasa(); }
+    // Se nel frattempo un allineamento ha rimesso qualcosa nel nostro armadietto, si toglie: si riparte vuoti.
+    for (const m of await getDocs(armadiettoDi(uid)).then(leggiSnap).catch(() => [])) await deleteDocFS(doc(db, 'users', uid, 'armadietto', m.id)).catch(() => {});
+    showToast('Non sei più nella casa: il tuo armadietto riparte vuoto');
   } catch (e) { console.warn('Uscita, armadietto:', e?.code || e); }
+  finally { uscitaInCorso = false; }
   if (currentProfiloId) startListeners();
 }
 // I nostri profili si condividono (con 'modifica') con gli altri account della casa, e ogni app crea i puntatori
@@ -3373,6 +3421,7 @@ const campoGuida=A.campoGuida(isNative);
 const chiaveGuida=()=>'farm_guida_'+(isNative?'':'web_')+uid;
 async function mostraGuidaSeServe(){
   if(!uid||!A.guidaDaMostrare(localStorage.getItem(chiaveGuida()))) return;
+  if(invitoInAttesa()||invitoDaLinkAperto) return;   // arrivato da un invito: prima la casa, la guida alla prossima apertura
   try{
     const snap=await getDoc(doc(db,'users',uid));
     const vista=snap.exists()?snap.data().guida?.[campoGuida]:null;
@@ -4409,23 +4458,33 @@ async function pulisciFamiglia() {
   }
 }
 // Link https://www.cerottino.it/?invito=CODICE: lo teniamo anche se prima serve l'accesso.
+// Resta in localStorage per 7 giorni: chi non ha ancora un account si registra (anche con la verifica dell'email,
+// che si apre in un'altra scheda) e alla prima apertura trova l'invito pronto.
+function tieniInvito(c) { try { localStorage.setItem('farm_invito', JSON.stringify({ c, t: Date.now() })); } catch {} }
+function invitoInAttesa() {
+  try { const v = JSON.parse(localStorage.getItem('farm_invito') || 'null'); if (v?.c && Date.now() - v.t < 7 * 864e5) return v.c; } catch {}
+  localStorage.removeItem('farm_invito'); return null;
+}
 const invitoDaLink = FAM.codiceDaUrl(location.search);
 if (invitoDaLink) {
-  sessionStorage.setItem('farm_invito', invitoDaLink);
+  tieniInvito(invitoDaLink);
   history.replaceState(null, '', location.pathname);
 }
 // App: il link d'invito (https://www.cerottino.it/?invito=CODICE) apre direttamente Cerottino (Universal Links,
 // .well-known/apple-app-site-association): il codice arriva qui, anche ad app chiusa, e si apre già scritto.
 if (isNative && App) {
-  const daUrl = url => { try { const c = FAM.codiceDaUrl(new URL(url).search); if (c) { sessionStorage.setItem('farm_invito', c); if (uid) apriInvitoDaLink(); } } catch (_) {} };
+  const daUrl = url => { try { const c = FAM.codiceDaUrl(new URL(url).search); if (c) { tieniInvito(c); if (uid) apriInvitoDaLink(); } } catch (_) {} };
   App.addListener('appUrlOpen', e => daUrl(e?.url));
   App.getLaunchUrl?.().then(r => r?.url && daUrl(r.url)).catch(() => {});
 }
+// Dal link il codice è già controllato: si vede subito chi invita e c'è un solo tasto, "Entra nella casa".
+let invitoDaLinkAperto = false;
 function apriInvitoDaLink() {
-  const c = sessionStorage.getItem('farm_invito');
+  const c = invitoInAttesa();
   if (!c) return;
-  sessionStorage.removeItem('farm_invito');
-  setTimeout(() => apriCodice(c), 600);
+  invitoDaLinkAperto = true;
+  localStorage.removeItem('farm_invito');
+  setTimeout(() => { apriCodice(c); continuaCodice(); }, 600);
 }
 
 // ---- AVVISO DI DOSE SALTATA (F-03) E PROMEMORIA DEI PROFILI CONDIVISI ----
