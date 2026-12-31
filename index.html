@@ -2293,7 +2293,8 @@ async function familiariSenzaProtezione() {
   const senza = [];
   for (const p of profili)
     for (const [m, nome] of Object.entries(p.membriNomi || {}))
-      if ((p.membri || {})[m] && !(await getDoc(doc(db, 'chiaviPubbliche', m)).catch(() => null))?.exists()) senza.push(nome || 'un familiare');
+      // Chi vive in una casa la attiva per primo: i profili condivisi con la casa arrivano agli altri quando la attivano anche loro.
+      if ((p.membri || {})[m] && !(caseSeguite.size && inCasaMia(m)) && !(await getDoc(doc(db, 'chiaviPubbliche', m)).catch(() => null))?.exists()) senza.push(nome || 'un familiare');
   for (const m of membriCasa)
     if (!(await getDoc(doc(db, 'chiaviPubbliche', m.uid)).catch(() => null))?.exists()) senza.push(m.nome || 'un familiare');
   return [...new Set(senza)];
@@ -3129,6 +3130,7 @@ function ascoltaAltriInCasa() {
       for (const c of puntatoriCondivisi.filter(x => x.owner === m.uid)) esciDaCondiviso(c).catch(() => {});
     }
     allineaCoinquilini();
+    consegnaChiaviMembri();   // chi in casa ha appena attivato la protezione riceve le chiavi dei nostri profili
   }, () => { altriInCasa = []; allineaCoinquilini(); });
 }
 

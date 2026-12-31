@@ -31,6 +31,10 @@ scenario('chiave-casa [CASA-14] [CASA-15] [CASA-16] [CASA-17] [CASA-18]', async 
   const codice = (await testo(A, '#invCodice')).replace(/\s/g, ''); await E(A, () => closeModal('modalInvito'));
   await E(M, () => apriCodice()); await M.waitForTimeout(300); await M.fill('#codInput', codice);
   await E(M, () => continuaCodice()); await M.waitForTimeout(1500); await E(M, () => continuaCodice()); await M.waitForTimeout(5000);
+  // Mario ha già dei farmaci: li porta nell'armadietto di casa (Aggiungili), poi si va avanti.
+  for (let i = 0; i < 20 && !(await M.$('#casaAzioni [data-scelta="0"]')); i++) await M.waitForTimeout(500);
+  await E(M, () => document.querySelector('#casaAzioni [data-scelta="0"]')?.click()); await M.waitForTimeout(500);
+  await E(M, () => document.getElementById('casaContinua')?.click()); await M.waitForTimeout(4000);
 
   await T('CASA-14', async () => {
     // Con qualcuno in casa senza protezione non si attiva: prima tocca a lui.
