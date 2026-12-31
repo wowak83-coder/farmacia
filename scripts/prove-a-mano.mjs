@@ -26,6 +26,9 @@ const PROVE = [
   { n: 4, titolo: 'Presa dall\'Apple Watch e complicazione che avanza',
     file: [/Cerottino Watch App\//, /Cerottino Complicazione\//, /CerottinoWatchUITests\//],
     parole: /function creaDatiOrologio|function presaDaOrologio|class Orologio|WCSession|transferUserInfo|ORE_INDIETRO/ },
+  { n: 6, titolo: 'Link d\'invito da WhatsApp su iPhone: si apre Cerottino con il codice già scritto',
+    file: [/^\.well-known\//, /App\.entitlements$/],
+    parole: /appUrlOpen|getLaunchUrl|associated-domains|applinks/ },
   { n: 5, titolo: 'Prima apertura con i tuoi dati veri, dopo l\'export ZIP (una volta)',
     file: [/^armadietto\.js$/, /^firestore\.rules$/, /^protezione\.js$/],
     parole: /migra|operazioniMigrazione|allineaCasa|tornaAiProfili/ },
@@ -35,6 +38,7 @@ const cambiati = git('diff', '--name-only', `${base}..HEAD`).split('\n').filter(
   .filter(f => !/^test\/|^scripts\/|\.md$|^sw\.js$/.test(f))
   // Le pagine di solo testo (privacy, login, termini...) non toccano le prove a mano.
   .filter(f => !/\.html$/.test(f) || f === 'index.html');
+// (i file nascosti come .well-known/ contano: servono ai link che aprono l'app)
 const righe = {};
 for (const f of cambiati) {
   try {

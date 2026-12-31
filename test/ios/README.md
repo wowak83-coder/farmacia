@@ -158,7 +158,12 @@ Le prove da fare, con la build di TestFlight:
 Una volta sola, quando esce una versione che cambia i dati (per la 1.0.8: l'armadietto di casa):
 
 5. **Prima apertura con i tuoi dati veri**: prima fai Account › **Esporta i dati** (ZIP); poi controlla che farmaci,
-   scorte e terapie ci siano tutti, anche negli animali.
+   scorte e terapie ci siano tutti, anche negli animali. Lo ZIP serve solo come copia di sicurezza: non reimportarlo.
+
+Quando cambiano i link d'invito (per la 1.0.9):
+
+6. **Link d'invito da WhatsApp**: manda un invito a te stesso, toccalo sull'iPhone: si apre Cerottino (non Safari)
+   con il codice già scritto. Se si apre Safari, controlla che https://www.cerottino.it/.well-known/apple-app-site-association risponda.
 
 Messe da parte: la notifica del sito con la pagina aperta (30/12, non arrivava), gli avvisi in famiglia con un
 secondo telefono, la sveglia su un telefono Android vero.
@@ -206,3 +211,19 @@ Quello che resta a mano è nell'elenco qui sopra (prove 1 e 4).
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
 
 A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altre sono nelle 4 prove di ogni versione.
+
+### Novità della 1.0.9
+
+| Cosa | Dove |
+|---|---|
+| Un solo "Invita un familiare": "Vive con te" (casa) o "Segue una persona" (un profilo); "La tua casa" solo se qualcuno ci vive; primo profilo col nome dell'account; "Io" condiviso col nome di chi condivide | INV-01…04 in `inviti-chiari` (PR 182); IMP-01, IMP-07, CASA-02 aggiornati |
+| Link d'invito che apre l'app: file `.well-known/apple-app-site-association`, `_config.yml` che lo pubblica, entitlement `applinks:www.cerottino.it`, link su www | `test/collegamenti-app.test.mjs` (in `npm test`); l'apertura vera dal link è la prova a mano 6 (`npm run test:mano`) |
+
+Da scrivere quando arriva la PR "un account, un armadietto" (casi già decisi):
+
+- CASA-23: chi entra in una casa porta i suoi farmaci nell'armadietto comune; i doppioni vengono chiesti, non uniti da soli.
+- CASA-24: chi vive nella casa vede e modifica i profili di tutti gli account della casa.
+- CASA-25: le scorte previste contano le dosi di tutti i profili della casa.
+- CASA-26: chi esce riparte con i farmaci delle sue terapie, e solo quelli; l'armadietto di casa resta agli altri.
+- CASA-27: regole: chi non è della casa, o ne è uscito, non legge né scrive l'armadietto (`test/regole-casa.emu.mjs`).
+- CASA-28: con la Protezione avanzata la chiave di casa arriva a chi entra e si rifà quando qualcuno esce.
