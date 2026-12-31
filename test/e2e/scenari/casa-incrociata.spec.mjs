@@ -9,7 +9,7 @@ const togli = path => fetch(`${fsx}/${path}`, { method: 'DELETE', headers: { aut
 const nomeDi = d => d.fields?.nome?.stringValue;
 const casaDi = async u => (await leggi(`users/${u}/armadietto`)).documents || [];
 
-scenario('casa-incrociata [CASA-29] [CASA-30] [CASA-31]', async () => {
+scenario('casa-incrociata [CASA-29] [CASA-32] [CASA-30] [CASA-31]', async () => {
   const SUF = Date.now().toString(36).slice(-5);
   const W = await utente(`wowak.${SUF}@example.test`, { nome: 'Wowak' });
   await W.waitForTimeout(1500);
@@ -40,6 +40,25 @@ scenario('casa-incrociata [CASA-29] [CASA-30] [CASA-31]', async () => {
     const arm = await testo(D, '#pageArmadietto');
     ok('CASA-29', /casa di Wowak/i.test(titolo) && /Ciccio/.test(riep) && /casa di Wowak/.test(riep) && casaW.includes(D.uid) && !casaC.length && /Sciroppo/.test(arm),
       `titolo "${titolo}"; riepilogo "${riep.slice(0, 120)}"; Dora da Wowak: ${casaW.includes(D.uid)}; casa di Ciccio: ${casaC.length}; Dora vede lo sciroppo: ${/Sciroppo/.test(arm)}`);
+  });
+
+  await T('CASA-32', async () => {
+    // La prova a mano 7 con due telefoni: B (Ciccio, entrato da Wowak) invita A (Wowak, chi ha creato la casa)
+    // e A inserisce il codice. Non deve nascere nessuna casa incrociata e nessun armadietto si svuota.
+    await E(C, () => { openModal('modalProfili'); apriInvitoCasa(); }); await C.waitForTimeout(400);
+    await E(C, () => creaInvito()); await C.waitForTimeout(1800);
+    const cod = (await testo(C, '#invCodice')).replace(/\s/g, ''); await E(C, () => closeModal('modalInvito'));
+    await E(W, () => apriCodice()); await W.waitForTimeout(300); await W.fill('#codInput', cod);
+    await E(W, () => continuaCodice()); await W.waitForTimeout(2000);
+    // Se l'app chiede conferma, si conferma: anche così non deve succedere niente di male.
+    if (await W.locator('#modalCodice').isVisible()) { await E(W, () => continuaCodice()).catch(() => {}); await W.waitForTimeout(3000); }
+    const err = await testo(W, '#codErr').catch(() => '');
+    await E(W, () => closeModal('modalCodice')).catch(() => {});
+    await W.reload(); await W.waitForTimeout(3000);
+    const mio = await casaDi(W.uid);
+    const caseW = await ids(`users/${W.uid}/case`), casaC = await ids(`users/${C.uid}/casa`), casaW = await ids(`users/${W.uid}/casa`);
+    ok('CASA-32', mio.some(d => nomeDi(d) === 'Sciroppo') && mio.some(d => nomeDi(d) === 'Garze') && !caseW.length && !casaC.length && casaW.includes(C.uid),
+      `messaggio: "${err}"; armadietto di Wowak: ${mio.map(nomeDi).join(', ') || 'vuoto'}; Wowak in case: ${caseW.length}; casa di Ciccio: ${casaC.length}; Ciccio da Wowak: ${casaW.includes(C.uid)}`);
   });
 
   await T('CASA-30', async () => {
