@@ -165,6 +165,13 @@ Quando cambiano i link d'invito (per la 1.0.8):
 6. **Link d'invito da WhatsApp**: manda un invito a te stesso, toccalo sull'iPhone: si apre Cerottino (non Safari)
    con il codice già scritto. Se si apre Safari, controlla che https://www.cerottino.it/.well-known/apple-app-site-association risponda.
 
+Quando cambia la casa condivisa (inviti, entrata, uscita; per la 1.0.8 sì):
+
+7. **Due telefoni, due account**: A invita B in casa ("Vive con te"), B entra: vedono lo stesso armadietto e i profili
+   di tutti. Poi **B prova a invitare A**: non deve poter creare una seconda casa, l'invito di B è per la casa di A
+   ("B ti invita nella casa di A") e nessun armadietto si svuota. Infine B esce: riparte con l'armadietto vuoto,
+   quello di A resta intatto. Per il resto bastano gli e2e: le regole bloccano le case incrociate (CASA-29…31).
+
 Messe da parte: la notifica del sito con la pagina aperta (30/12, non arrivava), gli avvisi in famiglia con un
 secondo telefono, la sveglia su un telefono Android vero.
 
@@ -221,6 +228,7 @@ A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altr
 | Un account, un armadietto: chi entra in casa sceglie "Aggiungili all'armadietto di casa" (poi i doppioni) o "Lasciali" (i suoi farmaci si cancellano, quello di casa non cambia) | CASA-23, CASA-28 in `casa-un-armadietto` (PR 184) |
 | Chi vive nella casa vede e modifica i profili di tutti; le scorte contano le dosi di tutti | CASA-24, CASA-25 in `casa-un-armadietto` |
 | Chi esce riparte con l'armadietto vuoto; le sue terapie tengono il nome del farmaco | CASA-26 in `casa-un-armadietto` |
+| Una sola casa per account: chi vive in una casa invita nella stessa casa ("X ti invita nella casa di Y"); non si entra in un'altra casa se ne hai già una o hai già gente nella tua; case incrociate bloccate dalle regole e sistemate da sole se esistono (bug A invita B, B invita A: armadietti svuotati) | CASA-29…31 in `casa-incrociata` (PR 185) + prova a mano 7 |
 | Link d'invito a chi non ha l'account: si registra, trova l'invito già spuntato con un solo tasto, la guida aspetta | CASA-27 in `casa-un-armadietto` |
 | Casa protetta: la nuova domanda all'entrata; il familiare può accendere la protezione prima di entrare | `chiave-casa`, `casa-membro-senza-protezione` aggiornati |
 | Account › Funzioni avanzate: "Segue una persona" e Protezione avanzata spenti e nascosti in un account nuovo, compaiono se accesi; se in uso restano accesi e bloccati con "In uso" | AVZ-01…03 (PR 182) |
