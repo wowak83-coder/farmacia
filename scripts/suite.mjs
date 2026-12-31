@@ -47,10 +47,12 @@ const regole = () => blocco('Regole di sicurezza del database', () => {
     ['firestore', 'test/regole-armadietto.emu.mjs'],
     ['firestore', 'test/regole-casa.emu.mjs'],
     ['firestore', 'test/avvisi.emu.mjs'],
+    ['firestore', 'test/push-web.emu.mjs'],
   ];
   // La prova degli avvisi carica la Cloud Function: le servono i file comuni e le sue dipendenze.
-  for (const f of ['avvisi.js', 'calcoli.js']) fs.copyFileSync(path.join(ROOT, f), path.join(ROOT, 'functions', f));
-  if (!fs.existsSync(path.join(ROOT, 'functions/node_modules'))) esegui('npm', ['ci', '--prefix', 'functions', '--no-audit', '--no-fund']);
+  for (const f of ['avvisi.js', 'calcoli.js', 'push-web.js']) fs.copyFileSync(path.join(ROOT, f), path.join(ROOT, 'functions', f));
+  // web-push (promemoria del sito) è arrivato dopo: chi aveva già functions/node_modules lo reinstalla.
+  if (!fs.existsSync(path.join(ROOT, 'functions/node_modules/web-push'))) esegui('npm', ['ci', '--prefix', 'functions', '--no-audit', '--no-fund']);
   let ok = true;
   for (const [servizi, file] of prove) {
     ok = esegui('npx', ['firebase', 'emulators:exec', '--only', servizi, '--project', 'demo-cerottino', `node ${file}`]) && ok;
@@ -147,7 +149,7 @@ const watch = () => blocco('App Apple Watch sul simulatore (XCUITest)', () => {
 
 if (tipo === 'small') {
   logica();
-  web(['base.spec.mjs', 'oggi.spec.mjs', 'versione-105.spec.mjs', 'versione-107.spec.mjs', 'versione-108.spec.mjs', 'scenari/frequenza.spec.mjs', 'scenari/prenotare.spec.mjs', 'scenari/casa-un-armadietto.spec.mjs', 'scenari/casa-incrociata.spec.mjs']);
+  web(['base.spec.mjs', 'oggi.spec.mjs', 'versione-105.spec.mjs', 'versione-107.spec.mjs', 'versione-108.spec.mjs', 'scenari/frequenza.spec.mjs', 'scenari/prenotare.spec.mjs', 'scenari/casa-un-armadietto.spec.mjs', 'scenari/casa-incrociata.spec.mjs', 'scenari/promemoria-web.spec.mjs']);
   ios({ soloSmall: true });
 } else if (tipo === 'full') {
   logica();

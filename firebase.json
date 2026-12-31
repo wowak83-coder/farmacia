@@ -1,6 +1,7 @@
 {
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "storage": {
     "rules": "storage.rules"
@@ -10,7 +11,7 @@
       "source": "functions",
       "codebase": "default",
       "predeploy": [
-        "cp avvisi.js calcoli.js \"$RESOURCE_DIR\"/"
+        "cp avvisi.js calcoli.js push-web.js \"$RESOURCE_DIR\"/"
       ],
       "ignore": [
         "node_modules",
