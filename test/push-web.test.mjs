@@ -19,7 +19,8 @@ test('orariPush: oltre il massimo, l\'ultimo posto è "apri Cerottino" un minuto
 });
 
 test('messaggioPush: sempre anonimo, niente nomi', () => {
-  assert.deepEqual(PW.messaggioPush('2027-01-02T08:00'), { titolo: 'Cerottino', testo: PW.TESTO_DOSE, tag: 'cerottino-dose' });
+  assert.deepEqual(PW.messaggioPush('2027-01-02T08:00'), { titolo: 'Cerottino', testo: PW.TESTO_DOSE, tag: 'cerottino-dose', minuto: '2027-01-02T08:00' });
+  assert.equal(PW.messaggioPush('R2027-01-02T08:00').minuto, undefined);   // "Presa" solo sulle dosi
   assert.equal(PW.messaggioPush('A2027-01-02T08:01').testo, PW.TESTO_APRI);
 });
 
@@ -39,4 +40,22 @@ test('chiaveInByte: base64url senza "=" → 65 byte per una chiave VAPID', () =>
 
 test('minuto: ora locale', () => {
   assert.equal(PW.minuto(new Date(2027, 0, 5, 7, 3)), '2027-01-05T07:03');
+});
+
+test('orariPush: ricetta, Agenda e impegnative con la loro lettera, in ordine di orario, prima delle dosi in più', () => {
+  const dosi = Array.from({ length: 10 }, (_, i) => d(2027, 1, 1 + i, 8, 0));
+  const altri = [{ quando: new Date(2027, 0, 1, 9, 0), tipo: PW.TIPI.ricetta }, { quando: new Date(2027, 0, 1, 8, 0), tipo: PW.TIPI.agenda },
+    { quando: new Date(2027, 0, 3, 10, 0), tipo: PW.TIPI.impegnativa }, { quando: new Date(2027, 0, 3, 10, 0), tipo: 'X' }];
+  const o = PW.orariPush(dosi, { max: 6, altri });
+  assert.deepEqual(o, ['2027-01-01T08:00', 'G2027-01-01T08:00', 'R2027-01-01T09:00', '2027-01-02T08:00', 'A2027-01-02T08:01', 'I2027-01-03T10:00']);
+});
+
+test('messaggioPush e vociDelMinuto: un testo anonimo per tipo', () => {
+  assert.match(PW.messaggioPush('R2027-01-01T09:00').testo, /scorta/);
+  assert.match(PW.messaggioPush('G2027-01-01T09:00').testo, /appuntamento in arrivo/);
+  assert.match(PW.messaggioPush('P2027-01-01T09:00').testo, /da prenotare/);
+  assert.match(PW.messaggioPush('I2027-01-01T09:00').testo, /impegnativa/);
+  assert.match(PW.messaggioPush('E2027-01-01T09:00').testo, /Com'è andato/);
+  assert.deepEqual(PW.vociDelMinuto('2027-01-01T09:00').sort(), ['2027-01-01T09:00', 'A2027-01-01T09:00', 'E2027-01-01T09:00', 'G2027-01-01T09:00', 'I2027-01-01T09:00', 'P2027-01-01T09:00', 'R2027-01-01T09:00']);
+  for (const v of PW.vociDelMinuto('x')) assert.doesNotMatch(PW.messaggioPush(v).testo, /Oki|Mamma/);
 });

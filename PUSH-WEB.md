@@ -6,6 +6,10 @@ dosi (14 giorni, senza nomi). La Cloud Function `promemoriaWeb` gira ogni minuto
 adesso e manda la notifica anonima "È ora della tua terapia", cifrata per quel browser (Web Push con
 chiavi VAPID, libreria `web-push`). Codice comune: `push-web.js`.
 
+Oltre alle dosi ci sono gli stessi promemoria dell'app, ognuno con una lettera davanti all'orario:
+`R` ricetta, `G` appuntamento in Agenda, `P` appuntamento da prenotare, `E` "Com'è andato?",
+`I` impegnativa in scadenza, `A` "apri Cerottino per continuare". Il testo è fisso e anonimo per tipo.
+
 Finché `VAPID_PUBBLICA` in `push-web.js` è vuota, la funzione è spenta e il sito usa i promemoria del
 service worker come prima (arrivano solo se il browser lo tiene acceso).
 

@@ -121,11 +121,23 @@ self.addEventListener('push', e => {
     icon: './icon-192.png',
     badge: './icon-192.png',
     tag: m.tag || 'cerottino-dose',
-    renotify: true
+    renotify: true,
+    // Dose: tasto "Presa" (Chrome e Edge lo mostrano; altrove si tocca la notifica e si segna in Oggi).
+    ...(m.minuto ? { actions: [{ action: 'presa', title: 'Presa' }], data: { minuto: m.minuto } } : {})
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(clients.openWindow('./'));
+  const minuto = e.action === 'presa' ? e.notification.data?.minuto : null;
+  e.waitUntil((async () => {
+    // Sito già aperto: lo porta davanti (e con "Presa" gli dice quale dose segnare); altrimenti lo apre.
+    const aperti = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const c = aperti.find(x => new URL(x.url).origin === location.origin);
+    if (c) {
+      if (minuto) c.postMessage({ type: 'PRESA', minuto });
+      return c.focus().catch(() => clients.openWindow(minuto ? './?presa=' + encodeURIComponent(minuto) : './'));
+    }
+    return clients.openWindow(minuto ? './?presa=' + encodeURIComponent(minuto) : './');
+  })());
 });

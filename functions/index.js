@@ -76,27 +76,27 @@ export const avvisoDoseSaltata = onSchedule(
 // Ogni minuto: chi ha salvato un orario per adesso riceve la notifica anonima su quel browser.
 // Le iscrizioni scadute (il browser risponde 404 o 410) si cancellano.
 import { sendNotification } from 'web-push';
-import { minuto, messaggioPush, PREFISSO_APRI, VAPID_PUBBLICA } from './push-web.js';
+import { minuto, messaggioPush, vociDelMinuto, VAPID_PUBBLICA } from './push-web.js';
 const VAPID_PRIVATA = defineSecret('VAPID_PRIVATA');
 
 // invia: di norma web-push; nelle prove sugli emulatori una funzione finta.
 export async function mandaPromemoriaWeb(adesso, invia) {
-  const m = minuto(adesso);
+  const voci = vociDelMinuto(minuto(adesso));
   let inviati = 0, tolti = 0;
-  for (const voce of [m, PREFISSO_APRI + m]) {
-    const snap = await db.collectionGroup('pushWeb').where('orari', 'array-contains', voce).get();
-    const msg = JSON.stringify(messaggioPush(voce));
-    await Promise.all(snap.docs.map(async d => {
-      const { endpoint, keys } = d.data();
+  // Una sola ricerca per tutti i tipi di promemoria di questo minuto (dosi, ricetta, Agenda...).
+  const snap = await db.collectionGroup('pushWeb').where('orari', 'array-contains-any', voci).get();
+  await Promise.all(snap.docs.map(async d => {
+    const { endpoint, keys, orari } = d.data();
+    for (const voce of voci.filter(v => (orari || []).includes(v))) {
       try {
-        await invia({ endpoint, keys }, msg, { TTL: 1800, urgency: 'high', topic: voce.startsWith(PREFISSO_APRI) ? 'apri' : 'dose' });
+        await invia({ endpoint, keys }, JSON.stringify(messaggioPush(voce)), { TTL: 1800, urgency: 'high' });
         inviati++;
       } catch (e) {
-        if (e?.statusCode === 404 || e?.statusCode === 410) { await d.ref.delete().catch(() => {}); tolti++; }
-        else logger.warn('Promemoria web non inviato', { codice: e?.statusCode });
+        if (e?.statusCode === 404 || e?.statusCode === 410) { await d.ref.delete().catch(() => {}); tolti++; return; }
+        logger.warn('Promemoria web non inviato', { codice: e?.statusCode });
       }
-    }));
-  }
+    }
+  }));
   return { inviati, tolti };
 }
 

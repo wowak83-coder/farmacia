@@ -21,7 +21,7 @@ const iscr = (endpoint, orari) => ({ endpoint, keys: { p256dh: 'B'.repeat(87), a
 const ID1 = '1'.repeat(40), ID2 = '2'.repeat(40), ID3 = '3'.repeat(40);
 
 // Regole
-await prova('salva la propria iscrizione', assertSucceeds(setDoc(doc(dbA, 'users', A, 'pushWeb', ID1), iscr('https://push.example/a1', ['2027-01-02T08:00', '2027-01-02T20:00']))));
+await prova('salva la propria iscrizione', assertSucceeds(setDoc(doc(dbA, 'users', A, 'pushWeb', ID1), iscr('https://push.example/a1', ['2027-01-02T08:00', 'R2027-01-02T09:00', 'G2027-01-02T20:00', '2027-01-02T20:00']))));
 await prova('la rilegge', assertSucceeds(getDoc(doc(dbA, 'users', A, 'pushWeb', ID1))));
 await prova('un altro non la legge', assertFails(getDoc(doc(dbB, 'users', A, 'pushWeb', ID1))));
 await prova('un altro non la scrive', assertFails(setDoc(doc(dbB, 'users', A, 'pushWeb', ID2), iscr('https://push.example/x', []))));
@@ -44,7 +44,7 @@ let r = await mandaPromemoriaWeb(new Date(2027, 0, 2, 7, 59, 30), finto);
 await prova('alle 7:59 niente', Promise.resolve(assert.equal(inviati.length, 0)));
 r = await mandaPromemoriaWeb(new Date(2027, 0, 2, 8, 0, 4), finto);
 await prova('alle 8:00 la notifica ad Anna', Promise.resolve(assert.deepEqual(inviati.map(x => x.a), ['https://push.example/a1'])));
-await prova('anonima', Promise.resolve(assert.deepEqual(inviati[0].m, { titolo: 'Cerottino', testo: 'È ora della tua terapia. Apri Cerottino per i dettagli.', tag: 'cerottino-dose' })));
+await prova('anonima', Promise.resolve(assert.deepEqual(inviati[0].m, { titolo: 'Cerottino', testo: 'È ora della tua terapia. Apri Cerottino per i dettagli.', tag: 'cerottino-dose', minuto: '2027-01-02T08:00' })));
 await prova('scade dopo 30 minuti, urgente', Promise.resolve(assert.equal(inviati[0].opz.TTL, 1800) || assert.equal(inviati[0].opz.urgency, 'high')));
 await prova('iscrizione scaduta (410) cancellata', (async () => {
   assert.equal(r.tolti, 1);
@@ -52,8 +52,14 @@ await prova('iscrizione scaduta (410) cancellata', (async () => {
 })());
 inviati.length = 0;
 await mandaPromemoriaWeb(new Date(2027, 0, 2, 20, 0, 10), finto);
-await prova('alle 20:00 Anna e l\'avviso "apri Cerottino" di Bruno', Promise.resolve(assert.deepEqual(
-  inviati.map(x => [x.a, x.m.tag]).sort(), [['https://push.example/a1', 'cerottino-dose'], ['https://push.example/b2', 'cerottino-apri']])));
+await prova('alle 20:00 anche l\'avviso "apri Cerottino" di Bruno', Promise.resolve(assert.ok(
+  inviati.some(x => x.a === 'https://push.example/b2' && x.m.tag === 'cerottino-apri'))));
+await prova('alle 20:00 per Anna dose e appuntamento, due notifiche', Promise.resolve(assert.deepEqual(
+  inviati.filter(x => x.a.endsWith('/a1')).map(x => x.m.tag).sort(), ['cerottino-agenda', 'cerottino-dose'])));
+inviati.length = 0;
+await mandaPromemoriaWeb(new Date(2027, 0, 2, 9, 0, 1), finto);
+await prova('alle 9:00 la ricetta, anonima', Promise.resolve(assert.deepEqual(inviati.map(x => [x.a, x.m.testo]),
+  [['https://push.example/a1', 'Una scorta sta per finire. Apri Cerottino per i dettagli.']])));
 await prova('Anna toglie l\'iscrizione', assertSucceeds(deleteDoc(doc(dbA, 'users', A, 'pushWeb', ID1))));
 console.log(`\n${ok} prove superate`);
 await env.cleanup();

@@ -25,24 +25,48 @@ export function minuto(d) {
   return `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}T${due(d.getHours())}:${due(d.getMinutes())}`;
 }
 
-// Dalle prossime dosi (calc.prossimeDosi) all'elenco degli orari da salvare: uno per minuto, ordinati,
-// al massimo MAX_ORARI. Se l'elenco è tagliato, dopo l'ultimo orario un avviso "apri Cerottino"
-// (all'apertura il sito riscrive l'elenco).
-export function orariPush(dosi, { max = MAX_ORARI } = {}) {
+// Gli altri promemoria (come nell'app): un orario con una lettera davanti dice di che si tratta.
+// Le dosi non hanno lettera. Il testo è sempre anonimo, uguale per tutti: sul server non c'è nient'altro.
+export const TIPI = { ricetta: 'R', agenda: 'G', prenotare: 'P', esito: 'E', impegnativa: 'I', apri: PREFISSO_APRI };
+const MESSAGGI = {
+  '': { testo: TESTO_DOSE, tag: 'cerottino-dose' },
+  R: { testo: 'Una scorta sta per finire. Apri Cerottino per i dettagli.', tag: 'cerottino-ricetta' },
+  G: { testo: 'Hai un appuntamento in arrivo. Apri Cerottino per i dettagli.', tag: 'cerottino-agenda' },
+  P: { testo: 'Hai un appuntamento da prenotare. Apri Cerottino per i dettagli.', tag: 'cerottino-prenotare' },
+  E: { testo: 'Com\'è andato l\'appuntamento? Segna cosa ti hanno detto, finché lo ricordi.', tag: 'cerottino-esito' },
+  I: { testo: 'Un\'impegnativa sta per scadere. Apri Cerottino per i dettagli.', tag: 'cerottino-impegnativa' },
+  A: { testo: TESTO_APRI, tag: 'cerottino-apri' },
+};
+// Tutte le voci che il server cerca per un minuto ("2027-01-02T08:00", "R2027-01-02T08:00", ...).
+export function vociDelMinuto(m) { return Object.keys(MESSAGGI).map(p => p + m); }
+
+// Dalle prossime dosi (calc.prossimeDosi) e dagli altri promemoria ({ quando, tipo }) all'elenco da salvare:
+// uno per minuto e per tipo, ordinati per orario, al massimo `max`. Gli altri promemoria hanno la precedenza
+// (sono pochi: l'app ne tiene al massimo 28); se le dosi non ci stanno, dopo l'ultima tenuta un avviso
+// "apri Cerottino" (all'apertura il sito riscrive l'elenco).
+export function orariPush(dosi, { max = MAX_ORARI, altri = [] } = {}) {
+  const extra = [...new Set((altri || []).filter(x => x.quando instanceof Date && MESSAGGI[x.tipo] && x.tipo !== PREFISSO_APRI)
+    .map(x => x.tipo + minuto(x.quando)))].slice(0, 40);
+  const posti = max - extra.length;
   const visti = [...new Set((dosi || []).map(d => d.quando instanceof Date ? minuto(d.quando) : null).filter(Boolean))].sort();
-  if (visti.length <= max) return visti;
-  const tenuti = visti.slice(0, max - 1);
-  const [g, o] = tenuti.at(-1).split('T');
-  const [h, m] = o.split(':').map(Number);
-  const [y, mo, d] = g.split('-').map(Number);
-  return [...tenuti, PREFISSO_APRI + minuto(new Date(y, mo - 1, d, h, m + 1))];
+  let tenute = visti;
+  if (visti.length > posti) {
+    tenute = visti.slice(0, posti - 1);
+    const [g, o] = tenute.at(-1).split('T');
+    const [h, m] = o.split(':').map(Number);
+    const [y, mo, d] = g.split('-').map(Number);
+    tenute.push(PREFISSO_APRI + minuto(new Date(y, mo - 1, d, h, m + 1)));
+  }
+  const ora = v => v.replace(/^[A-Z]/, '');
+  return [...tenute, ...extra].sort((a, b) => ora(a) < ora(b) ? -1 : ora(a) > ora(b) ? 1 : a < b ? -1 : 1);
 }
 
-// Cosa mandare per un orario trovato in elenco.
+// Cosa mandare per una voce trovata in elenco.
 export function messaggioPush(voce) {
-  return String(voce).startsWith(PREFISSO_APRI)
-    ? { titolo: TITOLO, testo: TESTO_APRI, tag: 'cerottino-apri' }
-    : { titolo: TITOLO, testo: TESTO_DOSE, tag: 'cerottino-dose' };
+  const p = /^[A-Z]/.test(String(voce)) ? String(voce)[0] : '';
+  const m = MESSAGGI[p] || MESSAGGI[''];
+  // Le dosi hanno il tasto "Presa": il service worker passa il minuto a Cerottino, che sa quali dosi segnare.
+  return { titolo: TITOLO, testo: m.testo, tag: m.tag, ...(p === '' ? { minuto: String(voce) } : {}) };
 }
 
 // L'iscrizione del browser (PushSubscription.toJSON()) è valida per noi?
