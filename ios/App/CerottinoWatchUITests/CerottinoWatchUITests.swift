@@ -70,7 +70,10 @@ final class CerottinoWatchUITests: XCTestCase {
     }
 
     func testSenzaDatiChiedeDiAprireLIphone() {
-        let app = avvia("")
+        // Non "" : una variabile d'ambiente vuota può non arrivare all'app, che allora legge i dati veri
+        // (dall'iPhone del simulatore, dove i flussi Maestro hanno appena fatto accesso). Un testo che non è JSON
+        // tiene l'app in modalità prova senza dati.
+        let app = avvia("nessun-dato")
         XCTAssertTrue(testo(app, "Apri Cerottino sull").waitForExistence(timeout: 30))
     }
 }
