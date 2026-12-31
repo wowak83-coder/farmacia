@@ -33,9 +33,10 @@ final class CerottinoWatchUITests: XCTestCase {
         app.launch()
         return app
     }
-    /// Il primo elemento (testo, riga, indicatore…) la cui etichetta contiene `parte`.
+    /// Il primo elemento (testo, riga, indicatore…) la cui etichetta o il cui valore contiene `parte`
+    /// (una riga della lista può riunire i testi in un elemento solo).
     private func testo(_ app: XCUIApplication, _ parte: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", parte)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", parte, parte)).firstMatch
     }
 
     func testMostraLaProssimaDose() {

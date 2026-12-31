@@ -108,7 +108,8 @@ const faceId = () => blocco('Face ID sul simulatore (Maestro)', () => {
     return 'saltato';
   }
   const notifica = (...a) => spawnSync('xcrun', ['simctl', 'spawn', SIMULATORE, 'notifyutil', ...a], { stdio: 'ignore' });
-  const volto = () => { spawnSync('sleep', ['3']); notifica('-p', 'com.apple.BiometricKit_Sim.pearl.match'); spawnSync('sleep', ['2']); };
+  // Il volto due volte: se la richiesta di Face ID compare tardi (Mac impegnato), il primo andrebbe perso.
+  const volto = () => { for (const s of ['3', '4']) { spawnSync('sleep', [s]); notifica('-p', 'com.apple.BiometricKit_Sim.pearl.match'); } spawnSync('sleep', ['2']); };
   const flusso = f => esegui(maestro, ['test', '-e', `EMAIL=${email}`, '-e', `PASSWORD=${password}`, `test/ios/faceid/${f}`]);
   spawnSync('xcrun', ['simctl', 'boot', SIMULATORE], { stdio: 'ignore' });
   // Face ID "registrato" sul simulatore (Features › Face ID › Enrolled).
