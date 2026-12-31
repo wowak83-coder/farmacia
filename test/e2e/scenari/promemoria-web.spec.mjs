@@ -29,6 +29,8 @@ function pushFinto() {
       subscribe: async o => { window.__chiaveByte = o.applicationServerKey?.length; iscritto = sub; return sub; },
     },
   };
+  // Su GitHub i test girano sulla versione ridotta di Chromium, che nega sempre le notifiche: permesso finto.
+  if (Notification.permission !== 'default') Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true,
     value: { ready: Promise.resolve(reg), register: async () => reg, addEventListener() {}, controller: null } });
   window.PushManager ||= function () {};
