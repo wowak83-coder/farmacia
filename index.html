@@ -4119,7 +4119,7 @@ function renderCasa() {
 // per chi le usa già (un profilo seguito da fuori casa, o la protezione attiva) e finché sono in uso non si spengono.
 let avanzate = {};
 function impostaAvanzate(v) { avanzate = v || {}; try { localStorage.setItem('farm_avanzate_' + uid, JSON.stringify(avanzate)); } catch {} aggiornaAvanzate(); }
-function seguireInUso() { const casa = new Set(membriCasa.map(m => m.uid)); return profili.some(p => Object.keys(p.membri || {}).some(m => !casa.has(m))); }
+function seguireInUso() { return profili.some(p => Object.keys(p.membri || {}).some(m => !inCasaMia(m))); }
 function protezioneInUso() { return protetto(); }
 function avanzataAccesa(k) { return !!avanzate[k] || (k === 'seguire' ? seguireInUso() : protezioneInUso()); }
 function aggiornaAvanzate() {
