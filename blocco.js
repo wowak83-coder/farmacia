@@ -46,3 +46,55 @@ export function eAnnullato(err) {
   if (['11', '15', '16'].includes(String(err?.code ?? ''))) return true;
   return /cancel/i.test(String(err?.message ?? ''));
 }
+
+// ---- Sul sito: lo stesso blocco con l'impronta, il volto o il PIN del dispositivo (WebAuthn) ----
+// Si crea una passkey "Cerottino" legata a questo dispositivo, che serve solo a chiedere al sistema
+// "è il proprietario?". Niente va al server: l'id della passkey resta in localStorage (farm_blocco_web)
+// e l'impronta o il volto non escono mai dal dispositivo. Come nell'app, è un velo sui dati di chi è
+// già entrato, non una password in più.
+export const CHIAVE_WEB = 'farm_blocco_web';
+
+export async function webDisponibile(w = globalThis) {
+  try {
+    const P = w.PublicKeyCredential;
+    return !!(P && w.navigator?.credentials && await P.isUserVerifyingPlatformAuthenticatorAvailable());
+  } catch { return false; }
+}
+
+const casuali = (w, n) => w.crypto.getRandomValues(new Uint8Array(n));
+export const inBase64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const daBase64 = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+// Il sistema ha davvero verificato la persona (flag UV dei dati dell'autenticatore)?
+export function verificatoDaiDati(dati) {
+  const d = new Uint8Array(dati || []);
+  return d.length > 32 && (d[32] & 0x04) !== 0;
+}
+
+// Crea la passkey del blocco e restituisce il suo id (da salvare in CHIAVE_WEB).
+export async function webCrea(w = globalThis) {
+  const c = await w.navigator.credentials.create({ publicKey: {
+    challenge: casuali(w, 32),
+    rp: { name: 'Cerottino' },
+    user: { id: casuali(w, 16), name: 'Blocco di Cerottino', displayName: 'Blocco di Cerottino' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+    timeout: 60000, attestation: 'none',
+  } });
+  if (!c?.rawId) throw new Error('Passkey non creata');
+  return inBase64(c.rawId);
+}
+
+// Chiede l'impronta, il volto o il PIN per la passkey del blocco. Va chiamata da un tocco (Safari lo vuole).
+export async function webVerifica(id, w = globalThis) {
+  const c = await w.navigator.credentials.get({ publicKey: {
+    challenge: casuali(w, 32),
+    allowCredentials: [{ type: 'public-key', id: daBase64(id) }],
+    userVerification: 'required', timeout: 60000,
+  } });
+  if (!c || !verificatoDaiDati(c.response?.authenticatorData)) throw new Error('Verifica non riuscita');
+  return true;
+}
+
+// Sul sito annullare (o lasciar scadere) la richiesta dà NotAllowedError: non è un errore da mostrare.
+export function eAnnullatoWeb(err) { return err?.name === 'NotAllowedError' || err?.name === 'AbortError'; }

@@ -36,3 +36,38 @@ test('nome del tipo di sblocco e annullamento', () => {
   assert.equal(B.eAnnullato({ code: '16' }), true);
   assert.equal(B.eAnnullato({ code: '10', message: 'Biometric authentication failed' }), false);
 });
+
+test('blocco sul sito: base64url, flag UV, annullamento', () => {
+  const b = new Uint8Array([0, 251, 255, 3, 62, 63]);
+  assert.deepEqual([...B.daBase64(B.inBase64(b))], [...b]);
+  assert.ok(!B.inBase64(b).includes('=') && !/[+/]/.test(B.inBase64(b)));
+  const dati = new Uint8Array(37); assert.equal(B.verificatoDaiDati(dati), false);
+  dati[32] = 0x05; assert.equal(B.verificatoDaiDati(dati), true);
+  assert.equal(B.verificatoDaiDati(new Uint8Array(10)), false);
+  assert.equal(B.eAnnullatoWeb({ name: 'NotAllowedError' }), true);
+  assert.equal(B.eAnnullatoWeb(new Error('x')), false);
+});
+
+test('blocco sul sito: disponibile solo con un autenticatore del dispositivo', async () => {
+  assert.equal(await B.webDisponibile({}), false);
+  const w = ok => ({ navigator: { credentials: {} }, PublicKeyCredential: { isUserVerifyingPlatformAuthenticatorAvailable: async () => ok } });
+  assert.equal(await B.webDisponibile(w(true)), true);
+  assert.equal(await B.webDisponibile(w(false)), false);
+});
+
+test('blocco sul sito: crea e verifica chiedono la verifica della persona', async () => {
+  let opzC, opzG;
+  const dati = new Uint8Array(37); dati[32] = 0x05;
+  const w = { crypto: globalThis.crypto, navigator: { credentials: {
+    create: async o => { opzC = o.publicKey; return { rawId: new Uint8Array([1, 2, 3]).buffer }; },
+    get: async o => { opzG = o.publicKey; return { response: { authenticatorData: dati.buffer } }; },
+  } } };
+  const id = await B.webCrea(w);
+  assert.equal(opzC.authenticatorSelection.userVerification, 'required');
+  assert.equal(opzC.authenticatorSelection.authenticatorAttachment, 'platform');
+  assert.equal(await B.webVerifica(id, w), true);
+  assert.deepEqual([...opzG.allowCredentials[0].id], [1, 2, 3]);
+  assert.equal(opzG.userVerification, 'required');
+  dati[32] = 0x01;
+  await assert.rejects(B.webVerifica(id, w));
+});

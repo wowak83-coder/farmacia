@@ -494,7 +494,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 <script>
   // Mostra subito il blocco, prima che la pagina disegni i dati (il resto è nel modulo più sotto).
-  if (window.Capacitor?.isNativePlatform?.() && localStorage.getItem('farm_blocco') === '1')
+  if (localStorage.getItem('farm_blocco') === '1' && (window.Capacitor?.isNativePlatform?.() || localStorage.getItem('farm_blocco_web')))
     document.getElementById('blocco').classList.add('on');
 </script>
 
@@ -2436,7 +2436,7 @@ window.riprendiCifratura = async () => {
   catch (e) { console.error(e); stato.textContent = 'Non riuscito: controlla la connessione e riprova.'; }
 };
 
-import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato } from './blocco.js';
+import { ATTESE, leggiAttesa, deveBloccare, nomeSblocco, eAnnullato, CHIAVE_WEB, webDisponibile, webCrea, webVerifica, eAnnullatoWeb } from './blocco.js';
 import { TIPI_DOC, tipiDocPer, PRIORITA, prioritaDi, daPrenotare, promemoriaImpegnativa, leggiImporto, fmtEuro, totaleFatture, MAX_ALLEGATI, MAX_BYTES, nomeTipo, nomeBreveTipo, tipoAllegato, idCasuale, percorsoAllegato, statoValidita, giorniA,
   ordinaDocumenti, raggruppaPerAnno, corrispondeDocumento, validaDocumento, preparaFoto, fmtDimensione } from './documenti.js';
 const { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup,
@@ -2483,11 +2483,14 @@ import { CONFIG_ABBONAMENTI, acquistiDisponibili, plusVisibile, testiStore, avvi
 // Impostazione di questo dispositivo. Il controllo vero lo fa il telefono (iOS o Android): noi chiediamo solo
 // "è il proprietario del telefono?" e, finché non risponde sì, teniamo i dati coperti.
 const blocco = { attivo: false, nascostaDa: null, inVerifica: false, tipo: 0 };
-blocco.attivo = isNative && localStorage.getItem('farm_blocco') === '1';
+// Sul sito il blocco usa una passkey di questo dispositivo (impronta, volto o PIN): vedi blocco.js.
+blocco.attivo = localStorage.getItem('farm_blocco') === '1' && (isNative || !!localStorage.getItem(CHIAVE_WEB));
+const annullato = e => isNative ? eAnnullato(e) : eAnnullatoWeb(e);
 function attesaBlocco() { return leggiAttesa(localStorage.getItem('farm_blocco_attesa')); }
 function mostraBlocco(on) { document.getElementById('blocco').classList.toggle('on', on); }
 
 async function verificaIdentita(motivo) {
+  if (!isNative) return webVerifica(localStorage.getItem(CHIAVE_WEB));
   blocco.inVerifica = true;
   try {
     await NativeBiometric.verifyIdentity({ reason: motivo, title: 'Cerottino', useFallback: true, fallbackTitle: 'Usa il codice' });
@@ -2508,14 +2511,14 @@ window.sbloccaApp = async () => {
     mostraBlocco(false);
   } catch (e) {
     console.error('Sblocco:', e);
-    if (!eAnnullato(e)) msg.textContent = 'Sblocco non riuscito. Riprova.';
+    if (!annullato(e)) msg.textContent = 'Sblocco non riuscito. Riprova.';
   }
 };
 
 // Via d'uscita se Face ID e codice non funzionano (es. codice del telefono rimosso):
 // si esce dall'account e per rientrare serve di nuovo l'accesso Apple o Google.
 window.esciDalBlocco = async () => {
-  localStorage.removeItem('farm_blocco');
+  localStorage.removeItem('farm_blocco'); localStorage.removeItem(CHIAVE_WEB);
   blocco.attivo = false;
   await window.esci({ forza: true });
 };
@@ -2541,18 +2544,19 @@ if (isNative) {
   // I promemoria sono programmati dose per dose sui prossimi giorni: a ogni ritorno nell'app li rinnoviamo.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof riprogrammaNotificheNative === 'function') { riprogrammaNotificheNative(); if (uid && unsubProfili) presaDaOrologio(); } });
   applicaProtezioneSchermo();
-  // Copriamo subito i dati, ma chiediamo Face ID solo quando sappiamo che c'è un utente
-  // (vedi onAuthStateChanged): senza accesso non c'è niente da sbloccare.
-  if (blocco.attivo) mostraBlocco(true);
-  document.addEventListener('visibilitychange', () => {
-    if (blocco.inVerifica || !blocco.attivo) return;
-    if (document.visibilityState === 'hidden') { blocco.nascostaDa = Date.now(); return; }
-    if (deveBloccare({ attivo: blocco.attivo, nascostaDa: blocco.nascostaDa, adesso: Date.now(), attesaS: attesaBlocco() })) {
-      mostraBlocco(true); sbloccaApp();
-    }
-    blocco.nascostaDa = null;
-  });
 }
+// Copriamo subito i dati, ma chiediamo lo sblocco solo quando sappiamo che c'è un utente
+// (vedi onAuthStateChanged): senza accesso non c'è niente da sbloccare.
+if (blocco.attivo) mostraBlocco(true);
+document.addEventListener('visibilitychange', () => {
+  if (blocco.inVerifica || !blocco.attivo) return;
+  if (document.visibilityState === 'hidden') { blocco.nascostaDa = Date.now(); return; }
+  if (deveBloccare({ attivo: blocco.attivo, nascostaDa: blocco.nascostaDa, adesso: Date.now(), attesaS: attesaBlocco() })) {
+    // Sul sito la richiesta parte dal tasto "Sblocca": i browser la vogliono dopo un tocco.
+    mostraBlocco(true); if (isNative) sbloccaApp();
+  }
+  blocco.nascostaDa = null;
+});
 
 // Nell'app le pagine informative si aprono sopra l'app: tornare con "Torna all'app" ricaricava tutto
 // e a volte l'app restava su "Caricamento…" (BUG-57). Sul web restano link normali.
@@ -2614,10 +2618,13 @@ async function preparaImpostazioniSicurezza() {
   aggiornaRigaSveglia();
   const sw = document.getElementById('swBlocco');
   if (!isNative) {
-    sw.disabled = true; sw.checked = false;
-    document.getElementById('titoloBlocco').textContent = 'Blocca con Face ID o impronta';
-    document.getElementById('subBlocco').textContent = 'Disponibile nell\'app per iPhone e Android';
-    document.getElementById('rigaAttesa').style.display = 'none';
+    const ok = await webDisponibile();
+    sw.checked = blocco.attivo; sw.disabled = !ok && !blocco.attivo;
+    document.getElementById('titoloBlocco').textContent = 'Blocca con impronta o volto';
+    document.getElementById('subBlocco').textContent = ok || blocco.attivo
+      ? 'Chiede l\'impronta, il volto o il PIN di questo dispositivo quando apri Cerottino nel browser'
+      : 'Questo browser o dispositivo non lo permette: serve un\'impronta, il volto o un PIN impostati';
+    renderAttese();
     return;
   }
   sw.checked = blocco.attivo;
@@ -2652,15 +2659,17 @@ window.cambiaBlocco = async el => {
   el.checked = blocco.attivo;   // cambia davvero solo dopo la verifica
   try {
     // Sia per attivare sia per disattivare serve il proprietario del telefono.
-    await verificaIdentita(vuole ? 'Attiva il blocco di Cerottino' : 'Disattiva il blocco di Cerottino');
+    // Sul sito si attiva creando la passkey del blocco (la creazione chiede già impronta, volto o PIN).
+    if (!isNative && vuole) localStorage.setItem(CHIAVE_WEB, await webCrea());
+    else await verificaIdentita(vuole ? 'Attiva il blocco di Cerottino' : 'Disattiva il blocco di Cerottino');
     blocco.attivo = vuole;
-    if (vuole) localStorage.setItem('farm_blocco', '1'); else localStorage.removeItem('farm_blocco');
+    if (vuole) localStorage.setItem('farm_blocco', '1'); else { localStorage.removeItem('farm_blocco'); localStorage.removeItem(CHIAVE_WEB); }
     el.checked = vuole;
     renderAttese();
     showToast(vuole ? 'Blocco attivato' : 'Blocco disattivato');
   } catch (e) {
     console.error('Blocco:', e);
-    if (!eAnnullato(e)) showToast('Verifica non riuscita');
+    if (!annullato(e)) showToast('Verifica non riuscita');
   }
 };
 
@@ -3268,7 +3277,7 @@ onAuthStateChanged(auth, user => {
     // Registrato con email ma non ancora confermata: si torna alla pagina di accesso.
     if (serveVerifica(user)) { window.location.replace('login.html'); return; }
     uid = user.uid;
-    if (blocco.attivo && !blocco.chiestoAllAvvio) { blocco.chiestoAllAvvio = true; sbloccaApp(); }
+    if (blocco.attivo && !blocco.chiestoAllAvvio && isNative) { blocco.chiestoAllAvvio = true; sbloccaApp(); }
     document.getElementById('notLogged').style.display = 'none';
     mostraAccount(user);
     setStatus('connected', 'Sincronizzato');
@@ -3280,7 +3289,7 @@ onAuthStateChanged(auth, user => {
     uid = null;
     // Nessun utente: il blocco Face ID non serve (e non va chiesto).
     blocco.attivo = false;
-    localStorage.removeItem('farm_blocco');
+    localStorage.removeItem('farm_blocco'); localStorage.removeItem(CHIAVE_WEB);
     mostraBlocco(false);
     stopListeners();
     document.getElementById('notLogged').style.display = 'flex';
@@ -3652,7 +3661,7 @@ async function chiudiSessione({ esciNativo = true } = {}) {
   // Il blocco con Face ID vale per chi è entrato: uscendo si spegne, chi rientra lo riattiva da Account.
   localStorage.removeItem(CHIAVE_RIMANDI);
   localStorage.removeItem('farm_codici');
-  localStorage.removeItem('farm_blocco');
+  localStorage.removeItem('farm_blocco'); localStorage.removeItem(CHIAVE_WEB);
   if (isNative) import('./foglietti.js').then(f => f.svuotaFoglietti(Filesystem)).catch(() => {});
   blocco.attivo = false;
   // Fuori dall'account non c'è niente da nascondere, e la sfocatura bloccherebbe l'accesso con Google o Apple.
