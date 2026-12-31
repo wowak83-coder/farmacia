@@ -416,12 +416,17 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['invito'])
         && get(invito(request.resource.data.invito)).data.owner == userId
         && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid;
+      // Il proprietario della casa nei profili di chi ci vive (1.0.9): serve per lo spazio quando carica un documento.
+      allow create, update: if request.auth != null && emailOk() && request.auth.uid == membroId
+        && request.resource.data.keys().hasOnly(['casa']) && request.resource.data.casa == true
+        && exists(/databases/$(database)/documents/users/$(userId)/case/$(request.auth.uid));
       allow delete: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
     }
 
     // Chi vive in casa (F-32 parte 4): lo scrive il familiare entrando con un invito "casa".
     match /users/{userId}/casa/{membroId} {
-      allow read: if isOwner(userId) || (request.auth != null && request.auth.uid == membroId);
+      // Chi vive in casa vede anche chi altro ci vive (un account, un armadietto: si condividono i profili tra tutti).
+      allow read: if isOwner(userId) || membroCasa(userId) || (request.auth != null && request.auth.uid == membroId);
       allow create: if request.auth != null && emailOk() && request.auth.uid == membroId && request.auth.uid != userId
         && request.resource.data.keys().hasOnly(['invito', 'nome', 'dal'])
         && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
