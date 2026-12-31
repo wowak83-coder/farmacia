@@ -160,7 +160,7 @@ Una volta sola, quando esce una versione che cambia i dati (per la 1.0.8: l'arma
 5. **Prima apertura con i tuoi dati veri**: prima fai Account › **Esporta i dati** (ZIP); poi controlla che farmaci,
    scorte e terapie ci siano tutti, anche negli animali. Lo ZIP serve solo come copia di sicurezza: non reimportarlo.
 
-Quando cambiano i link d'invito (per la 1.0.9):
+Quando cambiano i link d'invito (per la 1.0.8):
 
 6. **Link d'invito da WhatsApp**: manda un invito a te stesso, toccalo sull'iPhone: si apre Cerottino (non Safari)
    con il codice già scritto. Se si apre Safari, controlla che https://www.cerottino.it/.well-known/apple-app-site-association risponda.
@@ -212,7 +212,7 @@ Quello che resta a mano è nell'elenco qui sopra (prove 1 e 4).
 
 A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altre sono nelle 4 prove di ogni versione.
 
-### Novità della 1.0.9
+### Novità della 1.0.8, seconda parte (inviti e un account, un armadietto)
 
 | Cosa | Dove |
 |---|---|
@@ -227,3 +227,6 @@ Da scrivere quando arriva la PR "un account, un armadietto" (casi già decisi):
 - CASA-26: chi esce riparte con i farmaci delle sue terapie, e solo quelli; l'armadietto di casa resta agli altri.
 - CASA-27: regole: chi non è della casa, o ne è uscito, non legge né scrive l'armadietto (`test/regole-casa.emu.mjs`).
 - CASA-28: con la Protezione avanzata la chiave di casa arriva a chi entra e si rifà quando qualcuno esce.
+- AVZ-01: Account › Funzioni avanzate: in un account nuovo "Segue una persona" e Protezione avanzata sono spenti e nascosti.
+- AVZ-02: accendendo l'interruttore compaiono ("Segue una persona" nell'invito, Protezione avanzata in Account); spegnendolo spariscono.
+- AVZ-03: chi le usa già (profilo condiviso o protezione attiva) le trova accese e non può spegnerle finché le usa.
