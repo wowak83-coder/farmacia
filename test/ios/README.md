@@ -200,6 +200,7 @@ Quello che resta a mano è nell'elenco qui sopra (prove 1 e 4).
 | Collegamenti del sito a Instagram, TikTok, Facebook e App Store (dati per Google, PR 175) | `test/collegamenti-sito.test.mjs` |
 | Face ID all'apertura, anche con la Protezione avanzata | flussi `test/ios/faceid/` + CASA-14…17 |
 | Casa protetta, un familiare toglie la sua protezione: avviso, "Armadietto protetto", chiave tolta e rifatta quando la riattiva | scenario `casa-membro-senza-protezione` (CASA-19…21, PR 174) + `test/regole-casa.emu.mjs` |
+| Reimportare la propria copia è un ripristino: i profili si riscrivono al loro posto, nessun doppione; cancellare un profilo lo toglie dall'armadietto | IMP-04, IMP-08, IMP-13 in `importa-famiglia-bisogno` + CASA-22 in `armadietto-casa` (PR 179) |
 | Regole del database della casa | `test/regole-casa.emu.mjs` (in `test:full`) |
 | Veterinari partner nei Contatti di un animale | `test/veterinari-partner.test.mjs` + VET-01 in `libretto-rev` |
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
