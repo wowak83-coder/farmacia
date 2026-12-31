@@ -395,9 +395,12 @@ service cloud.firestore {
     match /inviti/{codice} {
       allow get: if request.auth != null && emailOk();
       allow list: if request.auth != null && resource.data.owner == request.auth.uid;
-      allow create: if request.auth != null && isOwner(request.resource.data.owner)
+      // Chi vive in una casa invita anche lui, nella stessa casa (lo stesso armadietto): owner resta chi l'ha creata.
+      allow create: if request.auth != null
+        && (isOwner(request.resource.data.owner) || (request.resource.data.get('casa', false) == true && membroCasa(request.resource.data.owner)))
         && codice.matches('^[A-HJ-NP-Z2-9]{8}$')
-        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'scade', 'usato', 'daNome', 'nomeProfilo', 'protetto', 'casa'])
+        && request.resource.data.keys().hasOnly(['owner', 'profiloId', 'ruolo', 'scade', 'usato', 'daNome', 'nomeProfilo', 'protetto', 'casa', 'nomeCasa'])
+        && (!('nomeCasa' in request.resource.data) || (request.resource.data.nomeCasa is string && request.resource.data.nomeCasa.size() <= 80))
         && (!('protetto' in request.resource.data) || request.resource.data.protetto is bool)
         && (!('casa' in request.resource.data) || (request.resource.data.casa == true && request.resource.data.ruolo == 'modifica'))
         && request.resource.data.ruolo in ['modifica', 'lettura']
@@ -438,7 +441,9 @@ service cloud.firestore {
         && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
         && get(invito(request.resource.data.invito)).data.owner == userId
         && get(invito(request.resource.data.invito)).data.get('casa', false) == true
-        && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid;
+        && getAfter(invito(request.resource.data.invito)).data.usatoDa == request.auth.uid
+        // Niente case incrociate: non si entra nella casa di chi vive già nella nostra.
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid)/casa/$(userId));
       // Chiave di casa (Protezione avanzata): il proprietario lascia al familiare la chiave dell'armadietto
       // chiusa con la sua chiave pubblica (ECDH), o la toglie quando disattiva la protezione.
       allow update: if isOwner(userId)
