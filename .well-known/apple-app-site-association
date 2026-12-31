@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["2V8ZVUQG8H.com.wowak83.farmaciadicasa"],
+        "components": [
+          { "?": { "invito": "*" }, "comment": "Link d'invito in famiglia: apre l'app con il codice" }
+        ]
+      }
+    ]
+  }
+}

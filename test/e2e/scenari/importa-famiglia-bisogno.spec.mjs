@@ -185,7 +185,7 @@ scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] 
   const dHa = (await ids(`users/${D.uid}/condivisi`)).length;
   ok('FAM-04', modCodD.aperta === 'flex' && modCodD.val.replace(/\s/g, '').toUpperCase() === codice3 && dHa === 1, `dopo il login dal link: finestra codice ${modCodD.aperta === 'flex' ? 'aperta' : 'NON aperta'} con "${modCodD.val}"; D segue il profilo: ${dHa === 1}`);
   // A elimina "Prova"
-  await vaiProfilo(A, (await leggi(`users/${A.uid}/profili`)).documents.find(d => d.fields.nome.stringValue === 'Io').name.split('/').pop());
+  await vaiProfilo(A, (await leggi(`users/${A.uid}/profili`)).documents.find(d => d.fields.nome.stringValue === 'Anna').name.split('/').pop());
   await E(A, id => eliminaProfilo(id), prova);
   for (let i = 0; i < 60 && (await ids(`users/${A.uid}/profili`)).includes(prova); i++) await A.waitForTimeout(1000);
   await D.waitForTimeout(2000);
@@ -211,7 +211,7 @@ scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] 
   const conf = Z.dialogs[0] || '';
   const profZ = await leggi(`users/${Z.uid}/profili`);
   const nomiZ = (profZ.documents || []).map(d => d.fields.nome.stringValue);
-  ok('IMP-01', /profili/.test(conf) && nomiZ.includes('Mamma') && nomiZ.filter(n => n === 'Io').length === 1 && nomiZ.length === 2,
+  ok('IMP-01', /profili/.test(conf) && nomiZ.includes('Mamma') && nomiZ.filter(n => n === 'Anna').length === 1 && nomiZ.length === 2,
     `riepilogo: "${conf.replace(/\n+/g, ' ')}"; profili dopo: ${nomiZ.join(', ')}; avvisi finali: ${Z.dialogs.slice(1).join(' / ').replace(/\n+/g, ' ')}`);
   // collegamenti
   const ioZ = profZ.documents.find(d => d.fields.nome.stringValue !== 'Mamma').name.split('/').pop();
@@ -244,7 +244,7 @@ scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] 
   await E(Y, () => openModal('modalImpostazioni')); Y.rifiuta = true; Y.dialogs = [];
   await Y.setInputFiles('#fileImport', zipPath); await Y.waitForTimeout(3000);
   const nomiY = ((await leggi(`users/${Y.uid}/profili`)).documents || []).map(d => d.fields.nome.stringValue);
-  ok('IMP-07', nomiY.length === 1 && nomiY[0] === 'Io', `annullando la conferma i profili restano: ${nomiY.join(', ')}; stato "${await testo(Y, '#importaStato')}"`);
+  ok('IMP-07', nomiY.length === 1 && nomiY[0] === 'Ylenia', `annullando la conferma i profili restano: ${nomiY.join(', ')}; stato "${await testo(Y, '#importaStato')}"`);
   // file sbagliato
   fs.writeFileSync('/tmp/non-zip.zip', 'ciao, non sono uno zip');
   Y.dialogs = []; await Y.setInputFiles('#fileImport', '/tmp/non-zip.zip'); await Y.waitForTimeout(2000);

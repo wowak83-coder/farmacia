@@ -52,7 +52,7 @@ scenario('armadietto-casa [CASA-01] [CASA-02] [CASA-03] [CASA-04] [CASA-05] [CAS
     await E(U, () => document.getElementById('casaContinua').click());
     for (let i = 0; i < 30 && !/Vai all'armadietto/.test(await testo(U, '#casaAzioni')); i++) await U.waitForTimeout(500);
     const novita = await testo(U, '#casaBody');
-    ok('CASA-02', /Farmaci uguali in più profili/.test(domanda) && /Antidolorifico casa/.test(domanda) && /Io/.test(domanda) && /Nonno/.test(domanda) && spunte === 1
+    ok('CASA-02', /Farmaci uguali in più profili/.test(domanda) && /Antidolorifico casa/.test(domanda) && /Carla/.test(domanda) && /Nonno/.test(domanda) && spunte === 1
       && /un solo armadietto/i.test(novita) && /2 profili/.test(novita) && /unito/.test(novita),
       `domanda: "${domanda.replace(/\n/g, ' / ').slice(0, 220)}"; spunte ${spunte}; novità: "${novita.replace(/\n/g, ' / ').slice(0, 260)}"`);
     await E(U, () => document.querySelector('#casaAzioni button').click()); await U.waitForTimeout(800);
