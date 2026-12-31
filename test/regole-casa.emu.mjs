@@ -2,7 +2,7 @@
 //   npx firebase emulators:exec --only firestore --project demo-cerottino "node test/regole-casa.emu.mjs"
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, deleteField } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, deleteField, query, where, FieldPath } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-cerottino',
@@ -66,6 +66,18 @@ await prova('farmaco cifrato scritto dal familiare', assertSucceeds(setDoc(doc(d
 await prova('cifrato con il nome in chiaro rifiutato', assertFails(setDoc(doc(db(M), 'users', A, 'armadietto', 'm4'), { nome: 'x', sezione: 'farmaco', cif: 'c1.' + 'A'.repeat(60) })));
 await prova('segno con la chiave di casa', assertSucceeds(setDoc(doc(db(A), 'users', A), { consenso: { versione: 'v1' }, armadietto: { v: 1, dal: 1, uniti: 0, chiave: 'c1.' + 'C'.repeat(80) } }, { merge: true })));
 await prova('la chiave di casa si toglie', assertSucceeds(updateDoc(doc(db(A), 'users', A, 'casa', M), { chiave: deleteField() })));
+// Un account, un armadietto (1.0.9): chi vive in casa vede chi altro ci vive, e i profili si condividono tra tutti.
+await prova('chi vive in casa vede chi altro ci vive', assertSucceeds(getDocs(collection(db(M), 'users', A, 'casa'))));
+await prova('un estraneo no', assertFails(getDocs(collection(db(C), 'users', A, 'casa'))));
+await prova('la proprietaria ha il segno per lo spazio nei profili di chi vive da lei', assertSucceeds(setDoc(doc(db(A), 'users', M, 'membri', A), { casa: true })));
+await prova('un estraneo non se lo dà', assertFails(setDoc(doc(db(C), 'users', M, 'membri', C), { casa: true })));
+await prova('il profilo di chi vive in casa condiviso con la proprietaria', assertSucceeds(setDoc(doc(db(M), 'users', M, 'profili', 'pm'), { nome: 'Marco', contato: true, membri: { [A]: 'modifica' } }).catch(async e => {
+  // Profilo nuovo: le regole chiedono il contatore; si crea senza controlli e si aggiorna da proprietario.
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'users', M, 'profili', 'pm'), { nome: 'Marco', contato: true }));
+  return updateDoc(doc(db(M), 'users', M, 'profili', 'pm'), { [`membri.${A}`]: 'modifica', [`membriNomi.${A}`]: 'Anna' });
+})));
+await prova('la proprietaria trova i profili di chi vive da lei', assertSucceeds(getDocs(query(collection(db(A), 'users', M, 'profili'), where(new FieldPath('membri', A), 'in', ['modifica', 'lettura'])))));
+await prova('un estraneo non legge quelli condivisi con altri', assertFails(getDocs(query(collection(db(C), 'users', M, 'profili'), where(new FieldPath('membri', A), 'in', ['modifica', 'lettura'])))));
 await prova('esce da solo', assertSucceeds(deleteDoc(doc(db(M), 'users', A, 'casa', M))));
 await prova('e non legge più l\'armadietto', assertFails(getDocs(collection(db(M), 'users', A, 'armadietto'))));
 

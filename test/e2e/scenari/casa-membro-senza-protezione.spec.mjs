@@ -29,6 +29,10 @@ scenario('casa-membro-senza-protezione [CASA-19] [CASA-20] [CASA-21]', async () 
   const codice = (await testo(A, '#invCodice')).replace(/\s/g, ''); await E(A, () => closeModal('modalInvito'));
   await E(M, () => apriCodice()); await M.waitForTimeout(300); await M.fill('#codInput', codice);
   await E(M, () => continuaCodice()); await M.waitForTimeout(1500); await E(M, () => continuaCodice()); await M.waitForTimeout(5000);
+  // Mario ha già dei farmaci: li porta nell'armadietto di casa (Aggiungili), poi si va avanti.
+  for (let i = 0; i < 20 && !(await M.$('#casaAzioni [data-scelta="0"]')); i++) await M.waitForTimeout(500);
+  await E(M, () => document.querySelector('#casaAzioni [data-scelta="0"]')?.click()); await M.waitForTimeout(500);
+  await E(M, () => document.getElementById('casaContinua')?.click()); await M.waitForTimeout(4000);
   await attiva(M); await attiva(A);
   let casaM = {};
   for (let i = 0; i < 20 && !casaM.chiave; i++) { casaM = campi(await leggi(`users/${A.uid}/casa/${M.uid}`)); if (!casaM.chiave) await A.waitForTimeout(500); }
