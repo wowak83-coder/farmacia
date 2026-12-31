@@ -43,7 +43,7 @@ final class CerottinoWatchUITests: XCTestCase {
         let quando = Date().addingTimeInterval(10 * 60)
         let app = avvia(dati(quando: quando))
         let etichetta = giorno(quando) == giorno(Date()) ? ora(quando) : "Domani \(ora(quando))"
-        XCTAssertTrue(testo(app, etichetta).waitForExistence(timeout: 30), "Il Watch non mostra la dose delle \(etichetta)")
+        XCTAssertTrue(testo(app, etichetta).waitForExistence(timeout: 30), "Il Watch non mostra la dose delle \(etichetta). Albero:\n\(app.debugDescription)")
         XCTAssertTrue(testo(app, "Tachipirina").exists, "Manca il nome del farmaco")
         XCTAssertTrue(testo(app, "1 dose").exists)
         if giorno(quando) == giorno(Date()) {
@@ -65,7 +65,7 @@ final class CerottinoWatchUITests: XCTestCase {
 
     func testDoseNonSegnabileSenzaPresa() {
         let app = avvia(dati(quando: Date().addingTimeInterval(10 * 60), segnabile: false))
-        XCTAssertTrue(testo(app, "Tachipirina").waitForExistence(timeout: 30))
+        XCTAssertTrue(testo(app, "Tachipirina").waitForExistence(timeout: 30), "Manca il nome del farmaco. Albero:\n\(app.debugDescription)")
         XCTAssertFalse(app.buttons["Presa"].exists, "Una dose non segnabile non deve avere il tasto Presa")
     }
 
