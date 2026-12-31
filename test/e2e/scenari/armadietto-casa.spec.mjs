@@ -9,7 +9,7 @@ const crea = (path, fields) => richiesta(path, 'PATCH', { fields });
 const nomeDi = d => d.fields?.nome?.stringValue;
 const num = v => v ? Number(v.integerValue ?? v.doubleValue) : null;
 
-scenario('armadietto-casa [CASA-01] [CASA-02] [CASA-03] [CASA-04] [CASA-05]', async () => {
+scenario('armadietto-casa [CASA-01] [CASA-02] [CASA-03] [CASA-04] [CASA-05] [CASA-22]', async () => {
   const SUF = Date.now().toString(36).slice(-5);
   const U = await utente(`casa.${SUF}@example.test`, { nome: 'Carla' });
   const P0 = (await ids(`users/${U.uid}/profili`))[0];
@@ -166,5 +166,15 @@ scenario('armadietto-sezioni [CASA-06] [CASA-07] [CASA-08]', async () => {
     await scorri(-120); await U.waitForTimeout(2000);
     const resta = await idDi('Magnesio');
     ok('CASA-08', !!box && lista.includes('Magnesio') && !resta, `riga trovata ${!!box}; lista per la farmacia: ${lista.join(', ')}; dopo lo scorrimento a sinistra il magnesio c'è ancora: ${!!resta}`);
+  });
+  await T('CASA-22', async () => {
+    // Profilo eliminato: il suo id esce da `copie` nei farmaci dell'armadietto (prima restava, e le copie puntavano a un profilo che non c'è).
+    await vaiProfilo(U, P0); await U.waitForTimeout(500);
+    await E(U, id => eliminaProfilo(id), P1);
+    for (let i = 0; i < 30 && (await ids(`users/${U.uid}/profili`)).includes(P1); i++) await U.waitForTimeout(500);
+    const casa = (await leggi(`users/${U.uid}/armadietto`)).documents || [];
+    const conNonno = casa.filter(d => (d.fields.copie?.arrayValue?.values || []).some(v => v.stringValue === P1)).map(nomeDi);
+    const profiloVia = !(await ids(`users/${U.uid}/profili`)).includes(P1);
+    ok('CASA-22', profiloVia && casa.length > 0 && conNonno.length === 0, `profilo del nonno eliminato ${profiloVia}; farmaci nell'armadietto ${casa.length}; con ancora il nonno nelle copie: ${conNonno.join(', ') || 'nessuno'}`);
   });
 });

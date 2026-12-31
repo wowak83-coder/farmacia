@@ -1,7 +1,7 @@
 // Scenario portato dal banco di prova usato per il test plan: Prova web delle funzioni PR 51 (F-01 importa, F-02 famiglia, F-10 al bisogno, F-03 schermata web) con gli emulatori.
 import { pdfProva, esportaZip, FILE, scenario, T, ok, RIS, browser, utente, E, toast, testo, aggiungiFarmaco, nuovoProfilo, vaiProfilo, nuovaPagina, leggi, ids, BASE, PW, oob, link, reset, fsx, fs, execSync, TMP, ROOT, expect } from './compat.mjs';
 
-scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] [BIS-05] [BIS-06] [BIS-07] [BIS-08] [BIS-09] [BIS-10] [FAM-01] [FAM-02] [FAM-03] [FAM-04] [FAM-05] [FAM-06] [FAM-08] [FAM-09] [FAM-10] [FAM-11] [FAM-12] [IMP-01] [IMP-02] [IMP-03] [IMP-04] [IMP-05] [IMP-06] [IMP-07]', async () => {
+scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] [BIS-05] [BIS-06] [BIS-07] [BIS-08] [BIS-09] [BIS-10] [FAM-01] [FAM-02] [FAM-03] [FAM-04] [FAM-05] [FAM-06] [FAM-08] [FAM-09] [FAM-10] [FAM-11] [FAM-12] [IMP-01] [IMP-02] [IMP-03] [IMP-04] [IMP-13] [IMP-05] [IMP-06] [IMP-07]', async () => {
 
   // ================= A: al bisogno (F-10) =================
   const A = await utente('anna.prova@example.test', { nome: 'Anna' });
@@ -228,7 +228,17 @@ scenario('importa-famiglia-bisogno [AVD-06] [BIS-01] [BIS-02] [BIS-03] [BIS-04] 
   await E(Z, () => openModal('modalImpostazioni'));
   await Z.setInputFiles('#fileImport', zipPath); await Z.waitForTimeout(8000);
   const nomiZ2 = ((await leggi(`users/${Z.uid}/profili`)).documents || []).map(d => d.fields.nome.stringValue);
-  ok('IMP-04', nomiZ2.length === 4 && !/Non entrano/.test(Z.dialogs[0] || ''), `riepilogo: "${(Z.dialogs[0] || '').replace(/\n+/g, ' ')}"; profili dopo: ${nomiZ2.join(', ')}; messaggi: ${Z.dialogs.slice(1).join(' / ').replace(/\n+/g, ' ')}`);
+  // La stessa copia una seconda volta: farmaci e terapie ci sono già → si riscrivono al loro posto (ripristino, niente doppioni).
+  ok('IMP-04', nomiZ2.length === 2 && /già nel tuo account/i.test(Z.dialogs.join(' ')), `riepilogo: "${(Z.dialogs[0] || '').replace(/\n+/g, ' ')}"; profili dopo: ${nomiZ2.join(', ')}; messaggi: ${Z.dialogs.slice(1).join(' / ').replace(/\n+/g, ' ')}`);
+  // [IMP-13] Anna reimporta la propria copia: i suoi profili ci sono già → ripristino, nessun doppione di "Io".
+  const profAprima = ((await leggi(`users/${A.uid}/profili`)).documents || []).length;
+  A.dialogs = [];
+  await E(A, () => openModal('modalImpostazioni'));
+  await A.setInputFiles('#fileImport', zipPath); await A.waitForTimeout(5000);
+  await E(A, () => closeModal('modalImpostazioni'));
+  const profAdopo = ((await leggi(`users/${A.uid}/profili`)).documents || []).length;
+  ok('IMP-13', profAdopo === profAprima && /già nel tuo account/i.test(A.dialogs.join(' ')),
+    `profili prima ${profAprima}, dopo ${profAdopo}; messaggio: "${A.dialogs.join(' / ').replace(/\n+/g, ' ').slice(0, 200)}"`);
   // annullare
   const Y = await utente('ylenia.prova@example.test', { nome: 'Ylenia' });
   await E(Y, () => openModal('modalImpostazioni')); Y.rifiuta = true; Y.dialogs = [];

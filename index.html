@@ -4435,6 +4435,11 @@ async function eliminaProfiloCompleto(id) {
     refs.slice(i, i + 450).forEach(r => batch.delete(r));
     await batch.commit();
   }
+  // Armadietto di casa: il profilo non c'è più, si toglie dalle copie (copie è scheletro, in chiaro anche con la protezione).
+  if (statoCasa?.v) {
+    const conCopia = await getDocs(query(armadiettoDi(uid), where('copie', 'array-contains', id))).catch(() => null);
+    for (const d of conCopia?.docs || []) await updateDocFS(d.ref, { copie: arrayRemove(id) }).catch(e => console.warn('Copie:', e?.code || e));
+  }
   // Famiglia: inviti ancora aperti e segni dei familiari che seguivano solo questo profilo.
   await deleteDocFS(doc(db, 'users', uid, 'sorveglia', AVV.chiaveSorveglia(uid, id))).catch(() => {});
   const inviti = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid), where('profiloId', '==', id))).catch(() => null);
@@ -7413,9 +7418,20 @@ window.importaDati = async (input) => {
     // Il profilo "Io" vuoto che nasce col primo accesso si riempie col primo profilo del file.
     const vuoto = profili.length === 1 && profili[0].id === currentProfiloId && profili[0].nome === 'Io'
       && !medicinali.length && !terapie.length && !documenti.length ? profili[0] : null;
+    // Ripristino: un profilo della copia che c'è già nell'account (stesso id, o farmaci/terapie con gli stessi id,
+    // che l'importazione conserva) si riscrive al suo posto invece di crearne un doppione
+    // (prima: secondo "Io" con dosi, sveglie e consumo delle scorte contati due volte).
+    const dove = new Map();
+    await Promise.all(profili.map(x => Promise.all(['terapie', 'medicinali'].map(sub =>
+      getDocs(collection(db, 'users', uid, 'profili', x.id, sub)).then(sn => sn.forEach(d => dove.set(d.id, x.id))).catch(() => {})))));
+    for (const p of e.profili) {
+      p.dest = profili.find(x => x.id === p.profilo?.id)?.id
+        || [...p.terapie, ...p.medicinali].map(d => dove.get(d?.id)).find(Boolean) || null;
+    }
+    const ripristina = e.profili.filter(p => p.dest), nuovi = e.profili.filter(p => !p.dest);
     let posti = 0;
-    while (posti < e.profili.length && (posti === 0 && vuoto || puoCreareProfilo(profili.length + posti - (vuoto ? 1 : 0), piano))) posti++;
-    const daFare = e.profili.slice(0, posti), esclusi = e.profili.slice(posti);
+    while (posti < nuovi.length && (posti === 0 && vuoto || puoCreareProfilo(profili.length + posti - (vuoto ? 1 : 0), piano))) posti++;
+    const daFare = [...ripristina, ...nuovi.slice(0, posti)], esclusi = nuovi.slice(posti);
     if (!daFare.length) throw new Error(`hai già ${profili.length} profili, il massimo del tuo piano`);
     const r = riepilogoImport(daFare);
     const quando = e.creato ? ` del ${new Date(e.creato).toLocaleDateString('it-IT')}` : '';
@@ -7424,8 +7440,10 @@ window.importaDati = async (input) => {
       + `${r.farmaci} farmaci, ${r.terapie} terapie, ${r.documenti} documenti con ${r.file} file`
       + (r.appuntamenti ? `, ${r.appuntamenti} appuntamenti` : '') + '.\n\n'
       + (esclusi.length ? `Non entrano nel limite del piano: ${esclusi.map(p => p.profilo.nome).join(', ')}.\n\n` : '')
-      + (vuoto ? 'Il profilo "Io" vuoto prende il posto del primo. ' : '')
-      + 'I dati che hai già restano come sono.');
+      + (ripristina.length ? `Già nel tuo account, li riporto come nella copia (senza doppioni): ${ripristina.map(p => p.profilo.nome).join(', ')}. `
+        + 'Farmaci e terapie della copia tornano com\'erano; quello aggiunto dopo la copia resta.\n\n' : '')
+      + (vuoto && nuovi.length ? 'Il profilo "Io" vuoto prende il posto del primo. ' : '')
+      + (nuovi.length ? 'I dati che hai già restano come sono.' : ''));
     if (!ok) { stato.textContent = testoPrima; return; }
     let mancanti = 0, spazioFinito = 0, errori = 0, primo = null;
     for (const [n, p] of daFare.entries()) {
@@ -7433,8 +7451,12 @@ window.importaDati = async (input) => {
       const { id: vecchioId, contato, chiave, cif, ...campi } = senzaFamiglia(puliscoDati(p.profilo));
       campi.nome = String(campi.nome).trim().slice(0, 60);
       if (!fotoValida(campi.foto)) delete campi.foto;
-      let ref;
-      if (n === 0 && vuoto) { ref = doc(db, 'users', uid, 'profili', vuoto.id); await setDocFS(ref, await perScrivere(ref, { ...campi, contato: true })); }
+      let ref, docGia = new Set();
+      // Ripristino: il profilo resta com'è (nome, familiari, chiave); si riscrivono i suoi dati con gli stessi id.
+      if (p.dest) {
+        ref = doc(db, 'users', uid, 'profili', p.dest);
+        docGia = new Set((await getDocs(collection(ref, 'documenti')).catch(() => ({ docs: [] }))).docs.map(d => d.id));
+      } else if (p === nuovi[0] && vuoto) { ref = doc(db, 'users', uid, 'profili', vuoto.id); await setDocFS(ref, await perScrivere(ref, { ...campi, contato: true })); }
       else ref = await creaProfiloContato({ ...campi, createdAt: campi.createdAt || Date.now() });
       primo = primo || ref.id;
       const scriviTutti = async (sub, lista) => {
@@ -7451,6 +7473,7 @@ window.importaDati = async (input) => {
       if ((p.appuntamenti || []).length) await scriviTutti('appuntamenti', p.appuntamenti);
       for (const [k, d] of p.documenti.entries()) {
         const { id, allegati = [], ...campiDoc } = d;
+        if (docGia.has(id)) continue; // c'è già, con i suoi file: ricaricarli li duplicherebbe nello spazio
         const nuovi = [];
         for (const [i, a] of allegati.entries()) {
           const bytes = e.fileAllegato(vecchioId, id, i);
