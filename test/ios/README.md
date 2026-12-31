@@ -231,5 +231,6 @@ A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altr
 | Una sola casa per account: chi vive in una casa invita nella stessa casa ("X ti invita nella casa di Y"); non si entra in un'altra casa se ne hai già una o hai già gente nella tua; case incrociate bloccate dalle regole e sistemate da sole se esistono (bug A invita B, B invita A: armadietti svuotati) | CASA-29…31 in `casa-incrociata` (PR 185) + prova a mano 7 |
 | Link d'invito a chi non ha l'account: si registra, trova l'invito già spuntato con un solo tasto, la guida aspetta | CASA-27 in `casa-un-armadietto` |
 | Casa protetta: la nuova domanda all'entrata; il familiare può accendere la protezione prima di entrare | `chiave-casa`, `casa-membro-senza-protezione` aggiornati |
+| Una dose di oggi segnata come presa cala subito dalle scorte, per tutta la casa (se segnata dopo l'ultimo aggiornamento delle scorte); quelle non segnate calano da domani | ARM-35 in `versione-108.spec.mjs` (anche in `test:small`) + `test/calcoli.test.mjs` (PR 188) |
 | Account › Funzioni avanzate: "Segue una persona" e Protezione avanzata spenti e nascosti in un account nuovo, compaiono se accesi; se in uso restano accesi e bloccati con "In uso" | AVZ-01…03 (PR 182) |
 
