@@ -179,8 +179,27 @@ export function unitaConsumateFinora(med, terapie, adesso = new Date()) {
     // La data di creazione non conta qui: chi scrive un inizio nel passato ha già preso quelle dosi.
     const tt = { ...t, createdAt: undefined };
     for (let g = dal; g <= ieri; g = aggiungiGiorni(g, 1)) if (terapiaPrevistaIl(tt, g)) tot += alGiorno(g);
+    // Oggi: le dosi già segnate come prese calano subito (le altre da domani, come i giorni passati).
+    tot += unitaPreseOggi(med, t, suoi, adesso);
   });
   return tot + unitaBisognoFinora(med, terapie);
+}
+// Dosi di oggi segnate come prese (t.prese[oggi] = ["medId@HH:MM"]), dopo l'ultimo aggiornamento delle scorte:
+// una dose delle 8 segnata dopo aver scritto le scorte alle 7 conta; scritte alle 10, si dà per già tolta.
+export function unitaPreseOggi(med, t, suoi = null, adesso = new Date()) {
+  const oggi = isoLocale(adesso);
+  if (!t?.inizio || oggi < t.inizio || !terapiaPrevistaIl({ ...t, createdAt: undefined }, oggi)) return 0;
+  const lista = (suoi || (t.medicinali || []).filter(m => m.medId === med.id && !m.bisogno));
+  let tot = 0;
+  for (const c of t.prese?.[oggi] || []) {
+    const at = String(c).lastIndexOf('@'); if (at < 0 || c.slice(0, at) !== med.id) continue;
+    const ora = c.slice(at + 1), [hh, mm] = ora.split(':').map(Number);
+    const quando = new Date(adesso.getFullYear(), adesso.getMonth(), adesso.getDate(), hh || 0, mm || 0).getTime();
+    if (med.scorteTs ? quando <= med.scorteTs : (med.dataAggiornaScorte && med.dataAggiornaScorte >= oggi)) continue;
+    const m = lista.find(x => (medIl(t, x, oggi).alarms || []).includes(ora)) || lista[0];
+    if (m) tot += parseFloat(medIl(t, m, oggi).posQxDose) || 0;
+  }
+  return tot;
 }
 export function scorteReali(med, terapie, adesso = new Date()) {
   if (med.quantita === null || med.quantita === undefined || med.quantita === '') return null;
