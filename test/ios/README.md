@@ -218,15 +218,10 @@ A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altr
 |---|---|
 | Un solo "Invita un familiare": "Vive con te" (casa) o "Segue una persona" (un profilo); "La tua casa" solo se qualcuno ci vive; primo profilo col nome dell'account; "Io" condiviso col nome di chi condivide | INV-01…04 in `inviti-chiari` (PR 182); IMP-01, IMP-07, CASA-02 aggiornati |
 | Link d'invito che apre l'app: file `.well-known/apple-app-site-association`, `_config.yml` che lo pubblica, entitlement `applinks:www.cerottino.it`, link su www | `test/collegamenti-app.test.mjs` (in `npm test`); l'apertura vera dal link è la prova a mano 6 (`npm run test:mano`) |
+| Un account, un armadietto: chi entra in casa sceglie "Aggiungili all'armadietto di casa" (poi i doppioni) o "Lasciali" (i suoi farmaci si cancellano, quello di casa non cambia) | CASA-23, CASA-28 in `casa-un-armadietto` (PR 184) |
+| Chi vive nella casa vede e modifica i profili di tutti; le scorte contano le dosi di tutti | CASA-24, CASA-25 in `casa-un-armadietto` |
+| Chi esce riparte con l'armadietto vuoto; le sue terapie tengono il nome del farmaco | CASA-26 in `casa-un-armadietto` |
+| Link d'invito a chi non ha l'account: si registra, trova l'invito già spuntato con un solo tasto, la guida aspetta | CASA-27 in `casa-un-armadietto` |
+| Casa protetta: la nuova domanda all'entrata; il familiare può accendere la protezione prima di entrare | `chiave-casa`, `casa-membro-senza-protezione` aggiornati |
+| Account › Funzioni avanzate: "Segue una persona" e Protezione avanzata spenti e nascosti in un account nuovo, compaiono se accesi; se in uso restano accesi e bloccati con "In uso" | AVZ-01…03 (PR 182) |
 
-Da scrivere quando arriva la PR "un account, un armadietto" (casi già decisi):
-
-- CASA-23: chi entra in una casa porta i suoi farmaci nell'armadietto comune; i doppioni vengono chiesti, non uniti da soli.
-- CASA-24: chi vive nella casa vede e modifica i profili di tutti gli account della casa.
-- CASA-25: le scorte previste contano le dosi di tutti i profili della casa.
-- CASA-26: chi esce riparte con i farmaci delle sue terapie, e solo quelli; l'armadietto di casa resta agli altri.
-- CASA-27: regole: chi non è della casa, o ne è uscito, non legge né scrive l'armadietto (`test/regole-casa.emu.mjs`).
-- CASA-28: con la Protezione avanzata la chiave di casa arriva a chi entra e si rifà quando qualcuno esce.
-- AVZ-01: Account › Funzioni avanzate: in un account nuovo "Segue una persona" e Protezione avanzata sono spenti e nascosti.
-- AVZ-02: accendendo l'interruttore compaiono ("Segue una persona" nell'invito, Protezione avanzata in Account); spegnendolo spariscono.
-- AVZ-03: chi le usa già (profilo condiviso o protezione attiva) le trova accese e non può spegnerle finché le usa.
