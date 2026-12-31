@@ -6,17 +6,5 @@ tags:
 ---
 - launchApp
 - runFlow: _comune-dentro.yaml
-- tapOn: "Altro"
-- tapOn: "Account e impostazioni.*"
-- scrollUntilVisible:
-    element: "Esci"
-- tapOn: "Esci"
-- assertVisible: "Vuoi uscire?"
-# Con la finestra aperta il testo "Esci" è uno solo: il tasto di conferma.
-- waitForAnimationToEnd:
-    timeout: 5000
-- tapOn: "Esci"
-- extendedWaitUntil:
-    visible: "Continua con email"
-    timeout: 30000
+- runFlow: _esci.yaml
 - assertNotVisible: "Armadietto"

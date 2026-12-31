@@ -11,9 +11,14 @@ name: Face ID 1 - attiva il blocco
 - scrollUntilVisible:
     element: "Blocca con Face ID"
 - tapOn: "Blocca con Face ID"
-# La prima volta iOS chiede il permesso di usare Face ID.
+# La prima volta iOS chiede il permesso di usare Face ID: la finestra arriva dopo un attimo, si aspetta
+# fino a 10 s (31/12: controllata subito, non c'era ancora; il volto mandato dopo finiva sulla finestra del permesso).
+- extendedWaitUntil:
+    visible: "OK|Consenti"
+    timeout: 10000
+    optional: true
 - runFlow:
     when:
-      visible: "OK"
+      visible: "OK|Consenti"
     commands:
-      - tapOn: "OK"
+      - tapOn: "OK|Consenti"

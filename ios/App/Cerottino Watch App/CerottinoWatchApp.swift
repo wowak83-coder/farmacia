@@ -169,6 +169,8 @@ struct ListaDosi: View {
                     .tint(verde)
             }
         }.padding(.vertical, 2)
+        // Ora, nomi e tasto restano elementi distinti per VoiceOver e per i test (XCUITest li cerca uno per uno).
+        .accessibilityElement(children: .contain)
     }
 
     private func oggiISO(_ d: Date) -> String {

@@ -7,6 +7,17 @@ tags:
 ---
 - launchApp:
     clearState: true
+# clearState non svuota il portachiavi di iOS, dove resta l'accesso: se un giro precedente (per esempio la prova
+# Face ID, o un giro interrotto) ha lasciato l'app dentro, si entra del tutto e si esce, poi si prova l'accesso.
+- extendedWaitUntil:
+    visible: "Continua con email|Oggi|Acconsento.*|Salta|Cerottino è bloccato"
+    timeout: 90000
+- runFlow:
+    when:
+      notVisible: "Continua con email"
+    commands:
+      - runFlow: _comune-dentro.yaml
+      - runFlow: _esci.yaml
 - extendedWaitUntil:
     visible: "Continua con email"
     timeout: 30000

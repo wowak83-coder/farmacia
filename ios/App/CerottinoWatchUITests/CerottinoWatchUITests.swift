@@ -33,16 +33,17 @@ final class CerottinoWatchUITests: XCTestCase {
         app.launch()
         return app
     }
-    /// Il primo elemento (testo, riga, indicatore…) la cui etichetta contiene `parte`.
+    /// Il primo elemento (testo, riga, indicatore…) la cui etichetta o il cui valore contiene `parte`
+    /// (una riga della lista può riunire i testi in un elemento solo).
     private func testo(_ app: XCUIApplication, _ parte: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", parte)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", parte, parte)).firstMatch
     }
 
     func testMostraLaProssimaDose() {
         let quando = Date().addingTimeInterval(10 * 60)
         let app = avvia(dati(quando: quando))
         let etichetta = giorno(quando) == giorno(Date()) ? ora(quando) : "Domani \(ora(quando))"
-        XCTAssertTrue(testo(app, etichetta).waitForExistence(timeout: 30), "Il Watch non mostra la dose delle \(etichetta)")
+        XCTAssertTrue(testo(app, etichetta).waitForExistence(timeout: 30), "Il Watch non mostra la dose delle \(etichetta). Albero:\n\(app.debugDescription)")
         XCTAssertTrue(testo(app, "Tachipirina").exists, "Manca il nome del farmaco")
         XCTAssertTrue(testo(app, "1 dose").exists)
         if giorno(quando) == giorno(Date()) {
@@ -64,7 +65,7 @@ final class CerottinoWatchUITests: XCTestCase {
 
     func testDoseNonSegnabileSenzaPresa() {
         let app = avvia(dati(quando: Date().addingTimeInterval(10 * 60), segnabile: false))
-        XCTAssertTrue(testo(app, "Tachipirina").waitForExistence(timeout: 30))
+        XCTAssertTrue(testo(app, "Tachipirina").waitForExistence(timeout: 30), "Manca il nome del farmaco. Albero:\n\(app.debugDescription)")
         XCTAssertFalse(app.buttons["Presa"].exists, "Una dose non segnabile non deve avere il tasto Presa")
     }
 
