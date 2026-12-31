@@ -120,7 +120,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
     <p>Se usi Cerottino dal browser (per esempio su Android, installato sulla schermata Home) e consenti le notifiche, i promemoria delle dosi arrivano anche quando il sito è chiuso.</p>
     <ul>
       <li>Il tuo browser ci dà un indirizzo per le notifiche (iscrizione Web Push). Lo salviamo insieme agli <strong>orari</strong> delle prossime dosi dei prossimi 14 giorni, calcolati sul tuo dispositivo: senza nomi di farmaci, terapie o persone.</li>
-      <li>All'ora di una dose il nostro servizio sul server (Cloud Functions for Firebase, nella regione dell'Unione Europea) manda la notifica, sempre anonima: "È ora della tua terapia". Il messaggio è cifrato per il tuo browser e passa dal servizio di notifiche del browser (per Chrome Google, per Firefox Mozilla, per Safari Apple), che non può leggerlo.</li>
+      <li>All'ora di una dose il nostro servizio sul server (Cloud Functions for Firebase, nella regione dell'Unione Europea) manda la notifica, sempre anonima: "È ora della tua terapia". Il messaggio è cifrato per il tuo browser e passa dal servizio di notifiche del browser (per Chrome Google, per Firefox Mozilla, per Safari Apple), che non può leggerlo. Questi servizi vedono solo l'indirizzo del tuo browser e l'ora in cui parte la notifica; li sceglie il tuo browser, non noi, e trattano questi dati secondo le loro informative.</li>
       <li>Iscrizione e orari si cancellano quando esci dall'account, quando elimini l'account o quando il browser ci dice che l'iscrizione non vale più. Per smettere di riceverli basta togliere il permesso delle notifiche al sito nelle impostazioni del browser.</li>
     </ul>
   </section>
