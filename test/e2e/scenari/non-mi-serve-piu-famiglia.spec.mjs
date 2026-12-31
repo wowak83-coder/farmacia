@@ -100,7 +100,11 @@ scenario('non-mi-serve-piu-famiglia [CNT-07] [DON-01] [DON-02] [DON-03] [DON-04]
   });
   await T('NOT-27', async () => {
     const sw = fs.readFileSync('' + ROOT + '/sw.js', 'utf8');
-    ok('NOT-27', !/actions\s*:/.test(sw), `sw.js: tasto "✓ Preso" ${/actions\s*:/.test(sw) ? 'ancora presente' : 'tolto'} dalle notifiche del sito (BUG-48, PR 57)`);
+    // Il vecchio "✓ Preso" non faceva niente (BUG-48). Dal 31/12 le notifiche push hanno "Presa", che funziona:
+    // ogni tasto deve avere la sua gestione nel click (PSH-08/09 provano che segna la dose).
+    const azioni = [...sw.matchAll(/action:\s*'(\w+)'/g)].map(x => x[1]);
+    const gestite = azioni.every(a => new RegExp(`e\\.action === '${a}'`).test(sw));
+    ok('NOT-27', gestite && !azioni.includes('preso'), `sw.js: tasti nelle notifiche ${JSON.stringify(azioni)}, gestiti nel click: ${gestite}; vecchio "✓ Preso": ${azioni.includes('preso')} (BUG-48, PR 57)`);
   });
   await T('CNT-07', async () => {
     const { execSync } = await import('child_process');
