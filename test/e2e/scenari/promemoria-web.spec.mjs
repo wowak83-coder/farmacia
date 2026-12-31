@@ -120,6 +120,20 @@ test('[PSH-09] tasto "Presa" della notifica push: Cerottino si apre e segna la d
   expect(new URL(page.url()).search).toBe('');                  // il link non resta nella barra
 });
 
+test('[PSH-10] avviso di dose saltata attivabile anche dal sito, con i promemoria push', async ({ page }) => {
+  await page.addInitScript(pushFinto);
+  await azzera();
+  await accedi(page);
+  await page.evaluate(() => openModal('modalAvvisi'));
+  await expect(page.locator('#avvSpiega')).toContainText('questo browser');
+  const sw = page.locator('#avvP0');
+  await expect(sw).toBeEnabled();
+  await page.locator('label[for="avvP0"]').click();
+  let s = [];
+  for (let i = 0; i < 30 && !s.length; i++) { s = await elenco(`users/${page.uid}/sorveglia`); if (!s.length) await page.waitForTimeout(500); }
+  expect(s.map(x => x.id)).toEqual([`${page.uid}_${page.profilo}`]);
+});
+
 test.describe('Android dal browser', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' });
   test('[PSH-04] [PSH-05] riquadro "Installa Cerottino": passi dal menu, "Non ora" lo nasconde', async ({ page }) => {

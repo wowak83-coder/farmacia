@@ -13,11 +13,14 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { dosiDaAvvisare, chiaveAvviso, testoAvviso, puoSorvegliare } from './avvisi.js';
 
 initializeApp();
+// Chiave privata dei promemoria push del sito (PUSH-WEB.md): la usano promemoriaWeb e avvisoDoseSaltata.
+const VAPID_PRIVATA = defineSecret('VAPID_PRIVATA');
 const db = getFirestore();
 const TOKEN_NON_VALIDI = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument']);
 
 // invia: di norma Firebase Cloud Messaging; nelle prove sugli emulatori una funzione finta.
-export async function controllaDosiSaltate(adesso = new Date(), invia = m => getMessaging().sendEachForMulticast(m)) {
+// inviaWeb: notifica push del sito (push-web.js) a un browser; null = niente sito (chiavi VAPID mancanti).
+export async function controllaDosiSaltate(adesso = new Date(), invia = m => getMessaging().sendEachForMulticast(m), inviaWeb = null) {
   // Chi vuole l'avviso, raggruppato per profilo: i dati di ogni profilo si leggono una volta sola.
   const richieste = await db.collectionGroup('sorveglia').get();
   const gruppi = new Map();
@@ -47,11 +50,25 @@ export async function controllaDosiSaltate(adesso = new Date(), invia = m => get
         } catch (e) { if (e.code !== 6) throw e; }   // 6 = ALREADY_EXISTS: già avvisato
       }
       if (!nuove.length) continue;
+      const testo = testoAvviso(profilo.data().nome, nuove);
+      // Sito (Android dal browser): la stessa notifica sui browser iscritti ai promemoria push.
+      if (inviaWeb) {
+        const browser = (await db.collection(`users/${uid}/pushWeb`).get()).docs;
+        await Promise.all(browser.map(async b => {
+          const { endpoint, keys } = b.data();
+          try {
+            await inviaWeb({ endpoint, keys }, JSON.stringify({ titolo: testo.title, testo: testo.body, tag: 'cerottino-saltata', owner, profiloId }), { TTL: 3600, urgency: 'high' });
+            inviati++;
+          } catch (e) {
+            if (e?.statusCode === 404 || e?.statusCode === 410) await b.ref.delete().catch(() => {});
+          }
+        }));
+      }
       const dispositivi = (await db.collection(`users/${uid}/dispositivi`).get()).docs.filter(d => typeof d.data().token === 'string');
       if (!dispositivi.length) continue;
       const res = await invia({
         tokens: dispositivi.map(d => d.data().token),
-        notification: testoAvviso(profilo.data().nome, nuove),
+        notification: testo,
         data: { tipo: 'dose-saltata', owner, profiloId },
         apns: { payload: { aps: { sound: 'default' } } },
         android: { priority: 'high', notification: { sound: 'default' } },
@@ -69,15 +86,19 @@ export async function controllaDosiSaltate(adesso = new Date(), invia = m => get
 }
 
 export const avvisoDoseSaltata = onSchedule(
-  { schedule: 'every 5 minutes', timeZone: 'Europe/Rome', region: 'europe-west1', memory: '256MiB', maxInstances: 1, retryCount: 0 },
-  async () => { const r = await controllaDosiSaltate(); if (r.inviati) logger.info('Avvisi di dose saltata', r); });
+  { schedule: 'every 5 minutes', timeZone: 'Europe/Rome', region: 'europe-west1', memory: '256MiB', maxInstances: 1, retryCount: 0, secrets: [VAPID_PRIVATA] },
+  async () => {
+    const vapid = VAPID_PUBBLICA && VAPID_PRIVATA.value() ? { subject: 'mailto:info@cerottino.it', publicKey: VAPID_PUBBLICA, privateKey: VAPID_PRIVATA.value() } : null;
+    const inviaWeb = vapid ? (s, testo, opz) => sendNotification(s, testo, { ...opz, vapidDetails: vapid }) : null;
+    const r = await controllaDosiSaltate(new Date(), undefined, inviaWeb);
+    if (r.inviati) logger.info('Avvisi di dose saltata', r);
+  });
 
 // ---- Promemoria del sito a sito chiuso (notifiche push web, vedi push-web.js e PUSH-WEB.md) ----
 // Ogni minuto: chi ha salvato un orario per adesso riceve la notifica anonima su quel browser.
 // Le iscrizioni scadute (il browser risponde 404 o 410) si cancellano.
 import { sendNotification } from 'web-push';
 import { minuto, messaggioPush, vociDelMinuto, VAPID_PUBBLICA } from './push-web.js';
-const VAPID_PRIVATA = defineSecret('VAPID_PRIVATA');
 
 // invia: di norma web-push; nelle prove sugli emulatori una funzione finta.
 export async function mandaPromemoriaWeb(adesso, invia) {

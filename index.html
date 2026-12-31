@@ -4597,7 +4597,15 @@ async function sha1(testo) {
 }
 // Chiede il permesso (se serve) e salva il token di questo telefono. false se le notifiche sono negate.
 async function registraPush(chiedi = true) {
-  if (!isNative || !FirebaseMessaging) return false;
+  // Sito: l'avviso arriva sui browser iscritti ai promemoria push (push-web.js).
+  if (!isNative) {
+    if (!pushWebPossibile()) return false;
+    if (Notification.permission === 'default' && chiedi) await Notification.requestPermission();
+    if (Notification.permission !== 'granted') return false;
+    riprogrammaNotificheNative();
+    return true;
+  }
+  if (!FirebaseMessaging) return false;
   let perm = await FirebaseMessaging.checkPermissions();
   if (perm.receive !== 'granted' && chiedi) perm = await FirebaseMessaging.requestPermissions();
   if (perm.receive !== 'granted') return false;
@@ -4615,20 +4623,21 @@ function rigaInterruttore(id, titolo, sotto, acceso, azione, spento = false) {
 }
 function renderAvvisi() {
   const lista = document.getElementById('avvLista'); if (!lista) return;
-  document.getElementById('avvSpiega').textContent = isNative
-    ? `Se una dose non è segnata come presa ${AVV.RITARDO_MIN} minuti dopo l'orario, ricevi una notifica su questo telefono. Vale per i tuoi profili e per quelli che ti hanno condiviso.`
-    : `Gli avvisi arrivano solo nell'app Cerottino per iPhone o Android: attivali da lì.`;
+  const qui = isNative || pushWebPossibile();
+  document.getElementById('avvSpiega').textContent = qui
+    ? `Se una dose non è segnata come presa ${AVV.RITARDO_MIN} minuti dopo l'orario, ricevi una notifica su ${isNative ? 'questo telefono' : 'questo browser'}. Vale per i tuoi profili e per quelli che ti hanno condiviso.`
+    : `Gli avvisi arrivano solo nell'app Cerottino o in un browser che riceve le notifiche: attivali da lì.`;
   const sc = promemoriaCondivisi();
   let html = '';
   if (profili.length) html += `<div class="group-label">I tuoi profili</div><div class="group">` + profili.map((p, i) =>
     rigaInterruttore('avvP' + i, p.nome, 'Avviso se una dose non è segnata', sorvegliati.has(AVV.chiaveSorveglia(uid, p.id)),
-      `cambiaAvviso(${jsArg(uid)},${jsArg(p.id)},this)`, !isNative)).join('') + `</div>`;
+      `cambiaAvviso(${jsArg(uid)},${jsArg(p.id)},this)`, !qui)).join('') + `</div>`;
   if (profiliCondivisi.length) html += `<div class="group-label">Condivisi con te</div>` + profiliCondivisi.map((p, i) =>
     `<div class="group">` +
     rigaInterruttore('avvC' + i, `${p.nome} · di ${p._daNome || 'un familiare'}`, 'Avviso se una dose non è segnata', sorvegliati.has(AVV.chiaveSorveglia(p._owner, p.id)),
-      `cambiaAvviso(${jsArg(p._owner)},${jsArg(p.id)},this)`, !isNative) +
+      `cambiaAvviso(${jsArg(p._owner)},${jsArg(p.id)},this)`, !qui) +
     rigaInterruttore('avvR' + i, 'Promemoria delle dosi su questo telefono', 'Le stesse notifiche che riceve chi ha creato il profilo', sc.has(p._chiave),
-      `cambiaPromemoriaCondiviso(${jsArg(p._chiave)},this)`, !isNative) + `</div>`).join('');
+      `cambiaPromemoriaCondiviso(${jsArg(p._chiave)},this)`, !qui) + `</div>`).join('');
   lista.innerHTML = html;
 }
 window.cambiaAvviso = async (owner, profiloId, el) => {
