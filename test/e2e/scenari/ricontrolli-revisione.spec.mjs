@@ -120,11 +120,11 @@ scenario('ricontrolli-revisione [ARM-24] [BIS-10] [FAM-13] [FAM-14] [IMP-01] [IM
     await dl.saveAs('' + TMP + '/fam.zip');
     A.dialogs.length = 0; await A.setInputFiles('#fileImport', '' + TMP + '/fam.zip'); await A.waitForTimeout(9000);
     const profs = (await leggi(`users/${A.uid}/profili`)).documents.filter(d => d.fields.nome.stringValue === 'Mamma');
+    // Reimportare la propria copia è un ripristino (31/12): nessun secondo "Mamma"; l'originale tiene i familiari.
     const copia = profs.find(d => d.name.split('/').pop() !== pM);
-    const membri = copia ? val(copia.fields.membri || { mapValue: {} }) : null;
-    let letto = 'n/d';
-    if (copia) letto = await E(B, async path => { const { db } = await import('./firebase-init.js'); const f = await import('/lib/firebase/firebase-firestore.js'); try { const s = await f.getDoc(f.doc(db, path)); return s.exists() ? 'LETTO: ' + s.data().nome : 'non esiste'; } catch (e) { return e.code; } }, copia.name.split('/documents/')[1]);
-    ok('IMP-08', copia && Object.keys(membri || {}).length === 0 && letto === 'permission-denied', `copia importata di "Mamma" (condivisa con B): membri nella copia ${JSON.stringify(membri)}; B prova a leggerla: ${letto}; avvisi ${JSON.stringify(A.dialogs.map(d => d.slice(0, 60)))}`);
+    const orig = profs.find(d => d.name.split('/').pop() === pM);
+    const membri = Object.keys(val(orig?.fields.membri || { mapValue: {} }) || {});
+    ok('IMP-08', !copia && profs.length === 1 && membri.includes(B.uid), `reimportando la propria copia con "Mamma" condivisa con B: profili "Mamma" ${profs.length}; familiari dell'originale ${JSON.stringify(membri)}; avvisi ${JSON.stringify(A.dialogs.map(d => d.slice(0, 60)))}`);
   });
   await T('FAM-13', async () => {
     const m0 = Object.keys(val((await leggi(`users/${A.uid}/profili/${pM}`)).fields.membri || { mapValue: {} }) || {}).length;
