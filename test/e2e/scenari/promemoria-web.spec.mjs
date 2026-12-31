@@ -78,6 +78,48 @@ test('[PSH-01] [PSH-02] [PSH-03] il sito salva solo gli orari delle prossime dos
   expect(await iscrizioni(page.uid, l => l.length === 0)).toEqual([]);
 });
 
+test('[PSH-08] anche i promemoria dell\'Agenda finiscono negli orari push, con la lettera G e senza nomi', async ({ page }) => {
+  await page.addInitScript(pushFinto);
+  await azzera();
+  await accedi(page);
+  const giorno = new Date(Date.now() + 10 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+  const prima = new Date(Date.now() + 9 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+  await page.evaluate(g => {
+    showPage('Agenda'); apriNuovoAppuntamento();
+    document.getElementById('appTitolo').value = 'Visita cardiologica segreta';
+    document.getElementById('appData').value = g; document.getElementById('appOra').value = '10:00';
+    salvaAppuntamento();
+  }, giorno);
+  const [d] = await iscrizioni(page.uid, l => l.length && orariDi(l[0]).some(o => o.startsWith('G')));
+  const g = orariDi(d).filter(o => o.startsWith('G'));
+  expect(g.length).toBeGreaterThan(0);
+  expect(g.every(o => o.startsWith('G' + giorno) || o.startsWith('G' + prima))).toBe(true);
+  expect(JSON.stringify(d.campi)).not.toMatch(/cardiologica|segreta/);
+});
+
+test('[PSH-09] tasto "Presa" della notifica push: Cerottino si apre e segna la dose di quel minuto', async ({ page }) => {
+  await page.addInitScript(pushFinto);
+  await azzera();
+  await accedi(page);
+  const med = await aggiungiFarmaco(page, 'Pastiglia presa');
+  const tra = new Date(Date.now() + 3 * 60000);
+  const ora = tra.toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+  const giorno = tra.toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+  await nuovaTerapia(page, 'Terapia presa', med, [ora, ora === '23:59' ? '23:58' : '23:59']);
+  await iscrizioni(page.uid, l => l.length && orariDi(l[0]).length > 0);
+  // Come il service worker dopo il tocco su "Presa" con Cerottino chiuso.
+  await page.goto(`/index.html?presa=${giorno}T${ora}`);
+  await expect(page.locator('#headerProfileName')).not.toHaveText(/Caricamento/, { timeout: 20_000 });
+  let prese = [];
+  for (let i = 0; i < 40 && !prese.length; i++) {
+    const t = (await elenco(`users/${page.uid}/profili/${page.profilo}/terapie`))[0];
+    prese = (t?.campi.prese?.mapValue?.fields?.[giorno]?.arrayValue?.values || []).map(v => v.stringValue);
+    if (!prese.length) await page.waitForTimeout(500);
+  }
+  expect(prese).toEqual([`${med}@${ora}`]);                     // solo la dose di quel minuto, non l'altra
+  expect(new URL(page.url()).search).toBe('');                  // il link non resta nella barra
+});
+
 test.describe('Android dal browser', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' });
   test('[PSH-04] [PSH-05] riquadro "Installa Cerottino": passi dal menu, "Non ora" lo nasconde', async ({ page }) => {

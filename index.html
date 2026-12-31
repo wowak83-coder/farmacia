@@ -4911,11 +4911,31 @@ async function inviaSveglieWeb(sveglie) {
 // delle prossime dosi; la Cloud Function promemoriaWeb manda la notifica anonima anche a sito chiuso.
 // Serve soprattutto su Android, dove Cerottino per ora si usa dal sito installato sulla schermata Home.
 let firmaPushWeb = '';
+let vociPromemoriaWeb = null;   // terapie di tutti i profili dell'ultimo calcolo, per il tasto "Presa" delle notifiche push
+// Tasto "Presa" di una notifica push del sito: il service worker apre Cerottino con il minuto della dose
+// (?presa=AAAA-MM-GGTHH:MM, o un messaggio se il sito è già aperto). Si segnano tutte le dosi non ancora
+// segnate di quel minuto, come il tasto "Presa" della notifica anonima nell'app.
+async function presaDaPushWeb(m) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(m || '')) return;
+  for (let i = 0; i < 60 && (!uid || !vociPromemoriaWeb); i++) await new Promise(r => setTimeout(r, 250));
+  if (!uid || !vociPromemoriaWeb) { showToast('Dose non segnata: aprila da Oggi'); return; }
+  const [g, o] = m.split('T'); const [y, mo, d] = g.split('-').map(Number); const [h, mi] = o.split(':').map(Number);
+  const quando = new Date(y, mo - 1, d, h, mi);
+  const dosi = calc.prossimeDosi(vociPromemoriaWeb, new Date(+quando - 1000), { giorni: 1, max: 400 }).filter(x => +x.quando === +quando);
+  const voci = calc.gruppiNotifiche(dosi, { proprietario: p => p._owner || uid }).flatMap(gr => gr.segnabile ? gr.voci : []);
+  if (!voci.length) { showToast('Nessuna dose da segnare a quell\'ora'); return; }
+  await azioneNotifica({ actionId: 'presa', notification: { extra: { dosi: voci, u: uid } } });
+}
+if (!isNative) {
+  const presa = new URLSearchParams(location.search).get('presa');
+  if (presa) { history.replaceState(null, '', location.pathname); presaDaPushWeb(presa); }
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'PRESA') presaDaPushWeb(e.data.minuto); });
+}
 const chiavePushWeb = () => 'farm_pushweb_' + uid;
 function pushWebPossibile() {
   return !isNative && !!PW.VAPID_PUBBLICA && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
-async function aggiornaPushWeb(dosi) {
+async function aggiornaPushWeb(dosi, altri = []) {
   if (!uid || !pushWebPossibile() || Notification.permission !== 'granted') return false;
   try {
     // Service worker che non parte (bloccato dal browser): restano i promemoria di prima.
@@ -4926,7 +4946,7 @@ async function aggiornaPushWeb(dosi) {
     const j = s.toJSON();
     if (!PW.iscrizioneValida(j)) return false;
     const id = await sha1(j.endpoint);
-    const orari = PW.orariPush(dosi);
+    const orari = PW.orariPush(dosi, { altri });
     const firma = uid + '|' + id + '|' + orari.join(',');
     if (firma === firmaPushWeb) return true;
     const vecchio = localStorage.getItem(chiavePushWeb());
@@ -5356,6 +5376,8 @@ function riprogrammaNotificheNative() {
       const orariAnonimi = new Set();
       const elenco = profiliPerPromemoria();
       const molti = elenco.length > 1;
+      // Sito con i promemoria push (push-web.js): servono anche ricette, Agenda e impegnative, come nell'app.
+      const pushWeb = !isNative && pushWebPossibile() && Notification.permission === 'granted';
       const ricetteFatte = new Set();   // armadietto di casa: un promemoria ricetta per farmaco, non per profilo
       for (const p of elenco) {
         // Profilo aperto: usiamo i dati degli ascoltatori, che contengono già le modifiche appena fatte
@@ -5365,7 +5387,7 @@ function riprogrammaNotificheNative() {
         const terP = aperto ? terapie.map(t => ({ ...t }))
           : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'terapie')));
         // Promemoria ricetta: il giorno in cui le scorte calcolate scendono alla soglia, alle 9.
-        if (isNative && terP.some(t => t.attiva && !t.archiviata)) {
+        if ((isNative || pushWeb) && terP.some(t => t.attiva && !t.archiviata)) {
           // Armadietto di casa: i farmaci delle terapie di questo profilo, con le scorte che calano per tutti.
           const diCasa = casaPronta() && !p._owner;
           const meds = diCasa ? (await medicinaliCasa()).filter(m => terP.some(t => (t.medicinali || []).some(x => x.medId === m.id)) && !ricetteFatte.has(m.id))
@@ -5393,21 +5415,21 @@ function riprogrammaNotificheNative() {
           });
         }
         terP.forEach(t => voci.push({ terapia: t, profilo: p }));
-        if (isNative && agendaAttiva()) {
+        if ((isNative || pushWeb) && agendaAttiva()) {
           try {
             const apps = appuntamentiDi === chiave ? appuntamenti
               : await leggiSnap(await getDocs(collection(db, 'users', p._owner || uid, 'profili', p.id, 'appuntamenti')));
             const predAv = avvisiPredefiniti();
             for (const a of apps) for (const x of AG.promemoria(a, adesso, predAv)) {
               if (x.quando - adesso > 60 * 86400000) continue;
-              promApp.push({ ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '', ore: x.ore }), schedule: { at: x.quando, allowWhileIdle: true },
+              promApp.push({ _pw: 'G', ...AG.testoPromemoria(a, x.tipo, { dettagli, profilo: molti ? p.nome : '', ore: x.ore }), schedule: { at: x.quando, allowWhileIdle: true },
                 extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
             }
             // Da prenotare (F-28): il giorno scelto alle 9, finché non ha una data.
             for (const a of apps) {
               const q = AG.promemoriaPrenotare(a, adesso);
               if (!q || q - adesso > 60 * 86400000) continue;
-              promApp.push({ ...AG.testoPrenotare(a, { dettagli, profilo: molti ? p.nome : '', animale: isAnimale(p) }), schedule: { at: q, allowWhileIdle: true },
+              promApp.push({ _pw: 'P', ...AG.testoPrenotare(a, { dettagli, profilo: molti ? p.nome : '', animale: isAnimale(p) }), schedule: { at: q, allowWhileIdle: true },
                 extra: { appuntamento: a.id, profilo: p.id, owner: p._owner || uid, u: uid } });
             }
             if (domandaEsitoAttiva()) for (const a of apps) {
@@ -5462,7 +5484,15 @@ function riprogrammaNotificheNative() {
       }
       if (!isNative) {
         // Promemoria push (anche a sito chiuso): se l'iscrizione è salvata, il service worker non suona più da sé.
-        if (await aggiornaPushWeb(calc.prossimeDosi(voci, adesso, { giorni: PW.GIORNI, max: 400 }))) { await inviaSveglieWeb([]); return; }
+        vociPromemoriaWeb = voci;
+        const vicini = (l, n) => l.filter(x => x.schedule?.at > adesso).sort((x, y) => x.schedule.at - y.schedule.at).slice(0, n);
+        const altri = [
+          ...vicini(ricette, 8).map(n => ({ quando: n.schedule.at, tipo: PW.TIPI.ricetta })),
+          ...vicini(promApp, 12).map(n => ({ quando: n.schedule.at, tipo: n._pw === 'P' ? PW.TIPI.prenotare : PW.TIPI.agenda })),
+          ...vicini(promEsito, 4).map(n => ({ quando: n.schedule.at, tipo: PW.TIPI.esito })),
+          ...vicini(promImp, 4).map(n => ({ quando: n.schedule.at, tipo: PW.TIPI.impegnativa })),
+        ];
+        if (await aggiornaPushWeb(calc.prossimeDosi(voci, adesso, { giorni: PW.GIORNI, max: 400 }), altri)) { await inviaSveglieWeb([]); return; }
         await inviaSveglieWeb(notifiche.map(n => ({ titolo: n.title, testo: n.body,
           ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}`, ...(n.giorno ? { giorno: n.giorno } : {}) })));
         return;
