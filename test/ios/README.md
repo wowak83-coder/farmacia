@@ -158,7 +158,12 @@ Le prove da fare, con la build di TestFlight:
 Una volta sola, quando esce una versione che cambia i dati (per la 1.0.8: l'armadietto di casa):
 
 5. **Prima apertura con i tuoi dati veri**: prima fai Account › **Esporta i dati** (ZIP); poi controlla che farmaci,
-   scorte e terapie ci siano tutti, anche negli animali.
+   scorte e terapie ci siano tutti, anche negli animali. Lo ZIP serve solo come copia di sicurezza: non reimportarlo.
+
+Quando cambiano i link d'invito (per la 1.0.8):
+
+6. **Link d'invito da WhatsApp**: manda un invito a te stesso, toccalo sull'iPhone: si apre Cerottino (non Safari)
+   con il codice già scritto. Se si apre Safari, controlla che https://www.cerottino.it/.well-known/apple-app-site-association risponda.
 
 Messe da parte: la notifica del sito con la pagina aperta (30/12, non arrivava), gli avvisi in famiglia con un
 secondo telefono, la sveglia su un telefono Android vero.
@@ -206,3 +211,17 @@ Quello che resta a mano è nell'elenco qui sopra (prove 1 e 4).
 | Messaggio "Un armadietto per tutta la casa" sull'iPhone | i flussi Maestro lo chiudono se compare (`_comune-dentro.yaml`) |
 
 A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altre sono nelle 4 prove di ogni versione.
+
+### Novità della 1.0.8, seconda parte (inviti e un account, un armadietto)
+
+| Cosa | Dove |
+|---|---|
+| Un solo "Invita un familiare": "Vive con te" (casa) o "Segue una persona" (un profilo); "La tua casa" solo se qualcuno ci vive; primo profilo col nome dell'account; "Io" condiviso col nome di chi condivide | INV-01…04 in `inviti-chiari` (PR 182); IMP-01, IMP-07, CASA-02 aggiornati |
+| Link d'invito che apre l'app: file `.well-known/apple-app-site-association`, `_config.yml` che lo pubblica, entitlement `applinks:www.cerottino.it`, link su www | `test/collegamenti-app.test.mjs` (in `npm test`); l'apertura vera dal link è la prova a mano 6 (`npm run test:mano`) |
+| Un account, un armadietto: chi entra in casa sceglie "Aggiungili all'armadietto di casa" (poi i doppioni) o "Lasciali" (i suoi farmaci si cancellano, quello di casa non cambia) | CASA-23, CASA-28 in `casa-un-armadietto` (PR 184) |
+| Chi vive nella casa vede e modifica i profili di tutti; le scorte contano le dosi di tutti | CASA-24, CASA-25 in `casa-un-armadietto` |
+| Chi esce riparte con l'armadietto vuoto; le sue terapie tengono il nome del farmaco | CASA-26 in `casa-un-armadietto` |
+| Link d'invito a chi non ha l'account: si registra, trova l'invito già spuntato con un solo tasto, la guida aspetta | CASA-27 in `casa-un-armadietto` |
+| Casa protetta: la nuova domanda all'entrata; il familiare può accendere la protezione prima di entrare | `chiave-casa`, `casa-membro-senza-protezione` aggiornati |
+| Account › Funzioni avanzate: "Segue una persona" e Protezione avanzata spenti e nascosti in un account nuovo, compaiono se accesi; se in uso restano accesi e bloccati con "In uso" | AVZ-01…03 (PR 182) |
+
