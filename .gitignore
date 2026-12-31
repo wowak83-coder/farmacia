@@ -32,3 +32,4 @@ e2e-risultati/
 
 # Compilazione dell app per il simulatore (npm run test:ios)
 build/
+functions/push-web.js

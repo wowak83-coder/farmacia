@@ -540,6 +540,17 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="page-sub" id="oggiSub"></div>
   </div>
   <div id="avvisoNotifiche" class="group" role="note" style="display:none;padding:14px 16px;font-size:15px;background:var(--nota-bg)">Le notifiche di Cerottino sono disattivate: i promemoria delle dosi non arriveranno. Attivale in Impostazioni › Cerottino › Notifiche.</div>
+  <div id="installaAndroid" class="group" role="note" style="display:none;padding:14px 16px">
+    <div class="row-title" style="display:block;white-space:normal">Installa Cerottino sul telefono</div>
+    <p class="note-text" style="margin:4px 0 10px">Si apre dalla schermata Home come un'app e ti avvisa all'ora delle dosi anche quando non è aperto.</p>
+    <p class="note-text" id="installaPassi" style="display:none;margin:0 0 10px">In Chrome tocca il menu <b>⋮</b> in alto a destra, poi <b>Aggiungi a schermata Home</b> (o <b>Installa app</b>) e conferma.</p>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="installaAndroid()">Installa</button><button class="btn btn-soft btn-sm" onclick="nascondiInstalla()">Non ora</button></div>
+  </div>
+  <div id="attivaNotificheWeb" class="group" role="note" style="display:none;padding:14px 16px">
+    <div class="row-title" style="display:block;white-space:normal">Ricevi i promemoria delle dosi</div>
+    <p class="note-text" style="margin:4px 0 10px">Consenti le notifiche: ti avvisiamo all'ora di ogni dose, anche con Cerottino chiuso. Le notifiche non mostrano il nome del farmaco.</p>
+    <button class="btn btn-primary btn-sm" onclick="attivaNotificheWeb()">Attiva le notifiche</button>
+  </div>
   <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
   <div id="oggiRiepilogo" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
@@ -2438,6 +2449,7 @@ import * as A from './archivio.js';
 import * as C from './contatti.js';
 import * as F from './farmacie.js';
 import * as VP from './veterinari-partner.js';
+import * as PW from './push-web.js';
 import { creaRapportoPdf, creaRapportoFamigliaPdf } from './rapporto.js';
 import * as FAM from './famiglia.js';
 import * as DONA from './dona.js';
@@ -4497,7 +4509,7 @@ async function pulisciFamiglia() {
   for (const c of [...puntatoriCondivisi]) await esciDaCondiviso(c).catch(e => console.error(e));
   const inv = await getDocs(query(collection(db, 'inviti'), where('owner', '==', uid))).catch(() => null);
   for (const d of inv?.docs || []) await deleteDocFS(d.ref).catch(() => {});
-  for (const sub of ['membri', 'condivisi', 'sorveglia', 'dispositivi']) {
+  for (const sub of ['membri', 'condivisi', 'sorveglia', 'dispositivi', 'pushWeb']) {
     const s = await getDocs(collection(db, 'users', uid, sub)).catch(() => null);
     for (const d of s?.docs || []) await deleteDocFS(d.ref).catch(() => {});
   }
@@ -4577,6 +4589,7 @@ async function fermaAvvisi(togliTelefono) {
     localStorage.removeItem('farm_push_' + uid);
     await FirebaseMessaging.deleteToken().catch(() => {});
   }
+  if (togliTelefono && !isNative && uid) await togliPushWeb();
 }
 async function sha1(testo) {
   const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(testo));
@@ -4893,6 +4906,88 @@ async function inviaSveglieWeb(sveglie) {
     reg.active?.postMessage({ type: 'SET_ALARMS', sveglie });
   } catch (e) { console.error('Promemoria web:', e); }
 }
+
+// Promemoria push del sito (push-web.js): il browser si iscrive al servizio push e salviamo solo gli orari
+// delle prossime dosi; la Cloud Function promemoriaWeb manda la notifica anonima anche a sito chiuso.
+// Serve soprattutto su Android, dove Cerottino per ora si usa dal sito installato sulla schermata Home.
+let firmaPushWeb = '';
+const chiavePushWeb = () => 'farm_pushweb_' + uid;
+function pushWebPossibile() {
+  return !isNative && !!PW.VAPID_PUBBLICA && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+async function aggiornaPushWeb(dosi) {
+  if (!uid || !pushWebPossibile() || Notification.permission !== 'granted') return false;
+  try {
+    // Service worker che non parte (bloccato dal browser): restano i promemoria di prima.
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 5000))]);
+    if (!reg?.pushManager) return false;
+    const s = await reg.pushManager.getSubscription()
+      || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PW.chiaveInByte(PW.VAPID_PUBBLICA) });
+    const j = s.toJSON();
+    if (!PW.iscrizioneValida(j)) return false;
+    const id = await sha1(j.endpoint);
+    const orari = PW.orariPush(dosi);
+    const firma = uid + '|' + id + '|' + orari.join(',');
+    if (firma === firmaPushWeb) return true;
+    const vecchio = localStorage.getItem(chiavePushWeb());
+    if (vecchio && vecchio !== id) deleteDocFS(doc(db, 'users', uid, 'pushWeb', vecchio)).catch(() => {});
+    // Senza rete la scrittura resta in coda e parte quando torna: non aspettiamo il server.
+    const scritto = setDocFS(doc(db, 'users', uid, 'pushWeb', id),
+      { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth }, orari, aggiornato: Date.now() });
+    await Promise.race([scritto, new Promise(r => setTimeout(r, 8000))]);
+    firmaPushWeb = firma;
+    localStorage.setItem(chiavePushWeb(), id);
+    return true;
+  } catch (e) { console.error('Promemoria push:', e); return false; }
+}
+async function togliPushWeb() {
+  firmaPushWeb = '';
+  const id = localStorage.getItem(chiavePushWeb());
+  localStorage.removeItem(chiavePushWeb());
+  if (id) await deleteDocFS(doc(db, 'users', uid, 'pushWeb', id)).catch(() => {});
+  try { const reg = await navigator.serviceWorker?.ready; await (await reg?.pushManager?.getSubscription())?.unsubscribe(); } catch {}
+}
+
+// Android dal browser (l'app Android non è ancora su Google Play): in Oggi un riquadro per installare
+// il sito sulla schermata Home. Chrome mostra la sua finestra di installazione (beforeinstallprompt);
+// se non la offre, spieghiamo i passi dal menu. "Non ora" lo nasconde per 30 giorni.
+let promptInstalla = null;
+function sitoInstallato() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+function mostraInstalla() {
+  const el = document.getElementById('installaAndroid'); if (!el) return;
+  const fino = +localStorage.getItem('farm_installa_no') || 0;
+  el.style.display = !isNative && /Android/i.test(navigator.userAgent) && !sitoInstallato() && Date.now() > fino ? '' : 'none';
+}
+if (!isNative) {
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalla = e; mostraInstalla(); });
+  addEventListener('appinstalled', () => { promptInstalla = null; mostraInstalla(); });
+  setTimeout(mostraInstalla, 0);
+}
+window.installaAndroid = async () => {
+  if (promptInstalla) {
+    const p = promptInstalla; promptInstalla = null;
+    p.prompt();
+    const { outcome } = await p.userChoice.catch(() => ({}));
+    if (outcome === 'accepted') { document.getElementById('installaAndroid').style.display = 'none'; return; }
+  }
+  document.getElementById('installaPassi').style.display = '';
+};
+// Sul sito il browser chiede il permesso delle notifiche solo dopo un tocco: se non l'ha ancora chiesto,
+// in Oggi un riquadro con il tasto (sparisce appena si risponde).
+function mostraAttivaNotifiche() {
+  const el = document.getElementById('attivaNotificheWeb'); if (!el) return;
+  el.style.display = pushWebPossibile() && Notification.permission === 'default' ? '' : 'none';
+}
+if (!isNative) setTimeout(mostraAttivaNotifiche, 0);
+window.attivaNotificheWeb = async () => {
+  await requestNotifPerm();
+  mostraAttivaNotifiche();
+  if (Notification.permission === 'denied') showToast('Notifiche bloccate: consentile dalle impostazioni del browser per questo sito');
+};
+window.nascondiInstalla = () => {
+  localStorage.setItem('farm_installa_no', String(Date.now() + 30 * 86400000));
+  mostraInstalla();
+};
 
 // ---- NOTIFICHE NATIVE (app iOS e Android) ----
 // Le sveglie vengono ricalcolate da zero a ogni modifica delle terapie e a ogni apertura:
@@ -5366,6 +5461,8 @@ function riprogrammaNotificheNative() {
         });
       }
       if (!isNative) {
+        // Promemoria push (anche a sito chiuso): se l'iscrizione è salvata, il service worker non suona più da sé.
+        if (await aggiornaPushWeb(calc.prossimeDosi(voci, adesso, { giorni: PW.GIORNI, max: 400 }))) { await inviaSveglieWeb([]); return; }
         await inviaSveglieWeb(notifiche.map(n => ({ titolo: n.title, testo: n.body,
           ora: `${String(n.schedule.on.hour).padStart(2, '0')}:${String(n.schedule.on.minute).padStart(2, '0')}`, ...(n.giorno ? { giorno: n.giorno } : {}) })));
         return;

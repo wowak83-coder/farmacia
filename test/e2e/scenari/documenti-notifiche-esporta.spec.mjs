@@ -74,6 +74,8 @@ scenario('documenti-notifiche-esporta [ACT-11] [ACT-12] [AVV-03] [DOC-10] [DOC-1
     if (!U.context().serviceWorkers().length) await U.context().waitForEvent('serviceworker', { timeout: 10000 });
     const sw = U.context().serviceWorkers().at(-1);
     await sw.evaluate(() => { self.__mostrate = []; const o = self.registration.showNotification.bind(self.registration); self.registration.showNotification = (t, op) => { self.__mostrate.push(t + ' | ' + (op?.body || '')); return o(t, op).catch(e => self.__mostrate.push('ERR ' + e.message)); }; });
+    // NOT-03 prova i promemoria del service worker: i promemoria push (push-web.js), che li sostituiscono, restano spenti.
+    await E(U, () => { if (window.PushManager) { PushManager.prototype.subscribe = () => Promise.reject(new Error('push spento in NOT-03')); PushManager.prototype.getSubscription = async () => null; } });
     await E(U, () => { window.__sveglie = []; const o = ServiceWorker.prototype.postMessage; ServiceWorker.prototype.postMessage = function (m, ...r) { if (m?.type === 'SET_ALARMS') window.__sveglie.push(m.sveglie); return o.call(this, m, ...r); }; });
     await aggiungiFarmaco(U, 'Notifica prova', 10);
     const mid = (await leggi(`users/${U.uid}/profili/${prof0}/medicinali`)).documents.find(d => d.fields.nome.stringValue === 'Notifica prova').name.split('/').pop();

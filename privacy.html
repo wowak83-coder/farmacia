@@ -42,7 +42,7 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
 <main class="wrap">
   <a class="back" href="index.html">‹ Torna all'app</a>
   <h1>Informativa sulla privacy</h1>
-  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata; il 24 dicembre 2026 aggiunte la sezione sui cookie e le sezioni su agenda, integratori, lettura di SMS e documenti e dati degli animali; il 27 dicembre 2026 precisate le farmacie di turno e la lista per la farmacia; il 28 dicembre 2026 aggiunte impegnative, fatture con importo e PDF per l'assicurazione; poi aggiunto Firebase App Check (App Attest sull'iPhone, reCAPTCHA Enterprise sul sito); il 29 dicembre 2026 precisati i tempi delle copie di sicurezza; il 30 dicembre 2026 aggiunti l'armadietto di casa e l'invito in casa; il 31 dicembre 2026 la casa condivisa fra tutti</div>
+  <div class="updated">Cerottino · versione del 12 dicembre 2026, aggiornata il 19 dicembre 2026 con la condivisione in famiglia e l'avviso di dose saltata e il 20 dicembre 2026 con widget, Apple Watch, promemoria come sveglia e protezione avanzata; il 24 dicembre 2026 aggiunte la sezione sui cookie e le sezioni su agenda, integratori, lettura di SMS e documenti e dati degli animali; il 27 dicembre 2026 precisate le farmacie di turno e la lista per la farmacia; il 28 dicembre 2026 aggiunte impegnative, fatture con importo e PDF per l'assicurazione; poi aggiunto Firebase App Check (App Attest sull'iPhone, reCAPTCHA Enterprise sul sito); il 29 dicembre 2026 precisati i tempi delle copie di sicurezza; il 30 dicembre 2026 aggiunti l'armadietto di casa e l'invito in casa; il 31 dicembre 2026 la casa condivisa fra tutti e i promemoria del sito a sito chiuso</div>
 
   <section>
     <h2>In breve</h2>
@@ -112,6 +112,16 @@ document.documentElement.classList.toggle('senza-plus', !plusVisibile());
       <li>Salviamo l'identificativo per le notifiche del tuo telefono (token di Firebase Cloud Messaging); lo cancelliamo quando esci dall'account o lo elimini.</li>
       <li>La notifica contiene solo il nome del profilo e l'orario della dose, mai il nome del farmaco. Passa dai servizi di notifica di Apple (APNs) o Google (Firebase Cloud Messaging).</li>
       <li>Puoi spegnere l'avviso in qualsiasi momento dalla stessa schermata.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Promemoria del sito a sito chiuso</h2>
+    <p>Se usi Cerottino dal browser (per esempio su Android, installato sulla schermata Home) e consenti le notifiche, i promemoria delle dosi arrivano anche quando il sito è chiuso.</p>
+    <ul>
+      <li>Il tuo browser ci dà un indirizzo per le notifiche (iscrizione Web Push). Lo salviamo insieme agli <strong>orari</strong> delle prossime dosi dei prossimi 14 giorni, calcolati sul tuo dispositivo: senza nomi di farmaci, terapie o persone.</li>
+      <li>All'ora di una dose il nostro servizio sul server (Cloud Functions for Firebase, nella regione dell'Unione Europea) manda la notifica, sempre anonima: "È ora della tua terapia". Il messaggio è cifrato per il tuo browser e passa dal servizio di notifiche del browser (per Chrome Google, per Firefox Mozilla, per Safari Apple), che non può leggerlo.</li>
+      <li>Iscrizione e orari si cancellano quando esci dall'account, quando elimini l'account o quando il browser ci dice che l'iscrizione non vale più. Per smettere di riceverli basta togliere il permesso delle notifiche al sito nelle impostazioni del browser.</li>
     </ul>
   </section>
 

@@ -72,6 +72,43 @@ export const avvisoDoseSaltata = onSchedule(
   { schedule: 'every 5 minutes', timeZone: 'Europe/Rome', region: 'europe-west1', memory: '256MiB', maxInstances: 1, retryCount: 0 },
   async () => { const r = await controllaDosiSaltate(); if (r.inviati) logger.info('Avvisi di dose saltata', r); });
 
+// ---- Promemoria del sito a sito chiuso (notifiche push web, vedi push-web.js e PUSH-WEB.md) ----
+// Ogni minuto: chi ha salvato un orario per adesso riceve la notifica anonima su quel browser.
+// Le iscrizioni scadute (il browser risponde 404 o 410) si cancellano.
+import { sendNotification } from 'web-push';
+import { minuto, messaggioPush, PREFISSO_APRI, VAPID_PUBBLICA } from './push-web.js';
+const VAPID_PRIVATA = defineSecret('VAPID_PRIVATA');
+
+// invia: di norma web-push; nelle prove sugli emulatori una funzione finta.
+export async function mandaPromemoriaWeb(adesso, invia) {
+  const m = minuto(adesso);
+  let inviati = 0, tolti = 0;
+  for (const voce of [m, PREFISSO_APRI + m]) {
+    const snap = await db.collectionGroup('pushWeb').where('orari', 'array-contains', voce).get();
+    const msg = JSON.stringify(messaggioPush(voce));
+    await Promise.all(snap.docs.map(async d => {
+      const { endpoint, keys } = d.data();
+      try {
+        await invia({ endpoint, keys }, msg, { TTL: 1800, urgency: 'high', topic: voce.startsWith(PREFISSO_APRI) ? 'apri' : 'dose' });
+        inviati++;
+      } catch (e) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) { await d.ref.delete().catch(() => {}); tolti++; }
+        else logger.warn('Promemoria web non inviato', { codice: e?.statusCode });
+      }
+    }));
+  }
+  return { inviati, tolti };
+}
+
+export const promemoriaWeb = onSchedule(
+  { schedule: 'every 1 minutes', timeZone: 'Europe/Rome', region: 'europe-west1', memory: '256MiB', maxInstances: 1, retryCount: 0, secrets: [VAPID_PRIVATA] },
+  async () => {
+    if (!VAPID_PUBBLICA || !VAPID_PRIVATA.value()) return;
+    const vapidDetails = { subject: 'mailto:info@cerottino.it', publicKey: VAPID_PUBBLICA, privateKey: VAPID_PRIVATA.value() };
+    const r = await mandaPromemoriaWeb(new Date(), (s, testo, opz) => sendNotification(s, testo, { ...opz, vapidDetails }));
+    if (r.inviati || r.tolti) logger.info('Promemoria web', r);
+  });
+
 // ---- F-07: email dell'account con i link di www.cerottino.it ----
 // Chiamata dal sito e dalle app (credenziali.js › inviaEmailAccount). Se non risponde, l'app usa le email
 // standard di Firebase: si può pubblicare il codice prima di configurare l'SMTP.
