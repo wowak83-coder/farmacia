@@ -74,7 +74,9 @@ test('[PSH-01] [PSH-02] [PSH-03] il sito salva solo gli orari delle prossime dos
 
   // PSH-03: uscendo dall'account l'iscrizione si cancella.
   await page.evaluate(() => { setTimeout(() => esci(), 0); });
-  await page.waitForURL(/login\.html/, { timeout: 20_000 });
+  // Non waitForURL: esci() può avviare due navigazioni di fila e Playwright segnala la prima come ERR_ABORTED
+  // (CI della PR 198, 31/12). Basta che alla fine la pagina sia login.html.
+  await expect.poll(() => page.url(), { timeout: 20_000 }).toMatch(/login\.html/);
   expect(await iscrizioni(page.uid, l => l.length === 0)).toEqual([]);
 });
 
