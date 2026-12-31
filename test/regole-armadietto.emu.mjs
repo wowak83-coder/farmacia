@@ -37,6 +37,9 @@ await prova('estraneo non legge', assertFails(getDocs(collection(db(C), 'users',
 await prova('il proprietario elimina', assertSucceeds(deleteDoc(ref(db(A)))));
 await prova('segno del passaggio sul documento utente', assertSucceeds(setDoc(doc(db(A), 'users', A), { armadietto: { v: 1, dal: 1, uniti: 0 } }, { merge: true })));
 await prova('segno con campi in più rifiutato', assertFails(setDoc(doc(db(A), 'users', A), { armadietto: { v: 1, x: 1 } }, { merge: true })));
+await prova('funzioni avanzate salvate', assertSucceeds(setDoc(doc(db(A), 'users', A), { avanzate: { seguire: true, protezione: false } }, { merge: true })));
+await prova('funzioni avanzate con chiavi in più rifiutate', assertFails(setDoc(doc(db(A), 'users', A), { avanzate: { seguire: true, altro: 1 } }, { merge: true })));
+await prova('funzioni avanzate non booleane rifiutate', assertFails(setDoc(doc(db(A), 'users', A), { avanzate: { seguire: 'si' } }, { merge: true })));
 
 // Il passaggio vero, con le regole attive: copia nell'armadietto, unione del doppione, terapia ricollegata.
 const profili = [

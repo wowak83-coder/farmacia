@@ -646,6 +646,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div id="casaWrap"></div>
     <div class="modal-actions">
       <button class="btn btn-soft btn-full" onclick="closeModal('modalProfili');apriProfilo(null)">Nuovo profilo</button>
+      <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" id="btnInvitaFamiliare" onclick="apriChiInviti()">Invita un familiare</button>
       <button class="btn btn-full" style="background:none;color:var(--accent);height:44px" onclick="apriCodice()">Ho un codice di invito</button>
       <p class="note-text" id="profiliLimite" style="text-align:center;margin-top:0"></p>
     </div>
@@ -689,9 +690,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <label class="row" id="rigaBlocco" for="swBlocco"><span class="row-main"><span class="row-title" style="display:block;white-space:normal" id="titoloBlocco">Blocca con Face ID</span><span class="row-sub" style="display:block" id="subBlocco">Chiede di sbloccare l'app quando la apri</span></span><input type="checkbox" class="switch" id="swBlocco" onchange="cambiaBlocco(this)"/></label>
       <div id="rigaAttesa" style="display:none;border-bottom:1px solid var(--line)"><div class="row-sub" style="padding:10px 16px 6px">Richiedi lo sblocco</div><div class="attese" id="attese"></div></div>
       <label class="row" id="rigaSchermo" for="swSchermo" style="display:none"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Proteggi lo schermo</span><span class="row-sub" style="display:block;white-space:normal">Nasconde Cerottino nelle app recenti e blocca gli screenshot</span></span><input type="checkbox" class="switch" id="swSchermo" onchange="setProteggiSchermo(this.checked)"/></label>
-      <button class="row" onclick="apriProtezione()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Protezione avanzata</span><span class="row-sub" style="display:block;white-space:normal" id="subProtezione">I dati sanitari leggibili solo da te, con una tua passphrase</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="row" id="rigaProtezione" style="display:none" onclick="apriProtezione()"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Protezione avanzata</span><span class="row-sub" style="display:block;white-space:normal" id="subProtezione">I dati sanitari leggibili solo da te, con una tua passphrase</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <p class="note-text" id="nota2fa"></p>
+    <div class="group-label">Funzioni avanzate</div>
+    <div class="group">
+      <label class="row" for="swAvzSeguire"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Seguire una persona</span><span class="row-sub" style="display:block;white-space:normal" id="subAvzSeguire">Fai vedere le terapie di un profilo a chi non vive con te, per esempio a un figlio che segue un genitore</span></span><input type="checkbox" class="switch" id="swAvzSeguire" onchange="cambiaAvanzata('seguire', this)"/></label>
+      <label class="row" for="swAvzProtezione"><span class="row-main"><span class="row-title" style="display:block;white-space:normal">Protezione avanzata</span><span class="row-sub" style="display:block;white-space:normal" id="subAvzProtezione">Cifratura con una tua passphrase: i dati sanitari leggibili solo da te</span></span><input type="checkbox" class="switch" id="swAvzProtezione" onchange="cambiaAvanzata('protezione', this)"/></label>
+    </div>
+    <p class="note-text">Spente non cambiano niente. Accese compaiono dove servono: "Seguire una persona" quando inviti un familiare, la protezione in Sicurezza.</p>
     <div class="group-label">I tuoi dati</div>
     <div class="group">
       <button class="row" onclick="esportaDati()" id="btnEsportaDati"><span class="row-main"><span class="row-title" style="display:block">Esporta tutti i miei dati</span><span class="row-sub" style="display:block;white-space:normal" id="esportaStato">File ZIP con profili, farmaci, terapie, documenti e allegati, anche protetto da password</span></span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -1051,8 +1058,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div id="pFamiglia" style="display:none">
       <div class="group-label">Condiviso in famiglia</div>
       <div class="group" id="pMembri"></div>
-      <button class="btn btn-plain btn-full btn-sm" style="margin-top:4px" onclick="apriInvito()">Invita un familiare</button>
-      <p class="note-text">Chi inviti vede questo profilo sul suo telefono, con il suo account. I dati restano nel tuo account e puoi toglierlo quando vuoi.</p>
+      <button class="btn btn-plain btn-full btn-sm" style="margin-top:4px" id="btnCondividiProfilo" onclick="apriInvito()">Condividi questo profilo</button>
+      <p class="note-text" id="notaCondividiProfilo">Chi inviti vede questo profilo sul suo telefono, con il suo account. I dati restano nel tuo account e puoi toglierlo quando vuoi.</p>
     </div>
     <button class="btn btn-plain btn-full btn-sm" id="pNonServe" style="display:none" onclick="apriNonServeProfilo()">Farmaci che non servono più</button>
     <div class="modal-actions">
@@ -1091,6 +1098,14 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 
 <!-- MODAL: INVITA UN FAMILIARE -->
+<!-- MODAL: CHI INVITI (un solo punto di partenza per i due inviti) -->
+<div class="modal-overlay" id="modalChiInviti" style="display:none" onclick="closeModalOutside(event,'modalChiInviti')">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ciTitolo">
+    <div class="modal-head"><div class="modal-title" id="ciTitolo">Invita un familiare</div><button class="link-btn" onclick="closeModal('modalChiInviti')">Annulla</button></div>
+    <div id="ciBody"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalInvito" style="display:none" onclick="closeModalOutside(event,'modalInvito')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="invTitolo">
     <div class="modal-head"><div class="modal-title" id="invTitolo">Invita un familiare</div><button class="link-btn" onclick="closeModal('modalInvito')">Fine</button></div>
@@ -1678,10 +1693,12 @@ async function leggiCassaforte() {
     if (p) localStorage.setItem(loc, JSON.stringify(p)); else localStorage.removeItem(loc);
     casaChiaveChiusa = s.data()?.armadietto?.chiave || null;
     impostaStatoCasa(s.data()?.armadietto || null);
+    impostaAvanzate(s.data()?.avanzate || {});
     return p;
   } catch (e) {
     console.error('Protezione:', e);
     try { impostaStatoCasa(JSON.parse(localStorage.getItem('farm_casa_' + uid) || 'null')); } catch {}
+    try { impostaAvanzate(JSON.parse(localStorage.getItem('farm_avanzate_' + uid) || '{}')); } catch {}
     try { return JSON.parse(localStorage.getItem(loc) || 'null'); } catch { return null; }
   }
 }
@@ -2282,6 +2299,7 @@ async function familiariSenzaProtezione() {
   return [...new Set(senza)];
 }
 function aggiornaRigaProtezione() {
+  aggiornaAvanzate();
   const s = document.getElementById('subProtezione'); if (!s) return;
   s.textContent = !protetto() ? 'I dati sanitari leggibili solo da te, con una tua passphrase'
     : prot.cassaforte.stato === 'attiva' ? 'Attiva: i tuoi dati sanitari sono cifrati'
@@ -2699,6 +2717,10 @@ let terQuery = '';
 // users/{uid}/profili/{profiloId}/medicinali
 // users/{uid}/profili/{profiloId}/terapie
 function proprietario() { return currentOwner || uid; }
+// Primo nome di un nome completo ("Fabrizio Seghi" → "Fabrizio"); '' se non c'è.
+function primaParola(n) { return String(n || '').trim().split(/\s+/)[0].slice(0, 40); }
+// Nome del primo profilo di un account nuovo: il nome dell'account (Apple, Google o email), altrimenti "Io".
+function nomeIniziale() { return primaParola(auth.currentUser?.displayName) || 'Io'; }
 function profiloPath() {
   return `users/${proprietario()}/profili/${currentProfiloId}`;
 }
@@ -3159,7 +3181,7 @@ const PASSI_GUIDA=[
     testo:'Crea un profilo Animale per il tuo cane o gatto: trovi i farmaci veterinari nel catalogo del Ministero. In Contatti c\'è il suo libretto con microchip, peso nel tempo e i prossimi vaccini e antiparassitari, che puoi fissare in Agenda. Nelle ricette salvi numero e PIN della ricetta veterinaria elettronica, da mandare alla farmacia.' },
   { ill:()=>`<div class="guida-ill">${ic('user')}</div>`, titolo:'Condividi con la famiglia',
     testo:()=>`<div class="guida-steps">
-      <div class="step"><span class="step-num">1</span><span>Tocca il profilo in alto, la matita accanto a quello da condividere e <b>Invita un familiare</b></span></div>
+      <div class="step"><span class="step-num">1</span><span>Tocca il profilo in alto e <b>Invita un familiare</b>: scegli se vive con te o se segue solo un profilo</span></div>
       <div class="step"><span class="step-num">2</span><span>Scegli se può modificare o solo vedere: ricevi un codice valido 7 giorni</span></div>
       <div class="step"><span class="step-num">3</span><span>Il familiare, con il suo account, tocca il profilo in alto e <b>Ho un codice di invito</b></span></div>
     </div><p style="font-size:14px">I dati restano tuoi e puoi togliere l'accesso quando vuoi.${isNative?' Con Account &gt; Avvisi in famiglia sai se una dose non viene segnata.':''}</p>`, html:true },
@@ -3639,7 +3661,7 @@ function controllaAccountEliminato(tentativo = 0) {
     if (tentativo < 5) { controllaAccountEliminato(tentativo + 1); return; }
     if (profili.length || creazioneIo) return;
     creazioneIo = true;
-    try { await creaProfiloContato({ nome: 'Io', colore: COLORS[0], createdAt: Date.now() }); }
+    try { await creaProfiloContato({ nome: nomeIniziale(), colore: COLORS[0], createdAt: Date.now() }); }
     catch (e) { console.error('Profilo iniziale:', e); }
     finally { creazioneIo = false; }
   }, 10000);
@@ -3670,7 +3692,7 @@ async function initProfili() {
         if (snap.metadata.fromCache || creazioneIo) return;   // aspettiamo la risposta del server
         if (vistiProfili) { controllaAccountEliminato(); return; }
         creazioneIo = true;
-        try { await creaProfiloContato({ nome: 'Io', colore: COLORS[0], createdAt: Date.now() }); }
+        try { await creaProfiloContato({ nome: nomeIniziale(), colore: COLORS[0], createdAt: Date.now() }); }
         catch (e) { console.error('Profilo iniziale:', e); }
         finally { creazioneIo = false; }
         return; // il listener si riattiva
@@ -3811,6 +3833,8 @@ function initCondivisi() {
         if (mio !== giro || !unsubProfiloCondiviso.has(c._chiave)) return;
         // La chiave è appena arrivata e il profilo è aperto: si rileggono farmaci, terapie e documenti.
         if (nuovoPacco && currentOwner === c.owner && currentProfiloId === c.profiloId) startListeners();
+        // "Io" è il nome visto da chi lo ha creato: a chi lo riceve si mostra il nome di chi lo condivide.
+        if (d && /^\s*io\s*$/i.test(d.nome || '') && primaParola(c.daNome)) d.nome = primaParola(c.daNome);
         const p = { ...d, id: s.id, _owner: c.owner, _ruolo: grezzo.membri[uid], _daNome: c.daNome, _chiave: c._chiave,
           _protetto: typeof grezzo.chiave === 'string', _inAttesa: typeof grezzo.cif === 'string' && d.nome === 'Profilo protetto' };
         const i = profiliCondivisi.findIndex(x => x._chiave === c._chiave);
@@ -3929,11 +3953,11 @@ function aggiornaCasaVisibile() {
 function renderCasa() {
   const w = document.getElementById('casaWrap'); if (!w) return;
   let html = '';
-  if (casaPronta() || membriCasa.length) {
+  if (membriCasa.length) {
     const righe = membriCasa.map(m => `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(m.nome || 'Familiare')}</span><span class="row-sub" style="display:block">Vive in casa: vede e modifica tutto</span></span><button class="btn-x" aria-label="Togli dalla casa" onclick="togliDaCasa(${jsArg(m.uid)})">${ic('trash', 'sm')}</button></div>`).join('');
     html += `<div class="section-title" style="margin:16px 4px 8px">La tua casa</div>
       <div class="group">${righe || `<div class="row"><span class="row-main row-sub" style="white-space:normal">Chi vive con te può usare lo stesso armadietto: le dosi di ognuno fanno calare le stesse scorte.</span></div>`}</div>
-      <button class="btn btn-soft btn-full" style="margin-top:10px" onclick="apriInvitoCasa()">${ic('plus', 'sm')}Invita in casa</button>
+      <button class="btn btn-plain btn-full btn-sm" style="margin-top:6px" onclick="apriInvitoCasa()">Invita un'altra persona in casa</button>
       ${protetto() ? `<p class="note-text" style="margin:8px 4px 0">Con la Protezione avanzata, chi entra in casa deve attivarla anche lui: solo così riceve la chiave di casa e legge l'armadietto.</p>` : ''}`;
   }
   for (const [o, c] of caseSeguite) if (!profiliCondivisi.some(p => p._owner === o))
@@ -3941,11 +3965,65 @@ function renderCasa() {
       <div class="group"><div class="row"><span class="row-main row-sub" style="white-space:normal">Vedi l'armadietto e tutti i profili di questa casa.</span><button class="link-btn" onclick="esciDaCasa(${jsArg(o)})">Esci</button></div></div>`;
   w.innerHTML = html;
 }
+// ---- FUNZIONI AVANZATE (1.0.8) ----
+// "Seguire una persona" e Protezione avanzata non servono a tutti: spente non si vedono. Restano accese da sole
+// per chi le usa già (un profilo seguito da fuori casa, o la protezione attiva) e finché sono in uso non si spengono.
+let avanzate = {};
+function impostaAvanzate(v) { avanzate = v || {}; try { localStorage.setItem('farm_avanzate_' + uid, JSON.stringify(avanzate)); } catch {} aggiornaAvanzate(); }
+function seguireInUso() { const casa = new Set(membriCasa.map(m => m.uid)); return profili.some(p => Object.keys(p.membri || {}).some(m => !casa.has(m))); }
+function protezioneInUso() { return protetto(); }
+function avanzataAccesa(k) { return !!avanzate[k] || (k === 'seguire' ? seguireInUso() : protezioneInUso()); }
+function aggiornaAvanzate() {
+  const riga = document.getElementById('rigaProtezione'); if (riga) riga.style.display = avanzataAccesa('protezione') ? '' : 'none';
+  for (const [k, uso, testoUso] of [['seguire', seguireInUso(), 'In uso: qualcuno che non vive con te segue un tuo profilo'], ['protezione', protezioneInUso(), 'In uso: la protezione è attiva. Per spegnerla, prima disattivala in Sicurezza']]) {
+    const sw = document.getElementById(k === 'seguire' ? 'swAvzSeguire' : 'swAvzProtezione'); if (!sw) continue;
+    sw.checked = avanzataAccesa(k); sw.disabled = uso;
+    const sub = document.getElementById(k === 'seguire' ? 'subAvzSeguire' : 'subAvzProtezione');
+    if (sub) { sub.dataset.base = sub.dataset.base || sub.textContent; sub.textContent = uso ? testoUso : sub.dataset.base; }
+  }
+}
+window.cambiaAvanzata = async (k, el) => {
+  const nuovo = { ...avanzate, [k]: !!el.checked };
+  try { await setDocFS(doc(db, 'users', uid), { avanzate: nuovo }, { merge: true }); impostaAvanzate(nuovo); }
+  catch (e) { console.error('Funzioni avanzate:', e); el.checked = !el.checked; showToast('Non riuscito, riprova'); }
+};
+
+// "Invita un familiare" da Profili: prima si sceglie chi è (vive con te / segue una persona), poi l'invito giusto.
+window.apriChiInviti = () => {
+  // Senza "Seguire una persona" c'è un invito solo: quello in casa.
+  if (!avanzataAccesa('seguire') && casaPronta()) { apriInvitoCasa(); return; }
+  const persone = profili.filter(p => !isAnimale(p));
+  const riga = (az, titolo, sotto, off) => `<button class="row" style="width:100%;text-align:left;${off ? 'opacity:.55' : ''}" ${off ? 'disabled' : `onclick="${az}"`}>
+      <span class="row-main"><span class="row-title" style="display:block">${titolo}</span><span class="row-sub" style="display:block;white-space:normal">${sotto}</span></span>${off ? '' : `<span class="chev">${ic('chev', 'sm')}</span>`}</button>`;
+  const casaNo = !casaPronta();
+  const motivoNo = protetto() ? 'Con la Protezione avanzata attiva, si sblocca quando l\'armadietto di casa è pronto: riapri l\'app.' : 'Disponibile quando l\'armadietto di casa è pronto: riapri l\'app tra poco.';
+  let html = `<p class="note-text" style="margin:0 4px 12px">Chi riceve l'invito usa Cerottino con il suo account.</p><div class="group">`
+    + riga('apriInvitoCasa()', 'Vive con te', `Usa il tuo stesso armadietto e vede tutti i tuoi profili, per esempio i figli. Le dosi di tutti fanno calare le stesse scorte.${casaNo ? ' ' + motivoNo : ''}`, casaNo)
+    + (avanzataAccesa('seguire') ? riga('sceltaProfiloDaSeguire()', 'Segue una persona', 'Vede le terapie di un solo profilo, per esempio un genitore che vive altrove. Il tuo armadietto resta tuo.', !persone.length) : '')
+    + '</div>';
+  document.getElementById('ciBody').innerHTML = html;
+  closeModal('modalProfili');
+  openModal('modalChiInviti');
+};
+window.sceltaProfiloDaSeguire = () => {
+  const persone = profili.filter(p => !isAnimale(p));
+  if (persone.length === 1) { invitaASeguire(persone[0].id); return; }
+  document.getElementById('ciBody').innerHTML = `<p class="note-text" style="margin:0 4px 12px">Quale profilo vuoi far seguire?</p><div class="group">`
+    + persone.map(p => `<button class="row" style="width:100%;text-align:left" onclick="invitaASeguire(${jsArg(p.id)})"><span class="row-main"><span class="row-title">${esc(p.nome)}</span></span><span class="chev">${ic('chev', 'sm')}</span></button>`).join('')
+    + '</div>';
+};
+window.invitaASeguire = id => {
+  invitoForm = { profiloId: id, ruolo: 'modifica', codice: null, casa: false };
+  document.getElementById('invErr').textContent = '';
+  closeModal('modalChiInviti');
+  renderInvito();
+  openModal('modalInvito');
+};
 window.apriInvitoCasa = () => {
   if (!profili.length) return;
   invitoForm = { profiloId: profili[0].id, ruolo: 'modifica', codice: null, casa: true };
   document.getElementById('invErr').textContent = '';
-  closeModal('modalProfili');
+  closeModal('modalProfili'); closeModal('modalChiInviti');
   renderInvito();
   openModal('modalInvito');
 };
@@ -3977,8 +4055,11 @@ function renderFamigliaProfilo() {
   const w = document.getElementById('pFamiglia');
   const p = profiloForm.id ? profili.find(x => x.id === profiloForm.id) : null;
   if (!p) { w.style.display = 'none'; return; }
-  w.style.display = '';
   const m = FAM.elencoMembri(p);
+  // Senza "Seguire una persona" la condivisione di un solo profilo non si offre: resta l'elenco di chi lo vede già.
+  const seg = avanzataAccesa('seguire');
+  w.style.display = seg || m.length ? '' : 'none';
+  for (const id of ['btnCondividiProfilo', 'notaCondividiProfilo']) document.getElementById(id).style.display = seg ? '' : 'none';
   document.getElementById('pMembri').innerHTML = m.length
     ? m.map(x => `<div class="row"><span class="row-main"><span class="row-title" style="display:block">${esc(x.nome)}</span><span class="row-sub" style="display:block">${esc(FAM.RUOLI[x.ruolo]?.nome || x.ruolo)}</span></span><button class="link-btn" onclick="togliMembro(${jsArg(p.id)},${jsArg(x.uid)})">Togli</button></div>`).join('')
     : `<div class="row"><span class="row-main row-sub" style="white-space:normal">Per ora lo vedi solo tu.</span></div>`;
@@ -4180,6 +4261,13 @@ const invitoDaLink = FAM.codiceDaUrl(location.search);
 if (invitoDaLink) {
   sessionStorage.setItem('farm_invito', invitoDaLink);
   history.replaceState(null, '', location.pathname);
+}
+// App: il link d'invito (https://www.cerottino.it/?invito=CODICE) apre direttamente Cerottino (Universal Links,
+// .well-known/apple-app-site-association): il codice arriva qui, anche ad app chiusa, e si apre già scritto.
+if (isNative && App) {
+  const daUrl = url => { try { const c = FAM.codiceDaUrl(new URL(url).search); if (c) { sessionStorage.setItem('farm_invito', c); if (uid) apriInvitoDaLink(); } } catch (_) {} };
+  App.addListener('appUrlOpen', e => daUrl(e?.url));
+  App.getLaunchUrl?.().then(r => r?.url && daUrl(r.url)).catch(() => {});
 }
 function apriInvitoDaLink() {
   const c = sessionStorage.getItem('farm_invito');
@@ -5926,7 +6014,7 @@ function sezioneMed(m){ return AR.sezioneDi(m,profiloAttivo()); }
 window.setArmSezione = z => { armSezione=z===armSezione?'tutte':z; renderArmadietto(); };
 window.setArmFilter = (f) => { armFilter=f===armFilter&&f!=='tutti'?'tutti':f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));renderArmadietto(); };
 const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno','modalApp'];
-window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') { renderProfileList(); renderCasa(); } if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
+window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') { renderProfileList(); renderCasa(); } if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); aggiornaAvanzate(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
 window.closeModal = id => { document.getElementById(id).style.display='none'; if(id==='modalMed'&&medPerTerapia) tornaAllaTerapia(); };
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
@@ -7416,7 +7504,7 @@ window.importaDati = async (input) => {
     const e = leggiEsportazione(mappa);
     if (!e.profili.length) throw new Error('nel file non ci sono profili');
     // Il profilo "Io" vuoto che nasce col primo accesso si riempie col primo profilo del file.
-    const vuoto = profili.length === 1 && profili[0].id === currentProfiloId && profili[0].nome === 'Io'
+    const vuoto = profili.length === 1 && profili[0].id === currentProfiloId && ['Io', nomeIniziale()].includes(profili[0].nome)
       && !medicinali.length && !terapie.length && !documenti.length ? profili[0] : null;
     // Ripristino: un profilo della copia che c'è già nell'account (stesso id, o farmaci/terapie con gli stessi id,
     // che l'importazione conserva) si riscrive al suo posto invece di crearne un doppione

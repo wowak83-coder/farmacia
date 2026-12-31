@@ -1,0 +1,3 @@
+# GitHub Pages (Jekyll): pubblica anche .well-known (Universal Links di iOS), che Jekyll di solito salta.
+include:
+  - .well-known
