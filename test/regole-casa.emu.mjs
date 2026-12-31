@@ -42,6 +42,17 @@ await prova('entra con l\'invito casa', assertSucceeds((() => {
   b.set(doc(f, 'users', M, 'case', A), { owner: A, daNome: 'Anna', aggiunto: 1 });
   return b.commit();
 })()));
+// Case incrociate: Anna non entra nella casa di Marco, che vive già nella sua.
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'inviti', 'INCR2345'), { owner: M, profiloId: 'pm0', ruolo: 'modifica', usato: false, scade, daNome: 'Marco', nomeProfilo: '', casa: true }));
+await prova('niente casa incrociata', assertFails((() => {
+  const f = db(A), b = writeBatch(f);
+  b.update(doc(f, 'inviti', 'INCR2345'), { usato: true, usatoDa: A });
+  b.set(doc(f, 'users', M, 'casa', A), { invito: 'INCR2345', nome: 'Anna', dal: 2 });
+  return b.commit();
+})()));
+await prova('chi vive in casa invita nella stessa casa', assertSucceeds(setDoc(doc(db(M), 'inviti', 'MEMB2345'), { owner: A, profiloId: 'p1', ruolo: 'modifica', usato: false, scade, daNome: 'Marco', nomeProfilo: '', casa: true, nomeCasa: 'Anna' })));
+await prova('ma non per seguire un profilo', assertFails(setDoc(doc(db(M), 'inviti', 'MEMC2345'), { owner: A, profiloId: 'p1', ruolo: 'modifica', usato: false, scade, daNome: 'Marco', nomeProfilo: 'x' })));
+await prova('un estraneo non invita nella casa', assertFails(setDoc(doc(db(C), 'inviti', 'MEMD2345'), { owner: A, profiloId: 'p1', ruolo: 'modifica', usato: false, scade, daNome: 'X', nomeProfilo: '', casa: true })));
 await prova('ora legge l\'armadietto', assertSucceeds(getDocs(collection(db(M), 'users', A, 'armadietto'))));
 await prova('e lo modifica', assertSucceeds(updateDoc(doc(db(M), 'users', A, 'armadietto', 'm1'), { quantita: 3 })));
 await prova('e aggiunge un farmaco', assertSucceeds(setDoc(doc(db(M), 'users', A, 'armadietto', 'm2'), { nome: 'Cerotti', sezione: 'parafarmaco', copie: ['p1'] })));

@@ -2979,8 +2979,13 @@ async function entraNellArmadiettoDiCasa() {
   entrataInCorso = true;
   try {
     if (!statoCasa?.v) await passaggioCasa();
-    const miei = await getDocs(armadiettoDi(uid)).then(leggiSnap).catch(() => []);
-    if (!miei.length) return;
+    let miei = await getDocs(armadiettoDi(uid)).then(leggiSnap).catch(() => []);
+    // Farmaci arrivati da una casa incrociata: le loro copie sono tutte in profili non nostri, li ha già chi li aveva.
+    const nostri = new Set(profili.map(p => p.id));
+    const altrui = miei.filter(m => (m.copie || []).length && !(m.copie || []).some(p => nostri.has(p)));
+    for (const m of altrui) await deleteDocFS(doc(db, 'users', uid, 'armadietto', m.id)).catch(() => {});
+    miei = miei.filter(m => !altrui.includes(m));
+    if (!miei.length) { if (altrui.length && currentProfiloId) startListeners(); return; }
     const daNome0 = caseSeguite.get(o)?.daNome || 'un familiare';
     const dati = await datiProfiliCasa(true);
     // Fabrizio: chi entra sceglie se portare i suoi farmaci nell'armadietto di casa o lasciarli (si cancellano).
@@ -4077,6 +4082,7 @@ function initCasa() {
   fermaCasa();
   unsubMembriCasa = onSnapshot(collection(db, 'users', uid, 'casa'), snap => {
     membriCasa = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+    sciogliCaseIncrociate();
     allineaProfiliCasa(); ascoltaCopieSeguite(); consegnaChiaviCasa(); allineaCoinquilini();
     aggiornaCasaVisibile();
     if (document.getElementById('modalProfili')?.style.display === 'flex') { renderProfileList(); renderCasa(); }
@@ -4088,7 +4094,7 @@ function initCasa() {
     const altriPrima = altriInCasa;
     for (const [o, d] of owners) {
       if (!caseSeguite.has(o)) cambiate = true;
-      caseSeguite.set(o, { daNome: d.daNome || '' });
+      caseSeguite.set(o, { daNome: d.daNome || '', aggiunto: d.aggiunto || 0 });
       if (!unsubProfiliCasa.has(o)) unsubProfiliCasa.set(o, onSnapshot(collection(db, 'users', o, 'profili'), ps => {
         // Ogni profilo della casa in cui ci hanno già aggiunto: il puntatore lo crea questa app.
         const ho = new Set(puntatoriCondivisi.map(c => c._chiave));
@@ -4106,13 +4112,37 @@ function initCasa() {
     }
     if (cambiate) {
       ascoltaAltriInCasa(); allineaCoinquilini();
-      for (const o of lasciate) lasciaArmadiettoDiCasa(o, altriPrima);
+      for (const o of lasciate) if (riparate.delete(o)) riparaArmadietto(); else lasciaArmadiettoDiCasa(o, altriPrima);
       if (caseSeguite.size) entraNellArmadiettoDiCasa();
       if (currentProfiloId) startListeners();
     }
+    sciogliCaseIncrociate();
     aggiornaCasaVisibile();
     if (document.getElementById('modalProfili')?.style.display === 'flex') { renderProfileList(); renderCasa(); }
   }, e => console.warn('Case:', e?.code || e));
+}
+// Case incrociate (1.0.8 senza controlli: A invita B, poi B invita A e A accetta): ognuno viveva nella casa
+// dell'altro e gli armadietti si svuotavano a vicenda. Vale l'entrata più vecchia: chi è entrato dopo esce senza
+// perdere niente (niente "armadietto vuoto": il suo si ricostruisce dalle copie nei suoi profili).
+const riparate = new Set();
+function sciogliCaseIncrociate() {
+  for (const [o, c] of caseSeguite) {
+    const m = membriCasa.find(x => x.uid === o);
+    if (!m || riparate.has(o) || (c.aggiunto || 0) < (m.dal || 0)) continue;
+    riparate.add(o);
+    console.warn('Casa incrociata con', o, ': esco dalla sua');
+    Promise.all([deleteDocFS(doc(db, 'users', o, 'casa', uid)), deleteDocFS(doc(db, 'users', o, 'membri', uid)).catch(() => {})])
+      .then(() => deleteDocFS(doc(db, 'users', uid, 'case', o)))
+      .catch(e => { riparate.delete(o); console.warn('Casa incrociata:', e?.code || e); });
+  }
+}
+async function riparaArmadietto() {
+  try {
+    casaControllata = false;
+    if (statoCasa?.v) await allineaCasa(); else await preparaCasa();
+    showToast('Armadietto rimesso a posto');
+  } catch (e) { console.warn('Riparazione armadietto:', e?.code || e); }
+  if (currentProfiloId) startListeners();
 }
 // Eliminazione dell'account: si esce dalle case in cui si vive e si svuota la propria.
 async function pulisciCasa() {
@@ -4191,14 +4221,15 @@ window.cambiaAvanzata = async (k, el) => {
 // "Invita un familiare" da Profili: prima si sceglie chi è (vive con te / segue una persona), poi l'invito giusto.
 window.apriChiInviti = () => {
   // Senza "Seguire una persona" c'è un invito solo: quello in casa.
-  if (!avanzataAccesa('seguire') && casaPronta()) { apriInvitoCasa(); return; }
+  const viveDa = caseSeguite.size ? (caseSeguite.values().next().value?.daNome || 'un familiare') : '';
+  if (!avanzataAccesa('seguire') && (casaPronta() || viveDa)) { apriInvitoCasa(); return; }
   const persone = profili.filter(p => !isAnimale(p));
   const riga = (az, titolo, sotto, off) => `<button class="row" style="width:100%;text-align:left;${off ? 'opacity:.55' : ''}" ${off ? 'disabled' : `onclick="${az}"`}>
       <span class="row-main"><span class="row-title" style="display:block">${titolo}</span><span class="row-sub" style="display:block;white-space:normal">${sotto}</span></span>${off ? '' : `<span class="chev">${ic('chev', 'sm')}</span>`}</button>`;
-  const casaNo = !casaPronta();
+  const casaNo = !casaPronta() && !viveDa;
   const motivoNo = protetto() ? 'Con la Protezione avanzata attiva, si sblocca quando l\'armadietto di casa è pronto: riapri l\'app.' : 'Disponibile quando l\'armadietto di casa è pronto: riapri l\'app tra poco.';
   let html = `<p class="note-text" style="margin:0 4px 12px">Chi riceve l'invito usa Cerottino con il suo account.</p><div class="group">`
-    + riga('apriInvitoCasa()', 'Vive con te', `Usa il tuo stesso armadietto e vede tutti i tuoi profili, per esempio i figli. Le dosi di tutti fanno calare le stesse scorte.${casaNo ? ' ' + motivoNo : ''}`, casaNo)
+    + riga('apriInvitoCasa()', 'Vive con te', viveDa ? `Entra nella casa di ${esc(viveDa)}, dove vivi anche tu: stesso armadietto e tutti i profili di casa.` : `Usa il tuo stesso armadietto e vede tutti i tuoi profili, per esempio i figli. Le dosi di tutti fanno calare le stesse scorte.${casaNo ? ' ' + motivoNo : ''}`, casaNo)
     + (avanzataAccesa('seguire') ? riga('sceltaProfiloDaSeguire()', 'Segue una persona', 'Vede le terapie di un solo profilo, per esempio un genitore che vive altrove. Il tuo armadietto resta tuo.', !persone.length) : '')
     + '</div>';
   document.getElementById('ciBody').innerHTML = html;
@@ -4221,7 +4252,13 @@ window.invitaASeguire = id => {
 };
 window.apriInvitoCasa = () => {
   if (!profili.length) return;
-  invitoForm = { profiloId: profili[0].id, ruolo: 'modifica', codice: null, casa: true };
+  // Chi vive nella casa di qualcun altro invita in quella casa: l'invito è a nome di chi l'ha creata (lo stesso armadietto).
+  const o = caseSeguite.keys().next().value;
+  if (o) {
+    const pc = profiliCondivisi.find(x => x._owner === o);
+    if (!pc) { showToast('Un momento: sto ancora caricando i profili di casa'); return; }
+    invitoForm = { profiloId: pc.id, owner: o, nomeCasa: caseSeguite.get(o)?.daNome || '', ruolo: 'modifica', codice: null, casa: true };
+  } else invitoForm = { profiloId: profili[0].id, ruolo: 'modifica', codice: null, casa: true };
   document.getElementById('invErr').textContent = '';
   closeModal('modalProfili'); closeModal('modalChiInviti');
   renderInvito();
@@ -4290,7 +4327,7 @@ window.apriInvito = () => {
 };
 function renderInvito() {
   const p = profili.find(x => x.id === invitoForm.profiloId);
-  document.getElementById('invTitolo').textContent = invitoForm.casa ? 'Invita in casa' : `Invita a seguire ${p?.nome || 'il profilo'}`;
+  document.getElementById('invTitolo').textContent = invitoForm.casa ? (invitoForm.nomeCasa ? `Invita nella casa di ${invitoForm.nomeCasa}` : 'Invita in casa') : `Invita a seguire ${p?.nome || 'il profilo'}`;
   document.getElementById('invSpiega').textContent = invitoForm.casa
     ? 'Chi vive con te, con il suo account Cerottino, vedrà lo stesso armadietto e tutti i profili di casa e li potrà modificare. Le dosi di ognuno fanno calare le stesse scorte.'
     : `Un familiare potrà vedere ${p?.nome ? `"${p.nome}"` : 'questo profilo'} dal suo telefono, con il suo account Cerottino. Gli altri tuoi profili restano privati.`;
@@ -4308,7 +4345,8 @@ function renderInvito() {
 }
 window.setRuoloInvito = r => { if (invitoForm.codice || !FAM.RUOLI[r]) return; invitoForm.ruolo = r; renderInvito(); };
 window.creaInvito = async () => {
-  const p = profili.find(x => x.id === invitoForm.profiloId); if (!p || !uid) return;
+  const p = invitoForm.owner ? profiliCondivisi.find(x => x._owner === invitoForm.owner && x.id === invitoForm.profiloId) : profili.find(x => x.id === invitoForm.profiloId);
+  if (!p || !uid) return;
   const btn = document.getElementById('invCrea'); if (btn.disabled) return;
   const err = document.getElementById('invErr'); err.textContent = '';
   if (navigator.onLine === false) { err.textContent = 'Serve la connessione per creare un invito.'; return; }
@@ -4319,7 +4357,8 @@ window.creaInvito = async () => {
       try {
         // setDoc senza attesa sul telefono: il codice deve esistere sul server prima di mandarlo.
         await setDocFS(doc(db, 'inviti', codice), {
-          owner: uid, profiloId: p.id, ruolo: invitoForm.ruolo, usato: false,
+          owner: invitoForm.owner || uid, profiloId: p.id, ruolo: invitoForm.ruolo, usato: false,
+          ...(invitoForm.nomeCasa ? { nomeCasa: String(invitoForm.nomeCasa).slice(0, 80) } : {}),
           scade: Timestamp.fromMillis(Date.now() + FAM.GIORNI_INVITO * 86400000),
           // Profilo protetto (F-08): il nome non va nell'invito (lo legge chiunque abbia il codice)
           // e chi lo riceve deve avere anche lui la protezione avanzata.
@@ -4387,6 +4426,10 @@ window.continuaCodice = async () => {
       // Invito in casa: seguire già un profilo di quella casa va bene, viverci già no.
       if (inv?.casa && st === 'gia-membro') st = 'ok';
       if (inv?.casa && caseSeguite.has(inv.owner)) { err.textContent = 'Vivi già in questa casa.'; return; }
+      // Una casa sola per account, e niente case incrociate.
+      if (inv?.casa && caseSeguite.size) { err.textContent = `Vivi già nella casa di ${caseSeguite.values().next().value?.daNome || 'un familiare'}. Per entrare in un'altra casa, prima esci da questa (Profili › Esci).`; return; }
+      if (inv?.casa && membriCasa.some(m => m.uid === inv.owner)) { err.textContent = `${inv.daNome || 'Questa persona'} vive già nella tua casa: siete già nello stesso armadietto.`; return; }
+      if (inv?.casa && membriCasa.length) { err.textContent = 'Nella tua casa vivono già altre persone: per entrare in un\'altra casa, prima toglile da Profili.'; return; }
       if (st !== 'ok') { err.textContent = FAM.MESSAGGI_INVITO[st]; return; }
       if (inv.protetto && !prot.privata) {
         err.textContent = protetto() ? 'Prima completa lo sblocco della protezione avanzata, poi riprova.'
@@ -4396,7 +4439,7 @@ window.continuaCodice = async () => {
       }
       invitoTrovato = { ...inv, codice };
       if (inv.casa) {
-        document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita nella sua casa: vedrai il suo armadietto e tutti i profili di casa, e li potrai modificare. I tuoi profili e il tuo armadietto restano tuoi.`;
+        document.getElementById('codRiepilogo').innerHTML = `<b>${esc(inv.daNome || 'Un familiare')}</b> ti invita ${inv.nomeCasa ? 'nella casa di <b>' + esc(inv.nomeCasa) + '</b>' : 'nella sua casa'}: vedrai il suo armadietto e tutti i profili di casa, e li potrai modificare. I tuoi profili e il tuo armadietto restano tuoi.`;
         btn.textContent = 'Entra nella casa';
         return;
       }
@@ -4406,7 +4449,7 @@ window.continuaCodice = async () => {
     finally { btn.disabled = false; }
     return;
   }
-  const { codice, owner, profiloId, ruolo, daNome, nomeProfilo } = invitoTrovato;
+  const { codice, owner, profiloId, ruolo, daNome, nomeProfilo, nomeCasa } = invitoTrovato;
   btn.disabled = true;
   try {
     const b = writeBatchFS(db);
@@ -4417,7 +4460,7 @@ window.continuaCodice = async () => {
     if (!giaDentro) b.set(doc(db, 'users', uid, 'condivisi', FAM.chiaveCondiviso(owner, profiloId)), { owner, profiloId, ruolo, daNome: String(daNome || '').slice(0, 80), aggiunto: Date.now() });
     if (casa) {
       b.set(doc(db, 'users', owner, 'casa', uid), { invito: codice, nome: FAM.nomeVisibile(auth.currentUser).slice(0, 80), dal: Date.now() });
-      b.set(doc(db, 'users', uid, 'case', owner), { owner, daNome: String(daNome || '').slice(0, 80), aggiunto: Date.now() });
+      b.set(doc(db, 'users', uid, 'case', owner), { owner, daNome: String(invitoTrovato.nomeCasa || daNome || '').slice(0, 80), aggiunto: Date.now() });
     }
     // Il profilo può arrivare dall'ascolto dei condivisi prima che il server confermi: lo apriamo appena c'è.
     const chiave = FAM.chiaveCondiviso(owner, profiloId);
@@ -4425,7 +4468,7 @@ window.continuaCodice = async () => {
     try { await b.commit(); } catch (e) { if (ripristinoCondiviso === chiave) ripristinoCondiviso = null; throw e; }
     if (ripristinoCondiviso === chiave && profiliCondivisi.some(x => x._chiave === chiave)) { ripristinoCondiviso = null; switchProfilo(profiloId, owner, true); }
     closeModal('modalCodice');
-    showToast(casa ? `Sei nella casa di ${daNome || 'un familiare'}` : `Ora segui ${nomeProfilo || 'il profilo'}`);
+    showToast(casa ? `Sei nella casa di ${nomeCasa || daNome || 'un familiare'}` : `Ora segui ${nomeProfilo || 'il profilo'}`);
   } catch (e) {
     console.error(e);
     err.textContent = 'Non è stato possibile seguire il profilo: il codice potrebbe essere scaduto o già usato. Chiedi un invito nuovo.';
