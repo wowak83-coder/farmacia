@@ -9481,11 +9481,19 @@ function isVetPartner(c) {
   if (!vetPartner) { caricaVetPartner().then(l => { if (l.length) renderContatti(); }); return false; }
   return !!VP.partnerDelContatto(vetPartner, c);
 }
+// Altri veterinari (non partner): un link all'anagrafe delle strutture veterinarie FNOVI, senza copiarne i dati.
+const URL_FNOVI = 'https://www.struttureveterinarie.it/?q=ricercastruttureavanzata';
+const linkFnovi = () => `<a class="btn btn-soft btn-sm" id="vpFnovi" href="${URL_FNOVI}" target="_blank" rel="noopener" style="text-decoration:none">${ic('search', 'sm')}Cerca altri veterinari</a>`;
+const notaFnovi = `<p class="note-text" style="margin:8px 0 0">Apre l'anagrafe delle strutture veterinarie della FNOVI (Federazione nazionale degli Ordini dei veterinari).</p>`;
 function cardVetPartner(p) {
-  if (!vetPartner) { caricaVetPartner().then(l => { if (l.length) renderContatti(); }); return ''; }
-  if (!vetPartner.length || soloLettura()) return '';
+  if (!vetPartner) { caricaVetPartner().then(() => renderContatti()); return ''; }
+  if (soloLettura()) return '';
   // Chi ha già salvato un veterinario partner non ha bisogno del riquadro.
-  if (C.contattiDi(p.contatti, 'medico').some(x => VP.partnerDelContatto(vetPartner, contattoDi(x.chi, p)))) return '';
+  if (vetPartner.length && C.contattiDi(p.contatti, 'medico').some(x => VP.partnerDelContatto(vetPartner, contattoDi(x.chi, p)))) return '';
+  // Nessun partner ancora: solo la ricerca FNOVI.
+  if (!vetPartner.length) return `<div class="section-title" style="margin:4px 0 -8px">Cerca un veterinario</div>
+    <div class="ct-card" id="vetPartnerCard"><div class="ct-head"><span class="ct-ico">${ic('steth')}</span><span class="row-main"><div class="ct-info">Trova gli ambulatori veterinari della tua zona.</div></span></div>
+    <div class="ct-azioni">${linkFnovi()}</div>${notaFnovi}</div>`;
   const perche = `<details class="note-text" style="margin:8px 0 0"><summary>Perché sono qui?</summary>Questi ambulatori aiutano Cerottino facendolo conoscere ai loro clienti. Compaiono solo se sono vicini a te. Non ricevono nessun tuo dato: la posizione resta sul telefono e Cerottino non sa se li contatti.</details>`;
   let corpo;
   if (!vetStato.pos) {
@@ -9500,7 +9508,8 @@ function cardVetPartner(p) {
       : `<p class="note-text" style="margin:0">Per ora non ci sono veterinari partner entro ${VP.VET_MAX_KM} km da te.</p>`;
   }
   return `<div class="section-title" style="margin:4px 0 -8px">Veterinari partner vicino a te</div>
-    <div class="ct-card" id="vetPartnerCard"><div class="ct-head"><span class="ct-ico">${ic('steth')}</span><span class="row-main"><div class="ct-info">Ambulatori veterinari che collaborano con Cerottino, se ce n'è uno vicino a te.</div></span></div>${corpo}${perche}</div>`;
+    <div class="ct-card" id="vetPartnerCard"><div class="ct-head"><span class="ct-ico">${ic('steth')}</span><span class="row-main"><div class="ct-info">Ambulatori veterinari che collaborano con Cerottino, se ce n'è uno vicino a te.</div></span></div>${corpo}${perche}
+    <div class="ct-azioni" style="margin-top:10px">${linkFnovi()}</div>${notaFnovi}</div>`;
 }
 window.vetPartnerDaPosizione = async () => {
   vetStato.cercando = true; vetStato.errore = ''; renderContatti();
