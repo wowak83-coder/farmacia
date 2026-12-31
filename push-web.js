@@ -10,7 +10,7 @@
 // Chiave pubblica VAPID (si crea con `npx web-push generate-vapid-keys`; la privata è il secret
 // VAPID_PRIVATA delle Cloud Functions, vedi PUSH-WEB.md). Vuota = promemoria push spenti, il sito usa
 // i promemoria del service worker come prima.
-export const VAPID_PUBBLICA = '';
+export const VAPID_PUBBLICA = 'BN2TWkj4Md57W08l9fnb5gi1f42hmJRP7VrX7FgvOJBCd_sjRzHDgkiG-wSmILnPChKWh_mzCndqQA59hZ7Yr7U';
 
 export const MAX_ORARI = 300;          // ~14 giorni di dosi; il documento resta piccolo
 export const GIORNI = 14;
