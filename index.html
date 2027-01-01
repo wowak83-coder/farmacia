@@ -131,6 +131,19 @@ svg.i.xs{width:16px;height:16px;}
 .riga-med[data-swipe="sx"]::before{content:'Elimina';left:100%;color:#fff;background:var(--danger,#c62828);}
 .riga-med[data-swipe="dx"]::before{content:'Alla lista';right:100%;justify-content:flex-end;color:#fff;background:var(--accent);}
 .chip{font-size:14px;font-weight:500;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);white-space:nowrap;cursor:pointer;flex-shrink:0;}
+.sintesi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 4px;}
+.sintesi .t{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border-radius:var(--radius);padding:12px 14px;background:var(--card);border:1.5px solid transparent;color:var(--ink);font:inherit;cursor:pointer;}
+.sintesi .t .n{font-size:30px;font-weight:700;line-height:1.1;}
+.sintesi .t .l{font-size:14px;font-weight:600;margin-top:2px;}
+.sintesi .t .s{font-size:12.5px;margin-top:1px;color:var(--muted);}
+.sintesi .t.w{background:var(--warn-soft);color:var(--warn);}
+.sintesi .t.d{background:var(--danger-soft);color:var(--danger);}
+.sintesi .t.w .s,.sintesi .t.d .s{color:inherit;opacity:.85;}
+.sintesi .t.zero{color:var(--muted);}
+.sintesi .t.active{border-color:currentColor;}
+.sintesi-calma{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--accent-soft);color:var(--accent);border-radius:var(--radius);padding:14px 16px;}
+.sintesi-calma b{font-size:16px;}.sintesi-calma span{font-size:13.5px;}
+.sintesi-nota{font-size:12.5px;color:var(--muted);text-align:center;margin:2px 0 0;}
 .chip.active{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:600;}
 .chip .n{opacity:.6;margin-left:2px;}
 
@@ -563,6 +576,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
     <input type="search" id="armCerca" placeholder="Cerca nell'armadietto" aria-label="Cerca nell'armadietto" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaArmadietto()" onkeydown="if(event.key==='Escape'){this.value='';cercaArmadietto();this.blur();}"/>
   </div>
+  <div id="armSintesi" style="display:none"></div>
   <div class="chips" id="armFilters">
     <button class="chip active" data-f="tutti" onclick="setArmFilter('tutti')">Tutti<span class="n" id="cntTutti"></span></button>
     <button class="chip" data-f="warn" onclick="setArmFilter('warn')">In scadenza<span class="n" id="cntWarn"></span></button>
@@ -6487,6 +6501,7 @@ function renderArmadietto() {
   if((!nInt||casaAttiva())&&armFilter==='integratori') armFilter='tutti';
   document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));
   document.getElementById('armCercaBox').style.display=medicinali.length?'':'none';
+  renderSintesiArmadietto({tutti:medicinali.length,warn,exp,scorte:sb});
 
   let items=medicinali.filter(m=>{
     const s=getScadStatus(m.scadenza);
@@ -6524,8 +6539,27 @@ function renderArmadietto() {
   const inOrdine=items.filter(m=>!daControllare.includes(m));
   let html='';
   if(daControllare.length) html+=`<div><div class="section-title" style="margin:0 0 8px">Da controllare</div><div class="group">${daControllare.map(m=>rigaMedicinale(m)).join('')}</div></div>`;
-  if(inOrdine.length) html+=`<div><div class="section-title" style="margin:0 0 8px">${daControllare.length?'In ordine':'Tutto in ordine'}</div><div class="group">${inOrdine.map(m=>rigaMedicinale(m)).join('')}</div></div>`;
+  if(inOrdine.length) html+=`<div><div class="section-title" style="margin:0 0 8px">${daControllare.length?'In ordine':'Farmaci'}</div><div class="group">${inOrdine.map(m=>rigaMedicinale(m)).join('')}</div></div>`;
   lista.innerHTML=html;
+}
+
+// Sintesi in cima all'Armadietto: quattro riquadri (tutti, in scadenza, scaduti, scorte basse) che filtrano
+// l'elenco con un tocco; con tutto in ordine una sola riga calma. Prendono il posto dei filtri a bottone,
+// che restano nascosti (stesso armFilter). Il filtro Integratori resta un bottone, quando c'è.
+function renderSintesiArmadietto(n){
+  const box=document.getElementById('armSintesi');
+  ['tutti','warn','exp','scorte'].forEach(f=>{ const b=document.querySelector(`#armFilters .chip[data-f="${f}"]`); if(b) b.style.display='none'; });
+  const chips=document.getElementById('armFilters');
+  chips.style.display=[...chips.children].some(b=>b.style.display!=='none')?'':'none';
+  if(!n.tutti){ box.style.display='none'; box.innerHTML=''; return; }
+  box.style.display='';
+  if(!n.warn&&!n.exp&&!n.scorte&&armFilter==='tutti'){
+    box.innerHTML=`<div class="sintesi-calma" id="sintesiCalma"><b>Tutto in ordine</b><span>${n.tutti===1?'1 farmaco':n.tutti+' farmaci'}, niente in scadenza né da ricomprare</span></div>`;
+    return;
+  }
+  const t=(f,num,l,sub,cls)=>`<button class="t ${num?cls:'zero'} ${armFilter===f?'active':''}" data-f="${f}" aria-pressed="${armFilter===f}" onclick="setArmFilter('${f}')"><span class="n">${num}</span><span class="l">${l}</span><span class="s">${sub}</span></button>`;
+  box.innerHTML=`<div class="sintesi">${t('tutti',n.tutti,n.tutti===1?'Farmaco':'Farmaci','in casa','')}${t('warn',n.warn,'In scadenza','entro 3 mesi','w')}${t('exp',n.exp,n.exp===1?'Scaduto':'Scaduti','da buttare','d')}${t('scorte',n.scorte,'Scorte basse','da ricomprare','w')}</div>`
+    +(armFilter!=='tutti'&&armFilter!=='integratori'?'<p class="sintesi-nota">Tocca di nuovo per vedere tutto</p>':'');
 }
 
 // ---- DETTAGLIO MEDICINALE ----
