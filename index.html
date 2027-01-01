@@ -8053,6 +8053,19 @@ function testoDosaggio(m, medInfo, t){
   const volte=m.fasi?.length?m.posDosi:calc.volteAlGiorno(m);
   return `${esc(volte)} ${parseFloat(volte)===1?'volta':'volte'} al giorno · ${esc(fmtNum(m.posQxDose))} ${esc(unitaTxt(m.posQxDose,medInfo?.unita))}${m.posIstr?' · '+esc(m.posIstr):''}`;
 }
+// Nella terapia aperta, sotto ogni farmaco: quanto ne resta nell'armadietto e per quanti giorni,
+// con la stessa etichetta dell'Armadietto se sta finendo o è scaduto.
+function rigaScortaTerapia(m){
+  if(!m) return '';
+  const reali=scorteReali(m), g=giorniScorte(m);
+  const parti=[];
+  if(reali!==null) parti.push(`${fmtNum(reali)} ${esc(unitaTxt(reali,m.unita))}`);
+  if(reali!==null&&g!==null&&g>0) parti.push(g===1?'circa 1 giorno':`circa ${g} giorni`);
+  let pill=pillScadenza(m);
+  if(!pill&&isScorteBassa(m)) pill=`<span class="pill pill-warn">${g===null?'Quasi finito':g<=0?'Finito':'Sta finendo'}</span>`;
+  if(!parti.length&&!pill) return '';
+  return `<div class="row-sub t-scorta" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px">${parti.length?'Scorta: '+parti.join(', '):''}${pill}</div>`;
+}
 function cardTerapia(t){
   const statusBadge=t.attiva?'':'<span class="pill pill-gray">In pausa</span>';
   const freq=calc.normalizzaFrequenza(t.frequenza);
@@ -8065,6 +8078,7 @@ function cardTerapia(t){
       <div class="row-main">
         <div style="font-size:17px;font-weight:500">${esc(nome)}</div>
         <div class="row-sub">${testoDosaggio(m,medInfo,t)}</div>
+        ${rigaScortaTerapia(medInfo)}
         ${m.bisogno?(soloLettura()?'':`<button class="btn btn-soft btn-sm" style="margin-top:8px" onclick="apriBisogno(${jsArg(t.id)},${jsArg(m.medId)})">${isIntegratore(medInfo)?'Ho preso':'Prendo ora'}</button>`):`<div class="alarm-chips">${alarmsHtml||'<span class="row-sub">Nessun promemoria</span>'}</div>`}
       </div>
       <button class="btn-x" aria-label="Togli dalla terapia" onclick="removeMedFromTerapia(${jsArg(t.id)},${jsArg(m.medId)})">${ic('x','sm')}</button>
