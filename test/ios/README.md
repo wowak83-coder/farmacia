@@ -165,7 +165,12 @@ Quando cambiano i link d'invito (per la 1.0.8):
 6. **Link d'invito da WhatsApp**: manda un invito a te stesso, toccalo sull'iPhone: si apre Cerottino (non Safari)
    con il codice già scritto. Se si apre Safari, controlla che https://www.cerottino.it/.well-known/apple-app-site-association risponda.
 
-Messe da parte: la notifica del sito con la pagina aperta (30/12, non arrivava), gli avvisi in famiglia con un
+Quando cambiano i promemoria push o il blocco del sito (per il 31/12 sì):
+
+8. **Telefono Android, Chrome, sito installato**: con Cerottino chiuso arriva la notifica di una dose (anche con
+   un minuto di ritardo); il tasto **Presa** la segna; il blocco con l'**impronta vera** chiede lo sblocco alla riapertura.
+
+Messe da parte: gli avvisi in famiglia con un
 secondo telefono, la sveglia su un telefono Android vero.
 
 ### Face ID sul simulatore
@@ -227,3 +232,18 @@ A mano resta solo la prova 5 qui sopra (prima apertura con i tuoi dati); le altr
 | Una dose di oggi segnata come presa cala subito dalle scorte, per tutta la casa (se segnata dopo l'ultimo aggiornamento delle scorte); quelle non segnate calano da domani | ARM-35 in `versione-108.spec.mjs` (anche in `test:small`) + `test/calcoli.test.mjs` (PR 188) |
 | Account › Funzioni avanzate: "Segue una persona" e Protezione avanzata spenti e nascosti in un account nuovo, compaiono se accesi; se in uso restano accesi e bloccati con "In uso" | AVZ-01…03 (PR 182) |
 
+
+
+### Novità del sito (31/12): Cerottino su Android dal browser
+
+| Cosa | Dove |
+|---|---|
+| Promemoria push a sito chiuso: il sito salva solo gli orari delle prossime dosi; anche ricetta, Agenda, "da prenotare", "Com'è andata?", impegnative | PSH-01…03, PSH-08 in `promemoria-web` (PR 192, 195) + `test/push-web.test.mjs` + `test/push-web.emu.mjs` (regole e funzione, in `test:full`) |
+| Riquadro "Installa Cerottino" su Android (passi dal menu, "Non ora"), non sul computer | PSH-04…06 in `promemoria-web` |
+| Riquadro "Ricevi i promemoria delle dosi": chiede il permesso e sparisce | PSH-07 |
+| Tasto "Presa" sulla notifica push: Cerottino si apre e segna la dose | PSH-09; NOT-27 aggiornato (il tasto è ammesso se gestito nel click) |
+| Avviso al familiare per una dose saltata anche dal sito | PSH-10 + 2 casi in `push-web.emu` (PR 196) |
+| Blocco con impronta, volto o PIN (passkey): si attiva, chiede lo sblocco alla riapertura, si spegne; senza sblocco sul dispositivo non si attiva | BLW-01, BLW-02 in `blocco-sito` (PR 197; aperti da localhost) + `test/blocco.test.mjs` |
+| Veterinari: "Cerca altri veterinari" apre l'anagrafe FNOVI, partner sopra | VET-02, VET-03 in `veterinari-fnovi` (PR 193, quando è unita) |
+
+`promemoria-web` e `blocco-sito` sono in `test:small`. A mano resta solo la prova 8 qui sopra.
