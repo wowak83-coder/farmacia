@@ -133,15 +133,21 @@ scenario('profili-armadietto-terapie-documenti [ACT-11] [ACT-12] [ARM-07] [ARM-1
   });
   function val(p, chi) { return p.fields?.contatti?.mapValue?.fields?.[chi]?.mapValue?.fields?.nome?.stringValue; }
   await T('CNT-10', async () => {
+    const prima = await leggi(`users/${U.uid}/profili/${prof0}`);
     await E(U, () => apriFarmacie()); await U.waitForTimeout(800);
     await E(U, () => { const i = document.getElementById('frCerca'); i.value = 'Bologna'; cercaFarmacie(); }); await U.waitForTimeout(3000);
     const lista = await txt(U, '#frBody');
     await E(U, () => { const b = [...document.querySelectorAll('#frBody [onclick^="scegliComune"]')][0]; b?.click(); }); await U.waitForTimeout(2500);
-    await E(U, () => { const b = [...document.querySelectorAll('#frBody [onclick^="apriFarmacia"], #frBody button.row')][0]; b?.click(); }); await U.waitForTimeout(800);
-    await E(U, () => { const b = [...document.querySelectorAll('[onclick^="salvaComeMiaFarmacia"]')].find(e => e.offsetParent); b?.click(); }); await U.waitForTimeout(1000);
-    const nome = await E(U, () => document.getElementById('ctNome')?.value), ind = await E(U, () => document.getElementById('ctIndirizzo')?.value);
-    await E(U, () => closeModal('modalContatto'));
-    ok('CNT-10', !!nome && !!ind, `ricerca "Bologna": "${lista.slice(0, 90)}"; scelta come mia farmacia → nome "${nome}", indirizzo "${ind}"`);
+    await E(U, () => { const b = document.querySelector('#frBody [onclick^="apriFarmacia"]'); b?.click(); }); await U.waitForTimeout(800);
+    const azioni = await E(U, () => ({
+      indicazioni: !!document.querySelector('#frBody .fr-azioni a[href]'),
+      telefono: [...document.querySelectorAll('#frBody .fr-azioni a')].some(b => /Trova il telefono/i.test(b.textContent)),
+      salva: !!document.querySelector('#frBody .fr-azioni button[onclick^="salvaComeMiaFarmacia"]')
+    }));
+    const dopo = await leggi(`users/${U.uid}/profili/${prof0}`);
+    await E(U, () => closeModal('modalFarmacie'));
+    ok('CNT-10', /Bologna/i.test(lista) && azioni.indicazioni && azioni.telefono && !azioni.salva && JSON.stringify(prima.fields?.contatti) === JSON.stringify(dopo.fields?.contatti),
+      `ricerca "Bologna": "${lista.slice(0, 90)}"; azioni ${JSON.stringify(azioni)}; contatti invariati`);
   });
   await T('CNT-09', async () => {
     const N = await nuovaPagina(); await N.context().clearPermissions();

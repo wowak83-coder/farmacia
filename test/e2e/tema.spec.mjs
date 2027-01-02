@@ -6,12 +6,12 @@ test('[ACT-26] tema scuro e chiaro da Account', async ({ utente: page }) => {
   await page.evaluate(() => openModal('modalImpostazioni'));
   await page.click('#segTema button[data-tema="scuro"]');
   expect(await page.evaluate(() => [document.documentElement.dataset.tema, localStorage.getItem('farm_tema')])).toEqual(['scuro', 'scuro']);
-  expect(await sfondo()).toBe('rgb(15, 19, 17)');
+  expect(await sfondo()).toBe('rgb(16, 25, 24)');
   // Resta scuro dopo aver ricaricato la pagina (lo applica lo script in testa, prima di disegnare).
   await page.reload(); await page.waitForTimeout(1500);
   expect(await page.evaluate(() => document.documentElement.dataset.tema)).toBe('scuro');
   await page.evaluate(() => scegliTema('chiaro'));
-  expect(await sfondo()).toBe('rgb(245, 246, 244)');
+  expect(await sfondo()).toBe('rgb(244, 245, 240)');
   // Automatico segue il sistema.
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.evaluate(() => scegliTema('auto'));

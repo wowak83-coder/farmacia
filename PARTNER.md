@@ -8,7 +8,8 @@ riquadro "Farmacie partner" sopra l'elenco.
 - Hanno sempre l'etichetta **Partner** e il riquadro ha la spiegazione "Perché sono qui?". Va dichiarato
   anche se non c'è pagamento: uno scambio volantini ↔ visibilità è comunque un vantaggio (Codice del Consumo).
 - L'elenco sotto resta in ordine di distanza e le contiene al loro posto.
-- Non compaiono nella ricerca per nome, nelle **Farmacie di turno** e nella scheda di emergenza.
+- Nella ricerca per nome, una partner tra i risultati può essere evidenziata se la posizione indica che è entro 5 km. Senza posizione la lista per nome conserva l'ordine normale; la farmacia ha comunque il badge Partner. Nessuna promozione nelle **Farmacie di turno** e nella scheda di emergenza.
+- La ricerca di farmacie funziona senza salvarle in un profilo. Le farmacie già salvate restano consultabili e modificabili. Maps permette di cercare gli orari, non certifica i turni: restano i link alle fonti dei turni e l'invito a telefonare prima di andare.
 - La farmacia non riceve nessun dato: la posizione resta sul telefono.
 
 ## Aggiungere o togliere una farmacia

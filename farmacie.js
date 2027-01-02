@@ -177,6 +177,13 @@ export const LINK_TURNI = 'https://www.federfarma.it/farmaci-e-farmacie/cerca-un
 export function linkCercaTurno(comune) {
   return `https://www.google.com/search?q=${encodeURIComponent(`farmacie di turno ${titolo(comune || '')}`.trim())}`;
 }
+// Maps è un aiuto per trovare gli orari, non un elenco ufficiale dei turni.
+// Non si inviano coordinate o dati del profilo: contesto soltanto del comune scelto.
+export function linkMapsFarmacieAperte(comune = '', sigla = '') {
+  const zona = String(comune || '').trim();
+  const query = zona ? `farmacie aperte ora ${titolo(zona)}${sigla ? ' ' + sigla : ''}` : 'farmacie aperte ora vicino a me';
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
 // F-23: dove cercare i turni per una zona. Sempre la ricerca Google sul comune; in Lombardia anche
 // il sito regionale delle farmacie aperte. Solo link: non leggiamo i siti dall'app.
 export const SITO_LOMBARDIA = 'https://www.farmacia-aperta.eu/';
@@ -213,3 +220,4 @@ export function partnerVicine(lista, codici, { senzaDistanza = false, maxKm = PA
     .sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9))
     .slice(0, quante);
 }
+

@@ -8,7 +8,14 @@
 <script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');</script>
 <script>/* iOS 15.0-15.3: manca Array.prototype.at (l'app gira da iOS 15.0) */if(!Array.prototype.at)Object.defineProperty(Array.prototype,'at',{value:function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return this[i];},writable:true,configurable:true});</script>
 <script src="testo-ios.js"></script>
-<style>html{touch-action:manipulation;}</style>
+<style>html{touch-action:manipulation;}
+/* Shared V3 wizard shell, scoped to the real form flows. */
+#modalDoc .modal-head,#modalTerapia .modal-head,#modalApp .modal-head{display:grid;grid-template-columns:44px minmax(0,1fr) 64px;align-items:center;text-align:center;gap:7px;min-height:60px;margin-bottom:24px}
+#modalDoc .modal-title,#modalTerapia .modal-title,#modalApp .modal-title{font-size:1.04rem;line-height:1.25;font-weight:760;text-align:center}
+#tV3Righe .row{cursor:default;min-height:56px}
+#tV3Righe .row-title{white-space:normal;overflow-wrap:anywhere}
+#tV3Confermato{flex-shrink:0}
+</style>
 <title>Cerottino — farmaci, scadenze e promemoria per la famiglia</title>
 <meta name="description" content="Cerottino è l'app gratuita per tenere in ordine i medicinali di casa: armadietto con scadenze e scorte, terapie con promemoria e sveglia, agenda delle visite e documenti, per tutta la famiglia e anche per cani e gatti.">
 <meta property="og:type" content="website">
@@ -156,9 +163,9 @@ details.altri[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
 details.altri>.form-col{padding-top:8px}
 /* SCHEDA OGGI / ALTRO */
 .indietro-altro{display:inline-flex;align-items:center;gap:2px;padding:0;margin:0 0 2px -4px;font-size:16px}
-.cosa-griglia{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
-.cosa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:96px;border:0;border-radius:16px;background:var(--card,#fff);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 0 0 1px var(--line) inset}
-.cosa svg{width:30px;height:30px;color:var(--accent)}
+.cosa-griglia{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+.cosa{display:flex;align-items:center;text-align:left;gap:13px;padding:14px;min-height:76px;border:0;border-radius:16px;background:var(--card,#fff);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 0 0 1px var(--line) inset}.cosa .cosa-icona{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:12px;background:var(--accent-soft)}.cosa .cosa-testo{flex:1;min-width:0}.cosa .cosa-testo strong,.cosa .cosa-testo small{display:block}.cosa .cosa-testo small{color:var(--muted);font-size:.875rem;font-weight:400;margin-top:4px}
+.cosa svg{width:25px;height:25px;color:var(--accent)}
 /* NOTICE CARD (scorte) */
 .notice{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--radius);padding:14px 16px;border:none;width:100%;text-align:left;cursor:pointer;}
 .notice-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--warn-soft);color:var(--warn);}
@@ -492,9 +499,103 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 .sos-r span{font-size:22px;line-height:1.35;white-space:pre-wrap;}
 .sos-r.forte span{color:#B02A20;font-weight:700;}
 .sos-r a{color:#B02A20;font-weight:700;text-decoration:none;}
+
+/* Cerottino V2.2 — stile e navigazione, nessuna modifica a persistenza o regole cliniche. */
+:root{--bg:#F4F5F0;--card:#FFFFFF;--ink:#192F34;--muted:#52686A;--faint:#657C7D;--line:#E4EAE5;--border:#DCE4DF;--fill:#E9EDE8;--accent:#146864;--accent-dark:#0D504D;--accent-soft:#E2F1EB;--accent-tint:#F1F7F2;--accent-fill:#146864;--top-bg:rgba(244,245,240,.95);--nav-bg:rgba(252,253,250,.98);--radius:18px}
+html[data-tema="scuro"]{--bg:#101918;--card:#1B2927;--ink:#E9F1ED;--muted:#BBCBC6;--faint:#9FB4AE;--line:#30413C;--border:#3B4D47;--fill:#2A3934;--accent:#8BD3C5;--accent-dark:#B2E5D9;--accent-soft:#23423B;--accent-tint:#20362F;--accent-fill:#176864;--top-bg:rgba(16,25,24,.96);--nav-bg:rgba(27,41,39,.98)}
+.profile-pill{min-height:44px;height:auto;border-radius:13px;padding:7px 10px 7px 6px}
+.icon-btn{border-radius:14px}
+.page-title{letter-spacing:-.043em;font-weight:750;overflow-wrap:anywhere}
+.page-sub{line-height:1.45}
+.page.active{gap:14px}
+.section-title{letter-spacing:.015em;text-transform:none;font-size:.88rem;color:var(--muted)}
+.group,.therapy-card{box-shadow:0 0 0 1px var(--border) inset}
+.row-title{font-weight:600;line-height:1.35}
+.row-sub{line-height:1.4}
+.sintesi .t{border-color:var(--border);border-radius:15px}
+.sintesi .t.active{border-color:currentColor}
+.nav-btn{min-height:54px;padding:8px 3px 9px;border-radius:13px;font-size:.75rem;font-weight:650;margin:5px 3px;white-space:normal;overflow-wrap:anywhere}
+.nav-btn.active{background:var(--accent-soft);color:var(--accent);font-weight:750}
+.nav-btn.active svg{stroke-width:2.2}
+.btn{height:auto;min-height:50px;padding-block:10px;line-height:1.3}
+.btn-sm{min-height:44px}
+.chip{min-height:44px;height:auto;padding-block:8px;line-height:1.2}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.farmaci-seg{gap:4px;padding:4px;border-radius:13px}
+.farmaci-seg button{min-height:44px;font-weight:650;font-size:.92rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.farmaci-seg button.on{color:var(--accent);background:var(--card)}
+.ux-azioni{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.ux-azione{min-height:64px;border:1px solid var(--border);background:var(--card);border-radius:14px;padding:11px 12px;display:flex;align-items:center;text-align:left;gap:8px;font:inherit;font-size:.91rem;line-height:1.3;font-weight:650;cursor:pointer;overflow-wrap:anywhere}
+.ux-azione svg{color:var(--accent)}
+.ux-hero{background:var(--accent-soft);border-radius:18px;padding:18px;display:grid;gap:10px}
+.ux-hero h2{font-size:1.3rem;line-height:1.22;letter-spacing:-.025em}
+.ux-hero p{color:var(--muted);font-size:.92rem;line-height:1.45}
+.ux-hero .btn{width:100%}
+.ux-hero .btn-plain{background:var(--card)}
+.dose.next{background:var(--accent-soft)}
+.dose.next .row-title{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:350px){.ux-azioni{grid-template-columns:1fr}.page{padding-inline:14px}.nav-btn{margin-inline:1px}}
+@media(prefers-reduced-motion:reduce){.progress div,.progress span{transition:none}}
+
+/* Cerottino V3 — action-first views, shared components and real service handlers. */
+:root{--v3-hero:#174D4E;--v3-hero-ink:#FFFFFF;--v3-hero-muted:#D4EDE6;--v3-hero-track:#FFFFFF38;--v3-hero-progress:#C5EADC}
+html[data-tema="scuro"]{--v3-hero:#143F40;--v3-hero-ink:#F4FFFA;--v3-hero-muted:#D4EDE6}
+.topbar{padding-inline:18px}.profile-pill{min-height:44px;background:var(--card);border-radius:16px}.topbar-right{gap:8px}
+.page{padding-inline:18px}.page.active{gap:15px}.page-title{font-size:clamp(29px,7vw,34px);line-height:1.12}.page-sub{font-size:.92rem}
+.section-title{font-size:1.06rem;color:var(--ink);font-weight:730;letter-spacing:-.02em;margin-top:3px}
+.group,.therapy-card,.fr-item,.ct-card{border:1px solid var(--border);border-radius:18px;box-shadow:none;background:var(--card)}
+.row{gap:12px;padding:14px;min-height:62px}.row-title{white-space:normal;overflow-wrap:anywhere}.row-sub{white-space:normal;overflow-wrap:anywhere;font-size:.84rem}
+.v3-icon{width:39px;height:39px;min-width:39px;display:grid;place-items:center;border-radius:12px;background:var(--accent-soft);color:var(--accent);flex-shrink:0}
+.v3-icon .i{height:21px;width:21px}.v3-page-note{font-size:.87rem;color:var(--muted);line-height:1.45}
+.v3-hero{display:grid;gap:12px;background:var(--v3-hero);color:var(--v3-hero-ink);padding:19px;border-radius:21px}
+.v3-hero h2,.v3-hero .row-title{font-size:1.45rem;font-weight:750;line-height:1.2;letter-spacing:-.035em;color:inherit;white-space:normal;overflow-wrap:anywhere}
+.v3-hero p,.v3-hero .row-sub{color:var(--v3-hero-muted);font-size:.94rem;line-height:1.45}
+.v3-hero .v3-eyebrow{display:flex;align-items:center;gap:7px;color:var(--v3-hero-muted);font-size:.84rem;font-weight:680;line-height:1.35}
+.v3-hero .btn-primary{background:#FFF;color:#174D4E;border:none;font-weight:750;min-height:48px;width:100%}.v3-hero .btn-plain{background:transparent;color:var(--v3-hero-ink);text-decoration:underline;text-underline-offset:3px;width:100%}
+.v3-hero .progress{height:6px;border-radius:6px;background:var(--v3-hero-track);margin:0}.v3-hero .progress>div{background:var(--v3-hero-progress);height:100%;border-radius:inherit}
+.v3-hero.dose{border:0;display:grid;background:var(--v3-hero);padding:19px;gap:12px}.v3-hero.dose .dose-time{width:auto;color:inherit}.v3-hero .dose-take{min-width:0}
+.ux-azioni{gap:9px}.ux-azione{min-height:94px;display:grid;align-content:start;justify-items:start;gap:8px;padding:12px;font-size:.92rem;font-weight:700;border-radius:16px;color:var(--ink)}
+.ux-azione>svg{width:35px;height:35px;padding:8px;border-radius:11px;background:var(--accent-soft);color:var(--accent)}
+#pageArmadietto .ux-azione{min-height:72px;display:flex;align-items:center;justify-items:auto;gap:8px}
+.v3-disclosure>summary{list-style:none;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-weight:700;min-height:52px;color:var(--ink)}
+.v3-disclosure>summary::-webkit-details-marker{display:none}.v3-disclosure[open]>summary{border-bottom:1px solid var(--line)}.v3-disclosure[open]>summary .i{transform:rotate(180deg)}
+.v3-disclosure .dose{padding:13px 14px}.v3-disclosure .dose-time{font-size:.86rem}
+.v3-section{display:grid;gap:8px}.v3-section>h2{font-size:1.08rem;line-height:1.3;font-weight:760}
+.v3-scope{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:13px;background:var(--accent-soft);color:var(--ink);font-size:.86rem;line-height:1.4}
+.v3-scope>svg{color:var(--accent)}.v3-scope strong{font-weight:720}
+[data-v3-edit][hidden],.sola-lettura [data-v3-edit]{display:none!important}.v3-agenda-cta,.v3-doc-cta{margin:0}.v3-summary .sintesi{gap:8px}.sintesi .t{min-height:88px;padding:11px 12px}.sintesi .t .n{font-size:1.55rem}
+#pageArmadietto .riga-med{min-height:72px}.riga-med .v3-icon{width:38px;height:38px;min-width:38px}
+.search-box{border-radius:14px;min-height:48px}.seg{border-radius:14px;padding:4px;gap:3px}.seg>button{min-height:44px;border-radius:11px;font-weight:650}
+.bottom-nav{padding-top:2px}.nav-btn{min-height:57px;margin-inline:3px;letter-spacing:0;font-size:.76rem}.nav-btn.active{background:transparent;color:var(--accent)}.nav-btn.active svg{background:var(--accent-soft);width:43px;height:30px;padding:4px 10px;border-radius:12px}
+.btn{border-radius:14px;font-weight:700}.btn-primary{min-height:50px}.btn-sm{min-height:44px}
+.modal-head{gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}.modal-title{font-size:1.24rem;line-height:1.3;letter-spacing:-.025em}.modal-head .link-btn{min-height:44px;white-space:nowrap;font-weight:700}
+.cosa-griglia{gap:11px}.cosa{min-height:82px;padding:15px}.cosa::after{content:'›';font-size:1.55rem;color:var(--faint)}.v3-sheet-heading{font-size:1.4rem;line-height:1.23;letter-spacing:-.03em;margin:8px 0;color:var(--ink)}
+.v3-sheet-intro{font-size:.93rem;color:var(--muted);line-height:1.45;margin:0 0 15px}
+#modalCosa .modal,#modalMed .modal,#modalTerapia .modal,#modalApp .modal,#modalDoc .modal,#modalDettaglio .modal,#modalAppDettaglio .modal,#modalDocDettaglio .modal,#modalFarmacie .modal,#modalTurni .modal,#modalLista .modal{border-radius:22px 22px 0 0;padding-inline:18px}
+@media(max-width:600px){#modalCosa .modal,#modalMed .modal,#modalTerapia .modal,#modalApp .modal,#modalDoc .modal,#modalDettaglio .modal,#modalAppDettaglio .modal,#modalDocDettaglio .modal,#modalFarmacie .modal,#modalTurni .modal,#modalLista .modal{height:100%;max-height:100%;border-radius:0;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(24px + env(safe-area-inset-bottom))}#modalCosa .modal::before,#modalMed .modal::before,#modalTerapia .modal::before,#modalApp .modal::before,#modalDoc .modal::before,#modalDettaglio .modal::before,#modalAppDettaglio .modal::before,#modalDocDettaglio .modal::before,#modalFarmacie .modal::before,#modalTurni .modal::before,#modalLista .modal::before{display:none}}
+#modalCosa .modal-head{justify-content:space-between}.v3-scope-label{font-size:.82rem;color:var(--muted);line-height:1.4}
+@media(max-width:350px){.page{padding-inline:14px}.ux-azioni{grid-template-columns:repeat(2,minmax(0,1fr))}.ux-azione{padding:9px;font-size:.85rem}.v3-icon{width:33px;height:33px;min-width:33px}.row{gap:8px;padding:12px}}
+
+
+/* V3: wizard farmaco — percorsi distinti come nella demo, collegati alle funzioni reali. */
+#modalMed .modal,#modalMedSalvato .modal{padding-inline:20px}
+#modalMed .modal-head,#modalMedSalvato .modal-head{display:grid;grid-template-columns:44px minmax(0,1fr) 64px;align-items:center;text-align:center;gap:7px;min-height:60px;margin-bottom:24px}
+#modalMed .modal-title,#modalMedSalvato .modal-title{font-size:1.04rem;line-height:1.25;font-weight:760;text-align:center}
+.v3-wizard-back{border:1px solid var(--border);background:var(--card);border-radius:15px;width:44px;height:44px;color:var(--accent);display:grid;place-items:center;cursor:pointer}
+.v3-wizard-back svg{width:21px;height:21px}.v3-wizard-options{display:grid;gap:11px}
+.v3-wizard-options .cosa{min-height:78px;background:var(--card);box-shadow:0 0 0 1px var(--border) inset;padding:13px 15px;border-radius:16px}
+.v3-wizard-options .cosa-testo strong{font-size:1rem;font-weight:750}.v3-wizard-options .cosa-testo small{font-size:.90rem;line-height:1.35;color:var(--muted);margin-top:4px}
+#addScelta,#addRicerca,#addModulo{gap:12px}.v3-wizard-options .section-title{margin:8px 0 0;font-size:1.06rem}
+#addScelta .v3-sheet-heading,#addRicerca .v3-sheet-heading,#addModulo .v3-sheet-heading{margin:0 0 4px;font-size:1.43rem}
+.v3-med-source-note{font-size:.81rem;line-height:1.45;color:var(--muted);margin:7px 4px}
+.v3-wizard-confirm{display:grid;gap:10px;text-align:center;padding:18px 12px 12px}.v3-wizard-confirm .v3-confirm-icon{width:65px;height:65px;margin:0 auto 4px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}.v3-confirm-icon svg{width:30px;height:30px}
+.v3-wizard-confirm h2{font-size:1.48rem;line-height:1.23;letter-spacing:-.03em}.v3-wizard-confirm p{font-size:.92rem;color:var(--muted);line-height:1.45}
+#modalMedSalvato .cosa{min-height:75px}#modalMedSalvato .modal-actions{margin-top:12px}
+@media(max-width:600px){#modalMedSalvato .modal{height:100%;max-height:100%;border-radius:0;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(24px + env(safe-area-inset-bottom))}#modalMedSalvato .modal::before{display:none}}
+
 </style>
 </head>
-<body>
+<body data-layout="v3">
 
 <!-- BLOCCO APP: nell'app iOS, se attivato, copre i dati finché non si sblocca con Face ID / Touch ID o codice -->
 <div class="blocco" id="blocco" aria-modal="true" role="dialog" aria-label="Cerottino bloccato">
@@ -540,7 +641,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <button class="icon-btn ghost" onclick="openModal('modalImpostazioni')" aria-label="Impostazioni e account">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg>
     </button>
-    <button class="icon-btn" id="btnAggiungi" onclick="azionePrincipale()" aria-label="Aggiungi farmaco">
+    <button class="icon-btn" id="btnAggiungi" onclick="azionePrincipale()" aria-label="Aggiungi">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
   </div>
@@ -565,18 +666,35 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <button class="btn btn-primary btn-sm" onclick="attivaNotificheWeb()">Attiva le notifiche</button>
   </div>
   <div id="oggiWrap" style="display:flex;flex-direction:column;gap:16px"></div>
+  <div class="section-title">Azioni rapide</div>
+  <div class="ux-azioni" aria-label="Azioni rapide">
+    <button type="button" class="ux-azione" onclick="verificaInCasa()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>Ce l’ho in casa?</button>
+    <button type="button" class="ux-azione" onclick="apriListaSpesa()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 6V4h8v2M8 11h8M8 15h5"/></svg><span id="oggiAzioneLista">Lista acquisti</span></button>
+    <button type="button" class="ux-azione" id="oggiAzioneCura" onclick="aggiungiCosa('terapia')"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="oggiAzioneCuraTesto">Imposta le assunzioni</span></button>
+    <button type="button" class="ux-azione" id="oggiAzioneDoc" onclick="aggiungiCosa('documento')"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>Salva un documento</button>
+  </div>
   <div id="oggiRiepilogo" style="display:flex;flex-direction:column;gap:16px"></div>
+  <div id="oggiExtra" style="display:flex;flex-direction:column;gap:12px"></div>
 </main>
 
 <!-- ARMADIETTO -->
 <main class="page" id="pageArmadietto">
-  <h1 class="page-title" id="armTitolo">Armadietto</h1>
-  <p class="note-text" id="armCasa" style="display:none;margin:-6px 4px 10px"></p>
+  <div><h1 class="page-title">Farmaci</h1><p class="page-sub" id="armTitolo">Armadietto</p><p class="v3-page-note" id="armCasa" style="display:none"></p></div>
+  <div class="seg farmaci-seg" role="group" aria-label="Farmaci e terapie">
+    <button type="button" class="on" aria-pressed="true" onclick="showPage('Armadietto')">Armadietto</button>
+    <button type="button" class="" aria-pressed="false" onclick="showPage('Terapie')">Terapie</button>
+  </div>
+  <div class="v3-summary" id="armSintesi" style="display:none"></div>
+  <button class="btn btn-primary btn-full" onclick="apriAggiungi()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Aggiungi farmaco</button>
+  <div class="ux-azioni" aria-label="Azioni rapide">
+    <button type="button" class="ux-azione" onclick="verificaInCasa()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>Ce l’ho in casa?</button>
+    <button type="button" class="ux-azione" onclick="apriListaSpesa()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 6V4h8v2M8 11h8M8 15h5"/></svg>Lista acquisti</button>
+  </div>
+  <h2 class="section-title">Le tue confezioni</h2>
   <div class="search-box arm-search" id="armCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
     <input type="search" id="armCerca" placeholder="Cerca nell'armadietto" aria-label="Cerca nell'armadietto" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaArmadietto()" onkeydown="if(event.key==='Escape'){this.value='';cercaArmadietto();this.blur();}"/>
   </div>
-  <div id="armSintesi" style="display:none"></div>
   <div class="chips" id="armFilters">
     <button class="chip active" data-f="tutti" onclick="setArmFilter('tutti')">Tutti<span class="n" id="cntTutti"></span></button>
     <button class="chip" data-f="warn" onclick="setArmFilter('warn')">In scadenza<span class="n" id="cntWarn"></span></button>
@@ -592,10 +710,14 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- TERAPIE -->
 <main class="page" id="pageTerapie">
   <div>
-    <button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna ad Altro"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Altro</button>
-    <h1 class="page-title">Terapie</h1>
-    <div class="page-sub">Dosi, orari e promemoria. Le dosi di oggi le segni in Oggi.</div>
+    <h1 class="page-title">Farmaci</h1>
+    <div class="page-sub">Terapie e promemoria</div>
   </div>
+   <div class="seg farmaci-seg" role="group" aria-label="Farmaci e terapie">
+    <button type="button" class="" aria-pressed="false" onclick="showPage('Armadietto')">Armadietto</button>
+    <button type="button" class="on" aria-pressed="true" onclick="showPage('Terapie')">Terapie</button>
+  </div>
+  <button class="btn btn-primary btn-full" onclick="apriNuovaTerapia()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Imposta le assunzioni</button>
   <div class="search-box arm-search" id="terCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
     <input type="search" id="terCerca" placeholder="Cerca nelle terapie" aria-label="Cerca nelle terapie" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaTerapie()" onkeydown="if(event.key==='Escape'){this.value='';cercaTerapie();this.blur();}"/>
@@ -606,7 +728,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- DOCUMENTI -->
 <main class="page" id="pageDocumenti">
-  <div><button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna ad Altro"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Altro</button><h1 class="page-title">Documenti</h1></div>
+  <div><button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna a Salute"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Salute</button><h1 class="page-title">Documenti</h1></div>
+  <p class="page-sub">Referti, ricette, impegnative e certificati</p>
+  <button class="btn btn-primary btn-full v3-doc-cta" onclick="apriNuovoDocumento()" data-v3-edit>Salva un documento</button>
   <div id="spazioAvviso" style="display:none"></div>
   <div class="search-box arm-search" id="docCercaBox" style="display:none">
     <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
@@ -626,13 +750,14 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <button data-v="app" class="on" onclick="setVistaAgenda('app')">Appuntamenti</button>
     <button data-v="cron" onclick="setVistaAgenda('cron')">Cronologia</button>
   </div>
+  <button class="btn btn-primary btn-full v3-agenda-cta" onclick="apriNuovoAppuntamento()" data-v3-edit>Segna una visita</button>
   <div id="listaAgenda" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
 
 <!-- CONTATTI: scheda di emergenza, la mia farmacia, il mio medico, farmacie vicine -->
 <main class="page" id="pageContatti">
   <div>
-    <button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna ad Altro"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Altro</button>
+    <button class="link-btn indietro-altro" onclick="showPage('Altro')" aria-label="Torna a Salute"><svg class="i xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Salute</button>
     <h1 class="page-title">Contatti</h1>
     <div class="page-sub" id="contattiSub"></div>
   </div>
@@ -641,26 +766,30 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 
 <!-- ALTRO: terapie, documenti, contatti ed emergenza, account -->
 <main class="page" id="pageAltro">
-  <h1 class="page-title">Altro</h1>
-  <div class="group" id="altroLista"></div>
+  <h1 class="page-title">Salute</h1>
+  <p class="page-sub" id="saluteSub">Archivio e riferimenti</p>
+  <div class="v3-scope" id="saluteScope"></div>
+  <div class="v3-section"><h2>Storia sanitaria</h2><div class="group" id="altroLista"></div></div>
+  <div class="v3-section"><h2>Riferimenti utili</h2><div class="group" id="altroRiferimenti"></div></div>
   <div class="group" id="altroAccount"></div>
 </main>
 
 <nav class="bottom-nav">
-  <button class="nav-btn active" id="navOggi" onclick="showPage('Oggi')">
+  <button class="nav-btn active" id="navOggi" aria-current="page" onclick="showPage('Oggi')">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>Oggi
   </button>
   <button class="nav-btn" id="navArmadietto" onclick="showPage('Armadietto')">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Armadietto
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Farmaci
   </button>
   <button class="nav-btn" id="navAgenda" onclick="showPage('Agenda')" style="display:none">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Agenda
   </button>
   <button class="nav-btn" id="navAltro" onclick="showPage('Altro')">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>Altro
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.1-8 11-8 11Z"/></svg>Salute
   </button>
 </nav>
 
+<div id="v3CambioProfiloBlocco" hidden role="alert" style="position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);padding:48px 24px;text-align:center"><h2>Accesso al profilo modificato</h2><p>Attendi il completamento dell’operazione. Cerottino sta tornando al tuo profilo.</p></div>
 <!-- MODAL: PROFILI -->
 <div class="modal-overlay" id="modalProfili" style="display:none" onclick="closeModalOutside(event,'modalProfili')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Profili">
@@ -843,6 +972,8 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <input type="search" id="frCerca" placeholder="Oppure comune, CAP o nome della farmacia" aria-label="Comune, CAP o nome della farmacia" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaFarmacie()"/>
     </div>
     <div class="group" style="margin-top:10px"><label class="row" for="frPara"><span class="row-main"><span class="row-title" style="display:block">Anche le parafarmacie</span><span class="row-sub" style="display:block;white-space:normal">Farmaci senza ricetta, anche veterinari. Niente farmaci con ricetta.</span></span><input type="checkbox" class="switch" id="frPara" onchange="setParafarmacie(this.checked)"/></label></div>
+    <a class="btn btn-plain btn-full" id="frMapsTurni" href="https://www.google.com/maps/search/?api=1&amp;query=farmacie%20aperte%20ora%20vicino%20a%20me" target="_blank" rel="noopener" style="margin-top:10px">Cerca aperte ora su Google Maps</a>
+    <p class="note-text" style="margin:6px 4px 0">Gli orari su Maps non certificano i turni. Prima di andare, verifica telefonicamente.</p>
     <div id="frBody" style="display:flex;flex-direction:column;gap:12px;margin-top:14px"></div>
     <p class="note-text">Elenco delle farmacie e delle parafarmacie del Ministero della Salute (open data, licenza IODL 2.0), aggiornato al <span id="frVersione">—</span>. Telefono e orari non sono pubblicati. La tua posizione resta sul telefono: serve solo a calcolare le distanze.</p>
   </div>
@@ -1172,39 +1303,33 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: MEDICINALE -->
 <div class="modal-overlay" id="modalMed" style="display:none" onclick="closeModalOutside(event,'modalMed')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitolo">
-    <div class="modal-head"><div class="modal-title" id="mTitolo">Aggiungi farmaco</div><button class="link-btn" onclick="closeModal('modalMed')">Annulla</button></div>
+    <div class="modal-head"><button type="button" class="v3-wizard-back" onclick="indietroAggiungiMed()" aria-label="Indietro"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="modal-title" id="mTitolo">Aggiungi un farmaco</div><button class="link-btn" onclick="closeModal('modalMed')">Chiudi</button></div>
     <p class="note-text" id="mCasaNota" style="display:none;margin:-4px 4px 12px"></p>
     <div class="form-col" id="addScelta">
-      <button class="scan-cta" onclick="avviaScansione()">
-        <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span>
-        <span><b>Scansiona la confezione</b><small>Inquadra il codice sulla scatola: nome e scadenza si compilano da soli</small></span>
-      </button>
-      <div class="or-sep">oppure</div>
-      <div class="search-box">
-        <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-        <input type="search" id="aifaQ" placeholder="Cerca per nome o principio attivo" autocomplete="off" autocorrect="off" spellcheck="false" oninput="cercaAifa()"/>
+      <h2 class="v3-sheet-heading">Identifica la confezione</h2>
+      <div class="v3-wizard-options">
+        <button type="button" class="cosa" onclick="avviaScansione()"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span><span class="cosa-testo"><strong>Scansiona confezione</strong><small>Inquadra il codice sulla scatola</small></span></button>
+        <button type="button" class="cosa" onclick="apriRicercaMed()"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span><span class="cosa-testo"><strong>Cerca nel catalogo</strong><small>Scegli il prodotto e la confezione</small></span></button>
+        <button type="button" class="cosa" onclick="inserisciAMano()"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1 11-11-4-4L5 15z"/></svg></span><span class="cosa-testo"><strong>Inserisci a mano</strong><small>Per confezioni non riconosciute</small></span></button>
+        <h3 class="section-title" id="mSerieTitolo">Più confezioni?</h3>
+        <button type="button" class="cosa" onclick="avviaScansione()" id="mSerie"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span><span class="cosa-testo"><strong>Inserimento in serie</strong><small>Conferma e passa al farmaco successivo</small></span></button>
+        <button type="button" class="cosa" onclick="inserisciIntegratore()" id="btnAggIntegratore" style="display:none"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg></span><span class="cosa-testo"><strong>Aggiungi un integratore</strong><small>Vitamine, proteine e altri integratori</small></span></button>
       </div>
+    </div>
+    <div class="form-col" id="addRicerca" style="display:none">
+      <h2 class="v3-sheet-heading">Scegli la confezione</h2>
+      <div class="search-box"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="aifaQ" placeholder="Cerca per nome o principio attivo" aria-label="Cerca nel catalogo" autocomplete="off" autocorrect="off" spellcheck="false" oninput="cercaAifa()"/></div>
       <div class="group" id="aifaRisultati" style="display:none"></div>
       <button class="btn btn-plain btn-full" onclick="inserisciAMano()">Inserisci a mano</button>
-      <button class="btn btn-plain btn-full" id="btnAggIntegratore" style="display:none" onclick="inserisciIntegratore()">Aggiungi un integratore</button>
       <div class="aifa-note" id="aifaNota">Catalogo dei farmaci autorizzati: open data AIFA e Ministero della Salute</div>
     </div>
     <div class="form-col" id="addModulo" style="display:none">
+      <h2 class="v3-sheet-heading" id="mConfermaTitolo">Conferma la confezione</h2><p class="v3-sheet-intro" id="mConfermaIntro">Registra ciò che hai realmente in casa. Puoi completare altri dettagli in seguito.</p>
       <div id="addFonte"></div>
-      <div class="field"><label for="mNome">Nome</label><input type="text" id="mNome" maxlength="200" placeholder="Es. Tachipirina 1000 mg"/></div>
+      <div class="field"><label for="mNome">Nome sulla confezione</label><input type="text" id="mNome" maxlength="200" placeholder="Es. Tachipirina 1000 mg"/></div>
       <label class="check-row" for="mIntegratore" id="mIntegratoreWrap" style="justify-content:space-between;display:none"><span><span style="display:block">È un integratore</span><small style="display:block;font-size:13px;color:var(--muted)">Creatina, proteine, vitamine: segni cosa prendi e quanto</small></span><input type="checkbox" class="switch" id="mIntegratore" onchange="cambiaIntegratore()"/></label>
       <div class="form-row">
-        <div class="field"><label for="mCategoria">Categoria</label>
-          <select id="mCategoria">
-            <option>Analgesico</option><option>Antibiotico</option><option>Antinfiammatorio</option>
-            <option>Antiistaminico</option><option>Gastrointestinale</option><option>Vitamina/Integratore</option>
-            <option>Collirio/Nasale</option><option>Cerotti/Bende</option><option>Antiparassitario</option><option>Vaccino</option><option>Altro</option>
-          </select>
-        </div>
-        <div class="field"><label for="mScadenza">Scadenza</label><input type="month" id="mScadenza"/></div>
-      </div>
-      <div class="form-row">
-        <div class="field"><label for="mQuantita">Quantità</label><input type="text" id="mQuantita" placeholder="Es. 20" inputmode="decimal" maxlength="12"/></div>
+        <div class="field"><label for="mQuantita">Quantità residua</label><input type="text" id="mQuantita" placeholder="Es. 20" inputmode="decimal" maxlength="12"/></div>
         <div class="field"><label for="mUnita">Unità</label>
           <select id="mUnita">
             <option value="compresse">Compresse</option><option value="capsule">Capsule</option>
@@ -1213,8 +1338,17 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
           </select>
         </div>
       </div>
-      <label class="check-row" for="mRicetta" id="mRicettaWrap" style="justify-content:space-between"><span><span style="display:block">Serve la ricetta</span><small style="display:block;font-size:13px;color:var(--muted)">Quando sta per finire ti ricordo di chiederla al medico</small></span><input type="checkbox" class="switch" id="mRicetta"/></label>
+      <div class="field"><label for="mScadenza">Scadenza (facoltativa)</label><input type="month" id="mScadenza"/></div>
+      <label class="check-row" for="mRicetta" id="mRicettaWrap" style="justify-content:space-between"><span><span style="display:block">Serve la ricetta</span><small style="display:block;font-size:13px;color:var(--muted)"><span id="mRicettaFonte">Verifica se serve la ricetta.</span></small></span><input type="checkbox" class="switch" id="mRicetta"/></label>
       <details class="altri" id="mAltri"><summary>Altri dettagli</summary><div class="form-col">
+        <div class="field"><label for="mCategoria">Categoria</label>
+          <select id="mCategoria">
+            <option>Analgesico</option><option>Antibiotico</option><option>Antinfiammatorio</option>
+            <option>Antiistaminico</option><option>Gastrointestinale</option><option>Vitamina/Integratore</option>
+            <option>Collirio/Nasale</option><option>Cerotti/Bende</option><option>Antiparassitario</option><option>Vaccino</option><option>Altro</option>
+          </select>
+        </div>
+
       <div class="field"><label for="mSoglia">Avvisami quando restano scorte per (giorni)</label><input type="number" id="mSoglia" value="7" min="1" max="60" inputmode="numeric"/></div>
       <div class="field" id="mLottoWrap" style="display:none"><label for="mLotto">Lotto</label><input type="text" id="mLotto" maxlength="500"/></div>
       <div class="field"><label for="mNote">Note</label><input type="text" id="mNote" maxlength="2000" placeholder="Facoltative"/></div>
@@ -1274,6 +1408,11 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-sub" id="scorteModalNome"></div>
     <div class="form-col">
       <div style="font-size:14px;color:var(--muted)" id="scorteInfo"></div>
+      <div class="form-col" id="scorteScelta">
+        <button class="btn btn-primary btn-full" id="scorteScegliCompra" onclick="scegliModoScorte('compra')">Ho acquistato una o più confezioni</button>
+        <button class="btn btn-soft btn-full" onclick="scegliModoScorte('residuo')">Aggiorna quantità residua</button>
+      </div>
+      <button class="link-btn" id="scorteIndietro" style="display:none" onclick="scegliModoScorte('')">Cambia modalità</button>
       <div class="group" id="scorteCompra" style="padding:12px 14px">
         <div style="font-size:15px;font-weight:600;margin-bottom:8px">Ho comprato</div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1293,7 +1432,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
           <button class="btn btn-soft" style="flex:1" onclick="salvaUsate()">Togli dalle scorte</button>
         </div>
       </div>
-      <div class="field">
+      <div class="field" id="scorteQtaWrap">
         <label for="scorteNuovaQta" id="scorteNuovaLbl">Oppure: quante ne hai adesso?</label>
         <input type="text" id="scorteNuovaQta" placeholder="Es. 30" inputmode="decimal" maxlength="12"/>
       </div>
@@ -1311,13 +1450,39 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: COSA VUOI AGGIUNGERE? -->
 <div class="modal-overlay" id="modalCosa" style="display:none" onclick="closeModalOutside(event,'modalCosa')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Cosa vuoi aggiungere?">
-    <div class="modal-head"><div class="modal-title">Cosa vuoi aggiungere?</div><button class="link-btn" onclick="closeModal('modalCosa')">Annulla</button></div>
+    <div class="modal-head"><button class="link-btn" onclick="closeModal('modalCosa')" aria-label="Indietro">‹</button><div class="modal-title">Aggiungi</div><button class="link-btn" onclick="closeModal('modalCosa')">Chiudi</button></div>
+    <h2 class="v3-sheet-heading">Cosa vuoi fare?</h2><p class="v3-sheet-intro">Parti dalla tua esigenza.</p>
     <div class="cosa-griglia">
-      <button class="cosa" onclick="aggiungiCosa('farmaco')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Farmaco</button>
-      <button class="cosa" onclick="aggiungiCosa('terapia')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Terapia</button>
-      <button class="cosa" id="cosaApp" onclick="aggiungiCosa('appuntamento')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Appuntamento</button>
-      <button class="cosa" onclick="aggiungiCosa('documento')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>Documento</button>
+      <button class="cosa" onclick="aggiungiCosa('farmaco')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg></span><span class="cosa-testo"><strong>Aggiungi un farmaco</strong><small>Registra una confezione</small></span></button>
+      <button class="cosa" onclick="aggiungiCosa('terapia')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="cosa-testo"><strong>Imposta le assunzioni</strong><small>Crea una terapia</small></span></button>
+      <button class="cosa" id="cosaApp" onclick="aggiungiCosa('appuntamento')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="cosa-testo"><strong>Segna una visita</strong><small>Appuntamento, anche da prenotare</small></span></button>
+      <button class="cosa" onclick="aggiungiCosa('documento')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg></span><span class="cosa-testo"><strong>Salva un documento</strong><small>Foto, PDF o inserimento</small></span></button>
     </div>
+  </div>
+</div>
+
+<!-- Follow-up del farmaco: opzioni esplicite, mai una terapia attiva automaticamente. -->
+<div class="modal-overlay" id="modalMedSalvato" style="display:none" onclick="closeModalOutside(event,'modalMedSalvato')">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="medSalvatoTitolo">
+    <div class="modal-head"><button type="button" class="v3-wizard-back" onclick="closeModal('modalMedSalvato')" aria-label="Indietro"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="modal-title" id="medSalvatoTitolo">Farmaco registrato</div><button class="link-btn" onclick="closeModal('modalMedSalvato')">Chiudi</button></div>
+    <div class="v3-wizard-confirm"><span class="v3-confirm-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><h2 id="medSalvatoNome"></h2><p>Ora è disponibile nell’armadietto.</p></div>
+    <div class="form-col v3-wizard-options">
+      <h3 class="section-title">Devi anche ricordare quando prenderlo?</h3>
+      <button type="button" class="cosa" onclick="terapiaDopoFarmaco()"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="cosa-testo"><strong>Imposta le assunzioni</strong><small>Collega un piano già ricevuto</small></span></button>
+      <h3 class="section-title" id="medSalvatoRicettaTitolo">Hai una ricetta da conservare?</h3>
+      <button class="cosa" id="medSalvatoRicetta" onclick="ricettaDopoFarmaco()"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg></span><span class="cosa-testo"><strong id="medSalvatoRicettaTesto">Aggiungi una ricetta</strong><small>Facoltativo · conserva il documento</small></span></button>
+      <h3 class="section-title">Hai altre confezioni?</h3>
+      <button type="button" class="cosa" onclick="altraConfezioneDopoFarmaco()"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span><span class="cosa-testo"><strong>Aggiungi un’altra confezione</strong><small>Scansiona il prossimo farmaco</small></span></button>
+      <button class="btn btn-plain btn-full" onclick="closeModal('modalMedSalvato')">No, solo armadietto</button>
+    </div>
+  </div>
+</div>
+
+<!-- Collegamento documenti: usa appuntamentoId già presente, senza duplicare gli allegati. -->
+<div class="modal-overlay" id="modalCollegaDocApp" style="display:none" onclick="closeModalOutside(event,'modalCollegaDocApp')">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="collegaDocAppTitolo">
+    <div class="modal-head"><div class="modal-title" id="collegaDocAppTitolo">Collega un documento</div><button class="link-btn" onclick="closeModal('modalCollegaDocApp')">Indietro</button></div>
+    <div class="form-col" id="collegaDocAppScelta"></div>
   </div>
 </div>
 
@@ -1347,7 +1512,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: LISTA PER LA FARMACIA (F-22) -->
 <div class="modal-overlay" id="modalLista" style="display:none" onclick="closeModalOutside(event,'modalLista')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Lista per la farmacia">
-    <div class="modal-head"><div class="modal-title">Lista per la farmacia</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
+    <div class="modal-head"><div class="modal-title">Lista acquisti</div><button class="link-btn" onclick="closeModal('modalLista')">Chiudi</button></div>
     <div class="modal-sub">I farmaci che stanno finendo. Togli quelli che non ti servono e aggiungi altro. Per quelli con la ricetta, prima chiedila al medico.</div>
     <div id="listaPartner" class="note-text" style="display:none;margin:0 4px 10px"></div>
     <div id="listaVoci" class="form-col" style="gap:14px"></div>
@@ -1357,6 +1522,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
     <div class="modal-actions" style="flex-direction:column;gap:8px">
       <button class="btn btn-primary btn-full" onclick="mandaListaFarmacia()">Manda alla mia farmacia</button>
       <button class="btn btn-plain btn-full" onclick="condividiLista()">Condividi la lista</button>
+      <button class="btn btn-plain btn-full" onclick="closeModal('modalLista');apriFarmacie()">Trova una farmacia</button>
     </div>
   </div>
 </div>
@@ -1364,8 +1530,11 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: DOCUMENTO (nuovo / modifica) -->
 <div class="modal-overlay" id="modalDoc" style="display:none" onclick="closeModalOutside(event,'modalDoc')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="docFormTitolo">
-    <div class="modal-head"><div class="modal-title" id="docFormTitolo">Nuovo documento</div><button class="link-btn" id="docAnnulla" onclick="closeModal('modalDoc')">Annulla</button></div>
-    <div class="form-col">
+    <div class="modal-head"><button type="button" class="v3-wizard-back" onclick="indietroDocumento()" aria-label="Indietro"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="modal-title" id="docFormTitolo">Nuovo documento</div><button class="link-btn" id="docAnnulla" onclick="closeModal('modalDoc')">Annulla</button></div>
+    <div class="form-col" id="docOrigine">
+      <h2 class="v3-sheet-heading">Da dove vuoi partire?</h2><p class="v3-sheet-intro">Acquisisci il documento o inserisci le informazioni che hai.</p><div class="v3-wizard-options"><button type="button" class="cosa" onclick="scegliOrigineDocumento('foto')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3"/><path d="M8 6l2-3h4l2 3"/></svg></span><span class="cosa-testo"><strong>Foto del documento</strong><small>Fotografa il referto o la ricetta</small></span></button><button type="button" class="cosa" onclick="scegliOrigineDocumento('file')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg></span><span class="cosa-testo"><strong>Scegli foto o PDF</strong><small>Carica un documento già disponibile</small></span></button><button type="button" class="cosa" onclick="scegliOrigineDocumento('manuale')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1 11-11-4-4L5 15z"/></svg></span><span class="cosa-testo"><strong>Inserisci le informazioni</strong><small>Senza file, con i dati che hai a disposizione</small></span></button></div></div>
+    <div class="form-col" id="docVerifica">
+      <h2 class="v3-sheet-heading">Verifica i dati</h2><p class="v3-sheet-intro" id="docWizardProfilo"></p>
       <div class="field">
         <span class="label">Foto o PDF</span>
         <div class="thumbs" id="docAllegatiForm"></div>
@@ -1398,7 +1567,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       <div class="field"><label for="docNote">Note</label><textarea id="docNote" rows="2" maxlength="4000" placeholder="Facoltative"></textarea></div>
       <div id="docCollegamenti"></div>
     </div>
-    <div class="modal-actions">
+    <div class="modal-actions" id="docAzioni">
       <button class="btn btn-primary btn-full" id="docSalva" onclick="salvaDocumento()">Salva documento</button>
       <div class="upload-stato" id="docStato"></div>
     </div>
@@ -1509,8 +1678,9 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 </div>
 <div class="modal-overlay" id="modalApp" style="display:none" onclick="closeModalOutside(event,'modalApp')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="appFormTitolo">
-    <div class="modal-head"><div class="modal-title" id="appFormTitolo">Nuovo appuntamento</div><button class="link-btn" onclick="closeModal('modalApp')">Annulla</button></div>
+    <div class="modal-head"><button type="button" class="v3-wizard-back" onclick="closeModal('modalApp')" aria-label="Indietro"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="modal-title" id="appFormTitolo">Nuovo appuntamento</div><button class="link-btn" onclick="closeModal('modalApp')">Annulla</button></div>
     <div class="form-col">
+      <h2 class="v3-sheet-heading">Aggiungi un impegno</h2><p class="v3-sheet-intro" id="appWizardProfilo">Anche quando non hai ancora prenotato.</p>
       <button type="button" class="btn btn-soft btn-full" id="appLeggiBtn" onclick="apriLeggi('app')">Compila da SMS o foto</button>
       <div class="field"><label for="appTipo">Tipo</label><select id="appTipo" onchange="aggiornaRiporta();aggiornaCampiTipo()"></select></div>
       <div class="field"><label for="appTitolo">Titolo</label><input type="text" id="appTitolo" maxlength="200" placeholder="Es. Visita cardiologica, Esami del sangue"/></div>
@@ -1525,6 +1695,7 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="field"><label for="appLuogo">Dove</label><input type="text" id="appLuogo" maxlength="200" placeholder="Es. Ospedale San Paolo, ambulatorio 3"/></div>
       <div class="field" id="appMedicoWrap"><label for="appMedico" id="appMedicoLabel">Medico o struttura</label><input type="text" id="appMedico" maxlength="200" list="appMedici" placeholder="Facoltativo" oninput="aggiornaRiporta()"/><datalist id="appMedici"></datalist></div>
+      <details class="altri" id="appAltri"><summary>Altri dettagli</summary><div class="form-col">
       <div class="field" id="appPortareWrap"><span class="label">Cosa portare</span><div class="scelte" id="appPortare"></div></div>
       <div class="field" id="appDomandeWrap">
         <span class="label" id="appDomandeLabel">Domande per il medico</span>
@@ -1532,7 +1703,6 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
         <div id="appRiporta"></div>
         <div style="display:flex;gap:8px"><input type="text" id="appNuovaDomanda" maxlength="500" placeholder="Scrivi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomandaForm();}"/><button type="button" class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomandaForm()">Aggiungi</button></div>
       </div>
-      <details class="altri" id="appAltri"><summary>Altri dettagli</summary><div class="form-col">
       <div class="field"><label for="appRipeti">Si ripete</label><select id="appRipeti"></select></div>
       <div class="field" id="appAvvisiWrap"><span class="label">Avvisami</span><div class="scelte" id="appAvvisi"></div>
         <div id="appOraVigiliaWrap" style="display:flex;align-items:center;gap:8px;margin-top:8px"><label for="appOraVigilia" style="margin:0;font-size:14px;color:var(--muted)">Il giorno prima e la settimana prima alle</label><input type="time" id="appOraVigilia" style="width:auto"/></div></div>
@@ -1560,8 +1730,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
 <!-- MODAL: TERAPIA -->
 <div class="modal-overlay" id="modalTerapia" style="display:none" onclick="closeModalOutside(event,'modalTerapia')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tTitolo">
-    <div class="modal-head"><div class="modal-title" id="tTitolo">Nuova terapia</div><button class="link-btn" onclick="closeModal('modalTerapia')">Annulla</button></div>
-    <div class="form-col">
+    <div class="modal-head"><button type="button" class="v3-wizard-back" onclick="indietroTerapiaV3()" aria-label="Indietro"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="modal-title" id="tTitolo">Nuova terapia</div><button class="link-btn" onclick="closeModal('modalTerapia')">Annulla</button></div>
+    <div class="form-col" id="tV3Farmaci">      <h2 class="v3-sheet-heading">Quale farmaco?</h2><p class="v3-sheet-intro">Scegli uno o più farmaci del piano ricevuto.</p>
+      <div id="tMedSelectorWrap"></div>
+      <button class="btn btn-plain btn-full" id="tNuovoFarmaco" onclick="nuovoFarmacoPerTerapia()" style="margin-top:8px">Inserisci un nuovo farmaco</button>
+    </div>
+    <div class="form-col" id="tV3Piano">
+      <h2 class="v3-sheet-heading">Indicazioni ricevute</h2><p class="v3-sheet-intro" id="tV3Profilo"></p>
+      <p class="note-text">Riporta quantità, orari e durata dalle indicazioni ricevute. Cerottino non determina il piano.</p>
+      <div id="tMedDetails"></div>
       <div class="field"><label for="tNome">Nome della terapia</label><input type="text" id="tNome" maxlength="200" placeholder="Es. Antibiotico dopo l'intervento"/></div>
       <div class="field"><label for="tNote">Indicazioni del medico</label><textarea id="tNote" rows="2" maxlength="2000" placeholder="Es. Prendere a stomaco pieno"></textarea></div>
       <label class="check-row" for="tCronica"><input type="checkbox" id="tCronica" onchange="toggleCronica();aggiornaFasiForm()"/>Terapia continuativa, senza data di fine</label>
@@ -1589,13 +1766,15 @@ input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:so
       </div>
       <div class="field" id="tFreqMeseWrap" style="display:none"><label for="tFreqMese">Giorno del mese</label><input type="number" id="tFreqMese" min="1" max="31" inputmode="numeric"/>
         <p class="note-text" style="margin:6px 0 0">Nei mesi più corti vale l'ultimo giorno del mese.</p></div>
-      <div class="section-title">Farmaci della terapia</div>
-      <div id="tMedSelectorWrap"></div>
-      <button class="btn btn-plain btn-full" id="tNuovoFarmaco" onclick="nuovoFarmacoPerTerapia()" style="margin-top:8px">Inserisci un nuovo farmaco</button>
-      <div id="tMedDetails"></div>
+    </div>
+    <div class="form-col" id="tV3Riepilogo" style="display:none">
+      <h2 class="v3-sheet-heading">Controlla il piano</h2>
+      <div id="tV3Righe" class="group"></div>
+      <label class="check-row" for="tV3Confermato"><input type="checkbox" id="tV3Confermato" onchange="aggiornaConfermaTerapiaV3()"/>Ho verificato che il piano corrisponda alle indicazioni ricevute</label>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary btn-full" id="tSalva" onclick="salvaTerapia()">Salva terapia</button>
+      <button type="button" class="btn btn-primary btn-full" id="tV3Avanti" onclick="avantiTerapiaV3()">Continua</button>
+      <button class="btn btn-primary btn-full" id="tSalva" onclick="confermaTerapiaV3()">Registra terapia</button>
     </div>
   </div>
 </div>
@@ -2616,6 +2795,7 @@ if (isAndroid && App) {
       .filter(m => m.style.display !== 'none' && m.id !== 'modalConsenso')
       .sort((x, y) => (Number(getComputedStyle(y).zIndex) || 0) - (Number(getComputedStyle(x).zIndex) || 0));
     if (aperte.length) { closeModal(aperte[0].id); return; }
+    if (paginaCorrente==='Terapie') { showPage('Armadietto'); return; }
     if (SOTTO_ALTRO.includes(paginaCorrente)) { showPage('Altro'); return; }
     App.minimizeApp();
   });
@@ -2877,7 +3057,9 @@ function ascoltaTerapieCasa() {
     if (terapieAltri.has(id)) continue;
     const x = { lista: [], unsub: null };
     x.unsub = onSnapshot(collection(db, 'users', ownerDi(pc.find(p => p.id === id)), 'profili', id, 'terapie'), async snap => {
-      x.lista = await leggiSnap(snap);
+      const lista=await leggiSnap(snap);
+      if(terapieAltri.get(id)!==x||terapieAltriDi!==u)return;
+      x.lista=lista;
       assicuraCopie(id, x.lista);
       renderArmadietto(); renderScorteBanner?.();
     }, e => console.warn('Terapie di casa:', e?.code || e));
@@ -3953,9 +4135,38 @@ async function initProfili() {
   );
 }
 
-function switchProfilo(id, owner = uid, silenzioso = false) {
+let cambioDifferito=null, timerCambioDifferito=null;
+const salvataggioProfiloInCorso=()=>!!(docForm.salvataggio||salvataggiInCorso.size||salvataggioApp);
+function provaCambioDifferito(){
+  timerCambioDifferito=null;
+  const c=cambioDifferito;
+  if(!c||c.utente!==uid){cambioDifferito=null;document.getElementById('v3CambioProfiloBlocco').hidden=true;return;}
+  if(salvataggioProfiloInCorso()){timerCambioDifferito=setTimeout(provaCambioDifferito,250);return;}
+  cambioDifferito=null;
+  const autorizzato=c.owner===uid?profili.some(p=>p.id===c.id):profiliCondivisi.some(p=>p.id===c.id&&p._owner===c.owner);
+  if(autorizzato)switchProfilo(c.id,c.owner,true,c.revocato);
+  else if(c.revocato&&profili.length)switchProfilo(profili[0].id,uid,true,true);
+  document.getElementById('v3CambioProfiloBlocco').hidden=true;
+}
+function switchProfilo(id, owner = uid, silenzioso = false, revocato = false) {
+  if(salvataggioProfiloInCorso()){
+    if(silenzioso){
+      if(!cambioDifferito?.revocato||revocato)cambioDifferito={id,owner,utente:uid,revocato};
+      if(revocato){document.activeElement?.blur();document.getElementById('v3CambioProfiloBlocco').hidden=false;}
+      if(!timerCambioDifferito)timerCambioDifferito=setTimeout(provaCambioDifferito,250);
+    }else showToast('Attendi il completamento del salvataggio prima di cambiare profilo');
+    return;
+  }
+  if(document.getElementById('modalWebcam').style.display==='flex')chiudiWebcam();
   if (id === currentProfiloId && owner === proprietario()) { closeModal('modalProfili'); return; }
-  stopListeners();
+  // Non riportare un wizard a un profilo diverso dopo il cambio.
+  medSalvato=null; collegamentoDaApp=null; docForm.ritorno=null;
+  medPerTerapia=false;
+  ['modalMedSalvato','modalCollegaDocApp','modalMed','modalTerapia','modalDoc','modalLista','modalApp','modalLeggi','modalDettaglio','modalDocDettaglio','modalAppDettaglio','modalScorte','modalStorico','modalContatto','modalMessaggio','modalEmergenza','modalLibretto','modalNonServe','modalBisogno','modalScegliImp'].forEach(closeModal);
+  if(document.getElementById('visore').style.display!=='none')chiudiVisore();
+  stopListeners(); fermaTerapieCasa();
+  medicinali=[]; medicinaliTutti=[]; terapie=[]; aggiuntiQui.clear();
+  dettaglioMedId=null; dettaglioDocId=null; dettaglioAppId=null;
   currentProfiloId = id;
   currentOwner = owner;
   localStorage.setItem('farm_profilo_owner_' + uid, owner);
@@ -3965,8 +4176,9 @@ function switchProfilo(id, owner = uid, silenzioso = false) {
   ['modalArchivio','modalTerArchivio'].forEach(closeModal);
   localStorage.setItem('farm_profilo_' + uid, id);
   updateProfileHeader();
+  // Nessuna pagina del profilo precedente rimane visibile prima dei nuovi snapshot.
+  renderArmadietto(); renderTerapie(); renderDocumenti(); renderAgenda(); renderAltro(); renderContatti();
   startListeners();
-  renderContatti();
   closeModal('modalProfili');
   if (!silenzioso) showToast('Profilo cambiato');
 }
@@ -4089,7 +4301,7 @@ function togliCondiviso(chiave) {
   const p = profiliCondivisi.find(x => x._chiave === chiave);
   profiliCondivisi = profiliCondivisi.filter(x => x._chiave !== chiave);
   if (p && p.id === currentProfiloId && p._owner === proprietario() && profili.length) {
-    switchProfilo(profili[0].id, uid, true);
+    switchProfilo(profili[0].id, uid, true, true);
     showToast(`Non segui più ${p.nome}`);
   }
   aggiornaCondivisi();
@@ -5238,6 +5450,7 @@ async function attendiSblocco() {
   return false;
 }
 function vaiAlleDosi(v) {
+  if(salvataggioProfiloInCorso()){if(v?.p)switchProfilo(v.p,v.o||uid,true);return;}
   document.querySelectorAll('.modal-overlay').forEach(m => { if (m.id !== 'modalDosePresa' && m.style.display === 'flex') m.style.display = 'none'; });
   const owner = v?.o || uid;
   if (v?.p && (v.p !== currentProfiloId || owner !== proprietario())) switchProfilo(v.p, owner, true);
@@ -5720,7 +5933,7 @@ function renderAppDettaglio() {
   document.getElementById('appDetBody').innerHTML =
     `<div class="group">${righe.map(([k, v]) => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main" style="flex:0 0 auto;margin-right:12px">${k}</span><span class="row-value" style="flex:1;min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere">${esc(v)}</span></div>`).join('')}</div>`
     + (porta.length ? `<div><div class="section-title" style="margin:0 0 8px">Da portare</div><div class="scelte">${porta.map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join('')}</div></div>` : '')
-    + sezioneImpegnativa(a, ro, passato)
+    + sezioneDocumentiApp(a, ro)
     + (AG.trattamento(a) ? '' : `<div><div class="section-title" style="margin:0 0 8px">Domande per il ${nomeMedico()}</div>`
     + (domande.length ? `<div class="group">${domande.map(q => `<div class="domanda${q.fatta ? ' fatta' : ''}">
         <button class="spunta" ${ro ? 'disabled' : ''} aria-label="${q.fatta ? 'Segna come da fare' : 'Segna come fatta'}" onclick="spuntaDomanda(${jsArg(a.id)},${jsArg(q.id)})">${q.fatta ? ic('check', 'xs') : ''}</button>
@@ -5731,7 +5944,7 @@ function renderAppDettaglio() {
     + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="appDetDomanda" maxlength="500" placeholder="Aggiungi una domanda" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();aggiungiDomanda(${jsArg(a.id)});}"/><button class="btn btn-soft btn-sm" style="height:46px;flex-shrink:0" onclick="aggiungiDomanda(${jsArg(a.id)})">Aggiungi</button></div>`)
     + `</div>`)
     + (a.note ? `<div class="group" style="padding:14px 16px;font-size:15px;color:var(--muted);white-space:pre-wrap">${esc(a.note)}</div>` : '')
-    + (pren ? sezioneChiama(a, ro) : AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : sezioneFatturePrima(a, ro));
+    + (pren ? sezioneChiama(a, ro) : AG.trattamento(a) ? sezioneFatto(a, ro, iniziato) : iniziato ? sezioneEsito(a, ro) : '');
   const prossima = passato ? AG.prossimaData(a) : '';
   const calendario = !passato && AG.inizio(a)
     ? `<button class="btn btn-soft btn-full" onclick="aggiungiACalendario(${jsArg(a.id)})">${ic('clock', 'sm')}Aggiungi al calendario</button>` : '';
@@ -5742,6 +5955,61 @@ function renderAppDettaglio() {
     + `<button class="btn btn-soft btn-full" onclick="apriModificaAppuntamento(${jsArg(a.id)})">Modifica</button>`
     + `<button class="btn btn-danger-soft btn-full" onclick="eliminaAppuntamento(${jsArg(a.id)})">Elimina appuntamento</button>`;
 }
+// Documenti associati: un solo ingresso per tutti i tipi di appuntamento, passati e futuri.
+let collegamentoDaApp=null;
+function sezioneDocumentiApp(a,ro){
+  const ds=documenti.filter(d=>d.appuntamentoId===a.id);
+  const fatture=ds.filter(d=>d.tipo==='fattura');
+  return `<div><div class="section-title" style="margin:0 0 8px">Documenti collegati</div>
+    ${ds.length?`<span class="link-chips" style="justify-content:flex-start">${ds.map(d=>`<button class="link-chip" onclick="apriDocumento(${jsArg(d.id)})">${esc(d.titolo||nomeTipo(d.tipo))}${d.tipo==='fattura'&&typeof d.importo==='number'?' · '+esc(fmtEuro(d.importo)):''}</button>`).join('')}</span>`:'<p class="note-text">Nessun documento collegato.</p>'}
+    ${fatture.length>1&&totaleFatture(fatture)>0?`<p class="note-text">Totale fatture: ${esc(fmtEuro(totaleFatture(fatture)))}</p>`:''}
+    ${ro?'':`<button class="btn btn-soft btn-full" style="margin-top:8px" onclick="collegaDocumentoApp(${jsArg(a.id)})">${ic('doc','sm')}Collega un documento</button>`}</div>`;
+}
+window.collegaDocumentoApp=appId=>{
+  if(soloLettura()||!appuntamenti.some(a=>a.id===appId)) return;
+  collegamentoDaApp={id:appId,...contestoCorrente()};
+  closeModal('modalAppDettaglio');
+  const liberi=documenti.filter(d=>!d.appuntamentoId);
+  document.getElementById('collegaDocAppScelta').innerHTML=`<button class="btn btn-primary btn-full" onclick="scegliDocAppEsistente()" ${liberi.length?'':'disabled'}>Documento esistente</button><button class="btn btn-soft btn-full" onclick="nuovoDocApp()">Aggiungi un nuovo documento</button>${liberi.length?'':'<p class="note-text">Non ci sono ancora documenti scollegati in questo profilo.</p>'}`;
+  openModal('modalCollegaDocApp');
+};
+window.scegliDocAppEsistente=()=>{
+  if(!stessoContesto(collegamentoDaApp)||soloLettura()) return;
+  const ds=documenti.filter(d=>!d.appuntamentoId);
+  document.getElementById('collegaDocAppScelta').innerHTML='<div class="group">'+(ds.length?ds.map(d=>`<button class="row" onclick="confermaDocApp(${jsArg(d.id)})"><span class="row-main"><span class="row-title" style="display:block">${esc(d.titolo||nomeTipo(d.tipo))}</span><span class="row-sub">${esc(nomeTipo(d.tipo))} · ${esc(fmtGiorno(d.data))}</span></span>${CHEVRON}</button>`).join(''):'<p class="note-text">Nessun documento disponibile.</p>')+'</div><button class="btn btn-soft btn-full" onclick="nuovoDocApp()">Aggiungi un nuovo documento</button>';
+};
+window.confermaDocApp=async docId=>{
+  const c=collegamentoDaApp;
+  const d=documenti.find(x=>x.id===docId);
+  if(!stessoContesto(c)||soloLettura()||!d||d.appuntamentoId||!appuntamenti.some(a=>a.id===c.id)||c.salvataggio)return;
+  c.salvataggio=true;
+  const ref=doc(docCol(),docId), visitaRef=doc(appCol(),c.id);
+  try{
+    controllaLettura(ref);
+    const {k}=await chiavePerScrivere(ref);
+    // Riferimenti fissati al profilo d'origine. Usa le stesse primitive della Protezione avanzata
+    // sullo snapshot della transazione: appuntamentoId è un campo sensibile, non va scritto in chiaro.
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref), visita=await tx.get(visitaRef);
+      if(!stessoContesto(c)||soloLettura()||!visita.exists()||!snap.exists()) throw new Error('Documento non disponibile');
+      const raw=snap.data();
+      if(raw.cif&&!k) throw Object.assign(new Error('Documento protetto: sblocca la protezione'),{code:'protetto'});
+      const attuale=k?await P.apri('documento',k,raw):raw;
+      if(attuale.appuntamentoId) throw new Error('Documento già collegato');
+      const mod={appuntamentoId:c.id,updatedAt:Date.now()};
+      tx.update(ref,k?await P.modifica('documento',k,attuale,mod):mod);
+    });
+    if(!stessoContesto(c))return;
+    if(d.tipo==='impegnativa') await portaImpegnativa(c.id);
+    showToast('Documento collegato'); c.salvataggio=false; closeModal('modalCollegaDocApp');
+  }catch(e){if(stessoContesto(c))showToast('Documento non collegato: '+motivoErrore(e));}
+  finally{c.salvataggio=false;}
+};
+window.nuovoDocApp=()=>{
+  const c=collegamentoDaApp;if(!stessoContesto(c)||soloLettura()||c.salvataggio)return;
+  collegamentoDaApp=null; closeModal('modalCollegaDocApp');
+  allegaReferto(c.id);
+};
 // Da prenotare: i medici dei Contatti da chiamare (se si prenota col medico).
 function sezioneChiama(a, ro) {
   if (ro || a.prenotaCon !== 'medico') return '';
@@ -5794,6 +6062,7 @@ window.nuovaImpegnativaPer = appId => {
   closeModal('modalScegliImp'); closeModal('modalAppDettaglio');
   compilaModuloDoc(null);
   docForm.appuntamentoId = appId;
+  docForm.ritorno={tipo:'appuntamento',id:appId,...contestoCorrente()};
   document.getElementById('docTipo').value = 'impegnativa';
   aggiornaCampoNre();
   document.getElementById('docTitolo').value = a.titolo || AG.nomeTipo(a.tipo);
@@ -5821,12 +6090,7 @@ function sezioneEsito(a, ro) {
          <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-soft btn-sm" onclick="salvaEsito(${jsArg(a.id)})">Salva</button>${a.esito ? `<button class="btn btn-plain btn-sm" onclick="annullaEsito()">Annulla</button>` : ''}</div>`
       : a.esito ? `<div class="group esito">${esc(a.esito)}</div>${ro ? '' : `<button class="link-btn" style="font-size:14px;margin-top:6px" onclick="modificaEsito(${jsArg(a.id)})">Modifica</button>`}`
       : `<p class="note-text" style="margin:0">Niente di scritto.</p>`)
-    + (referti.length ? `<div class="section-title" style="margin:14px 0 8px">Referti e documenti</div><span class="link-chips" style="justify-content:flex-start">${referti.map(d => `<button class="link-chip" onclick="apriDocumento(${jsArg(d.id)})">${esc(d.titolo)}${d.tipo === 'fattura' && typeof d.importo === 'number' ? ' · ' + esc(fmtEuro(d.importo)) : ''}</button>`).join('')}</span>`
-      + (totaleFatture(referti) > 0 && referti.filter(d => d.tipo === 'fattura').length > 1 ? `<p class="note-text" style="margin:6px 0 0">Totale fatture: ${esc(fmtEuro(totaleFatture(referti)))}</p>` : '') : '')
-    + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn btn-soft btn-sm" onclick="allegaReferto(${jsArg(a.id)})">${ic('doc', 'sm')}Aggiungi referto</button>
-        <button class="btn btn-soft btn-sm" onclick="allegaReferto(${jsArg(a.id)},'fattura')">${ic('doc', 'sm')}Aggiungi fattura</button>
-        <button class="btn btn-soft btn-sm" onclick="terapiaDaVisita(${jsArg(a.id)})">${ic('pill', 'sm')}Nuova terapia</button></div>`)
+    + (ro ? '' : `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-soft btn-sm" onclick="terapiaDaVisita(${jsArg(a.id)})">${ic('pill', 'sm')}Nuova terapia</button></div>`)
     + (referti.length || impegnativeDi(a).length ? `<button class="btn btn-soft btn-full" style="margin-top:12px" id="appPdfAss" onclick="pdfAssicurazione(${jsArg(a.id)})">${ic('share', 'sm')}PDF per l'assicurazione</button>
         <p class="note-text" style="margin:6px 0 0">Un solo PDF con ${impegnativeDi(a).length ? 'impegnativa, ' : ''}referti e fatture di questa visita, da mandare all'assicurazione o al fondo sanitario.</p>` : '')
     + `</div>`;
@@ -5866,11 +6130,12 @@ window.allegaReferto = (appId, tipo) => {
   closeModal('modalAppDettaglio');
   compilaModuloDoc(null);
   docForm.appuntamentoId = appId;
+  docForm.ritorno={tipo:'appuntamento',id:appId,...contestoCorrente()};
   document.getElementById('docTipo').value = tipo || (a.tipo === 'vaccino' ? 'certificato' : 'referto');
   aggiornaCampoNre();
   document.getElementById('docTitolo').value = (tipo === 'fattura' ? 'Fattura ' : '') + (a.titolo || AG.nomeTipo(a.tipo)).replace(/^./, c => tipo === 'fattura' ? c.toLowerCase() : c);
   // Una fattura pagata prima della visita ha la data di oggi, non quella della visita.
-  document.getElementById('docData').value = (tipo === 'fattura' && a.data > oggiLocale() ? oggiLocale() : a.data) || oggiLocale();
+  document.getElementById('docData').value = (a.data > oggiLocale() ? oggiLocale() : a.data) || oggiLocale();
   document.getElementById('docMedico').value = a.medico || a.luogo || '';
   openModal('modalDoc');
 };
@@ -6008,7 +6273,9 @@ window.fissaProssimo = id => {
 function compilaModuloApp(a, preset = {}) {
   appForm = { id: a?.id || null, base: a ? JSON.parse(JSON.stringify(a)) : null, createdAt: a?.createdAt || null, esito: a?.esito || '', giorno: a?.giorno || 0, portare: new Set(a?.portare || []), digiuno: !!a?.digiuno,
     domande: (a?.domande || []).map(q => ({ ...q })), riportate: !!(a?.domande || []).length };
-  document.getElementById('appFormTitolo').textContent = appForm.id ? 'Modifica appuntamento' : 'Nuovo appuntamento';
+  document.getElementById('appFormTitolo').textContent = appForm.id ? 'Modifica appuntamento' : 'Segna una visita';
+  document.getElementById('appWizardProfilo').textContent='Per '+(profiloAttivo()?.nome||'questo profilo')+' · anche se non hai ancora prenotato.';
+  appForm.contesto=contestoCorrente();
   document.getElementById('appLeggiBtn').style.display = appForm.id ? 'none' : '';
   document.getElementById('appTipo').innerHTML = AG.tipiPer(isAnimale(profiloAttivo()) || a?.tipo === 'antiparassitario').map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('');
   document.getElementById('appTipo').value = a?.tipo || preset.tipo || 'visita';
@@ -6032,7 +6299,7 @@ function compilaModuloApp(a, preset = {}) {
   document.getElementById('appOraVigilia').value = AG.oraVigiliaDi(a || {}, pred.oraVigilia);
   renderPortareForm(); renderDomandeForm(); aggiornaRiporta(); aggiornaCampiTipo(); renderAvvisiForm(); aggiornaDaPrenotareForm();
   // "Altri dettagli" (si ripete, avvisi, note) aperto solo se c'è qualcosa di diverso dal solito.
-  document.getElementById('appAltri').open = !!(document.getElementById('appNote').value.trim() || Number(document.getElementById('appRipeti').value) ||
+  document.getElementById('appAltri').open = !!(appForm.domande.length || appForm.portare.size || appForm.digiuno || document.getElementById('appNote').value.trim() || Number(document.getElementById('appRipeti').value) ||
     JSON.stringify([...appForm.avvisi]) !== JSON.stringify(pred.avvisi) || document.getElementById('appOraVigilia').value !== pred.oraVigilia);
 }
 // Per un animale si parla di veterinario; l'antiparassitario non ha medico, cosa portare né domande.
@@ -6144,7 +6411,7 @@ function mediciDaChiamare() {
 }
 let salvataggioApp = false;
 window.salvaAppuntamento = async () => {
-  if (!uid || !currentProfiloId || salvataggioApp) return;
+  if (!uid || !currentProfiloId || salvataggioApp || !stessoContesto(appForm.contesto) || soloLettura()) return;
   aggiungiDomandaForm();   // una domanda scritta ma non ancora aggiunta
   const dati = {
     tipo: document.getElementById('appTipo').value, titolo: document.getElementById('appTitolo').value,
@@ -6180,9 +6447,11 @@ window.salvaAppuntamento = async () => {
 // Il testo (incollato, di un PDF o riconosciuto in una foto da Vision) si legge sul telefono con le regole
 // di lettura.js e, dove c'è Apple Intelligence, con il modello sul telefono: niente esce dal dispositivo.
 // Si compilano solo i campi vuoti; la persona controlla e salva. Nessuna interpretazione di esiti o valori.
-let leggiPer = null;
+let leggiPer = null, letturaSessione=null;
+const letturaValida=c=>!!c&&c===letturaSessione&&stessoContesto(c.contesto)&&c.form===(c.per==='app'?appForm:docForm)&&document.getElementById('modalLeggi').style.display==='flex'&&document.getElementById(c.per==='app'?'modalApp':'modalDoc').style.display==='flex';
 window.apriLeggi = per => {
   leggiPer = per;
+  letturaSessione={per,form:per==='app'?appForm:docForm,contesto:contestoCorrente()};
   document.getElementById('lgTitolo').textContent = per === 'app' ? 'Compila da SMS o foto' : 'Compila da un testo';
   document.getElementById('lgSpiega').textContent = (per === 'app'
     ? 'Incolla l\'SMS di prenotazione o il testo del foglio del CUP'
@@ -6248,28 +6517,33 @@ function esitoLettura(n, r, fonte = 'testo') {
     : `Non ho trovato niente da compilare in questo ${fonte === 'file' ? 'file' : fonte === 'foto' ? 'foto' : 'testo'}.`.replace('questo foto', 'questa foto');
 }
 async function compilaDaTesto(testo, fonte = 'testo') {
+  const c=letturaSessione;if(!letturaValida(c))return;
   const stato = document.getElementById('lgStato');
   if (!testo.trim()) { stato.textContent = fonte === 'foto' ? 'Non ho trovato testo in questa foto.' : 'Incolla prima un testo.'; return; }
   stato.textContent = 'Leggo…';
-  const r = await analizzaTesto(testo, leggiPer);
-  const n = r ? (leggiPer === 'app' ? applicaAppuntamento(r) : applicaDocumento(r)) : 0;
-  const passata = leggiPer === 'app' && r?.passata && r.data && document.getElementById('appData').value === r.data;
+  const r = await analizzaTesto(testo, c.per);
+  if(!letturaValida(c))return;
+  const n = r ? (c.per === 'app' ? applicaAppuntamento(r) : applicaDocumento(r)) : 0;
+  const passata = c.per === 'app' && r?.passata && r.data && document.getElementById('appData').value === r.data;
   if (n) { closeModal('modalLeggi'); showToast(passata ? `Ho compilato ${n} ${n === 1 ? 'campo' : 'campi'}. La data ${fmtDateFull(r.data)} è già passata: controllala prima di salvare.` : esitoLettura(n)); }
   else stato.textContent = esitoLettura(0, r, fonte);
 }
 window.leggiTesto = () => compilaDaTesto(document.getElementById('lgTesto').value);
 window.leggiFoto = async input => {
+  const c=letturaSessione;if(!letturaValida(c))return;
   const f = input.files?.[0]; input.value = '';
   if (!f) return;
   const stato = document.getElementById('lgStato');
   stato.textContent = 'Leggo la foto…';
   try {
     const testo = await testoDaBlob(await preparaFoto(f), 'img');
+    if(!letturaValida(c))return;
     document.getElementById('lgTesto').value = testo;
     await compilaDaTesto(testo, 'foto');
   } catch (e) { console.error(e); stato.textContent = e?.foto ? e.message + '.' : 'Non riesco a leggere questa foto.'; }
 };
 window.compilaDaAllegato = async () => {
+  const form=docForm;
   const a = docForm.allegati.find(x => x.tipo === 'pdf') || docForm.allegati.find(x => x.tipo === 'img' && Lettore);
   if (!a) { showToast('Aggiungi prima una foto o un PDF'); return; }
   const btn = document.getElementById('docLeggiBtn'); btn.disabled = true; const prima = btn.textContent; btn.textContent = 'Leggo…';
@@ -6279,6 +6553,7 @@ window.compilaDaAllegato = async () => {
     // PDF senza testo (LIM-027): di solito è una scansione, va letto come foto.
     if (!String(testo || '').trim()) { showToast(a.tipo === 'pdf' ? 'In questo PDF non c\'è testo da leggere: forse è una scansione' : 'Non ho trovato testo in questo file'); return; }
     const r = await analizzaTesto(testo, 'doc');
+    if(form!==docForm||!stessoContesto(form.contesto)||document.getElementById('modalDoc').style.display!=='flex')return;
     showToast(esitoLettura(r ? applicaDocumento(r) : 0, r, 'file'));
   } catch (e) { console.error(e); showToast(e?.foto ? e.message : 'Non riesco a leggere questo file'); }
   finally { btn.disabled = false; btn.textContent = prima; }
@@ -6350,24 +6625,32 @@ function renderScorteBanner(){
 
 // ---- NAV ----
 let paginaCorrente='Oggi';
-// Quattro schede in basso: Oggi, Armadietto, Agenda, Altro. Terapie, Documenti e Contatti si aprono da Altro
-// (e la scheda Altro resta evidenziata).
-const SOTTO_ALTRO = ['Terapie', 'Documenti', 'Contatti'];
+// Farmaci raggruppa Armadietto e Terapie. Salute mantiene gli ID storici per deep link e compatibilità.
+const SOTTO_ALTRO = ['Documenti', 'Contatti'];
 window.showPage = name => {
+  if(document.getElementById('modalMedSalvato')?.style.display==='flex') closeModal('modalMedSalvato');
   paginaCorrente=name;
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>{b.classList.remove('active');b.removeAttribute('aria-current');});
   document.getElementById('page'+name).classList.add('active');
-  document.getElementById('nav'+(SOTTO_ALTRO.includes(name)?'Altro':name)).classList.add('active');
+  const nav = document.getElementById('nav'+(name==='Terapie'?'Armadietto':SOTTO_ALTRO.includes(name)?'Altro':name));
+  nav.classList.add('active'); nav.setAttribute('aria-current','page');
   if(name==='Altro') renderAltro();
   if(name==='Oggi') renderRiepilogoOggi();
-  document.getElementById('btnAggiungi').setAttribute('aria-label', name==='Terapie'?'Nuova terapia':name==='Documenti'?'Nuovo documento':name==='Agenda'?'Nuovo appuntamento':name==='Oggi'?'Aggiungi':'Aggiungi farmaco');
+  document.getElementById('btnAggiungi').setAttribute('aria-label','Aggiungi');
   if(name==='Agenda') renderAgenda();
-  document.getElementById('btnAggiungi').style.visibility=name==='Contatti'||name==='Altro'?'hidden':'';
+  document.getElementById('btnAggiungi').style.visibility='';
+  document.querySelectorAll('[data-v3-edit]').forEach(b=>b.hidden=soloLettura());
   if(name==='Contatti') renderContatti();
   window.scrollTo(0,0);
 };
-window.azionePrincipale = () => { if(paginaCorrente==='Oggi') { apriCosaAggiungere(); return; } if(paginaCorrente==='Terapie') apriNuovaTerapia(); else if(paginaCorrente==='Documenti') apriNuovoDocumento(); else if(paginaCorrente==='Agenda') apriNuovoAppuntamento(); else apriAggiungi(); };
+window.azionePrincipale = () => apriCosaAggiungere();
+// Ricerca disponibilità: non eredita filtri o sezioni, quindi non produce falsi negativi per un filtro precedente.
+window.verificaInCasa = () => {
+  armFilter='tutti'; armSezione='tutte'; azzeraRicercaArmadietto();
+  showPage('Armadietto'); renderArmadietto();
+  if(medicinali.length) document.getElementById('armCerca').focus();
+};
 window.cercaArmadietto = () => { armQuery=document.getElementById('armCerca').value; renderArmadietto(); };
 function azzeraRicercaArmadietto(){ armQuery=''; const i=document.getElementById('armCerca'); if(i) i.value=''; }
 window.cercaNelCatalogo = () => {
@@ -6428,9 +6711,23 @@ window.mettiInLista = id => {
 function sezioneMed(m){ return AR.sezioneDi(m,profiloAttivo()); }
 window.setArmSezione = z => { armSezione=z===armSezione?'tutte':z; renderArmadietto(); };
 window.setArmFilter = (f) => { armFilter=f===armFilter&&f!=='tutti'?'tutti':f;document.querySelectorAll('#armFilters .chip').forEach(b=>b.classList.toggle('active',b.dataset.f===armFilter));renderArmadietto(); };
-const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno','modalApp'];
-window.openModal = id => { if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') { renderProfileList(); renderCasa(); } if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); aggiornaAvanzate(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
-window.closeModal = id => { document.getElementById(id).style.display='none'; if(id==='modalMed'&&medPerTerapia) tornaAllaTerapia(); };
+const MODALI_MODIFICA = ['modalMed','modalTerapia','modalDoc','modalScorte','modalContatto','modalEmergenza','modalBisogno','modalApp','modalMedSalvato','modalCollegaDocApp'];
+window.openModal = id => { if(id!=='modalMedSalvato' && document.getElementById('modalMedSalvato').style.display==='flex') closeModal('modalMedSalvato'); if(MODALI_MODIFICA.includes(id) && soloLettura()) { bloccoLetturaIl = Date.now(); mostraToast('Questo profilo è solo da vedere'); return; } if(id==='modalProfili') { renderProfileList(); renderCasa(); } if(id==='modalAvvisi') renderAvvisi(); if(id==='modalImpostazioni') { preparaImpostazioniSicurezza(); renderSpazio(); aggiornaAvanzate(); } if(id==='modalEliminaAccount') { document.getElementById('chkElimina').checked=false; document.getElementById('btnEliminaAccount').disabled=true; document.getElementById('eliminaStato').textContent=''; const n=document.getElementById('eliminaNotaPlus'); n.style.display=piano.id==='plus'?'':'none'; n.innerHTML='<b>Hai Cerottino Plus:</b> '+esc(testiStore().elimina); } if(id==='modalEliminaConferma') { const n=profili.length; const nomi=profili.map(p=>p.nome).filter(Boolean).join(', '); document.getElementById('eliminaRiepilogo').innerHTML='Stai per cancellare <b>'+(n===1?'1 profilo':n+' profili')+'</b>'+(nomi?' ('+esc(nomi)+')':'')+' con <b>tutti</b> i farmaci, le terapie, lo storico delle dosi e i documenti con foto e PDF. Anche il tuo account di accesso sparirà.'; } if(id==='modalNuovoProfilo') renderColorPicker(); const ov=document.getElementById(id); ov.style.display='flex'; /* ogni modulo si apre dall'inizio, anche se l'ultima volta era stato scorso in fondo */ const md=ov.querySelector('.modal'); if(md){ md.scrollTop=0; md.style.minHeight=''; } requestAnimationFrame(()=>{ if(md) md.scrollTop=0; }); };
+window.closeModal = id => {
+  const el=document.getElementById(id);
+  if(id==='modalDoc'&&docForm.salvataggio) return;
+  if(id==='modalCollegaDocApp'&&collegamentoDaApp?.salvataggio) return; // anche indietro Android e tap fuori
+  const eraAperto=el.style.display!=='none';
+  el.style.display='none';
+  if(id==='modalMed'&&medPerTerapia) tornaAllaTerapia();
+  if(id==='modalMedSalvato') medSalvato=null;
+  if(id==='modalLeggi')letturaSessione=null;
+  if(id==='modalDoc'&&eraAperto){if(document.getElementById('modalWebcam').style.display==='flex')chiudiWebcam();ritornaDaDocumento();}
+  if(id==='modalCollegaDocApp'&&eraAperto){
+    const c=collegamentoDaApp; collegamentoDaApp=null;
+    if(stessoContesto(c)&&appuntamenti.some(a=>a.id===c.id)) apriAppuntamento(c.id);
+  }
+};
 window.closeModalOutside = (e,id) => { if(e.target.classList.contains('modal-overlay')) closeModal(id); };
 window.switchProfilo = switchProfilo;
 
@@ -6477,7 +6774,7 @@ function rigaMedicinale(m,conPrincipio){
   const inTerapia=per?`In terapia per ${esc(per)}`:terapieAttiveDi(m.id).length?'In terapia':'';
   const sub=[conPrincipio&&m.principio?esc(titoloCase(m.principio)):(inTerapia||esc(m.categoria||'')),qta].filter(Boolean).join(' · ');
   return `<button class="row riga-med" data-med="${esc(m.id)}" onclick="apriDettaglio(${jsArg(m.id)})">
-    <span class="row-main"><span class="row-title" style="display:block">${esc(m.nome)}</span><span class="row-sub" style="display:block">${sub}</span></span>
+    <span class="v3-icon">${ic('pill','sm')}</span><span class="row-main"><span class="row-title" style="display:block">${esc(m.nome)}</span><span class="row-sub" style="display:block">${sub}</span></span>
     ${destra}
   </button>`;
 }
@@ -6516,7 +6813,7 @@ function renderArmadietto() {
     items=items.filter(m=>corrispondeRicerca(m,parole));
     if(!items.length){
       const altrove=armFilter!=='tutti'&&medicinali.some(m=>corrispondeRicerca(m,parole));
-      lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('pill')}</div><p>Nessun farmaco trovato</p><small>${altrove?'Con questo filtro non c\'è, ma tra tutti i farmaci sì':(casaAttiva()?'Non c\'è nell\'armadietto di casa':'Non c\'è nell\'armadietto di '+esc(profiloAttivo()?.nome||'questo profilo'))}</small>${altrove?'<button class="btn btn-plain" style="margin-top:14px" onclick="setArmFilter(\'tutti\',document.querySelector(\'#armFilters .chip\'))">Cerca in tutti</button>':'<button class="btn btn-plain" style="margin-top:14px" onclick="cercaNelCatalogo()">Cerca nel catalogo per aggiungerlo</button>'}</div>`;
+      lista.innerHTML=`<div class="empty-state"><div class="empty-icon">${ic('pill')}</div><p>Nessun farmaco trovato</p><small>${altrove?'Con questo filtro non c\'è, ma tra tutti i farmaci sì':(casaAttiva()?'Non risulta registrato nell\'armadietto di casa':'Non risulta registrato nell\'armadietto di '+esc(profiloAttivo()?.nome||'questo profilo'))}</small>${altrove?'<button class="btn btn-plain" style="margin-top:14px" onclick="setArmFilter(\'tutti\',document.querySelector(\'#armFilters .chip\'))">Cerca in tutti</button>':'<button class="btn btn-plain" style="margin-top:14px" onclick="cercaNelCatalogo()">Cerca nel catalogo per aggiungerlo</button>'}</div>`;
       return;
     }
     lista.innerHTML=`<div><div class="section-title" style="margin:0 0 8px">${items.length===1?'1 risultato':items.length+' risultati'}</div><div class="group">${items.map(m=>rigaMedicinale(m,true)).join('')}</div></div>`;
@@ -6626,7 +6923,9 @@ function renderDettaglio(){
   document.getElementById('detActions').innerHTML=
     (chiedere&&!ricettaChiesta(m)?`<button class="btn btn-primary btn-full" onclick="segnaRicettaChiesta(${jsArg(m.id)})">${ic('check','sm')}Ho chiesto la ricetta</button>`:'')+
     (chiedere&&ricettaChiesta(m)?`<p class="note-text" style="text-align:center;margin:0">Ricetta chiesta il ${esc(fmtDateFull(m.ricettaChiesta))}. Quando compri il farmaco, aggiorna le scorte.</p>`:'')+
-    (m.quantita!=null&&m.quantita!==''?`<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)},'compra')">${ic('plus','sm')}Ho comprato una confezione</button><button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">${consumo?'Aggiorna scorte':'Ne ho usate / aggiorna scorte'}</button>`:`<button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">${ic('box','sm')}Segui le scorte</button>`)+
+    `<button class="btn btn-soft btn-full" onclick="closeModal('modalDettaglio');apriAggiornaScorte(${jsArg(m.id)})">${ic('box','sm')}Aggiorna scorte</button>`+
+    `<button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriNuovaTerapia(${jsArg(m.id)})">${ic('clock','sm')}Imposta le assunzioni</button>`+
+    `<button class="btn btn-plain btn-full" onclick="closeModal('modalDettaglio');apriListaSpesa();aggiungiAllaLista(${jsArg(m.nome)},${!!m.ricetta&&!isIntegratore(m)})">${ic('box','sm')}Metti in lista acquisti</button>`+
     `<button class="btn btn-plain btn-full" onclick="scriviPerFarmaco(${jsArg(m.id)},'farmacia')">${ic('chat','sm')}${isIntegratore(m)?'Scrivi alla farmacia':`Scrivi alla farmacia o al ${isAnimale(profiloAttivo())?'veterinario':'medico'}`}</button>`+
     `<button class="btn btn-plain btn-full" onclick="apriModificaMed(${jsArg(m.id)})">${ic('edit','sm')}Modifica</button>`+
     `<button class="btn btn-plain btn-full" onclick="apriNonServe(${jsArg(m.id)})">${ic('share','sm')}Non mi serve più</button>`+
@@ -6934,6 +7233,12 @@ function renderDocDettaglio(){
 // --- Modulo (nuovo / modifica) ---
 // docForm.allegati: [{ id, tipo, nome, dimensione, path (se già salvato) | blob + anteprima (se nuovo) }]
 let docForm={ id:null, allegati:[], rimossi:[], medicinaliIds:new Set(), terapieIds:new Set(), salvataggio:false };
+function ritornaDaDocumento(){
+  const c=docForm.ritorno;docForm.ritorno=null;
+  if(!stessoContesto(c))return;
+  if(c.tipo==='appuntamento'&&appuntamenti.some(a=>a.id===c.id)) apriAppuntamento(c.id);
+  if(c.tipo==='farmaco'&&medSalvato?.id===c.id)riapriMedSalvato();
+}
 function liberaAnteprime(){ docForm.allegati.forEach(a=>{ if(a.anteprima) URL.revokeObjectURL(a.anteprima); }); }
 function compilaModuloDoc(d){
   liberaAnteprime();
@@ -6958,7 +7263,29 @@ function compilaModuloDoc(d){
   document.getElementById('docSalva').disabled=false;
   document.getElementById('docAnnulla').disabled=false;
   renderAllegatiForm(); renderCollegamentiDoc();
+  docForm.contesto=contestoCorrente();
+  passoDocumento(d?.id?'verifica':'origine');
 }
+let docPasso='origine';
+function passoDocumento(p){
+  docPasso=p;
+  document.getElementById('docOrigine').style.display=p==='origine'?'flex':'none';
+  document.getElementById('docVerifica').style.display=p==='verifica'?'flex':'none';
+  document.getElementById('docAzioni').style.display=p==='verifica'?'':'none';
+  document.getElementById('docWizardProfilo').textContent='Documento di '+(profiloAttivo()?.nome||'questo profilo')+' · controlla le informazioni prima di salvare.';
+  document.querySelector('#modalDoc .modal').scrollTop=0;
+}
+window.scegliOrigineDocumento=p=>{
+  if(!stessoContesto(docForm.contesto)||docForm.salvataggio||soloLettura())return;
+  passoDocumento('verifica');
+  if(p==='foto') scattaFotoDoc();
+  if(p==='file') document.getElementById('docFileScegli').click();
+};
+window.indietroDocumento=()=>{
+  if(docForm.salvataggio)return;
+  if(docPasso==='verifica'&&!docForm.id){passoDocumento('origine');return;}
+  closeModal('modalDoc');
+};
 window.apriNuovoDocumento=medId=>{
   compilaModuloDoc(null);
   if(medId){ docForm.medicinaliIds.add(medId); renderCollegamentiDoc(); }
@@ -7022,6 +7349,9 @@ window.scattaDaWebcam=async()=>{
   if(blob) await aggiungiFileDoc({ files:[new File([blob],'foto.jpg',{ type:'image/jpeg' })], value:'' });
 };
 window.aggiungiFileDoc=async input=>{
+  const form=docForm;
+  const attivo=()=>form===docForm&&stessoContesto(form.contesto)&&document.getElementById('modalDoc').style.display==='flex';
+  if(!attivo())return;
   const files=[...input.files]; input.value='';
   const stato=document.getElementById('docStato');
   for(const f of files){
@@ -7031,6 +7361,7 @@ window.aggiungiFileDoc=async input=>{
     try{
       let blob=f;
       if(tipo==='img'){ stato.textContent='Preparo la foto…'; blob=await preparaFoto(f); }
+      if(!attivo())return;
       if(blob.size>MAX_BYTES){ showToast(`${f.name||'Il file'} supera i 15 MB`); continue; }
       const giaInAttesa=docForm.allegati.filter(a=>a.blob).map(a=>a.dimensione);
       if(!eCondiviso(profiloAttivo())&&!ciStanno(uso,piano,[...giaInAttesa,blob.size])){ stato.textContent=''; apriSpazio('pieno'); break; }
@@ -7038,6 +7369,7 @@ window.aggiungiFileDoc=async input=>{
         blob, anteprima:tipo==='img'?URL.createObjectURL(blob):null });
     }catch(e){ console.error(e); showToast('Non riesco a leggere questo file'); }
   }
+  if(!attivo())return;
   stato.textContent='';
   renderAllegatiForm();
 };
@@ -7071,7 +7403,7 @@ async function eliminaFileAllegati(allegati){
 }
 
 window.salvaDocumento=async()=>{
-  if(!uid||!currentProfiloId||docForm.salvataggio) return;
+  if(!uid||!currentProfiloId||docForm.salvataggio||!stessoContesto(docForm.contesto)) return;
   if(soloLettura()){ showToast('Questo profilo è solo da vedere'); return; }
   const condiviso=eCondiviso(profiloAttivo());
   const dati={
@@ -7126,14 +7458,16 @@ window.salvaDocumento=async()=>{
     const terapieIds=[...docForm.terapieIds].filter(id=>terapie.some(t=>t.id===id));
     const {allegati:_, ...campi}=dati;
     if(docForm.appuntamentoId) campi.appuntamentoId=docForm.appuntamentoId;   // referto di una visita dell'agenda
-    if(docForm.appuntamentoId&&campi.tipo==='impegnativa') portaImpegnativa(docForm.appuntamentoId);
     if(docForm.id) await updateDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,updatedAt:Date.now()});
     else await setDoc(docRef,{...campi,allegati,medicinaliIds,terapieIds,createdAt:Date.now(),updatedAt:Date.now()});
+    if(docForm.appuntamentoId&&campi.tipo==='impegnativa') await portaImpegnativa(docForm.appuntamentoId);
     // I file tolti si cancellano solo dopo che il documento è stato salvato.
     try{ await eliminaFileAllegati(docForm.rimossi); }catch(e){ console.error('File non cancellati:',e); }
     caricati.forEach(a=>{ if(a.anteprima){ urlAllegati.set(a.path,a.anteprima); a.anteprima=null; } delete a.blob; });
     liberaAnteprime();
     docForm.allegati=[];
+    if(docForm.ritorno?.tipo==='farmaco'&&stessoContesto(docForm.ritorno)&&medSalvato?.id===docForm.ritorno.id&&campi.tipo==='ricetta') medSalvato.ricettaSalvata=true;
+    docForm.salvataggio=false;
     closeModal('modalDoc');
     showToast(docForm.id?'Documento aggiornato':'Documento salvato');
   }catch(e){
@@ -7537,32 +7871,28 @@ function htmlBisogno(){
 }
 function renderOggi(){
   renderRiepilogoOggi();
-  const wrap=document.getElementById('oggiWrap');
+  const wrap=document.getElementById('oggiWrap'), extra=document.getElementById('oggiExtra');
   const sub=document.getElementById('oggiSub');
-  const dosi=dosiDiOggi();
+  const dosi=dosiDiOggi(), haTerapia=terapie.some(t=>t.attiva&&!t.archiviata), ro=soloLettura();
+  const cura=document.getElementById('oggiAzioneCura'), docAzione=document.getElementById('oggiAzioneDoc');
+  cura.style.display=docAzione.style.display=ro?'none':'';
+  cura.onclick=()=>aggiungiCosa(haTerapia?'farmaco':'terapia');
+  document.getElementById('oggiAzioneCuraTesto').textContent=haTerapia?'Aggiungi farmaci':'Imposta le assunzioni';
   const data=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-  if(!dosi.length){
-    sub.textContent=data.charAt(0).toUpperCase()+data.slice(1);
-    const vuoto=!terapie.some(t=>!t.archiviata);
-    wrap.innerHTML=(vuoto?`<div class="group"><button class="row" onclick="showPage('Terapie');apriNuovaTerapia()"><span style="color:var(--accent)">${ic('plus','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Nessuna dose da prendere oggi</span><span class="row-sub" style="display:block;white-space:normal">Aggiungi una terapia e qui trovi le dosi del giorno${isNative?', con il promemoria':''}</span></span>${CHEVRON}</button></div>`:`<div class="group"><div class="row" style="cursor:default"><span class="row-main row-sub">Nessuna dose a orario oggi.</span></div></div>`)+htmlBisogno();
-    return;
-  }
   const prese=dosi.filter(d=>d.presa).length;
-  sub.textContent=`${data.charAt(0).toUpperCase()+data.slice(1)} · ${prese} ${prese===1?'dose presa':'dosi prese'} su ${dosi.length}`;
+  sub.textContent=data.charAt(0).toUpperCase()+data.slice(1)+(dosi.length?` · ${prese} ${prese===1?'dose presa':'dosi prese'} su ${dosi.length}`:'');
   const adesso=new Date().toTimeString().slice(0,5);
-  // La prossima dose da prendere: la prima non presa da adesso in poi (o l'ultima non presa se sono tutte passate).
   const prossima=dosi.find(d=>!d.presa&&d.ora>=adesso)||[...dosi].reverse().find(d=>!d.presa);
-  wrap.innerHTML=`<div class="progress"><div style="width:${Math.round(prese/dosi.length*100)}%"></div></div>
-  <div class="group">${dosi.map(d=>{
-    const next=d===prossima;
-    const args=`${jsArg(d.terapiaId)},${jsArg(d.chiave)}`;
-    return `<div class="dose ${d.presa?'taken':''} ${next?'next':''}">
-      <span class="dose-time">${esc(d.ora)}</span>
-      <span class="row-main"><span class="row-title" style="display:block">${esc(d.nome)}</span><span class="row-sub" style="display:block">${esc(d.dettaglio)}</span></span>
-      ${next?'':`<button class="dose-check" aria-label="${d.presa?'Segna come non presa':'Segna come presa'}" onclick="segnaDose(${args})"><span>${d.presa?ic('check','xs'):''}</span></button>`}
-      ${next?`<button class="btn btn-primary btn-sm dose-take" style="height:44px" onclick="segnaDose(${args})">Segna come presa</button>`:''}
-    </div>`;
-  }).join('')}</div>`+htmlBisogno();
+  if(prossima){
+    const args=`${jsArg(prossima.terapiaId)},${jsArg(prossima.chiave)}`;
+    wrap.innerHTML=`<section class="v3-hero dose next" aria-label="Assunzione da registrare"><div class="v3-eyebrow">${ic('clock','sm')} Assunzione da registrare · ${esc(prossima.ora)}</div><h2 class="row-title">${esc(prossima.nome)}</h2><p>${esc(prossima.dettaglio)}</p><div class="progress" role="progressbar" aria-label="Dosi registrate oggi" aria-valuemin="0" aria-valuemax="${dosi.length}" aria-valuenow="${prese}"><div style="width:${Math.round(prese/dosi.length*100)}%"></div></div><p>${prese} di ${dosi.length} registrate oggi</p>${ro?'':`<button class="btn btn-primary dose-take" onclick="segnaDose(${args})" aria-label="Segna come presa">${ic('check','sm')}Registra assunzione</button>`}</section>`;
+  }else if(haTerapia||dosi.length){
+    wrap.innerHTML=`<section class="v3-hero"><div class="v3-eyebrow">${ic('check','sm')} Terapie</div><h2>${dosi.length?'Tutto registrato per oggi':'Nessuna assunzione programmata oggi'}</h2><button class="btn btn-primary" onclick="showPage('Terapie')">Vedi le mie terapie</button></section>`;
+  }else{
+    wrap.innerHTML=`<section class="v3-hero"><div class="v3-eyebrow">${ic('pill','sm')} Armadietto</div><h2>${medicinali.length?'I farmaci che hai in casa':'Parti dai farmaci che hai in casa'}</h2><p>${medicinali.length?'Controlla le scorte oppure registra una nuova confezione.':'Registra una confezione per ritrovarla quando ti serve.'}</p>${ro?'':`<button class="btn btn-primary" onclick="aggiungiCosa('farmaco')">${ic('plus','sm')} Aggiungi farmaco</button>`}<button class="btn btn-plain" onclick="showPage('Armadietto')">Apri armadietto</button></section>`;
+  }
+  const altre=dosi.filter(d=>d!==prossima), eraAperto=!!extra.querySelector('details[open]');
+  extra.innerHTML=htmlBisogno()+(altre.length?`<details class="group v3-disclosure" ${eraAperto?'open':''}><summary>${prossima?'Altre assunzioni di oggi':'Assunzioni di oggi'} · ${altre.length} ${ic('chev','sm')}</summary>${altre.map(d=>`<div class="dose ${d.presa?'taken':''}"><span class="dose-time">${esc(d.ora)}</span><span class="row-main"><span class="row-title" style="display:block">${esc(d.nome)}</span><span class="row-sub" style="display:block">${esc(d.dettaglio)}</span></span>${ro?'':`<button class="dose-check" aria-label="${d.presa?'Segna come non presa':'Segna come presa'}" onclick="segnaDose(${jsArg(d.terapiaId)},${jsArg(d.chiave)})"><span>${d.presa?ic('check','xs'):''}</span></button>`}</div>`).join('')}</details>`:'');
 }
 
 // --- Scheda Oggi: prossimo appuntamento e cose da tenere d'occhio (F-24) ---
@@ -7583,6 +7913,7 @@ function renderRiepilogoOggi(){
   const scaduti=medicinali.filter(m=>giorniAScadenza(m.scadenza)!==null&&giorniAScadenza(m.scadenza)<0).length;
   const inScadenza=medicinali.filter(m=>{const g=giorniAScadenza(m.scadenza);return g!==null&&g>=0&&g<=30;}).length;
   const daPrendere=listaUnita().voci;
+  const badge=document.getElementById('oggiAzioneLista'); if(badge)badge.textContent='Lista acquisti'+(daPrendere.length?' ('+daPrendere.length+')':'');
   const righe=[];
   if(daPrendere.length){
     const nomi=daPrendere.slice(0,3).map(v=>v.nome).join(', ')+(daPrendere.length>3?` e altr${daPrendere.length===4?'o':'i'} ${daPrendere.length-3}`:'');
@@ -7603,17 +7934,23 @@ window.vaiArmadietto = f => { showPage('Armadietto'); if(armFilter!==f) setArmFi
 
 // --- Scheda Altro ---
 function renderAltro(){
-  const riga=(icona,titolo,sub,azione)=>`<button class="row" onclick="${azione}"><span style="color:var(--accent)">${ic(icona,'sm')}</span><span class="row-main"><span class="row-title" style="display:block">${titolo}</span>${sub?`<span class="row-sub" style="display:block;white-space:normal">${sub}</span>`:''}</span>${CHEVRON}</button>`;
-  const p=profiloAttivo();
+  const riga=(icona,titolo,sub,azione)=>`<button class="row" onclick="${azione}"><span class="v3-icon">${ic(icona,'sm')}</span><span class="row-main"><span class="row-title" style="display:block">${titolo}</span>${sub?`<span class="row-sub" style="display:block;white-space:normal">${sub}</span>`:''}</span>${CHEVRON}</button>`;
+  const p=profiloAttivo(), nome=esc(p?.nome||'Profilo attivo');
+  const passate=AG.dividi(appuntamenti,new Date()).passati.length;
+  document.getElementById('saluteSub').textContent='Archivio e riferimenti';
+  document.getElementById('saluteScope').innerHTML=`${ic('user','sm')}<span>Dati di <strong>${nome}</strong> · profilo selezionato</span>`;
   document.getElementById('altroLista').innerHTML=
-    riga('bell','Terapie','Dosi, orari, al bisogno, storico per il medico',"showPage('Terapie')")+
-    riga('doc','Documenti','Ricette, impegnative, referti, certificati',"showPage('Documenti')")+
-    riga('sos',isAnimale(p)?'Contatti e libretto':'Contatti ed emergenza',isAnimale(p)?'Veterinario, farmacia, libretto, farmacie di turno':'Farmacia, medico, scheda di emergenza, farmacie di turno',"showPage('Contatti')");
+    riga('doc','Documenti',documenti.length?`${documenti.length} ${documenti.length===1?'documento':'documenti'} · referti, ricette e impegnative`:'Referti, ricette e impegnative',"showPage('Documenti')")+
+    (agendaAttiva()?riga('clock','Visite precedenti',passate?`${passate} ${passate===1?'visita':'visite'} in cronologia`:'Sfoglia la cronologia in Agenda',"showPage('Agenda');setVistaAgenda('cron')"):'');
+  document.getElementById('altroRiferimenti').innerHTML=
+    riga('user',isAnimale(p)?'Veterinario e libretto':'Medici e contatti',isAnimale(p)?'Riferimenti e informazioni del tuo animale':'Contatti di riferimento e scheda di emergenza',"showPage('Contatti')")+
+    riga('pin','Farmacie','Cerca per posizione, nome o comune',"apriFarmacie()")+
+    riga('clock','Farmacie di turno','Fonti locali e Google Maps',"apriTurni()");
   document.getElementById('altroAccount').innerHTML=riga('user','Account e impostazioni','Famiglia, notifiche, dati e privacy, guida',"openModal('modalImpostazioni')");
 }
 
 // --- "Cosa vuoi aggiungere?" dalla scheda Oggi ---
-window.apriCosaAggiungere = () => { document.getElementById('cosaApp').style.display = agendaAttiva() ? '' : 'none'; openModal('modalCosa'); };
+window.apriCosaAggiungere = () => { if(soloLettura()){showToast('Questo profilo è solo da vedere');return;} document.getElementById('cosaApp').style.display = agendaAttiva() ? '' : 'none'; openModal('modalCosa'); };
 window.aggiungiCosa = cosa => {
   closeModal('modalCosa');
   if(cosa==='farmaco'){ showPage('Armadietto'); apriAggiungi(); }
@@ -8262,11 +8599,19 @@ function renderTerArchivio(){
 // addStato.voce = confezione scelta dal catalogo AIFA; addStato.lettura = cosa ha letto la scansione.
 let addStato = { voce: null, lettura: null };
 let gruppoAperto = null, timerCerca = null;
+let passoAggiuntaMed='scelta', origineModuloMed='scelta';
 const CAMPI_MED = ['mNome','mScadenza','mQuantita','mNote','mLotto'];
 
 function titoloCase(s){ return String(s||'').toLowerCase().replace(/(^|[\s\-(/])([a-zà-ù])/g,(m,a,b)=>a+b.toUpperCase()); }
 function mostraPasso(p){
+  passoAggiuntaMed=p;
   document.getElementById('addScelta').style.display=p==='scelta'?'flex':'none';
+  document.getElementById('addRicerca').style.display=p==='ricerca'?'flex':'none';
+  if(p==='ricerca') document.getElementById('mTitolo').textContent='Cerca un farmaco';
+  else titoliModuloMed();
+  document.getElementById('mConfermaTitolo').textContent=medInModifica?'Modifica la confezione':'Conferma la confezione';
+  document.getElementById('mConfermaIntro').style.display=medInModifica?'none':'';
+  for(const id of ['mSerie','mSerieTitolo']) document.getElementById(id).style.display=medPerTerapia?'none':'';
   // Integratori (F-17): con le altre funzioni dell'Agenda (agendaAttiva, accesa per tutti).
   document.getElementById('btnAggIntegratore').style.display=agendaAttiva()?'':'none';
   document.getElementById('mIntegratoreWrap').style.display=p==='modulo'&&!addStato.voce&&(agendaAttiva()||document.getElementById('mIntegratore').checked)?'flex':'none';
@@ -8295,6 +8640,7 @@ window.apriModificaMed = id => {
   document.getElementById('mCategoria').value = m.categoria || 'Altro';
   document.getElementById('mUnita').value = m.unita || 'compresse';
   document.getElementById('mRicetta').checked = !!m.ricetta;
+  document.getElementById('mRicettaFonte').textContent='Valore salvato: verifica se necessario.';
   document.getElementById('mIntegratore').checked = isIntegratore(m);
   aggiornaModuloIntegratore();
   document.getElementById('mLottoWrap').style.display = 'flex';
@@ -8306,13 +8652,14 @@ window.apriModificaMed = id => {
 };
 
 window.apriAggiungi = () => {
-  medInModifica = null;
+  medInModifica = null; origineModuloMed='scelta';
   aggiornaCasaVisibile();
   titoliModuloMed();
   addStato = { voce: null, lettura: null };
   gruppoAperto = null;
   CAMPI_MED.forEach(id=>document.getElementById(id).value='');
   document.getElementById('mRicetta').checked=false;
+  document.getElementById('mRicettaFonte').textContent='Requisito non confermato: verifica sulla confezione o con il farmacista.';
   document.getElementById('mIntegratore').checked=false;
   aggiornaModuloIntegratore();
   document.getElementById('mSoglia').value='7';
@@ -8332,7 +8679,16 @@ window.apriAggiungi = () => {
   caricaCatalogo().then(()=>{ document.getElementById('aifaNota').textContent=`Catalogo dei farmaci autorizzati: open data AIFA${versioneCatalogoVet()?' e Ministero della Salute (veterinari)':''}, aggiornato al ${fmtDateFull(versioneCatalogo())}`; }).catch(()=>{});
 };
 
-window.cercaAifa = () => { clearTimeout(timerCerca); gruppoAperto=null; timerCerca=setTimeout(renderRisultatiAifa,150); };
+window.apriRicercaMed = () => { if(soloLettura())return; mostraPasso('ricerca'); renderRisultatiAifa(); document.getElementById('aifaQ').focus(); };
+window.cercaAifa = () => { if(passoAggiuntaMed!=='ricerca') mostraPasso('ricerca'); clearTimeout(timerCerca); gruppoAperto=null; timerCerca=setTimeout(renderRisultatiAifa,150); };
+window.indietroAggiungiMed = () => {
+  if(salvataggiInCorso.has('med'))return;
+  if(medInModifica||passoAggiuntaMed==='scelta'){closeModal('modalMed');return;}
+  if(passoAggiuntaMed==='ricerca'&&gruppoAperto!==null){chiudiGruppo();return;}
+  if(passoAggiuntaMed==='modulo'&&origineModuloMed==='ricerca'){mostraPasso('ricerca');renderRisultatiAifa();return;}
+  clearTimeout(timerCerca); addStato={voce:null,lettura:null}; gruppoAperto=null; document.getElementById('aifaQ').value='';
+  document.getElementById('mIntegratore').checked=false; aggiornaModuloIntegratore(); mostraPasso('scelta');
+};
 
 async function renderRisultatiAifa(){
   const box=document.getElementById('aifaRisultati');
@@ -8407,13 +8763,16 @@ window.sceltaIntegratore=async come=>{
   apriNuovaTerapia();
   document.getElementById('tNome').value=n.nome;
   document.getElementById('tCronica').checked=true; toggleCronica();
-  terapiaForm.selectedMeds[n.medId]={nome:n.nome,dosi:1,qxDose:1,istr:'',alarms:come==='orari'?['08:00']:[],bisogno:come==='capita',maxGiorno:come==='capita'?0:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
-  renderTMedSelector(); renderTMedDetails();
+  terapiaForm.selectedMeds[n.medId]={nome:n.nome,dosi:1,qxDose:'',istr:'',alarms:come==='orari'?['']:[],bisogno:come==='capita',maxGiorno:come==='capita'?0:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
+  renderTMedSelector(); renderTMedDetails(); passoTerapiaV3('piano');
 };
-window.tornaAllaRicerca = () => { mostraPasso('scelta'); renderRisultatiAifa(); };
+window.tornaAllaRicerca = () => { mostraPasso('ricerca'); renderRisultatiAifa(); };
 
 // Riempie il modulo con i dati del catalogo e/o della scansione.
 function apriModulo(voce, lettura){
+  origineModuloMed=passoAggiuntaMed==='ricerca'?'ricerca':'scelta';
+  // Un nuovo prodotto non deve ereditare quantità, scadenza, lotto o note di quello precedente.
+  if(!medInModifica){ CAMPI_MED.forEach(id=>document.getElementById(id).value=''); document.getElementById('mSoglia').value='7'; document.getElementById('mCategoria').value='Altro'; document.getElementById('mUnita').value='compresse'; document.getElementById('mSezione').value=''; document.getElementById('mIntegratore').checked=false; aggiornaModuloIntegratore(); }
   addStato={ voce, lettura };
   gruppoAperto=null;
   if(voce){ document.getElementById('mIntegratore').checked=false; aggiornaModuloIntegratore(); }
@@ -8432,6 +8791,12 @@ function apriModulo(voce, lettura){
   if(lettura){ set('mScadenza',lettura.scadenza); set('mLotto',lettura.lotto); }
   // Fornitura AIFA: R = con ricetta, H = ospedaliero/limitativa (serve comunque la ricetta).
   document.getElementById('mRicetta').checked = voce ? /^[RH]/i.test(voce.fornitura||'') : !!giaVisto?.ricetta;
+  const fonteRicetta = String(voce?.fornitura||'').trim();
+  document.getElementById('mRicettaFonte').textContent = /^[RH]/i.test(fonteRicetta)
+    ? 'Dal catalogo: richiede ricetta. Controlla la confezione.'
+    : /^(OTC|SOP)$/i.test(fonteRicetta)
+      ? 'Dal catalogo: senza obbligo di ricetta.'
+      : giaVisto ? 'Ripresa dalla confezione già registrata: verifica.' : 'Requisito non confermato: verifica sulla confezione o con il farmacista.';
   document.getElementById('mLottoWrap').style.display=document.getElementById('mLotto').value?'flex':'none';
 
   // La scadenza letta dal testo stampato (non dal codice) va ricontrollata: lo diciamo.
@@ -8481,9 +8846,10 @@ function riconosciLettura(l){
 }
 
 window.avviaScansione = async () => {
+  const contesto=contestoCorrente(); if(soloLettura())return;
   try{ await caricaCatalogo(); }catch(e){}
   const l=await scansiona({ modo:'farmaco', riconosci: x => { const v=riconosciLettura(x); return v?{ nome: titoloCase(v.nome) }:null; } });
-  if(!l) return;
+  if(!l||!stessoContesto(contesto)||document.getElementById('modalMed').style.display!=='flex') return;
   if(l.errore){ showToast(l.errore==='permesso'?'Consenti la fotocamera in Impostazioni › Cerottino':'Fotocamera non disponibile'); return; }
   apriModulo(riconosciLettura(l),l);
 };
@@ -8562,8 +8928,46 @@ async function salvaMedicinaleOra() {
     closeModal('modalMed');   // aggiunto dalla terapia: si torna alla terapia con il farmaco già scelto
     addStato={voce:null,lettura:null};
     if(integratore&&!perTerapia) chiediComeIntegratore(nuovo.id,nome);
+    else if(!perTerapia) mostraMedSalvato(nuovo.id,nome,dati.ricetta);
   }catch(e){console.error(e);setStatus('','Errore');showToast('Salvataggio non riuscito, riprova');}
 }
+// Stato transitorio di navigazione, vincolato al profilo; nessun nuovo campo Firestore.
+let medSalvato = null;
+const contestoCorrente = () => ({profilo: currentProfiloId, owner: proprietario()});
+const stessoContesto = c => !!c && c.profilo === currentProfiloId && c.owner === proprietario();
+function mostraMedSalvato(id,nome,ricetta){
+  medSalvato={id,nome,ricetta,ricettaSalvata:false,...contestoCorrente()};
+  riapriMedSalvato();
+}
+function riapriMedSalvato(){
+  if(!stessoContesto(medSalvato)||soloLettura()) return;
+  document.getElementById('medSalvatoNome').textContent=medSalvato.nome+' aggiunto';
+  const btn=document.getElementById('medSalvatoRicetta');
+  btn.style.display=medSalvato.ricettaSalvata?'none':'';
+  document.getElementById('medSalvatoRicettaTitolo').style.display=medSalvato.ricettaSalvata?'none':'';
+  document.getElementById('medSalvatoRicettaTesto').textContent=medSalvato.ricetta?'Aggiungi la ricetta':'Aggiungi una ricetta';
+  openModal('modalMedSalvato');
+}
+window.altraConfezioneDopoFarmaco=()=>{
+  if(!stessoContesto(medSalvato)||soloLettura())return;
+  closeModal('modalMedSalvato'); showPage('Armadietto'); apriAggiungi(); avviaScansione();
+};
+window.ricettaDopoFarmaco=()=>{
+  const m=medSalvato; if(!stessoContesto(m)||soloLettura()) return;
+  if(!medicinali.some(x=>x.id===m.id)){showToast('Il farmaco si sta sincronizzando: riprova fra poco');return;}
+  closeModal('modalMedSalvato');
+  medSalvato=m;
+  apriNuovoDocumento(m.id);
+  docForm.ritorno={tipo:'farmaco',id:m.id,...contestoCorrente()};
+  document.getElementById('docTipo').value='ricetta'; aggiornaCampoNre();
+  document.getElementById('docTitolo').value='Ricetta – '+m.nome;
+};
+window.terapiaDopoFarmaco=()=>{
+  const m=medSalvato; if(!stessoContesto(m)||soloLettura()) return;
+  if(!medicinali.some(x=>x.id===m.id)){showToast('Il farmaco si sta sincronizzando: riprova fra poco');return;}
+  closeModal('modalMedSalvato');
+  showPage('Terapie'); apriNuovaTerapia(m.id);
+};
 // Eliminando un farmaco lo togliamo anche dalle terapie in corso (una terapia che resta senza farmaci
 // va in archivio) e dai documenti collegati. Le terapie già in archivio restano com'erano: lo storico
 // conserva il nome del farmaco.
@@ -8619,7 +9023,7 @@ window.apriAggiornaScorte = (id, modo = '') => {
     : `Ne restano ${fmtNum(reali)} ${unitaTxt(reali, u)}${consumo ? ` · ne usi ${testoConsumo(consumo, u)} con le terapie` : ''}`;
   document.getElementById('scorteCompra').style.display = segue ? '' : 'none';
   document.getElementById('scorteUsa').style.display = segue && !consumo ? '' : 'none';
-  document.getElementById('scorteNuovaLbl').textContent = segue ? 'Oppure: quante ne hai adesso?' : 'Quante ne hai adesso?';
+  document.getElementById('scorteNuovaLbl').textContent = 'Quante ne hai adesso?';
   document.getElementById('scorteMinimoWrap').style.display = consumo ? 'none' : '';
   document.getElementById('scorteMinimo').value = m.minimo ?? '';
   document.getElementById('scorteNuovaQta').value = '';
@@ -8629,8 +9033,21 @@ window.apriAggiornaScorte = (id, modo = '') => {
   document.getElementById('scorteUnita').textContent = u;
   document.getElementById('scorteSalvaBtn').className = 'btn btn-full ' + (segue ? 'btn-plain' : 'btn-primary');
   aggiornaConfezioni();
+  scegliModoScorte(modo);
   openModal('modalScorte');
   if (modo === 'compra' && !document.getElementById('scortePerConf').value) setTimeout(() => document.getElementById('scortePerConf').focus(), 300);
+};
+window.scegliModoScorte = modo => {
+  const m=medicinali.find(x=>x.id===aggiornaScorteMedId);if(!m)return;
+  const segue=m.quantita!=null&&m.quantita!=='', consumo=consumoGiornaliero(m.id);
+  if(modo==='compra'&&!segue) modo='residuo'; // senza residuo iniziale non è possibile sommare con certezza
+  if(!segue&&!modo)modo='residuo';
+  const mostra=(id,si)=>document.getElementById(id).style.display=si?'':'none';
+  mostra('scorteScelta',!modo); mostra('scorteScegliCompra',segue);
+  mostra('scorteIndietro',!!modo&&segue);
+  mostra('scorteCompra',modo==='compra'); mostra('scorteUsa',modo==='residuo'&&segue&&!consumo);
+  mostra('scorteQtaWrap',modo==='residuo'); mostra('scorteMinimoWrap',!!modo&&!consumo);
+  mostra('scorteSalvaBtn',modo==='residuo');
 };
 function aggiornaConfezioni() {
   document.getElementById('scorteNConf').textContent = scorteNConf;
@@ -8695,7 +9112,7 @@ window.salvaAggiornaScorte = () => {
 // La lista si salva da sola nel profilo (campo listaFarmacia: voci e farmaci tolti), così resta tra un'apertura
 // e l'altra e sugli altri dispositivi. All'apertura si aggiungono i farmaci con le scorte basse che non ci sono già,
 // tranne quelli tolti a mano (tornano quando le scorte risalgono e poi riscendono).
-let lista = { voci: [], tolti: [] }, timerSalvaLista = null;
+let lista = { voci: [], tolti: [] }; const timerSalvaLista = new Map();
 // Lista salvata + farmaci con le scorte basse che non ci sono già (e non tolti a mano).
 function listaUnita() {
   const salvata = profiloAttivo()?.listaFarmacia || {};
@@ -8753,12 +9170,14 @@ window.svuotaLista = () => {
 function salvaLista() {
   if (soloLettura() || !uid || !currentProfiloId) return;
   const pa = profiloAttivo(); if (pa) { pa.listaFarmacia = { voci: lista.voci, tolti: lista.tolti }; renderRiepilogoOggi(); }
-  clearTimeout(timerSalvaLista);
-  timerSalvaLista = setTimeout(() => {
-    const voci = lista.voci.slice(0, 60).map(v => ({ nome: String(v.nome).slice(0, 80), si: true, ...(v.id ? { id: v.id } : {}), ...(v.ricetta ? { ricetta: true } : {}) }));
-    updateDoc(doc(db, profiloPath()), { listaFarmacia: { voci, tolti: lista.tolti.slice(0, 200), agg: Date.now() } })
-      .catch(e => { console.error(e); showToast('Lista non salvata: ' + motivoErrore(e)); });
-  }, 400);
+  const ref = doc(db, profiloPath()), chiave=ref.path;
+  const voci = lista.voci.slice(0, 60).map(v => ({ nome: String(v.nome).slice(0, 80), si: true, ...(v.id ? { id: v.id } : {}), ...(v.ricetta ? { ricetta: true } : {}) }));
+  const dati={voci,tolti:lista.tolti.slice(0,200),agg:Date.now()};
+  clearTimeout(timerSalvaLista.get(chiave));
+  timerSalvaLista.set(chiave,setTimeout(() => {
+    timerSalvaLista.delete(chiave);
+    updateDoc(ref, { listaFarmacia: dati }).catch(e => { console.error(e); showToast('Lista non salvata: ' + motivoErrore(e)); });
+  }, 400));
 }
 window.aggiungiAllaLista = (nome, ricetta) => {
   const i = document.getElementById('listaAltro');
@@ -8862,7 +9281,8 @@ function frequenzaDalForm(){
   if(v==='mese'){ const g=parseInt(document.getElementById('tFreqMese').value); if(!(g>=1&&g<=31)) return {errore:'Scrivi il giorno del mese (da 1 a 31)'}; return {tipo:'mese',giorno:g}; }
   return null;
 }
-window.apriNuovaTerapia = () => {
+window.apriNuovaTerapia = (medId = '') => {
+  if(soloLettura()){showToast('Questo profilo è solo da vedere');return;}
   if(!medicinali.length){showToast('Prima aggiungi un farmaco all\'armadietto');showPage('Armadietto');return;}
   terapiaForm={selectedMeds:{}};terInModifica=null;
   ['tNome','tNote','tInizio','tFine','tInizioCronica'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
@@ -8871,7 +9291,11 @@ window.apriNuovaTerapia = () => {
   document.getElementById('tCronica').checked=false;toggleCronica();
   frequenzaNelForm(null);
   titoliModuloTerapia();
+  const pre = medicinali.find(m=>m.id===medId);
+  if(pre) aggiungiMedAlForm(pre.id,pre.nome);
   renderTMedSelector();renderTMedDetails();openModal('modalTerapia');
+  terapiaForm.contesto=contestoCorrente();
+  passoTerapiaV3(pre?'piano':'farmaci');
 };
 // Terapia che si sta modificando (null = nuova).
 let terInModifica=null;
@@ -8899,6 +9323,52 @@ window.apriModificaTerapia = id => {
   frequenzaNelForm(t.frequenza);
   titoliModuloTerapia();
   renderTMedSelector();renderTMedDetails();openModal('modalTerapia');
+  terapiaForm.contesto=contestoCorrente();
+  passoTerapiaV3('farmaci');
+};
+let terapiaPassoV3='farmaci';
+function passoTerapiaV3(p){
+  terapiaPassoV3=p;
+  for(const [id,step] of [['tV3Farmaci','farmaci'],['tV3Piano','piano'],['tV3Riepilogo','riepilogo']])
+    document.getElementById(id).style.display=p===step?'flex':'none';
+  document.getElementById('tV3Profilo').textContent='Per '+(profiloAttivo()?.nome||'questo profilo');
+  const avanti=document.getElementById('tV3Avanti'), salva=document.getElementById('tSalva');
+  avanti.style.display=p==='riepilogo'?'none':'';
+  avanti.textContent=p==='farmaci'?'Continua':'Rivedi il piano';
+  salva.style.display=p==='riepilogo'?'':'none';
+  salva.textContent=terInModifica?'Salva le modifiche':'Registra terapia';
+  document.getElementById('tV3Confermato').checked=false;
+  salva.disabled=p==='riepilogo';
+  document.querySelector('#modalTerapia .modal').scrollTop=0;
+}
+window.indietroTerapiaV3=()=>{
+  if(salvataggiInCorso.has('ter'))return;
+  if(terapiaPassoV3==='riepilogo')passoTerapiaV3('piano');
+  else if(terapiaPassoV3==='piano')passoTerapiaV3('farmaci');
+  else closeModal('modalTerapia');
+};
+window.avantiTerapiaV3=()=>{
+  if(!stessoContesto(terapiaForm.contesto)||soloLettura())return;
+  if(!Object.keys(terapiaForm.selectedMeds).length){showToast('Scegli almeno un farmaco');return;}
+  if(terapiaPassoV3==='farmaci'){passoTerapiaV3('piano');return;}
+  const piano=preparaPianoTerapiaV3(); if(!piano)return;
+  const {nome,note,cronica,inizio,fine,frequenza,medicinaliTerapia}=piano;
+  const riga=(k,v)=>'<div class="row"><span class="row-main"><span class="row-sub" style="display:block">'+esc(k)+'</span><span class="row-title wrap" style="display:block">'+esc(v)+'</span></span></div>';
+  const durata=inizio+' — '+(cronica?'Continuativa':fine||'Fine non indicata');
+  document.getElementById('tV3Righe').innerHTML=riga('Persona',profiloAttivo()?.nome||'')+riga('Terapia',nome)+riga('Durata',durata)+riga('Frequenza',calc.descriviFrequenza(frequenza)||'Ogni giorno')+
+    medicinaliTerapia.map(d=>{
+      const unit=medicinali.find(m=>m.id===d.medId)?.unita||'';
+      const q=d.fasi?.length?d.fasi.map((x,i)=>'Fase '+(i+1)+': '+x.giorni+' giorni · '+x.q+' '+unit+' · '+x.orari.join(', ')).join(' / '):d.posQxDose+' '+unit+' per volta';
+      const quando=d.bisogno?'Al bisogno · '+(d.maxGiorno===0?'nessun massimo':('massimo '+d.maxGiorno+' / 24 ore'))+(d.intervalloOre?' · intervallo '+d.intervalloOre+' ore':''):d.fasi?.length?'A scalare':d.alarms.length?d.alarms.join(', '):d.posDosi+' volte al giorno (senza orari)';
+      return riga(d.nome,q+' · '+quando+(d.posIstr?' · '+d.posIstr:''));
+    }).join('')+(note?riga('Indicazioni',note):'');
+  terapiaForm.riepilogo=JSON.stringify(piano);
+  passoTerapiaV3('riepilogo');
+};
+window.aggiornaConfermaTerapiaV3=()=>{document.getElementById('tSalva').disabled=!document.getElementById('tV3Confermato').checked;};
+window.confermaTerapiaV3=async()=>{
+  if(terapiaPassoV3!=='riepilogo'||!document.getElementById('tV3Confermato').checked||!stessoContesto(terapiaForm.contesto)||soloLettura())return;
+  await salvaTerapia();
 };
 window.toggleCronica = () => { const c=document.getElementById('tCronica').checked;document.getElementById('tDateWrap').style.display=c?'none':'grid';document.getElementById('tInizioCronicaWrap').style.display=c?'block':'none'; };
 function renderTMedSelector(){
@@ -8910,17 +9380,17 @@ function renderTMedSelector(){
 let medPerTerapia=false;
 window.nuovoFarmacoPerTerapia = () => { medPerTerapia=true; closeModal('modalTerapia'); apriAggiungi(); };
 function aggiungiMedAlForm(medId,nome){
-  if(!terapiaForm.selectedMeds[medId]) terapiaForm.selectedMeds[medId]={nome,dosi:1,qxDose:1,istr:'',alarms:['08:00'],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
+  if(!terapiaForm.selectedMeds[medId]) terapiaForm.selectedMeds[medId]={nome,dosi:1,qxDose:'',istr:'',alarms:[''],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
 }
 function tornaAllaTerapia(){
   medPerTerapia=false;
   openModal('modalTerapia'); renderTMedSelector(); renderTMedDetails();
-  requestAnimationFrame(()=>document.getElementById('tMedDetails')?.scrollIntoView({block:'start'}));
+  if(terapiaPassoV3!=='farmaci')passoTerapiaV3('farmaci');
 }
 window.toggleMedInForm = medId => {
   const medNome = medicinali.find(m=>m.id===medId)?.nome || '';
   if(terapiaForm.selectedMeds[medId]) delete terapiaForm.selectedMeds[medId];
-  else terapiaForm.selectedMeds[medId]={nome:medNome,dosi:1,qxDose:1,istr:'',alarms:['08:00'],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
+  else terapiaForm.selectedMeds[medId]={nome:medNome,dosi:1,qxDose:'',istr:'',alarms:[''],bisogno:false,maxGiorno:calc.MAX_GIORNO_PREDEFINITO,intervalloOre:''};
   renderTMedDetails();
 };
 function renderTMedDetails(){
@@ -9033,7 +9503,8 @@ window.addFormAlarm=medId=>{const d=terapiaForm.selectedMeds[medId];if(d&&d.alar
 window.removeFormAlarm=(medId,idx)=>{const d=terapiaForm.selectedMeds[medId];if(d){const o=d.alarms[idx];d.alarms.splice(idx,1);if(d.alarms.filter(Boolean).length)d.dosi=d.alarms.filter(Boolean).length;if(!d.alarms.includes(o))(d.fasi||[]).forEach(f=>{f.orari=f.orari.filter(x=>x!==o);});renderTMedDetails();}};
 
 window.salvaTerapia = () => unSalvataggio('ter','tSalva',salvaTerapiaOra);
-async function salvaTerapiaOra() {
+function preparaPianoTerapiaV3() {
+  if(!stessoContesto(terapiaForm.contesto)||soloLettura())return;
   const nome=document.getElementById('tNome').value.trim();
   if(!nome){shake(document.querySelector('#modalTerapia .modal'));showToast('Scrivi il nome della terapia');return;}
   if(!Object.keys(terapiaForm.selectedMeds).length){showToast('Scegli almeno un farmaco');return;}
@@ -9073,6 +9544,13 @@ async function salvaTerapiaOra() {
     if(!fine||(prima&&fine===fineDa(prima.inizio,prima.medicinali))) fine=fineDa(inizio,medicinaliTerapia);
   }
   const note=document.getElementById('tNote').value.trim();
+  return {nome,note,cronica,inizio,fine,frequenza,medicinaliTerapia};
+}
+async function salvaTerapiaOra(){
+  if(terapiaPassoV3!=='riepilogo'||!document.getElementById('tV3Confermato').checked)return;
+  const piano=preparaPianoTerapiaV3();
+  if(!piano||JSON.stringify(piano)!==terapiaForm.riepilogo){passoTerapiaV3('piano');showToast('Il piano è cambiato: verificalo di nuovo');return;}
+  const {nome,note,cronica,inizio,fine,frequenza,medicinaliTerapia}=piano;
   setStatus('syncing','Salvo...');
   try{
     if(terInModifica){
@@ -9236,13 +9714,15 @@ function renderContatti() {
   body.innerHTML =
     (isAnimale(p) ? cardLibretto(p) : '') +
     cardEmergenza(p) +
-    sezioneContatti('farmacia', p) + sezioneContatti('medico', p) +
+    sezioneContatti('medico', p) +
     (isAnimale(p) ? cardVetPartner(p) : '') +
     `<div class="section-title" style="margin:4px 0 -8px">Trova una farmacia</div>
     <div class="group">
       <button class="row" onclick="apriFarmacie()"><span style="color:var(--accent)">${ic('pin', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie vicine</span><span class="row-sub" style="display:block">Sulla mappa, con le indicazioni</span></span>${CHEVRON}</button>
       <button class="row" onclick="apriTurni()"><span style="color:var(--accent)">${ic('clock', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie di turno</span><span class="row-sub" style="display:block;white-space:normal">Cerca quelle aperte nella tua zona</span></span>${CHEVRON}</button>
-    </div>`;
+    </div>` +
+    (C.contattiDi(p.contatti, 'farmacia').length
+      ? '<div class="section-title" style="margin:4px 0 -8px">Farmacie già salvate</div>' + C.contattiDi(p.contatti, 'farmacia').map(x=>cardContatto(x.chi,p)).join('') : '');
 }
 
 // --- Libretto dell'animale (F-18): microchip, peso, prossimi vaccini e antiparassitari dall'Agenda ---
@@ -9725,12 +10205,11 @@ window.apriTurni = async () => {
   document.getElementById('turniComune').value = ''; document.getElementById('turniComuni').style.display = 'none';
   document.getElementById('turniVicineIco').innerHTML = ic('pin', 'sm');
   renderTurni(); openModal('modalTurni');
-  const mia = contattoDi('farmacia');
-  if (mia?.lat && mia?.lon) { try { await zonaDaCoordinate(mia.lat, mia.lon, 'Vicino alla tua farmacia'); } catch (e) { console.error(e); } }
+  // Non dipende dalla farmacia salvata nel profilo: scegli la zona o usa Maps.
 };
 function renderTurni() {
   const el = document.getElementById('turniZona');
-  const dove = F.doveCercareTurni(turniZona || {});
+  const dove = [{id:'maps',nome:'Cerca aperte ora su Google Maps',url:F.linkMapsFarmacieAperte(turniZona?.comune,turniZona?.sigla)}, ...F.doveCercareTurni(turniZona || {})];
   el.innerHTML = (turniZona ? `<div class="row" style="cursor:default"><span class="row-main"><span class="row-sub" style="display:block">${esc(turniZona.etichetta)}</span><span class="row-title" style="display:block">${esc(F.titolo(turniZona.comune))}${turniZona.sigla ? ` (${esc(turniZona.sigla)})` : ''}</span></span></div>` : '') +
     dove.map(d => `<a class="row" href="${esc(d.url)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic(d.id === 'google' ? 'search' : 'clock', 'sm')}</span><span class="row-main row-title">${esc(d.nome)}</span>${CHEVRON}</a>`).join('');
 }
@@ -9868,6 +10347,7 @@ window.scegliComune = async t => {
     if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat && !f.approssimata ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
     else lista = [...lista].sort((a, b) => F.nomeFarmacia(a).localeCompare(F.nomeFarmacia(b)));
     frStato.lista = lista; frStato.aperta = null; frStato.tipo = 'comune';
+    frStato.comune=t.comune||lista[0]?.comune||''; frStato.sigla=t.sigla;
     frStato.titolo = t.cap ? `CAP ${t.cap}` : `${F.titolo(t.comune)} (${t.sigla})`;
     renderFarmacie('');
   } catch (e) { console.error(e); showToast('Elenco non disponibile, riprova'); }
@@ -9880,12 +10360,13 @@ function renderFarmacie(sopra) {
   if (sopra !== undefined) frSopra = sopra; else if (!document.getElementById('frCerca').value.trim()) frSopra = '';
   const body = document.getElementById('frBody');
   const l = frStato.lista;
+  document.getElementById('frMapsTurni').href=F.linkMapsFarmacieAperte(frStato.tipo==='comune'?frStato.comune:'',frStato.tipo==='comune'?frStato.sigla:'');
   if (!l.length) { body.innerHTML = frSopra + `<p class="note-text">Nessuna farmacia trovata${frStato.titolo ? ' qui' : ''}.</p>`; return; }
   const mie = C.contattiDi(profiloAttivo()?.contatti, 'farmacia').map(x => x.c);
-  const posto = frSalvaIn || C.chiaveLibera(profiloAttivo()?.contatti, 'farmacia');
+  const posto = frSalvaIn && !soloLettura() && !C.contattoVuoto(contattoDi(frSalvaIn)) ? frSalvaIn : null;
   const codiciP = partnerFarmacie || new Set();
-  // Nella ricerca per nome l'utente cerca una farmacia precisa: niente riquadro partner.
-  const inEvidenza = frStato.tipo === 'nome' ? [] : F.partnerVicine(l, codiciP, { senzaDistanza: frStato.tipo === 'comune' });
+  // Anche nella ricerca per nome evidenziamo solo partner che corrispondono alla ricerca e sono vicine.
+  const inEvidenza = F.partnerVicine(l, codiciP, { senzaDistanza: frStato.tipo === 'comune' });
   const partnerBox = frStato.apertaBox;
   const voce = (f, inBox) => {
       const aperta = frStato.aperta === f.codice && (partnerBox ? inBox : !inBox), salvata = mie.some(m => m.codice && m.codice === f.codice);
@@ -9895,7 +10376,7 @@ function renderFarmacie(sopra) {
         ${aperta ? `<div class="fr-azioni">
           <a class="btn btn-soft btn-sm" href="${esc(F.linkIndicazioni(f, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>
           <a class="btn btn-plain btn-sm" href="${esc(F.linkCercaTelefono(f))}" target="_blank" rel="noopener">${ic('phone', 'sm')}Trova il telefono</a>
-          ${salvata || !posto ? '' : `<button class="btn btn-primary btn-sm" onclick="salvaComeMiaFarmacia(${Number(f.codice)})">${ic('check', 'sm')}${posto === 'farmacia' && !mie.length ? 'La mia farmacia' : 'Salva tra le mie'}</button>`}
+          ${salvata || !posto ? '' : `<button class="btn btn-primary btn-sm" onclick="salvaComeMiaFarmacia(${Number(f.codice)})">${ic('check', 'sm')}Aggiorna farmacia salvata</button>`}
         </div>` : ''}</div>`;
   };
   body.innerHTML = frSopra +
@@ -9908,8 +10389,8 @@ function renderFarmacie(sopra) {
 }
 window.salvaComeMiaFarmacia = codice => {
   const f = frStato.lista.find(x => x.codice === codice); if (!f) return;
-  const posto = frSalvaIn || C.chiaveLibera(profiloAttivo()?.contatti, 'farmacia');
-  if (!posto) { showToast('Puoi salvare fino a 3 farmacie'); return; }
+  const posto = frSalvaIn && !soloLettura() && !C.contattoVuoto(contattoDi(frSalvaIn)) ? frSalvaIn : null;
+  if (!posto) return;
   const vecchia = contattoDi(posto);
   // Se era già salvata la stessa farmacia teniamo telefono, WhatsApp e orari già scritti.
   const base = vecchia?.codice === codice ? vecchia : {};

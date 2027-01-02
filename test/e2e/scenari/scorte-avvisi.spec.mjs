@@ -78,7 +78,7 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
   });
   await T('ARM-33', async () => {
     const mid = globalThis.MID;
-    await E(U, i => apriAggiornaScorte(i), mid); await U.waitForTimeout(400);
+    await E(U, i => apriAggiornaScorte(i, 'residuo'), mid); await U.waitForTimeout(400);
     const usa = await E(U, () => getComputedStyle(document.getElementById('scorteUsa')).display !== 'none');
     await E(U, () => { document.getElementById('scorteMinimo').value = '41'; document.getElementById('scorteUsate').value = '2'; salvaUsate(); }); await U.waitForTimeout(1500); const t = await toast(U);
     const f = (await leggi(`users/${U.uid}/profili/${P0}/medicinali/${mid}`)).fields;
@@ -89,7 +89,7 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
   await T('ARM-34', async () => {
     await E(U, () => apriAggiornaScorte(globalThis.__x || '', ''), 0).catch(() => {});
     const mid = globalThis.MID;
-    await E(U, i => { apriAggiornaScorte(i); document.getElementById('scorteUsate').value = '5'; salvaUsate(); }, mid); await U.waitForTimeout(1500);
+    await E(U, i => { apriAggiornaScorte(i, 'residuo'); document.getElementById('scorteUsate').value = '5'; salvaUsate(); }, mid); await U.waitForTimeout(1500);
     await E(U, () => showPage('Armadietto')); await U.waitForTimeout(800);
     const avv = await testo(U, '#scorteProattivoList');
     const btn = await E(U, () => !!document.querySelector('#scorteProattivoList button[onclick="apriListaSpesa()"]'));
@@ -123,7 +123,7 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
     await U.fill('#turniComune', 'Genova'); await E(U, () => cercaComuneTurni()); await U.waitForTimeout(1500);
     await E(U, () => document.querySelector('#turniComuni button').click()); await U.waitForTimeout(800);
     const links2 = await E(U, () => [...document.querySelectorAll('#turniZona a')].map(a => a.textContent.trim() + ' → ' + a.href));
-    ok('CNT-19', /telefon/i.test(t0) && links.length === 2 && /farmacia/i.test(links[0]) && /google\.com\/search\?q=farmacie%20di%20turno%20Milano/i.test(links.join()) && links2.length === 1 && /Genova/i.test(links2[0]),
+    ok('CNT-19', /telefon/i.test(t0) && links.length === 3 && /google\.com\/maps\/search\/\?api=1&query=farmacie%20aperte%20ora%20Milano/i.test(links[0]) && /farmacia-aperta\.eu/i.test(links[1]) && /google\.com\/search\?q=farmacie%20di%20turno%20Milano/i.test(links[2]) && links2.length === 2 && /google\.com\/maps\/search\/\?api=1&query=farmacie%20aperte%20ora%20Genova/i.test(links2[0]) && /google\.com\/search\?q=farmacie%20di%20turno%20Genova/i.test(links2[1]),
       `consiglio di telefonare ${/telefon/i.test(t0)}; suggerimenti "${sugg.replace(/\n/g, ' / ').slice(0, 80)}"; Milano: ${links.join(' | ')}; Genova: ${links2.join(' | ')}`);
     // In fondo, il passaggio a Farmacie vicine (l'elenco con le distanze).
     await E(U, () => document.getElementById('turniVicine').click()); await U.waitForTimeout(600);
@@ -140,9 +140,13 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
       return { titolo: box?.querySelector('.day-label')?.textContent || '', inBox: [...(box?.querySelectorAll('.fr-item') || [])].map(x => x.textContent.replace(/\s+/g, ' ').trim()),
         perche: box?.querySelector('details')?.textContent || '', pill: b.querySelectorAll('.pill-partner').length, voci: b.querySelectorAll('.fr-item').length };
     });
-    // La salvo come mia farmacia: in Contatti e nella lista per la farmacia compare "Partner di Cerottino".
+    // La ricerca ordinaria non crea contatti per profilo; un contatto preesistente può essere aggiornato esplicitamente.
     await E(U, () => { document.querySelector('#frBody .fr-item .row').click(); }); await U.waitForTimeout(300);
-    await E(U, () => { [...document.querySelectorAll('#frBody .fr-azioni button')].find(b => /La mia farmacia|Salva/.test(b.textContent))?.click(); }); await U.waitForTimeout(600);
+    const senzaSalva = await E(U, () => !document.querySelector('#frBody .fr-azioni button[onclick^="salvaComeMiaFarmacia"]'));
+    await E(U, () => { closeModal('modalFarmacie'); apriContatto('farmacia'); document.getElementById('ctNome').value = 'Farmacia preesistente'; salvaContatto(); }); await U.waitForTimeout(2500);
+    await E(U, () => { apriFarmacie('farmacia'); }); await U.waitForTimeout(600);
+    await E(U, () => { if (!document.querySelector('#frBody .fr-azioni button[onclick^="salvaComeMiaFarmacia"]')) document.querySelector('#frBody .fr-item .row').click(); }); await U.waitForTimeout(300);
+    await E(U, () => { document.querySelector('#frBody .fr-azioni button[onclick^="salvaComeMiaFarmacia"]').click(); }); await U.waitForTimeout(600);
     await E(U, () => salvaContatto()); await U.waitForTimeout(2500);
     await E(U, () => { closeModal('modalFarmacie'); showPage('Contatti'); }); await U.waitForTimeout(800);
     const card = await E(U, () => [...document.querySelectorAll('.ct-card')].map(c => c.textContent.replace(/\s+/g, ' ')).find(t => /CASTOLDI/i.test(t)) || '');
@@ -157,7 +161,7 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
     await E(U, () => { closeModal('modalFarmacie'); apriTurni(); }); await U.waitForTimeout(600);
     const turni = await testo(U, '#modalTurni');
     await E(U, () => closeModal('modalTurni'));
-    ok('CNT-20', r.titolo === 'Farmacie partner' && r.inBox.length === 1 && /CASTOLDI/i.test(r.inBox[0]) && /volantini/.test(r.perche) && r.pill === 2 && r.voci > 2 &&
+    ok('CNT-20', senzaSalva && r.titolo === 'Farmacie partner' && r.inBox.length === 1 && /CASTOLDI/i.test(r.inBox[0]) && /volantini/.test(r.perche) && r.pill === 2 && r.voci > 2 &&
       !nome.box && nome.pill === 1 && !/partner/i.test(turni) && /Partner di Cerottino/.test(card) && /Partner di Cerottino/.test(listaP) && /Castoldi/i.test(listaP),
       `CAP 20081: riquadro "${r.titolo}" con ${r.inBox.join(' | ').slice(0, 90)}; spiegazione ${/volantini/.test(r.perche)}; etichette ${r.pill} (riquadro + elenco), voci ${r.voci}; per nome: riquadro ${nome.box}, etichette ${nome.pill}; turni senza partner ${!/partner/i.test(turni)}; Contatti: "${card.slice(0, 80)}"; lista: "${listaP}"`);
   });
