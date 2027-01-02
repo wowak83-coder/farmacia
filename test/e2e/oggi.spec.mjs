@@ -65,8 +65,8 @@ test('[OGG-06] "Le tue terapie" apre Terapie dentro Farmaci', async ({ utente: p
 
 test('[OGG-07] il + in Oggi chiede "Cosa vuoi aggiungere?"', async ({ utente: page }) => {
   await aggiungiFarmaco(page, 'Per la terapia'); // senza farmaci "Terapia" rimanda all'Armadietto
-  const prove = [['Farmaco', '#modalMed', 'pageArmadietto'], ['Terapia', '#modalTerapia', 'pageTerapie'],
-    ['Appuntamento', '#modalApp', 'pageAgenda'], ['Documento', '#modalDoc', 'pageDocumenti']];
+  const prove = [['Aggiungi un farmaco', '#modalMed', 'pageArmadietto'], ['Imposta le assunzioni', '#modalTerapia', 'pageTerapie'],
+    ['Segna una visita', '#modalApp', 'pageAgenda'], ['Salva un documento', '#modalDoc', 'pageDocumenti']];
   for (const [voce, modale, pagina] of prove) {
     await page.evaluate(() => showPage('Oggi'));
     await expect(page.locator('#btnAggiungi')).toHaveAttribute('aria-label', 'Aggiungi');
@@ -79,6 +79,19 @@ test('[OGG-07] il + in Oggi chiede "Cosa vuoi aggiungere?"', async ({ utente: pa
     expect(await attiva(page)).toBe(pagina);
     await page.evaluate(m => closeModal(m.slice(1)), modale);
   }
+});
+
+test('[UX-V3-01] ricerca farmacie e Maps, indipendenti dal salvataggio di un contatto', async ({ utente: page }) => {
+  await page.evaluate(() => showPage('Contatti'));
+  await page.getByRole('button',{name:/Farmacie vicine/}).click();
+  await expect(page.locator('#modalFarmacie')).toBeVisible();
+  await expect(page.locator('#frMapsTurni')).toHaveAttribute('href',/google\.com\/maps\/search/);
+  await expect(page.locator('#frCerca')).toBeVisible();
+  await page.evaluate(() => closeModal('modalFarmacie'));
+  await page.getByRole('button',{name:/Farmacie di turno/}).click();
+  await expect(page.locator('#modalTurni')).toBeVisible();
+  await expect(page.locator('#turniZona').getByRole('link',{name:/Google Maps/})).toHaveAttribute('href',/google\.com\/maps\/search/);
+  await expect(page.locator('#turniFederfarma')).toBeVisible();
 });
 
 test('[OGG-08] il + nelle altre schede', async ({ utente: page }) => {

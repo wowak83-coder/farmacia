@@ -156,9 +156,9 @@ details.altri[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
 details.altri>.form-col{padding-top:8px}
 /* SCHEDA OGGI / ALTRO */
 .indietro-altro{display:inline-flex;align-items:center;gap:2px;padding:0;margin:0 0 2px -4px;font-size:16px}
-.cosa-griglia{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
-.cosa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:96px;border:0;border-radius:16px;background:var(--card,#fff);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 0 0 1px var(--line) inset}
-.cosa svg{width:30px;height:30px;color:var(--accent)}
+.cosa-griglia{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+.cosa{display:flex;align-items:center;text-align:left;gap:13px;padding:14px;min-height:76px;border:0;border-radius:16px;background:var(--card,#fff);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 0 0 1px var(--line) inset}.cosa .cosa-icona{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:12px;background:var(--accent-soft)}.cosa .cosa-testo{flex:1;min-width:0}.cosa .cosa-testo strong,.cosa .cosa-testo small{display:block}.cosa .cosa-testo small{color:var(--muted);font-size:.875rem;font-weight:400;margin-top:4px}
+.cosa svg{width:25px;height:25px;color:var(--accent)}
 /* NOTICE CARD (scorte) */
 .notice{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--radius);padding:14px 16px;border:none;width:100%;text-align:left;cursor:pointer;}
 .notice-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--warn-soft);color:var(--warn);}
@@ -606,6 +606,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <div class="ux-azioni" aria-label="Azioni rapide">
     <button type="button" class="ux-azione" onclick="verificaInCasa()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>Ce l’ho in casa?</button>
     <button type="button" class="ux-azione" onclick="apriListaSpesa()"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 6V4h8v2M8 11h8M8 15h5"/></svg>Lista acquisti</button>
+    <button type="button" class="ux-azione" id="oggiAzioneCura" onclick="aggiungiCosa('terapia')"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="oggiAzioneCuraTesto">Imposta le assunzioni</span></button>
+    <button type="button" class="ux-azione" id="oggiAzioneDoc" onclick="aggiungiCosa('documento')"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>Salva un documento</button>
   </div>
   <div id="oggiRiepilogo" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
@@ -899,6 +901,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <input type="search" id="frCerca" placeholder="Oppure comune, CAP o nome della farmacia" aria-label="Comune, CAP o nome della farmacia" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" oninput="cercaFarmacie()"/>
     </div>
     <div class="group" style="margin-top:10px"><label class="row" for="frPara"><span class="row-main"><span class="row-title" style="display:block">Anche le parafarmacie</span><span class="row-sub" style="display:block;white-space:normal">Farmaci senza ricetta, anche veterinari. Niente farmaci con ricetta.</span></span><input type="checkbox" class="switch" id="frPara" onchange="setParafarmacie(this.checked)"/></label></div>
+    <a class="btn btn-plain btn-full" id="frMapsTurni" href="https://www.google.com/maps/search/?api=1&amp;query=farmacie%20aperte%20ora%20vicino%20a%20me" target="_blank" rel="noopener" style="margin-top:10px">Cerca aperte ora su Google Maps</a>
+    <p class="note-text" style="margin:6px 4px 0">Gli orari su Maps non certificano i turni. Prima di andare, verifica telefonicamente.</p>
     <div id="frBody" style="display:flex;flex-direction:column;gap:12px;margin-top:14px"></div>
     <p class="note-text">Elenco delle farmacie e delle parafarmacie del Ministero della Salute (open data, licenza IODL 2.0), aggiornato al <span id="frVersione">—</span>. Telefono e orari non sono pubblicati. La tua posizione resta sul telefono: serve solo a calcolare le distanze.</p>
   </div>
@@ -1372,12 +1376,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <!-- MODAL: COSA VUOI AGGIUNGERE? -->
 <div class="modal-overlay" id="modalCosa" style="display:none" onclick="closeModalOutside(event,'modalCosa')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Cosa vuoi aggiungere?">
-    <div class="modal-head"><div class="modal-title">Cosa vuoi aggiungere?</div><button class="link-btn" onclick="closeModal('modalCosa')">Annulla</button></div>
+    <div class="modal-head"><div class="modal-title">Cosa vuoi aggiungere?</div><button class="link-btn" onclick="closeModal('modalCosa')">Chiudi</button></div>
     <div class="cosa-griglia">
-      <button class="cosa" onclick="aggiungiCosa('farmaco')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Farmaco</button>
-      <button class="cosa" onclick="aggiungiCosa('terapia')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Terapia</button>
-      <button class="cosa" id="cosaApp" onclick="aggiungiCosa('appuntamento')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Appuntamento</button>
-      <button class="cosa" onclick="aggiungiCosa('documento')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>Documento</button>
+      <button class="cosa" onclick="aggiungiCosa('farmaco')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg></span><span class="cosa-testo"><strong>Aggiungi un farmaco</strong><small>Registra una confezione</small></span></button>
+      <button class="cosa" onclick="aggiungiCosa('terapia')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="cosa-testo"><strong>Imposta le assunzioni</strong><small>Crea una terapia</small></span></button>
+      <button class="cosa" id="cosaApp" onclick="aggiungiCosa('appuntamento')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="cosa-testo"><strong>Segna una visita</strong><small>Appuntamento, anche da prenotare</small></span></button>
+      <button class="cosa" onclick="aggiungiCosa('documento')"><span class="cosa-icona"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg></span><span class="cosa-testo"><strong>Salva un documento</strong><small>Foto, PDF o inserimento</small></span></button>
     </div>
   </div>
 </div>
@@ -7707,12 +7711,17 @@ function renderOggi(){
   const wrap=document.getElementById('oggiWrap');
   const sub=document.getElementById('oggiSub');
   const dosi=dosiDiOggi();
+  const haTerapia=terapie.some(t=>t.attiva&&!t.archiviata);
+  const cura=document.getElementById('oggiAzioneCura'), docAzione=document.getElementById('oggiAzioneDoc');
+  cura.style.display=docAzione.style.display=soloLettura()?'none':'';
+  cura.onclick=()=>aggiungiCosa(haTerapia?'farmaco':'terapia');
+  document.getElementById('oggiAzioneCuraTesto').textContent=haTerapia?'Aggiungi farmaci':'Imposta le assunzioni';
   const data=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
   if(!dosi.length){
     sub.textContent=data.charAt(0).toUpperCase()+data.slice(1);
-    const vuoto=!terapie.some(t=>!t.archiviata);
+    const vuoto=!haTerapia;
     // Valore immediato per chi non ha ancora impostato terapie. Mantiene l'entrata alle terapie già ricevute.
-    wrap.innerHTML=(vuoto?`<section class="ux-hero"><h2>${medicinali.length?'I farmaci che hai in casa':'Parti dai farmaci che hai in casa'}</h2><p>${medicinali.length?'Controlla le scorte oppure registra una nuova confezione.':'Registra una confezione per ritrovarla quando ti serve.'}</p>${soloLettura()?'':`<button class="btn btn-primary" onclick="showPage('Armadietto');apriAggiungi()">${ic('plus','sm')} Aggiungi farmaco</button>`}<button class="btn btn-plain" onclick="showPage('Armadietto')">Apri armadietto</button></section><div class="group"><button class="row" onclick="showPage('Terapie');apriNuovaTerapia()"><span style="color:var(--accent)">${ic('bell','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Imposta le assunzioni</span><span class="row-sub" style="display:block;white-space:normal">Per un piano di terapia già ricevuto</span></span>${CHEVRON}</button></div>`:`<div class="group"><div class="row" style="cursor:default"><span class="row-main row-sub">Nessuna dose a orario oggi.</span></div></div>`)+htmlBisogno();
+    wrap.innerHTML=(vuoto?`<section class="ux-hero"><h2>${medicinali.length?'I farmaci che hai in casa':'Parti dai farmaci che hai in casa'}</h2><p>${medicinali.length?'Controlla le scorte oppure registra una nuova confezione.':'Registra una confezione per ritrovarla quando ti serve.'}</p>${soloLettura()?'':`<button class="btn btn-primary" onclick="showPage('Armadietto');apriAggiungi()">${ic('plus','sm')} Aggiungi farmaco</button>`}<button class="btn btn-plain" onclick="showPage('Armadietto')">Apri armadietto</button></section><div class="group"><button class="row" onclick="showPage('Terapie');apriNuovaTerapia()"><span style="color:var(--accent)">${ic('bell','sm')}</span><span class="row-main"><span class="row-title" style="display:block">Imposta le assunzioni</span><span class="row-sub" style="display:block;white-space:normal">Per un piano di terapia già ricevuto</span></span>${CHEVRON}</button></div>`:`<section class="ux-hero"><h2>Nessuna assunzione programmata oggi</h2><button class="btn btn-plain" onclick="showPage('Terapie')">Vedi le mie terapie</button></section>`)+htmlBisogno();
     return;
   }
   const prese=dosi.filter(d=>d.presa).length;
@@ -7721,7 +7730,8 @@ function renderOggi(){
   // La prossima dose da prendere: la prima non presa da adesso in poi (o l'ultima non presa se sono tutte passate).
   const prossima=dosi.find(d=>!d.presa&&d.ora>=adesso)||[...dosi].reverse().find(d=>!d.presa);
   wrap.innerHTML=`<div class="progress"><div style="width:${Math.round(prese/dosi.length*100)}%"></div></div>
-  <div class="group">${dosi.map(d=>{
+  ${prese===dosi.length?`<section class="ux-hero"><h2>Tutto registrato per oggi</h2><button class="btn btn-plain" onclick="showPage('Terapie')">Vedi le mie terapie</button></section>`:''}
+  <div class="group">${(prossima?[prossima,...dosi.filter(d=>d!==prossima)]:dosi).map(d=>{
     const next=d===prossima;
     const args=`${jsArg(d.terapiaId)},${jsArg(d.chiave)}`;
     return `<div class="dose ${d.presa?'taken':''} ${next?'next':''}">
@@ -9459,13 +9469,15 @@ function renderContatti() {
   body.innerHTML =
     (isAnimale(p) ? cardLibretto(p) : '') +
     cardEmergenza(p) +
-    sezioneContatti('farmacia', p) + sezioneContatti('medico', p) +
+    sezioneContatti('medico', p) +
     (isAnimale(p) ? cardVetPartner(p) : '') +
     `<div class="section-title" style="margin:4px 0 -8px">Trova una farmacia</div>
     <div class="group">
       <button class="row" onclick="apriFarmacie()"><span style="color:var(--accent)">${ic('pin', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie vicine</span><span class="row-sub" style="display:block">Sulla mappa, con le indicazioni</span></span>${CHEVRON}</button>
       <button class="row" onclick="apriTurni()"><span style="color:var(--accent)">${ic('clock', 'sm')}</span><span class="row-main"><span class="row-title" style="display:block">Farmacie di turno</span><span class="row-sub" style="display:block;white-space:normal">Cerca quelle aperte nella tua zona</span></span>${CHEVRON}</button>
-    </div>`;
+    </div>` +
+    (C.contattiDi(p.contatti, 'farmacia').length
+      ? '<div class="section-title" style="margin:4px 0 -8px">Farmacie già salvate</div>' + C.contattiDi(p.contatti, 'farmacia').map(x=>cardContatto(x.chi,p)).join('') : '');
 }
 
 // --- Libretto dell'animale (F-18): microchip, peso, prossimi vaccini e antiparassitari dall'Agenda ---
@@ -9948,12 +9960,11 @@ window.apriTurni = async () => {
   document.getElementById('turniComune').value = ''; document.getElementById('turniComuni').style.display = 'none';
   document.getElementById('turniVicineIco').innerHTML = ic('pin', 'sm');
   renderTurni(); openModal('modalTurni');
-  const mia = contattoDi('farmacia');
-  if (mia?.lat && mia?.lon) { try { await zonaDaCoordinate(mia.lat, mia.lon, 'Vicino alla tua farmacia'); } catch (e) { console.error(e); } }
+  // Non dipende dalla farmacia salvata nel profilo: scegli la zona o usa Maps.
 };
 function renderTurni() {
   const el = document.getElementById('turniZona');
-  const dove = F.doveCercareTurni(turniZona || {});
+  const dove = [{id:'maps',nome:'Cerca aperte ora su Google Maps',url:F.linkMapsFarmacieAperte(turniZona?.comune,turniZona?.sigla)}, ...F.doveCercareTurni(turniZona || {})];
   el.innerHTML = (turniZona ? `<div class="row" style="cursor:default"><span class="row-main"><span class="row-sub" style="display:block">${esc(turniZona.etichetta)}</span><span class="row-title" style="display:block">${esc(F.titolo(turniZona.comune))}${turniZona.sigla ? ` (${esc(turniZona.sigla)})` : ''}</span></span></div>` : '') +
     dove.map(d => `<a class="row" href="${esc(d.url)}" target="_blank" rel="noopener"><span style="color:var(--accent)">${ic(d.id === 'google' ? 'search' : 'clock', 'sm')}</span><span class="row-main row-title">${esc(d.nome)}</span>${CHEVRON}</a>`).join('');
 }
@@ -10091,6 +10102,7 @@ window.scegliComune = async t => {
     if (frStato.pos) lista = lista.map(f => ({ ...f, km: f.lat && !f.approssimata ? F.distanzaKm(frStato.pos.lat, frStato.pos.lon, f.lat, f.lon) : null })).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
     else lista = [...lista].sort((a, b) => F.nomeFarmacia(a).localeCompare(F.nomeFarmacia(b)));
     frStato.lista = lista; frStato.aperta = null; frStato.tipo = 'comune';
+    frStato.comune=t.comune||lista[0]?.comune||''; frStato.sigla=t.sigla;
     frStato.titolo = t.cap ? `CAP ${t.cap}` : `${F.titolo(t.comune)} (${t.sigla})`;
     renderFarmacie('');
   } catch (e) { console.error(e); showToast('Elenco non disponibile, riprova'); }
@@ -10103,12 +10115,13 @@ function renderFarmacie(sopra) {
   if (sopra !== undefined) frSopra = sopra; else if (!document.getElementById('frCerca').value.trim()) frSopra = '';
   const body = document.getElementById('frBody');
   const l = frStato.lista;
+  document.getElementById('frMapsTurni').href=F.linkMapsFarmacieAperte(frStato.tipo==='comune'?frStato.comune:'',frStato.tipo==='comune'?frStato.sigla:'');
   if (!l.length) { body.innerHTML = frSopra + `<p class="note-text">Nessuna farmacia trovata${frStato.titolo ? ' qui' : ''}.</p>`; return; }
   const mie = C.contattiDi(profiloAttivo()?.contatti, 'farmacia').map(x => x.c);
-  const posto = frSalvaIn || C.chiaveLibera(profiloAttivo()?.contatti, 'farmacia');
+  const posto = frSalvaIn && !soloLettura() && !C.contattoVuoto(contattoDi(frSalvaIn)) ? frSalvaIn : null;
   const codiciP = partnerFarmacie || new Set();
-  // Nella ricerca per nome l'utente cerca una farmacia precisa: niente riquadro partner.
-  const inEvidenza = frStato.tipo === 'nome' ? [] : F.partnerVicine(l, codiciP, { senzaDistanza: frStato.tipo === 'comune' });
+  // Anche nella ricerca per nome evidenziamo solo partner che corrispondono alla ricerca e sono vicine.
+  const inEvidenza = F.partnerVicine(l, codiciP, { senzaDistanza: frStato.tipo === 'comune' });
   const partnerBox = frStato.apertaBox;
   const voce = (f, inBox) => {
       const aperta = frStato.aperta === f.codice && (partnerBox ? inBox : !inBox), salvata = mie.some(m => m.codice && m.codice === f.codice);
@@ -10118,7 +10131,7 @@ function renderFarmacie(sopra) {
         ${aperta ? `<div class="fr-azioni">
           <a class="btn btn-soft btn-sm" href="${esc(F.linkIndicazioni(f, suIOS))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Indicazioni</a>
           <a class="btn btn-plain btn-sm" href="${esc(F.linkCercaTelefono(f))}" target="_blank" rel="noopener">${ic('phone', 'sm')}Trova il telefono</a>
-          ${salvata || !posto ? '' : `<button class="btn btn-primary btn-sm" onclick="salvaComeMiaFarmacia(${Number(f.codice)})">${ic('check', 'sm')}${posto === 'farmacia' && !mie.length ? 'La mia farmacia' : 'Salva tra le mie'}</button>`}
+          ${salvata || !posto ? '' : `<button class="btn btn-primary btn-sm" onclick="salvaComeMiaFarmacia(${Number(f.codice)})">${ic('check', 'sm')}Aggiorna farmacia salvata</button>`}
         </div>` : ''}</div>`;
   };
   body.innerHTML = frSopra +
@@ -10131,8 +10144,8 @@ function renderFarmacie(sopra) {
 }
 window.salvaComeMiaFarmacia = codice => {
   const f = frStato.lista.find(x => x.codice === codice); if (!f) return;
-  const posto = frSalvaIn || C.chiaveLibera(profiloAttivo()?.contatti, 'farmacia');
-  if (!posto) { showToast('Puoi salvare fino a 3 farmacie'); return; }
+  const posto = frSalvaIn && !soloLettura() && !C.contattoVuoto(contattoDi(frSalvaIn)) ? frSalvaIn : null;
+  if (!posto) return;
   const vecchia = contattoDi(posto);
   // Se era già salvata la stessa farmacia teniamo telefono, WhatsApp e orari già scritti.
   const base = vecchia?.codice === codice ? vecchia : {};
