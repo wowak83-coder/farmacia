@@ -1,4 +1,4 @@
-// Struttura "Oggi" con 4 schede (Oggi, Armadietto, Agenda, Altro): casi OGG del test plan "Oggi".
+// Struttura "Oggi" con 4 schede (Oggi, Farmaci, Agenda, Salute): casi OGG del test plan "Oggi".
 // Se la pagina non ha ancora la scheda Oggi (codice precedente) i test vengono saltati.
 import { test, expect, aggiungiFarmaco, nuovaTerapia, visibile } from './aiuti.mjs';
 
@@ -13,7 +13,7 @@ test('[OGG-01] quattro schede e Oggi come pagina iniziale', async ({ utente: pag
   expect(await attiva(page)).toBe('pageOggi');
   expect(await navAttiva(page)).toBe('navOggi');
   const schede = await page.locator('.bottom-nav .nav-btn:visible').allInnerTexts();
-  expect(schede.map(s => s.trim())).toEqual(['Oggi', 'Armadietto', 'Agenda', 'Altro']);
+  expect(schede.map(s => s.trim())).toEqual(['Oggi', 'Farmaci', 'Agenda', 'Salute']);
   for (const vecchia of ['navTerapie', 'navDocumenti', 'navContatti']) await expect(page.locator('#' + vecchia)).toHaveCount(0);
 });
 
@@ -53,12 +53,14 @@ test('[OGG-05] "Da tenere d\'occhio" porta all\'Armadietto filtrato', async ({ u
   await expect(page.locator('#listaMedicinali')).toContainText('Scaduto prova');
 });
 
-test('[OGG-06] "Le tue terapie" apre Terapie dentro Altro', async ({ utente: page }) => {
+test('[OGG-06] "Le tue terapie" apre Terapie dentro Farmaci', async ({ utente: page }) => {
   await page.locator('#oggiRiepilogo').getByText('Le tue terapie').click();
   expect(await attiva(page)).toBe('pageTerapie');
-  expect(await navAttiva(page)).toBe('navAltro');
-  await page.locator('#pageTerapie .indietro-altro').click();
-  expect(await attiva(page)).toBe('pageAltro');
+  expect(await navAttiva(page)).toBe('navArmadietto');
+  await page.locator('#pageTerapie .farmaci-seg').getByRole('button',{name:'Armadietto'}).click();
+  expect(await attiva(page)).toBe('pageArmadietto');
+  await page.locator('#pageArmadietto .farmaci-seg').getByRole('button',{name:'Terapie'}).click();
+  expect(await attiva(page)).toBe('pageTerapie');
 });
 
 test('[OGG-07] il + in Oggi chiede "Cosa vuoi aggiungere?"', async ({ utente: page }) => {
@@ -96,11 +98,11 @@ test('[OGG-08] il + nelle altre schede', async ({ utente: page }) => {
   }
 });
 
-test('[OGG-09] Altro: Terapie, Documenti, Contatti ed emergenza, Account', async ({ utente: page }) => {
+test('[OGG-09] Salute: Referti e documenti, Contatti ed emergenza, Account', async ({ utente: page }) => {
   await page.click('#navAltro');
   expect(await attiva(page)).toBe('pageAltro');
   const lista = page.locator('#altroLista');
-  for (const [voce, pagina] of [['Terapie', 'pageTerapie'], ['Documenti', 'pageDocumenti'], ['Contatti ed emergenza', 'pageContatti']]) {
+  for (const [voce, pagina] of [['Referti e documenti', 'pageDocumenti'], ['Contatti ed emergenza', 'pageContatti']]) {
     await lista.getByText(voce, { exact: true }).click();
     expect(await attiva(page)).toBe(pagina);
     expect(await navAttiva(page)).toBe('navAltro');
@@ -112,7 +114,8 @@ test('[OGG-09] Altro: Terapie, Documenti, Contatti ed emergenza, Account', async
 });
 
 test('[OGG-13] giornata senza dosi', async ({ utente: page }) => {
-  const vuoto = page.locator('#oggiWrap').getByText('Nessuna dose da prendere oggi');
+  await expect(page.locator('#oggiWrap')).toContainText('Parti dai farmaci che hai in casa');
+  const vuoto = page.locator('#oggiWrap').getByText('Imposta le assunzioni');
   // Armadietto vuoto: prima serve un farmaco, l'app lo dice e porta all'Armadietto.
   await vuoto.click();
   await expect(page.locator('#syncToast')).toContainText('Prima aggiungi un farmaco');
@@ -122,4 +125,17 @@ test('[OGG-13] giornata senza dosi', async ({ utente: page }) => {
   await page.evaluate(() => showPage('Oggi'));
   await vuoto.click();
   await expect(page.locator('#modalTerapia')).toBeVisible();
+});
+
+
+test('[UX-22] verifica disponibilità azzera il filtro e lista acquisti resta accessibile', async ({ utente: page }) => {
+  await aggiungiFarmaco(page, 'Medicinale esempio', {scadenza:'2024-01'});
+  await page.evaluate(() => { showPage('Armadietto'); setArmFilter('exp'); showPage('Oggi'); });
+  await page.locator('#pageOggi').getByRole('button',{name:'Ce l’ho in casa?'}).click();
+  expect(await attiva(page)).toBe('pageArmadietto');
+  await expect(page.locator('#armFilters .chip.active')).toHaveAttribute('data-f','tutti');
+  await page.locator('#armCerca').fill('Medicinale esempio');
+  await expect(page.locator('#listaMedicinali')).toContainText('Medicinale esempio');
+  await page.locator('#pageArmadietto').getByRole('button',{name:'Lista acquisti'}).click();
+  await expect(page.locator('#modalLista')).toBeVisible();
 });
