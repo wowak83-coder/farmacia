@@ -76,3 +76,15 @@ test('lista acquisti: il debounce fissa il profilo e il payload prima di attende
  assert.match(html,/const dati=\{voci,tolti:lista\.tolti\.slice\(0,200\),agg:Date\.now\(\)\}/);
  assert.match(html,/updateDoc\(ref, \{ listaFarmacia: dati \}\)/);
 });
+
+test('cambio profilo differito: una revoca prevale su una notifica mentre è in corso un salvataggio',()=>{
+ const {el,document}=dom(),calls=[],queue=[];
+ document.activeElement={blur(){}};
+ const c=vm.createContext({document,uid:'u',docForm:{salvataggio:true},salvataggiInCorso:new Set(),salvataggioApp:false,profili:[{id:'mio'}],profiliCondivisi:[{id:'figlio',_owner:'altro'}],setTimeout:fn=>{queue.push(fn);return queue.length},showToast:s=>calls.push(s)});
+ // Esegui il controller reale, sostituendo solo l'effettivo cambio di profilo una volta sicuro.
+ const codice=parte('let cambioDifferito=null,','  if(document.getElementById(\'modalWebcam\')');
+ vm.runInContext(codice+"\n  calls.push([id,owner,silenzioso,revocato]);\n}",Object.assign(c,{calls}));
+ c.switchProfilo('figlio','altro',true);c.switchProfilo('mio','u',true,true);c.switchProfilo('figlio','altro',true);
+ assert.equal(el.v3CambioProfiloBlocco.hidden,false);assert.equal(calls.length,0);
+ c.docForm.salvataggio=false;queue.shift()();assert.deepEqual(Array.from(calls[0]),['mio','u',true,true]);assert.equal(el.v3CambioProfiloBlocco.hidden,true);
+});

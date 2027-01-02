@@ -789,6 +789,7 @@ html[data-tema="scuro"]{--v3-hero:#143F40;--v3-hero-ink:#F4FFFA;--v3-hero-muted:
   </button>
 </nav>
 
+<div id="v3CambioProfiloBlocco" hidden role="alert" style="position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);padding:48px 24px;text-align:center"><h2>Accesso al profilo modificato</h2><p>Attendi il completamento dell’operazione. Cerottino sta tornando al tuo profilo.</p></div>
 <!-- MODAL: PROFILI -->
 <div class="modal-overlay" id="modalProfili" style="display:none" onclick="closeModalOutside(event,'modalProfili')">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Profili">
@@ -4132,8 +4133,28 @@ async function initProfili() {
   );
 }
 
-function switchProfilo(id, owner = uid, silenzioso = false) {
-  if(docForm.salvataggio||salvataggiInCorso.size||salvataggioApp){showToast('Attendi il completamento del salvataggio prima di cambiare profilo');return;}
+let cambioDifferito=null, timerCambioDifferito=null;
+const salvataggioProfiloInCorso=()=>!!(docForm.salvataggio||salvataggiInCorso.size||salvataggioApp);
+function provaCambioDifferito(){
+  timerCambioDifferito=null;
+  const c=cambioDifferito;
+  if(!c||c.utente!==uid){cambioDifferito=null;document.getElementById('v3CambioProfiloBlocco').hidden=true;return;}
+  if(salvataggioProfiloInCorso()){timerCambioDifferito=setTimeout(provaCambioDifferito,250);return;}
+  cambioDifferito=null;
+  const autorizzato=c.owner===uid?profili.some(p=>p.id===c.id):profiliCondivisi.some(p=>p.id===c.id&&p._owner===c.owner);
+  if(autorizzato)switchProfilo(c.id,c.owner,true,c.revocato);
+  else if(c.revocato&&profili.length)switchProfilo(profili[0].id,uid,true,true);
+  document.getElementById('v3CambioProfiloBlocco').hidden=true;
+}
+function switchProfilo(id, owner = uid, silenzioso = false, revocato = false) {
+  if(salvataggioProfiloInCorso()){
+    if(silenzioso){
+      if(!cambioDifferito?.revocato||revocato)cambioDifferito={id,owner,utente:uid,revocato};
+      if(revocato){document.activeElement?.blur();document.getElementById('v3CambioProfiloBlocco').hidden=false;}
+      if(!timerCambioDifferito)timerCambioDifferito=setTimeout(provaCambioDifferito,250);
+    }else showToast('Attendi il completamento del salvataggio prima di cambiare profilo');
+    return;
+  }
   if(document.getElementById('modalWebcam').style.display==='flex')chiudiWebcam();
   if (id === currentProfiloId && owner === proprietario()) { closeModal('modalProfili'); return; }
   // Non riportare un wizard a un profilo diverso dopo il cambio.
@@ -4274,7 +4295,7 @@ function togliCondiviso(chiave) {
   const p = profiliCondivisi.find(x => x._chiave === chiave);
   profiliCondivisi = profiliCondivisi.filter(x => x._chiave !== chiave);
   if (p && p.id === currentProfiloId && p._owner === proprietario() && profili.length) {
-    switchProfilo(profili[0].id, uid, true);
+    switchProfilo(profili[0].id, uid, true, true);
     showToast(`Non segui più ${p.nome}`);
   }
   aggiornaCondivisi();
@@ -5423,6 +5444,7 @@ async function attendiSblocco() {
   return false;
 }
 function vaiAlleDosi(v) {
+  if(salvataggioProfiloInCorso()){if(v?.p)switchProfilo(v.p,v.o||uid,true);return;}
   document.querySelectorAll('.modal-overlay').forEach(m => { if (m.id !== 'modalDosePresa' && m.style.display === 'flex') m.style.display = 'none'; });
   const owner = v?.o || uid;
   if (v?.p && (v.p !== currentProfiloId || owner !== proprietario())) switchProfilo(v.p, owner, true);
