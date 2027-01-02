@@ -29,13 +29,13 @@ test('Ce l’ho in casa azzera i filtri precedenti e apre la ricerca solo con in
 });
 test('Oggi senza terapia offre l’inventario, senza modificare la registrazione delle dosi',()=>{
  for(const readonly of [false,true]){
-  const el={oggiWrap:{},oggiSub:{}};
+  const el={oggiWrap:{},oggiSub:{},oggiAzioneCura:{style:{}},oggiAzioneDoc:{style:{}},oggiAzioneCuraTesto:{}};
   const c=vm.createContext({document:{getElementById:x=>el[x]},renderRiepilogoOggi(){},dosiDiOggi:()=>[],terapie:[],medicinali:[],soloLettura:()=>readonly,htmlBisogno:()=>'',ic:()=>'',CHEVRON:''});
   vm.runInContext(parte('function renderOggi(){','// --- Scheda Oggi:'),c);c.renderOggi();
   assert.match(el.oggiWrap.innerHTML,/Parti dai farmaci/);assert.match(el.oggiWrap.innerHTML,/Imposta le assunzioni/);assert.equal(el.oggiWrap.innerHTML.includes('Aggiungi farmaco'),!readonly);
  }
- const el={oggiWrap:{},oggiSub:{}};
- const c=vm.createContext({document:{getElementById:x=>el[x]},renderRiepilogoOggi(){},dosiDiOggi:()=>[{ora:'08:00',presa:true,nome:'A',dettaglio:'Demo',terapiaId:'t',chiave:'a'},{ora:'23:59',presa:false,nome:'B',dettaglio:'Demo',terapiaId:'t',chiave:'b'}],htmlBisogno:()=>'',ic:()=>'',esc:x=>x,jsArg:JSON.stringify});
+ const el={oggiWrap:{},oggiSub:{},oggiAzioneCura:{style:{}},oggiAzioneDoc:{style:{}},oggiAzioneCuraTesto:{}};
+ const c=vm.createContext({document:{getElementById:x=>el[x]},renderRiepilogoOggi(){},terapie:[{attiva:true}],soloLettura:()=>false,dosiDiOggi:()=>[{ora:'08:00',presa:true,nome:'A',dettaglio:'Demo',terapiaId:'t',chiave:'a'},{ora:'23:59',presa:false,nome:'B',dettaglio:'Demo',terapiaId:'t',chiave:'b'}],htmlBisogno:()=>'',ic:()=>'',esc:x=>x,jsArg:JSON.stringify});
  vm.runInContext(parte('function renderOggi(){','// --- Scheda Oggi:'),c);c.renderOggi();
  assert.match(el.oggiWrap.innerHTML,/Segna come non presa/);assert.match(el.oggiWrap.innerHTML,/Segna come presa/);assert.match(el.oggiWrap.innerHTML,/segnaDose/);
 });
