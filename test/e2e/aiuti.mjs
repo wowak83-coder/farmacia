@@ -124,9 +124,12 @@ export async function nuovaTerapia(page, nome, medId, orari = ['08:00']) {
     document.getElementById('tNome').value = nome;
     document.getElementById('tInizio').value = oggi;
     toggleMedInForm(medId);
+    updateFormField(medId, 'qxDose', '1');
     updateFormAlarm(medId, 0, orari[0]);
     for (let i = 1; i < orari.length; i++) { addFormAlarm(medId); updateFormAlarm(medId, i, orari[i]); }
-    salvaTerapia();
+    avantiTerapiaV3(); avantiTerapiaV3();
+    document.getElementById('tV3Confermato').checked=true; aggiornaConfermaTerapiaV3();
+    confermaTerapiaV3();
   }, [nome, medId, orari, oggi]);
   await expect(page.locator('#modalTerapia')).toBeHidden();
 }
@@ -155,3 +158,4 @@ export const test = base.extend({
   },
 });
 export { expect };
+

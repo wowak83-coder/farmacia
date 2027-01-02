@@ -7,9 +7,10 @@ test('[UX-FB-01] farmaco → ricetta → terapia preselezionata e scorte', async
  await success.getByRole('button',{name:'Aggiungi la ricetta'}).click();
  const form=page.locator('#modalDoc');await expect(form).toBeVisible();
  await expect(page.locator('#docTipo')).toHaveValue('ricetta');
+ await page.locator('#docOrigine').getByRole('button',{name:/Inserisci le informazioni/}).click();
  await page.click('#docSalva');await expect(success).toBeVisible();
  await expect(page.locator('#medSalvatoRicetta')).toBeHidden();
- await success.getByRole('button',{name:'Imposta la terapia'}).click();
+ await success.getByRole('button',{name:/Imposta le assunzioni/}).click();
  await expect(page.locator('#modalTerapia')).toBeVisible();
  await expect(page.locator('#tMedSelectorWrap input:checked')).toHaveCount(1);
  await page.evaluate(()=>closeModal('modalTerapia'));
@@ -37,9 +38,10 @@ test('[UX-FB-02] visita passata: nuovo documento, indietro, collega esistente',a
  await page.click('#docAnnulla');await expect(det).toBeVisible();
  await det.getByRole('button',{name:'Collega un documento'}).click();
  await page.locator('#modalCollegaDocApp').getByRole('button',{name:'Aggiungi un nuovo documento'}).click();
+ await page.locator('#docOrigine').getByRole('button',{name:/Inserisci le informazioni/}).click();
  await page.fill('#docTitolo','Referto feedback');await page.click('#docSalva');
  await expect(det).toBeVisible();await expect(det).toContainText('Referto feedback');
- await page.evaluate(()=>{closeModal('modalAppDettaglio');showPage('Documenti');apriNuovoDocumento();document.getElementById('docTitolo').value='Documento esistente';salvaDocumento()});
+ await page.evaluate(()=>{closeModal('modalAppDettaglio');showPage('Documenti');apriNuovoDocumento();scegliOrigineDocumento('manuale');document.getElementById('docTitolo').value='Documento esistente';salvaDocumento()});
  await expect(page.locator('#modalDoc')).toBeHidden();
  await page.evaluate(id=>apriAppuntamento(id),id);
  await det.getByRole('button',{name:'Collega un documento'}).click();
@@ -47,3 +49,4 @@ test('[UX-FB-02] visita passata: nuovo documento, indietro, collega esistente',a
  await page.locator('#modalCollegaDocApp').getByRole('button',{name:/Documento esistente/}).click();
  await expect(det).toBeVisible();await expect(det).toContainText('Documento esistente');
 });
+

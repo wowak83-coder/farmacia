@@ -1,6 +1,6 @@
 // Struttura "Oggi" con 4 schede (Oggi, Farmaci, Agenda, Salute): casi OGG del test plan "Oggi".
 // Se la pagina non ha ancora la scheda Oggi (codice precedente) i test vengono saltati.
-import { test, expect, aggiungiFarmaco, nuovaTerapia, visibile } from './aiuti.mjs';
+import { test, expect, aggiungiFarmaco, nuovaTerapia, visibile, compilaFarmaco } from './aiuti.mjs';
 
 const attiva = page => page.evaluate(() => document.querySelector('.page.active')?.id);
 const navAttiva = page => page.evaluate(() => document.querySelector('.nav-btn.active')?.id);
@@ -148,4 +148,79 @@ test('[UX-22] verifica disponibilità azzera il filtro e lista acquisti resta ac
   await expect(page.locator('#listaMedicinali')).toContainText('Medicinale esempio');
   await page.locator('#pageArmadietto').getByRole('button',{name:'Lista acquisti'}).click();
   await expect(page.locator('#modalLista')).toBeVisible();
+});
+
+test('[UX-V3-MED] percorsi separati, indietro e salvataggio reale', async ({utente:page})=>{
+  await page.evaluate(()=>showPage('Armadietto'));
+  await page.locator('#pageArmadietto').getByRole('button',{name:'Aggiungi farmaco'}).click();
+  const scelta=page.locator('#addScelta'), ricerca=page.locator('#addRicerca'), modulo=page.locator('#addModulo');
+  const med=page.locator('#modalMed');
+  await expect(scelta).toBeVisible(); await expect(ricerca).toBeHidden(); await expect(modulo).toBeHidden();
+  await expect(scelta.getByRole('button',{name:/Inserimento in serie/})).toBeVisible();
+  await scelta.getByRole('button',{name:/Cerca nel catalogo/}).click();
+  await expect(ricerca).toBeVisible(); await expect(scelta).toBeHidden();
+  await expect(page.locator('#aifaQ')).toBeVisible();
+  await med.getByRole('button',{name:'Indietro',exact:true}).click();
+  await expect(scelta).toBeVisible(); await expect(ricerca).toBeHidden();
+  await scelta.getByRole('button',{name:/Inserisci a mano/}).click();
+  await expect(modulo).toBeVisible();
+  await page.fill('#mNome','Confezione da non salvare'); await page.fill('#mQuantita','15');
+  await med.getByRole('button',{name:'Indietro',exact:true}).click();
+  await scelta.getByRole('button',{name:/Inserisci a mano/}).click();
+  await expect(page.locator('#mNome')).toHaveValue(''); await expect(page.locator('#mQuantita')).toHaveValue('');
+  await compilaFarmaco(page,'Confezione wizard V3',12);
+  await page.click('#mSalva');
+  const esito=page.locator('#modalMedSalvato'); await expect(esito).toBeVisible();
+  await expect(esito).toContainText('Confezione wizard V3 aggiunto');
+  await expect(esito.getByRole('button',{name:/Aggiungi un’altra confezione/})).toBeVisible();
+  await esito.getByRole('button',{name:'No, solo armadietto'}).click();
+  await expect(page.locator('#listaMedicinali')).toContainText('Confezione wizard V3');
+});
+
+test('[UX-V3-TER] scelta farmaco, piano, verifica obbligatoria e ritorno', async ({utente:page})=>{
+  await aggiungiFarmaco(page,'Farmaco piano wizard');
+  await page.evaluate(()=>showPage('Terapie'));
+  await page.locator('#pageTerapie').getByRole('button',{name:'Imposta le assunzioni'}).click();
+  const modal=page.locator('#modalTerapia');
+  await expect(page.locator('#tV3Farmaci')).toBeVisible();
+  await expect(page.locator('#tV3Piano')).toBeHidden();
+  await page.locator('#tMedSelectorWrap label').filter({hasText:'Farmaco piano wizard'}).click();
+  await page.click('#tV3Avanti');
+  await expect(page.locator('#tV3Piano')).toBeVisible();
+  await expect(page.locator('#tMedDetails input[inputmode=decimal]')).toHaveValue('');
+  await page.fill('#tNome','Piano verificato');
+  await page.locator('#tMedDetails input[inputmode=decimal]').fill('2');
+  await page.locator('#tMedDetails input[type=time]').fill('09:30');
+  await page.selectOption('#tFreq','ogni');
+  await page.fill('#tFreqN','3');
+  await page.selectOption('#tFreqUnita','1');
+  await page.check('#tCronica');
+  await page.click('#tV3Avanti');
+  await expect(page.locator('#tV3Riepilogo')).toBeVisible();
+  await expect(page.locator('#tV3Righe')).toContainText('Ogni 3 giorni');
+  await expect(page.locator('#tV3Righe')).toContainText('09:30');
+  await expect(page.locator('#tSalva')).toBeDisabled();
+  await modal.getByRole('button',{name:'Indietro',exact:true}).click();
+  await expect(page.locator('#tNome')).toHaveValue('Piano verificato');
+  await page.click('#tV3Avanti'); await page.check('#tV3Confermato');
+  await page.click('#tSalva');
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#listaTerapie')).toContainText('Piano verificato');
+});
+
+test('[UX-V3-DOC] scelta origine, verifica, indietro e salvataggio', async ({utente:page})=>{
+  await page.evaluate(()=>showPage('Documenti'));
+  await page.locator('#pageDocumenti').getByRole('button',{name:'Salva un documento'}).click();
+  const modal=page.locator('#modalDoc');
+  await expect(page.locator('#docOrigine')).toBeVisible(); await expect(page.locator('#docVerifica')).toBeHidden();
+  await page.locator('#docOrigine').getByRole('button',{name:/Inserisci le informazioni/}).click();
+  await page.fill('#docTitolo','Documento prova wizard');
+  await modal.getByRole('button',{name:'Indietro',exact:true}).click();
+  await expect(page.locator('#docOrigine')).toBeVisible();
+  await page.locator('#docOrigine').getByRole('button',{name:/Inserisci le informazioni/}).click();
+  await expect(page.locator('#docTitolo')).toHaveValue('Documento prova wizard');
+  await page.selectOption('#docTipo','referto');
+  await page.click('#docSalva');
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#listaDocumenti')).toContainText('Documento prova wizard');
 });

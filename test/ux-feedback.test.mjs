@@ -40,3 +40,39 @@ test('collegamento documenti: nessuna sovrascrittura e profilo fissato nella tra
  assert.match(html,/P.modifica\('documento',k,attuale,mod\)/);
  assert.match(html,/documenti.filter\(d=>!d.appuntamentoId\)/);
 });
+
+test('wizard V3: ricerca separata, indietro e percorso della confezione successiva',()=>{
+ const {el,document}=dom(),calls=[];document.querySelector=()=>({scrollTop:0});
+ const c=vm.createContext({window:{},document,passoAggiuntaMed:'scelta',origineModuloMed:'scelta',medPerTerapia:false,medInModifica:null,addStato:{voce:null,lettura:null},gruppoAperto:null,timerCerca:null,agendaAttiva:()=>true,titoliModuloMed(){},aggiornaModuloIntegratore(){},clearTimeout(){},setTimeout(){},salvataggiInCorso:new Set(),soloLettura:()=>false,renderRisultatiAifa(){},chiudiGruppo(){},closeModal:id=>calls.push(id)});
+ vm.runInContext(parte('function mostraPasso(p){','// Farmaco che si sta modificando'),c);
+ vm.runInContext(parte('window.indietroAggiungiMed =','async function renderRisultatiAifa()'),c);
+ c.mostraPasso('scelta');assert.equal(el.addScelta.style.display,'flex');assert.equal(el.addRicerca.style.display,'none');
+ c.mostraPasso('ricerca');assert.equal(el.addScelta.style.display,'none');assert.equal(el.addRicerca.style.display,'flex');
+ c.origineModuloMed='ricerca';c.mostraPasso('modulo');assert.equal(el.addModulo.style.display,'flex');
+ c.window.indietroAggiungiMed();assert.equal(el.addRicerca.style.display,'flex');
+ c.window.indietroAggiungiMed();assert.equal(el.addScelta.style.display,'flex');
+ c.medPerTerapia=true;c.mostraPasso('scelta');assert.equal(el.mSerie.style.display,'none');
+ assert.match(html,/function apriModulo\(voce, lettura\)\{[\s\S]*?CAMPI_MED\.forEach/);
+ assert.match(html,/window\.altraConfezioneDopoFarmaco=[\s\S]*?stessoContesto\(medSalvato\)[\s\S]*?apriAggiungi\(\); avviaScansione\(\)/);
+});
+
+test('terapia V3: riepilogo e salvataggio condividono la stessa normalizzazione e conferma',()=>{
+ assert.match(html,/const piano=preparaPianoTerapiaV3\(\); if\(!piano\)return;/);
+ assert.match(html,/calc\.descriviFrequenza\(frequenza\)/);
+ assert.match(html,/async function salvaTerapiaOra\(\)\{\s*if\(terapiaPassoV3!=='riepilogo'\|\|!document\.getElementById\('tV3Confermato'\)\.checked\)return;/);
+ assert.match(html,/JSON\.stringify\(piano\)!==terapiaForm\.riepilogo/);
+});
+test('documento V3: scelta separata e ritorno preservano la stessa bozza',()=>{
+ const {el,document}=dom(),calls=[];document.querySelector=()=>({scrollTop:0});document.getElementById('docFileScegli').click=()=>calls.push('file');
+ const c=vm.createContext({window:{},document,docForm:{contesto:{profilo:'p'},id:null},stessoContesto:x=>x?.profilo==='p',soloLettura:()=>false,profiloAttivo:()=>({nome:'Io'}),closeModal:id=>calls.push(id),scattaFotoDoc:()=>calls.push('foto')});
+ vm.runInContext(parte("let docPasso='origine';","window.apriNuovoDocumento"),c);
+ c.passoDocumento('origine');assert.equal(el.docVerifica.style.display,'none');
+ c.window.scegliOrigineDocumento('file');assert.equal(el.docVerifica.style.display,'flex');assert.deepEqual(calls,['file']);
+ c.window.indietroDocumento();assert.equal(el.docOrigine.style.display,'flex');
+ c.docForm.contesto.profilo='altro';c.window.scegliOrigineDocumento('foto');assert.deepEqual(calls,['file']);
+});
+test('lista acquisti: il debounce fissa il profilo e il payload prima di attendere',()=>{
+ assert.match(html,/const ref = doc\(db, profiloPath\(\)\), chiave=ref\.path/);
+ assert.match(html,/const dati=\{voci,tolti:lista\.tolti\.slice\(0,200\),agg:Date\.now\(\)\}/);
+ assert.match(html,/updateDoc\(ref, \{ listaFarmacia: dati \}\)/);
+});
