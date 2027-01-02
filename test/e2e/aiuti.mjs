@@ -80,6 +80,8 @@ export async function aggiungiFarmaco(page, nome, { quantita = 20, scadenza } = 
   if (scadenza) await page.evaluate(s => { document.getElementById('mScadenza').value = s; }, scadenza);
   await page.evaluate(() => salvaMedicinale());
   await expect(page.locator('#modalMed')).toBeHidden();
+  await expect(page.locator('#modalMedSalvato')).toBeVisible();
+  await page.evaluate(() => closeModal('modalMedSalvato'));
   return idFarmaco(page, nome);
 }
 // Il modulo del farmaco, appena aperto, porta il cursore su "Nome" dopo 300 ms (apriModulo). Su un Mac carico

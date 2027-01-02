@@ -78,7 +78,7 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
   });
   await T('ARM-33', async () => {
     const mid = globalThis.MID;
-    await E(U, i => apriAggiornaScorte(i), mid); await U.waitForTimeout(400);
+    await E(U, i => apriAggiornaScorte(i, 'residuo'), mid); await U.waitForTimeout(400);
     const usa = await E(U, () => getComputedStyle(document.getElementById('scorteUsa')).display !== 'none');
     await E(U, () => { document.getElementById('scorteMinimo').value = '41'; document.getElementById('scorteUsate').value = '2'; salvaUsate(); }); await U.waitForTimeout(1500); const t = await toast(U);
     const f = (await leggi(`users/${U.uid}/profili/${P0}/medicinali/${mid}`)).fields;
@@ -89,7 +89,7 @@ scenario('scorte-avvisi [AGE-18] [AGE-19] [AGE-20] [ARM-32] [ARM-33] [ARM-34] [C
   await T('ARM-34', async () => {
     await E(U, () => apriAggiornaScorte(globalThis.__x || '', ''), 0).catch(() => {});
     const mid = globalThis.MID;
-    await E(U, i => { apriAggiornaScorte(i); document.getElementById('scorteUsate').value = '5'; salvaUsate(); }, mid); await U.waitForTimeout(1500);
+    await E(U, i => { apriAggiornaScorte(i, 'residuo'); document.getElementById('scorteUsate').value = '5'; salvaUsate(); }, mid); await U.waitForTimeout(1500);
     await E(U, () => showPage('Armadietto')); await U.waitForTimeout(800);
     const avv = await testo(U, '#scorteProattivoList');
     const btn = await E(U, () => !!document.querySelector('#scorteProattivoList button[onclick="apriListaSpesa()"]'));

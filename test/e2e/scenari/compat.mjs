@@ -89,6 +89,8 @@ export async function aggiungiFarmaco(p, nome, qta) {
   await E(p, () => { apriAggiungi(); inserisciAMano(); });
   await p.waitForTimeout(300);
   await E(p, ([n, q]) => { document.getElementById('mNome').value = n; document.getElementById('mQuantita').value = q; salvaMedicinale(); }, [nome, qta]);
+  await p.waitForFunction(() => document.getElementById('modalMed').style.display === 'none', { timeout: 30000 });
+  await E(p, () => closeModal('modalMedSalvato'));
   await p.waitForTimeout(1200);
 }
 export async function nuovoProfilo(p, nome) {
