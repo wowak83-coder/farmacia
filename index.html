@@ -3057,7 +3057,9 @@ function ascoltaTerapieCasa() {
     if (terapieAltri.has(id)) continue;
     const x = { lista: [], unsub: null };
     x.unsub = onSnapshot(collection(db, 'users', ownerDi(pc.find(p => p.id === id)), 'profili', id, 'terapie'), async snap => {
-      x.lista = await leggiSnap(snap);
+      const lista=await leggiSnap(snap);
+      if(terapieAltri.get(id)!==x||terapieAltriDi!==u)return;
+      x.lista=lista;
       assicuraCopie(id, x.lista);
       renderArmadietto(); renderScorteBanner?.();
     }, e => console.warn('Terapie di casa:', e?.code || e));
@@ -4160,8 +4162,11 @@ function switchProfilo(id, owner = uid, silenzioso = false, revocato = false) {
   // Non riportare un wizard a un profilo diverso dopo il cambio.
   medSalvato=null; collegamentoDaApp=null; docForm.ritorno=null;
   medPerTerapia=false;
-  ['modalMedSalvato','modalCollegaDocApp','modalMed','modalTerapia','modalDoc','modalLista','modalApp','modalLeggi'].forEach(closeModal);
-  stopListeners();
+  ['modalMedSalvato','modalCollegaDocApp','modalMed','modalTerapia','modalDoc','modalLista','modalApp','modalLeggi','modalDettaglio','modalDocDettaglio','modalAppDettaglio','modalScorte','modalStorico','modalContatto','modalMessaggio','modalEmergenza','modalLibretto','modalNonServe','modalBisogno','modalScegliImp'].forEach(closeModal);
+  if(document.getElementById('visore').style.display!=='none')chiudiVisore();
+  stopListeners(); fermaTerapieCasa();
+  medicinali=[]; medicinaliTutti=[]; terapie=[]; aggiuntiQui.clear();
+  dettaglioMedId=null; dettaglioDocId=null; dettaglioAppId=null;
   currentProfiloId = id;
   currentOwner = owner;
   localStorage.setItem('farm_profilo_owner_' + uid, owner);
@@ -4171,8 +4176,9 @@ function switchProfilo(id, owner = uid, silenzioso = false, revocato = false) {
   ['modalArchivio','modalTerArchivio'].forEach(closeModal);
   localStorage.setItem('farm_profilo_' + uid, id);
   updateProfileHeader();
+  // Nessuna pagina del profilo precedente rimane visibile prima dei nuovi snapshot.
+  renderArmadietto(); renderTerapie(); renderDocumenti(); renderAgenda(); renderAltro(); renderContatti();
   startListeners();
-  renderContatti();
   closeModal('modalProfili');
   if (!silenzioso) showToast('Profilo cambiato');
 }
