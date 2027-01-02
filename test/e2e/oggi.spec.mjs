@@ -23,7 +23,7 @@ test('[OGG-02] dosi di oggi e "Segna come presa"', async ({ utente: page }) => {
   await page.evaluate(() => showPage('Oggi'));
   const sub = page.locator('#oggiSub');
   await expect(sub).toContainText('0 dosi prese su 2');
-  await expect(page.locator('#oggiWrap .dose')).toHaveCount(2);
+  await expect(page.locator('#oggiWrap .dose, #oggiExtra .dose')).toHaveCount(2);
   await page.locator('#oggiWrap .dose-take').click();
   await expect(sub).toContainText('1 dose presa su 2');
   // Il sottotitolo comincia con il giorno della settimana, senza "Oggi,".
@@ -94,41 +94,38 @@ test('[UX-V3-01] ricerca farmacie e Maps, indipendenti dal salvataggio di un con
   await expect(page.locator('#turniFederfarma')).toBeVisible();
 });
 
-test('[OGG-08] il + nelle altre schede', async ({ utente: page }) => {
-  await aggiungiFarmaco(page, 'Per la terapia');
-  const prove = [['Armadietto', 'Aggiungi farmaco', '#modalMed'], ['Terapie', 'Nuova terapia', '#modalTerapia'],
-    ['Documenti', 'Nuovo documento', '#modalDoc'], ['Agenda', 'Nuovo appuntamento', '#modalApp']];
-  for (const [pagina, etichetta, modale] of prove) {
+test('[OGG-08] il + apre lo stesso menu in ogni scheda', async ({ utente: page }) => {
+  for (const pagina of ['Armadietto','Terapie','Documenti','Agenda','Altro','Contatti']) {
     await page.evaluate(p => showPage(p), pagina);
-    await expect(page.locator('#btnAggiungi')).toHaveAttribute('aria-label', etichetta);
+    await expect(page.locator('#btnAggiungi')).toHaveAttribute('aria-label','Aggiungi');
     await page.click('#btnAggiungi');
-    await expect(page.locator(modale)).toBeVisible();
-    await page.evaluate(m => closeModal(m.slice(1)), modale);
-  }
-  for (const pagina of ['Altro', 'Contatti']) {
-    await page.evaluate(p => showPage(p), pagina);
-    expect(await visibile(page, '#btnAggiungi'), `+ nascosto in ${pagina}`).toBe(false);
+    await expect(page.locator('#modalCosa')).toBeVisible();
+    await expect(page.locator('#modalCosa button.cosa')).toHaveCount(4);
+    await page.evaluate(() => closeModal('modalCosa'));
   }
 });
 
 test('[OGG-09] Salute: Referti e documenti, Contatti ed emergenza, Account', async ({ utente: page }) => {
   await page.click('#navAltro');
   expect(await attiva(page)).toBe('pageAltro');
-  const lista = page.locator('#altroLista');
-  for (const [voce, pagina] of [['Referti e documenti', 'pageDocumenti'], ['Contatti ed emergenza', 'pageContatti']]) {
+  const lista = page.locator('#pageAltro');
+  for (const [voce, pagina] of [['Documenti', 'pageDocumenti'], ['Medici e contatti', 'pageContatti']]) {
     await lista.getByText(voce, { exact: true }).click();
     expect(await attiva(page)).toBe(pagina);
     expect(await navAttiva(page)).toBe('navAltro');
     await page.locator(`#${pagina} .indietro-altro`).click();
     expect(await attiva(page)).toBe('pageAltro');
   }
+  await page.locator('#altroLista').getByText('Visite precedenti').click();
+  await expect(page.locator('#agendaSeg button[data-v=cron]')).toHaveClass('on');
+  await page.click('#navAltro');
   await page.locator('#altroAccount').getByText('Account e impostazioni').click();
   await expect(page.locator('#modalImpostazioni')).toBeVisible();
 });
 
 test('[OGG-13] giornata senza dosi', async ({ utente: page }) => {
   await expect(page.locator('#oggiWrap')).toContainText('Parti dai farmaci che hai in casa');
-  const vuoto = page.locator('#oggiWrap').getByText('Imposta le assunzioni');
+  const vuoto = page.locator('#oggiAzioneCura');
   // Armadietto vuoto: prima serve un farmaco, l'app lo dice e porta all'Armadietto.
   await vuoto.click();
   await expect(page.locator('#syncToast')).toContainText('Prima aggiungi un farmaco');

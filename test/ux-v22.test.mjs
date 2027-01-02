@@ -9,7 +9,7 @@ function elemento(){const classi=new Set(),attr=new Map();return {style:{},class
 test('Farmaci resta selezionato nelle terapie, Salute nei documenti e nei contatti',()=>{
  const ids=['Oggi','Armadietto','Terapie','Agenda','Documenti','Contatti','Altro'];
  const el=Object.fromEntries([...ids.map(x=>'page'+x),...['Oggi','Armadietto','Agenda','Altro'].map(x=>'nav'+x),'btnAggiungi'].map(x=>[x,elemento()]));
- const c=vm.createContext({window:{scrollTo(){}},document:{getElementById:x=>el[x],querySelectorAll:s=>Object.entries(el).filter(([x])=>x.startsWith(s==='.page'?'page':'nav')).map(([,e])=>e)},renderAltro(){},renderRiepilogoOggi(){},renderAgenda(){},renderContatti(){}});
+ const c=vm.createContext({window:{scrollTo(){}},document:{getElementById:x=>el[x],querySelectorAll:s=>Object.entries(el).filter(([x])=>x.startsWith(s==='.page'?'page':'nav')).map(([,e])=>e)},renderAltro(){},renderRiepilogoOggi(){},renderAgenda(){},renderContatti(){},soloLettura:()=>false});
  vm.runInContext(parte("let paginaCorrente='Oggi';",'window.azionePrincipale'),c);
  for(const [pagina,nav] of [['Terapie','Armadietto'],['Documenti','Altro'],['Contatti','Altro'],['Agenda','Agenda'],['Oggi','Oggi'],['Armadietto','Armadietto']]){
   c.window.showPage(pagina);
@@ -29,20 +29,27 @@ test('Ce l’ho in casa azzera i filtri precedenti e apre la ricerca solo con in
 });
 test('Oggi senza terapia offre l’inventario, senza modificare la registrazione delle dosi',()=>{
  for(const readonly of [false,true]){
-  const el={oggiWrap:{},oggiSub:{},oggiAzioneCura:{style:{}},oggiAzioneDoc:{style:{}},oggiAzioneCuraTesto:{}};
+  const el={oggiWrap:{},oggiExtra:{querySelector:()=>null},oggiSub:{},oggiAzioneCura:{style:{}},oggiAzioneDoc:{style:{}},oggiAzioneCuraTesto:{}};
   const c=vm.createContext({document:{getElementById:x=>el[x]},renderRiepilogoOggi(){},dosiDiOggi:()=>[],terapie:[],medicinali:[],soloLettura:()=>readonly,htmlBisogno:()=>'',ic:()=>'',CHEVRON:''});
   vm.runInContext(parte('function renderOggi(){','// --- Scheda Oggi:'),c);c.renderOggi();
-  assert.match(el.oggiWrap.innerHTML,/Parti dai farmaci/);assert.match(el.oggiWrap.innerHTML,/Imposta le assunzioni/);assert.equal(el.oggiWrap.innerHTML.includes('Aggiungi farmaco'),!readonly);
+  assert.match(el.oggiWrap.innerHTML,/Parti dai farmaci/);assert.equal(el.oggiAzioneCuraTesto.textContent,'Imposta le assunzioni');assert.equal(el.oggiWrap.innerHTML.includes('Aggiungi farmaco'),!readonly);
  }
- const el={oggiWrap:{},oggiSub:{},oggiAzioneCura:{style:{}},oggiAzioneDoc:{style:{}},oggiAzioneCuraTesto:{}};
+ const el={oggiWrap:{},oggiExtra:{querySelector:()=>null},oggiSub:{},oggiAzioneCura:{style:{}},oggiAzioneDoc:{style:{}},oggiAzioneCuraTesto:{}};
  const c=vm.createContext({document:{getElementById:x=>el[x]},renderRiepilogoOggi(){},terapie:[{attiva:true}],soloLettura:()=>false,dosiDiOggi:()=>[{ora:'08:00',presa:true,nome:'A',dettaglio:'Demo',terapiaId:'t',chiave:'a'},{ora:'23:59',presa:false,nome:'B',dettaglio:'Demo',terapiaId:'t',chiave:'b'}],htmlBisogno:()=>'',ic:()=>'',esc:x=>x,jsArg:JSON.stringify});
  vm.runInContext(parte('function renderOggi(){','// --- Scheda Oggi:'),c);c.renderOggi();
- assert.match(el.oggiWrap.innerHTML,/Segna come non presa/);assert.match(el.oggiWrap.innerHTML,/Segna come presa/);assert.match(el.oggiWrap.innerHTML,/segnaDose/);
+ assert.match(el.oggiExtra.innerHTML,/Segna come non presa/);assert.match(el.oggiWrap.innerHTML,/Registra assunzione/);assert.match(el.oggiWrap.innerHTML,/Segna come presa/);assert.match(el.oggiWrap.innerHTML,/segnaDose/);
 });
 test('le destinazioni storiche restano presenti e collegate',()=>{
  for(const pagina of ['Oggi','Armadietto','Terapie','Agenda','Documenti','Contatti','Altro'])assert.match(html,new RegExp('id="page'+pagina+'"'));
  assert.match(html,/id="navArmadietto"[^>]*>[\s\S]*?<\/svg>Farmaci/);
  assert.match(html,/id="navAltro"[^>]*>[\s\S]*?<\/svg>Salute/);
- assert.match(html,/riga\('doc','Referti e documenti'[\s\S]*?showPage\('Documenti'\)/);
- assert.match(html,/riga\('sos',[\s\S]*?showPage\('Contatti'\)/);
+ assert.match(html,/riga\('doc','Documenti'[\s\S]*?showPage\('Documenti'\)/);
+ assert.match(html,/riga\('user',[\s\S]*?showPage\('Contatti'\)/);
+});
+
+test('la V3 espone le azioni principali e le destinazioni Salute senza dati simulati',()=>{
+ assert.match(html,/data-layout="v3"/);assert.match(html,/id="oggiExtra"/);assert.match(html,/class="v3-hero dose next"/);
+ assert.match(html,/window\.azionePrincipale = \(\) => apriCosaAggiungere\(\)/);
+ assert.match(html,/id="altroRiferimenti"/);assert.match(html,/Visite precedenti[\s\S]*?setVistaAgenda\('cron'\)/);
+ assert.match(html,/data-v3-edit>Salva un documento/); assert.match(html,/data-v3-edit>Segna una visita/);
 });
