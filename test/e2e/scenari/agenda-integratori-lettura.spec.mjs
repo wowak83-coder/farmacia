@@ -116,8 +116,8 @@ scenario('agenda-integratori-lettura [ACT-23] [AGE-02] [AGE-05] [AGE-06] [AGE-07
     const det = await testo(U, '#appDetBody');
     await E(U, id => terapiaDaVisita(id), AP); await U.waitForTimeout(500);
     const nota = await E(U, () => document.getElementById('tNote')?.value || ''); await E(U, () => closeModal('modalTerapia'));
-    ok('AGE-08', haEsito && /norma/.test(es || '') && dd && fd.tipo === 'referto' && /Ecografia/.test(fd.tit) && /Ecografia/.test(det.split(/referti/i)[1] || '') && /visita del/.test(nota) && /Fissa un controllo/.test(az),
-      `campo "Com'è andata?" ${haEsito}; esito salvato "${es}"; referto precompilato ${JSON.stringify(fd)} e collegato (appuntamentoId) ${!!dd}, visibile nella visita ${/referti/i.test(det)}; nuova terapia con nota "${nota}"; azioni "${az.replace(/\s+/g, ' ')}"`);
+    ok('AGE-08', haEsito && /norma/.test(es || '') && dd && fd.tipo === 'referto' && /Ecografia/.test(fd.tit) && /Ecografia/.test(det.split(/documenti collegati/i)[1] || '') && /Collega un documento/i.test(det) && /visita del/.test(nota) && /Fissa un controllo/.test(az),
+      `campo "Com'è andata?" ${haEsito}; esito salvato "${es}"; referto precompilato ${JSON.stringify(fd)} e collegato (appuntamentoId) ${!!dd}, visibile nella visita ${/Ecografia/.test(det.split(/documenti collegati/i)[1] || '')}; nuova terapia con nota "${nota}"; azioni "${az.replace(/\s+/g, ' ')}"`);
   });
   await T('AGE-11', async () => {
     await E(U, () => { closeModal('modalAppDettaglio'); setVistaAgenda('cron'); }); await U.waitForTimeout(600);
